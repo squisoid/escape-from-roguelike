@@ -319,7 +319,7 @@ function explode(x, y, own = S.player) {
   const g = S.ground.getContext('2d'); g.globalAlpha = 0.5; disc(g, x, y, 9, '#141412'); g.globalAlpha = 0.35; disc(g, x, y, 14, '#1c1c1a'); g.globalAlpha = 1;
   alertEnemies(x, y, 360);
   for (const c of [S.player, ...S.enemies]) {
-    if (c.dead || (own.team === 1 && c.team === 1)) continue; // свои гранаты бандитов не ранят
+    if (c.dead) continue;
     const d = Math.hypot(c.x - x, c.y - y); if (d > R || !los(S.m, x, y - 2, c.x, c.y - 2)) continue;
     const a = Math.atan2(c.y - y, c.x - x), dmg = 110 * (1 - d / R) + 10;
     damage(c, dmg, { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, team: own.team, src: own, gun: 'grenade' });
@@ -358,21 +358,22 @@ function damage(c, dmg, b) {
     if (!c.bleed && Math.random() < (arm ? 0.15 : 0.3)) { c.bleed = true; log('Кровотечение! [H] — бинт', 'red'); }
     if (c.hp <= 0) die('Убит в перестрелке.');
   } else {
-    S.hitT = 0.15; xp('shooting', 1.5);
+    const mine = b.team === 0; if (mine) { S.hitT = 0.15; xp('shooting', 1.5); }
     if (c.state !== 'combat') { c.state = 'combat'; c.react = 0.2; }
     c.last = { x: S.player.x, y: S.player.y };
-    if (c.hp <= 0) killEnemy(c);
+    if (c.hp <= 0) killEnemy(c, mine);
   }
 }
-function killEnemy(e) {
-  e.dead = true; S.kills++; SAVE.kills++; xp('shooting', 8); if (S.lastGun) gunSt(S.lastGun).kills++; if (e.boss) S.st.boss = e.bname;
+function killEnemy(e, mine = true) {
+  e.dead = true;
+  if (mine) { S.kills++; SAVE.kills++; xp('shooting', 8); if (S.lastGun) gunSt(S.lastGun).kills++; if (e.boss) S.st.boss = e.bname; }
   bloodDecal(S.ground, e.x, e.y - 3, true);
   const wd = WEAPONS[e.weapon.id];
   const items = [Object.assign({ id: e.weapon.id, n: 1 }, ex(e.weapon)), { id: wd.ammo, n: e.weapon.id === 'toz' ? 4 + Math.random() * 5 | 0 : 8 + Math.random() * 16 | 0 }, ...rollLoot('bandit')];
   if (e.boss) for (const [id, n, dur] of BOSSES[e.bk].loot) items.push(dur ? { id, n, dur } : { id, n });
   S.conts.push({ type: 'body', x: e.x, y: e.y, items, searched: false, name: e.boss ? e.bname : 'Бандит', body: e });
-  log(e.boss ? e.bname + ' убит!' : 'Бандит убит', e.boss ? 'acc' : '');
-  if (S.kind === 'raid') { questEvent('kill', { loc: S.loc }); if (e.boss) questEvent('boss'); }
+  log((e.boss ? e.bname + ' убит' : 'Бандит убит') + (mine ? '!' : ' своей же гранатой'), e.boss ? 'acc' : '');
+  if (S.kind === 'raid' && mine) { questEvent('kill', { loc: S.loc }); if (e.boss) questEvent('boss', { loc: S.loc }); }
 }
 function die(reason) {
   const p = S.player; if (p.dead) return;
@@ -838,7 +839,7 @@ function questMark(g) { const q = curQuest(g); return !!q && (!qState(g).active 
 function goalText(q, st) {
   const G = q.goal, p = st ? st.prog : 0;
   if (G.type === 'kill') return `Убить бандитов (${LOCATIONS[G.loc].name}): ${p}/${G.n}`;
-  if (G.type === 'boss') return `Убить главаря бандитов в любом рейде: ${p}/${G.n}`;
+  if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${LOCATIONS[G.loc].name}): ${p}/${G.n}`;
   if (G.type === 'extract') return `Выбраться живым с локации ${LOCATIONS[G.loc].name}: ${p ? 'да' : 'нет'}`;
   if (G.type === 'build') return `Построить ${MODULES[G.m].name} ур. ${G.l}: ${SAVE.modules[G.m] >= G.l ? 'да' : 'нет'}`;
   return 'Принести в схрон: ' + Object.entries(G.items).map(([k, v]) => `${ITEMS[k].name} ${Math.min(invCount(SAVE.stash, k), v)}/${v}`).join(', ');
