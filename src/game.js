@@ -31,7 +31,10 @@ function xp(s, n) {
 const maxHP = () => 100 + 5 * lvl('vitality') + (SAVE.modules.medstation >= 3 ? 25 : 0);
 const bagSlots = () => 10 + lvl('strength') + (SAVE.pack ? ITEMS[SAVE.pack.id].slots : 0);
 // доп. поля экземпляра предмета: магазин оружия, прочность брони
-function ex(it) { const o = {}; if (it.mag != null) o.mag = it.mag; if (it.dur != null) o.dur = it.dur; return Object.keys(o).length ? o : null; }
+// множитель свойства k по всем модулям оружия w (нет модулей — 1)
+function modStat(w, k) { let v = 1; if (w && w.mods) for (const id of Object.values(w.mods)) if (ITEMS[id][k] != null) v *= ITEMS[id][k]; return v; }
+const SLOT_N = { muzzle: 'Дульное', sight: 'Прицел', grip: 'Рукоятка', light: 'Фонарь' };
+function ex(it) { const o = {}; if (it.mag != null) o.mag = it.mag; if (it.dur != null) o.dur = it.dur; if (it.mods && Object.keys(it.mods).length) o.mods = Object.assign({}, it.mods); return Object.keys(o).length ? o : null; }
 const stashSlots = () => STASH_SLOTS[SAVE.modules.stash];
 const stamMax = () => 3 + 0.5 * lvl('endurance');
 
@@ -102,8 +105,9 @@ function mkChar(x, y, spr, team) { return { x, y, spr, team, hp: 100, max: 100, 
 function mkEnemy(e, kind) {
   const pro = kind === 'prologue', c = mkChar(e.tx * T + 8, e.ty * T + 12, e.boss ? SPR.boss : SPR.bandits[Math.random() * 4 | 0], 1);
   c.max = c.hp = e.boss ? (pro ? 140 : 180) : (pro ? 50 : 70);
-  const w = e.w || 'pm';
-  return Object.assign(c, { weapon: { id: w, mag: WEAPONS[w].mag }, boss: !!e.boss, home: { x: c.x, y: c.y }, state: 'idle', path: null, repath: 0, react: 0,
+  const w = e.w || 'pm', mods = {};
+  if (kind === 'raid') for (const sl of WEAPONS[w].slots) if (Math.random() < DANGER[S.m.danger].mods) { const ok = Object.keys(ITEMS).filter(k => ITEMS[k].slot === sl); mods[sl] = ok[Math.random() * ok.length | 0]; }
+  return Object.assign(c, { weapon: { id: w, mag: WEAPONS[w].mag, mods }, boss: !!e.boss, home: { x: c.x, y: c.y }, state: 'idle', path: null, repath: 0, react: 0,
     wait: Math.random() * 2, strafe: 0, sdir: 0, last: null, lost: 0, dmgMul: pro ? 0.6 : 0.85, sight: e.boss ? 230 : 200, burst: 0, aim: Math.random() * 6 });
 }
 function startScene(kind, opt = {}) {
@@ -157,7 +161,7 @@ function update(dt) {
 // ---------- Игрок ----------
 function playerSpread(wd) {
   const p = S.player;
-  return wd.spread * (1 - 0.04 * lvl('shooting')) * (SAVE.modules.range >= 2 ? 0.85 : 1) * (p.moving ? (p.sprint ? 2.2 : 1.4) : 1);
+  return wd.spread * modStat(p.weapon, 'spread') * (1 - 0.04 * lvl('shooting')) * (SAVE.modules.range >= 2 ? 0.85 : 1) * (p.moving ? 1 + (p.sprint ? 1.2 : 0.4) * modStat(p.weapon, 'move') : 1);
 }
 function updatePlayer(p, dt) {
   let dx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), dy = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
@@ -253,17 +257,17 @@ function swapWeapon() {
 // ---------- Стрельба ----------
 function fire(c, ang, wd, spread) {
   const ox = c.x + Math.cos(ang) * 11, oy = c.y - 8 + Math.sin(ang) * 11;
-  const mul = c.team === 0 ? (SAVE.modules.workbench >= 3 ? 1.15 : 1) : c.dmgMul;
+  const mul = c.team === 0 ? (SAVE.modules.workbench >= 3 ? 1.15 : 1) : c.dmgMul, rng = c.team === 0 ? modStat(c.weapon, 'range') : 1, quiet = modStat(c.weapon, 'quiet');
   for (let i = 0; i < wd.pellets; i++) {
     const a = ang + (Math.random() - 0.5) * 2 * spread, v = 430 * (0.9 + Math.random() * 0.2);
-    S.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * (0.85 + Math.random() * 0.3), dmg: wd.dmg * mul, team: c.team, src: c, gun: c.weapon && c.weapon.id });
+    S.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (0.85 + Math.random() * 0.3), dmg: wd.dmg * mul, team: c.team, src: c, gun: c.weapon && c.weapon.id });
   }
   if (c.team === 0) { S.st.shots++; S.st.pellets += wd.pellets; gunSt(c.weapon.id).shots++; }
-  S.parts.push({ k: 'flash', x: ox, y: oy, t: 0.05, a: ang, z: 0 });
+  if (quiet === 1) S.parts.push({ k: 'flash', x: ox, y: oy, t: 0.05, a: ang, z: 0 });
   S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2 });
   const d = dist(c, S.player);
-  SFX.shot(wd.snd, c.team === 0 ? 0.45 : Math.max(0, 0.4 - d / 900));
-  if (c.team === 0) { S.shake = Math.min(3, S.shake + (wd.snd === 2 ? 2.5 : 1)); alertEnemies(c.x, c.y, 300); }
+  SFX.shot(wd.snd, (c.team === 0 ? 0.45 : Math.max(0, 0.4 - d / 900)) * quiet);
+  if (c.team === 0) { S.shake = Math.min(3, S.shake + (wd.snd === 2 ? 2.5 : 1)); alertEnemies(c.x, c.y, 300 * quiet); }
 }
 function alertEnemies(x, y, r) {
   for (const e of S.enemies) if (!e.dead && e.state !== 'combat' && Math.hypot(e.x - x, e.y - y) < r) { e.state = 'search'; e.last = { x, y }; e.path = null; e.lost = 0; }
@@ -308,7 +312,7 @@ function killEnemy(e) {
   e.dead = true; S.kills++; SAVE.kills++; xp('shooting', 8); if (S.lastGun) gunSt(S.lastGun).kills++; if (e.boss) S.st.boss = true;
   bloodDecal(S.ground, e.x, e.y - 3, true);
   const wd = WEAPONS[e.weapon.id];
-  const items = [{ id: e.weapon.id, n: 1, mag: e.weapon.mag }, { id: wd.ammo, n: e.weapon.id === 'toz' ? 4 + Math.random() * 5 | 0 : 8 + Math.random() * 16 | 0 }, ...rollLoot('bandit')];
+  const items = [Object.assign({ id: e.weapon.id, n: 1 }, ex(e.weapon)), { id: wd.ammo, n: e.weapon.id === 'toz' ? 4 + Math.random() * 5 | 0 : 8 + Math.random() * 16 | 0 }, ...rollLoot('bandit')];
   if (e.boss) items.push({ id: 'chain', n: 1 }, { id: 'a545', n: 30 }, { id: 'medkit', n: 1 }, { id: 'vest2', n: 1, dur: 60 });
   S.conts.push({ type: 'body', x: e.x, y: e.y, items, searched: false, name: e.boss ? 'Бригадир' : 'Бандит', body: e });
   log(e.boss ? 'Бригадир убит!' : 'Бандит убит', e.boss ? 'acc' : '');
@@ -515,12 +519,13 @@ function finishPrologue() {
 }
 
 // ---------- Интерфейс: панели ----------
-const TYPE_N = { weapon: 'Оружие', ammo: 'Патроны', med: 'Медицина', part: 'Материал', valuable: 'Ценность', armor: 'Броня', pack: 'Рюкзак' };
+const TYPE_N = { mod: 'Модуль оружия', weapon: 'Оружие', ammo: 'Патроны', med: 'Медицина', part: 'Материал', valuable: 'Ценность', armor: 'Броня', pack: 'Рюкзак' };
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 // текст подсказки: описание, характеристики и где предмет нужен
 function tipHTML(it) {
   const I = ITEMS[it.id], st = [];
-  if (I.type === 'weapon') { const w = WEAPONS[it.id]; st.push(`Урон ${w.dmg}${w.pellets > 1 ? '×' + w.pellets : ''} · ${w.auto ? 'авто' : 'одиночный'}`, `Магазин ${it.mag ?? 0}/${w.mag} · ${ITEMS[w.ammo].name}`); }
+  if (I.type === 'weapon') { const w = WEAPONS[it.id]; st.push(`Урон ${w.dmg}${w.pellets > 1 ? '×' + w.pellets : ''} · ${w.auto ? 'авто' : 'одиночный'}`, `Магазин ${it.mag ?? 0}/${w.mag} · ${ITEMS[w.ammo].name}`, 'Слоты: ' + w.slots.map(sl => SLOT_N[sl] + (it.mods && it.mods[sl] ? ': ' + ITEMS[it.mods[sl]].name : '')).join(', ')); }
+  if (I.type === 'mod') st.push(`Слот: ${SLOT_N[I.slot]}`, 'Подходит: ' + Object.keys(WEAPONS).filter(k => WEAPONS[k].slots.includes(I.slot)).map(k => ITEMS[k].name).join(', '), 'Перетащи на оружие, чтобы поставить');
   if (I.heal) st.push(`Лечит +${I.heal}${I.stopBleed ? ', останавливает кровь' : ''}`);
   if (I.type === 'armor') st.push(`Поглощает ${I.prot * 100}% урона`, `Прочность ${Math.ceil(it.dur ?? I.dur)}/${I.dur}`);
   if (I.type === 'pack') st.push(`+${I.slots} слотов рюкзака`);
@@ -548,7 +553,10 @@ function dollHTML() {
     const o = SAVE[s], I = o && ITEMS[o.id];
     const info = !o ? '' : s === 'weapon' ? `${o.mag}/${WEAPONS[o.id].mag}` : s === 'armor' ? `${Math.ceil(o.dur)}/${I.dur}` : `+${I.slots} слотов`;
     return `<div class="slot s-${s}" data-drop="slot:${s}" ${o ? `data-a="unequip:${s}" draggable="true" data-src="slot:${s}|0" data-t="${esc(tipHTML(Object.assign({ n: 1 }, o)))}"` : ''}><small>${label}</small>`
-      + (o ? `<img src="${ICON[o.id]}" draggable="false"><span>${I.name}</span><span class="dim">${info}</span>` : '<span class="dim">пусто</span>') + '</div>';
+      + (o ? `<img src="${ICON[o.id]}" draggable="false"><span>${I.name}</span><span class="dim">${info}</span>` : '<span class="dim">пусто</span>')
+      + (s === 'weapon' && o ? `<div class="mods">${WEAPONS[o.id].slots.map(sl => { const m = o.mods && o.mods[sl]; return m
+        ? `<i data-a="unmod:${sl}" data-t="${esc(tipHTML({ id: m, n: 1 }) + '<p>Клик — снять</p>')}"><img src="${ICON[m]}" draggable="false"></i>`
+        : `<i data-a="noop" class="empty" data-t="${esc('<b>' + SLOT_N[sl] + '</b><p>Пустой слот. Перетащи сюда модуль.</p>')}">${SLOT_N[sl][0]}</i>`; }).join('')}</div>` : '') + '</div>';
   };
   const a = SAVE.armor, prot = a && a.dur > 0 ? ITEMS[a.id].prot * 100 : 0;
   return `<div class="doll">${slot('armor', 'БРОНЯ')}${slot('pack', 'РЮКЗАК')}<div class="fig"><img src="${PORTRAIT}">
@@ -585,10 +593,25 @@ function loadAmmo(from, i, w) {
   if (w === S.player.weapon) S.player.reload = 0;
   SFX.pick(); log(`Заряжено: ${ITEMS[w.id].name} +${n}`);
 }
+// поставить модуль из стопки на оружие; старый модуль того же слота уходит на место нового
+function attachMod(from, i, w) {
+  const it = from[i], sl = ITEMS[it.id].slot;
+  if (!WEAPONS[w.id].slots.includes(sl)) { log(`${ITEMS[it.id].name} не ставится на ${ITEMS[w.id].name}`, 'red'); return; }
+  w.mods = w.mods || {}; const old = w.mods[sl];
+  from.splice(i, 1); w.mods[sl] = it.id; if (old) from.push({ id: old, n: 1 });
+  SFX.pick(); log(`${ITEMS[w.id].name}: поставлен модуль «${ITEMS[it.id].name}»`);
+}
+// снять модуль с оружия в руках
+function detachMod(sl) {
+  const w = SAVE.weapon, id = w && w.mods && w.mods[sl]; if (!id) return;
+  const dst = S.kind === 'base' ? 'stash' : 'bag', inv = invOf(dst);
+  if (inv.length >= capOf(dst)) { if (dst === 'stash') { log('Схрон полон', 'red'); return; } dropToGround({ id, n: 1 }); } else inv.push({ id, n: 1 });
+  delete w.mods[sl]; log(`Снят модуль «${ITEMS[id].name}»`);
+}
 function moveItem(src, i, dst) {
   if (dst.startsWith('load:')) {
     const [tl, ti] = dst.slice(5).split('|'), it = src.startsWith('slot:') ? null : invOf(src) && invOf(src)[i];
-    if (it && ITEMS[it.id].type === 'ammo') { const w = tl.startsWith('slot:') ? SAVE.weapon : invOf(tl)[+ti]; if (w) loadAmmo(invOf(src), i, w); return; }
+    if (it && (ITEMS[it.id].type === 'ammo' || ITEMS[it.id].type === 'mod')) { const w = invOf(tl)[+ti]; if (w) (ITEMS[it.id].type === 'mod' ? attachMod : loadAmmo)(invOf(src), i, w); return; }
     dst = tl; // не патроны — обычное перемещение в ту же сетку
   }
   if (src === dst) return;
@@ -599,7 +622,7 @@ function moveItem(src, i, dst) {
     unequip(s, invOf(dst), capOf(dst)); return;
   }
   const from = invOf(src), it = from && from[i]; if (!it) return;
-  if (dst.startsWith('slot:')) { if (dst === 'slot:weapon' && ITEMS[it.id].type === 'ammo' && SAVE.weapon) { loadAmmo(from, i, SAVE.weapon); return; } if (ITEMS[it.id].type !== dst.slice(5)) { log('Сюда это не надеть', 'red'); return; } equipAt(from, i); return; }
+  if (dst.startsWith('slot:')) { if (dst === 'slot:weapon' && SAVE.weapon && ITEMS[it.id].type === 'ammo') { loadAmmo(from, i, SAVE.weapon); return; } if (dst === 'slot:weapon' && SAVE.weapon && ITEMS[it.id].type === 'mod') { attachMod(from, i, SAVE.weapon); return; } if (ITEMS[it.id].type !== dst.slice(5)) { log('Сюда это не надеть', 'red'); return; } equipAt(from, i); return; }
   if (dst === 'ground') { if (S.kind === 'base') return; from.splice(i, 1); dropToGround(it); return; }
   const to = invOf(dst), add = invAdd(to, it.id, it.n, capOf(dst), ex(it));
   if (!add) { log(dst === 'bag' ? 'Рюкзак полон' : dst === 'stash' ? 'Схрон полон' : 'Нет места', 'red'); return; }
@@ -710,7 +733,7 @@ function openTrader(tab) {
   S.ui = { kind: 'trader', tab: tab || (S.ui && S.ui.tab) || 'shop' };
   showPanel(() => {
     const t = S.ui.tab, m = SAVE.money || 0;
-    let h = `<h2>Барахольщик <small>связь по рации, доставка в схрон</small></h2><div class="tabs"><button data-a="ttab:shop" class="${t === 'shop' ? 'on' : ''}">Торговля</button><button data-a="ttab:quest" class="${t === 'quest' ? 'on' : ''}">Задания${questMark('trader') ? ' !' : ''}</button></div>`;
+    let h = `<h2>Барахольщик <small>связь по рации, доставка в схрон</small></h2><div class="npc"><img src="${PORTRAITS.trader}"><div><p class="radio">«${TRADER_LINES[SAVE.raids % TRADER_LINES.length]}»</p><p class="dim">Торгует всем, что можно унести. Лицо видно только по рации.</p></div></div><div class="tabs"><button data-a="ttab:shop" class="${t === 'shop' ? 'on' : ''}">Торговля</button><button data-a="ttab:quest" class="${t === 'quest' ? 'on' : ''}">Задания${questMark('trader') ? ' !' : ''}</button></div>`;
     if (t === 'quest') return h + questHTML('trader') + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
     return h + `<p class="money">Деньги: <b>${m} ₽</b></p>
       <h3>Купить</h3><div class="shop">${TRADER.map(([id, n], i) => { const c = price(id) * n; return `<div class="cell" data-a="buy:${i}" data-t="${esc(tipHTML({ id, n }))}"><img src="${ICON[id]}"><span class="n">${n > 1 ? n : ''}</span><span class="nm">${ITEMS[id].name}</span><span class="pr ${m >= c ? '' : 'bad'}">${c} ₽</span></div>`; }).join('')}</div>
@@ -718,15 +741,18 @@ function openTrader(tab) {
       <div class="row"><button data-a="close">Закрыть [E]</button></div>`;
   });
 }
+const DED_LINES = ['Садись, чай остывает. Рассказывай, где был.', 'Карту видишь? Красным — где бандиты. Не лезь туда без брони.', 'Я в твои годы по три рейда за ночь делал. Врал, конечно.', 'Ствол почисти. И голову не подставляй.'];
+const TRADER_LINES = ['Приём. Барахольщик на связи. Что берём, что сдаём?', 'Деньги вперёд, товар в схрон. Всё по-честному.', 'Есть глушитель, почти новый. Почти.', 'Слышал, на промзоне опять стреляют. Мне же лучше.'];
 function openDed() {
   S.ui = { kind: 'ded' };
-  showPanel(() => `<h2>Дед</h2><p class="dim">Старый сапёр. Держит бункер и знает каждую дыру в округе.</p>${questHTML('ded')}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
+  showPanel(() => `<h2>Дед</h2><div class="npc"><img src="${PORTRAITS.ded}"><div><p class="radio">«${DED_LINES[SAVE.raids % DED_LINES.length]}»</p><p class="dim">Старый сапёр. Держит бункер и знает каждую дыру в округе.</p></div></div>${questHTML('ded')}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
 }
+function dangerHTML(d) { return `<span class="danger" title="Опасность">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= d ? 'on' : ''}"></i>`).join('')}</span> <small class="dim">Опасность: ${DANGER[d].name}</small>`; }
 function openRaid() {
   S.ui = { kind: 'raid', loc: S.ui && S.ui.loc || 'zone' };
   showPanel(() => {
     const w = SAVE.weapon, ammo = w ? invCount(SAVE.backpack, WEAPONS[w.id].ammo) : 0;
-    return `<h2>Выход в рейд</h2><h3>Локация <small>клик — выбрать</small></h3>` + Object.entries(LOCATIONS).map(([k, L]) => `<div class="loc ${S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}"><b>${S.ui.loc === k ? '▶ ' : ''}${L.name}</b><p>${L.desc}</p></div>`).join('')
+    return `<h2>Выход в рейд</h2><h3>Локация <small>клик — выбрать</small></h3>` + Object.entries(LOCATIONS).map(([k, L]) => `<div class="loc ${S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}"><b>${S.ui.loc === k ? '▶ ' : ''}${L.name}</b>${dangerHTML(L.danger)}<p>${L.desc}</p></div>`).join('')
       + `<h3>Снаряжение</h3>${dollHTML()}`
       + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
       + `<h3>Рюкзак</h3>${grid(SAVE.backpack, '', '')}`
@@ -839,6 +865,7 @@ function act(a, ev) {
       writeSave(); break;
     }
     case 'tostash': moveItem('bag', i, 'stash'); writeSave(); break;
+    case 'unmod': detachMod(v); if (S.kind === 'base') writeSave(); break;
     case 'unequip': moveItem('slot:' + v, 0, S.kind === 'base' ? 'stash' : 'bag'); if (S.kind === 'base') writeSave(); break;
     case 'trader': openTrader(); return;
     case 'allstash': for (let j = SAVE.backpack.length - 1; j >= 0; j--) moveItem('bag', j, 'stash'); writeSave(); break;
@@ -903,7 +930,8 @@ function showDeath(reason) {
 // ---------- Камера ----------
 function camera(dt, snap) {
   const p = S.player, W = S.m.w * T, H = S.m.h * T;
-  let tx = p.x + (mouse.x - VW / 2) * 0.25 - VW / 2, ty = p.y - 8 + (mouse.y - VH / 2) * 0.25 - VH / 2;
+  const look = 0.25 * modStat(p.weapon, 'look');
+  let tx = p.x + (mouse.x - VW / 2) * look - VW / 2, ty = p.y - 8 + (mouse.y - VH / 2) * look - VH / 2;
   tx = W < VW ? (W - VW) / 2 : clamp(tx, 0, W - VW); ty = H < VH ? (H - VH) / 2 : clamp(ty, 0, H - VH);
   const k = snap ? 1 : Math.min(1, dt * 8);
   S.cam.x += (tx - S.cam.x) * k; S.cam.y += (ty - S.cam.y) * k;
@@ -1004,7 +1032,14 @@ function drawGun(c, x, y) {
   if (!c.weapon) return;
   const g = GUNS[c.weapon.id], r = Math.cos(c.aim) >= 0;
   ctx.save(); ctx.translate(x + (r ? 2 : -2), y - 8); ctx.rotate(c.aim); if (!r) ctx.scale(1, -1);
-  ctx.drawImage(g, -2, -1); ctx.restore();
+  ctx.drawImage(g, -2, -1);
+  // модули на стволе
+  const m = c.weapon.mods || {}, L = g.width - 2;
+  if (m.muzzle) { ctx.fillStyle = '#151517'; ctx.fillRect(L, -1, 5, 2); }
+  if (m.sight) { ctx.fillStyle = '#1e1f22'; ctx.fillRect(L * 0.45 | 0, -3, m.sight === 'pso' ? 5 : 3, 2); if (m.sight === 'reddot') { ctx.fillStyle = '#ff3a2a'; ctx.fillRect((L * 0.45 | 0) + 2, -3, 1, 1); } }
+  if (m.grip) { ctx.fillStyle = '#232528'; ctx.fillRect(L * 0.7 | 0, g.height - 2, 1, 3); }
+  if (m.light) { ctx.fillStyle = '#d8d0a0'; ctx.fillRect(L - 4, g.height - 2, 3, 1); }
+  ctx.restore();
 }
 // область, куда достаёт свет фонаря: лучи по кругу до первой стены (карта статична — считаем один раз)
 function lightPoly(l) {
@@ -1036,13 +1071,14 @@ function renderLights(sx, sy) {
     const px = p.x - sx, py = p.y - 8 - sy;
     hole(lctx, px, py, 36, 0.75);
     if (S.kind !== 'base') {
-      const g = lctx.createRadialGradient(px, py, 4, px, py, 160); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(0.7, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      const cone = modStat(p.weapon, 'cone'), LEN = 160 * cone, HALF = 0.42 * (1 + (cone - 1) * 0.4);
+      const g = lctx.createRadialGradient(px, py, 4, px, py, LEN); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(0.7, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       // конус фонаря — веер лучей, каждый обрывается о стену (заборы свет пропускают, как и пули)
       lctx.fillStyle = g; lctx.beginPath(); lctx.moveTo(px, py);
       for (let i = 0; i <= 40; i++) {
-        const a = p.aim - 0.42 + 0.84 * i / 40, c = Math.cos(a), sn = Math.sin(a); let d = 4;
-        while (d < 160 && !bulletSolid(S.m, Math.floor((p.x + c * d) / T), Math.floor((p.y + sn * d) / T))) d += 3;
-        if (d < 160) d += 5; // подсветить край препятствия
+        const a = p.aim - HALF + 2 * HALF * i / 40, c = Math.cos(a), sn = Math.sin(a); let d = 4;
+        while (d < LEN && !bulletSolid(S.m, Math.floor((p.x + c * d) / T), Math.floor((p.y + sn * d) / T))) d += 3;
+        if (d < LEN) d += 5; // подсветить край препятствия
         lctx.lineTo(px + c * d, py + sn * d);
       }
       lctx.closePath(); lctx.fill();

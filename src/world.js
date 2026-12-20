@@ -207,8 +207,11 @@ function tryRaid(loc, seed) {
   for (const e of m.extracts) if (!seen[Math.floor(e.y / T) * W + Math.floor(e.x / T)]) return null;
   m.conts = m.conts.filter(c => seen[c.ty * W + c.tx]);
   m.enemies = m.enemies.filter(e => seen[e.ty * W + e.tx] && Math.hypot(e.tx - sp.x, e.ty - sp.y) > 18);
-  m.enemies.forEach(e => { const q = r(); e.w = ind ? (q < .55 ? 'pm' : q < .85 ? 'toz' : 'ak74') : (q < .6 ? 'pm' : q < .92 ? 'toz' : 'ak74'); });
-  if (m.enemies.length > 3) Object.assign(m.enemies[r() * m.enemies.length | 0], { boss: true, w: 'ak74' });
+  // оружие бандитов — по рейтингу опасности карты
+  const D = DANGER[L.danger], pool = Object.entries(D.w), sum = pool.reduce((a, x) => a + x[1], 0);
+  m.enemies.forEach(e => { let q = r() * sum; e.w = pool.find(x => (q -= x[1]) < 0)[0]; });
+  if (m.enemies.length > 3) Object.assign(m.enemies[r() * m.enemies.length | 0], { boss: true, w: D.boss });
+  m.danger = L.danger;
   m.lootBias = ind ? 'zone' : 'forest';
   return m;
 }

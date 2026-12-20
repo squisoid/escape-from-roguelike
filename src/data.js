@@ -5,6 +5,16 @@ const ITEMS = {
   pm:      { name: 'ПМ',            type: 'weapon', stack: 1 },
   ak74:    { name: 'АК-74',         type: 'weapon', stack: 1 },
   toz:     { name: 'ТОЗ-34',        type: 'weapon', stack: 1 },
+  kedr:    { name: 'ПП-91 «Кедр»',  type: 'weapon', stack: 1 },
+  sks:     { name: 'СКС',           type: 'weapon', stack: 1 },
+  akm:     { name: 'АКМ',           type: 'weapon', stack: 1 },
+  a762:    { name: 'Патроны 7.62',  type: 'ammo',  stack: 40 },
+  // модули оружия: slot — куда ставится; spread/move/range/cone/look — множители, quiet — тише выстрел
+  sup:     { name: 'Глушитель',            type: 'mod', stack: 1, slot: 'muzzle', quiet: 0.35 },
+  reddot:  { name: 'Коллиматор',           type: 'mod', stack: 1, slot: 'sight', spread: 0.8 },
+  pso:     { name: 'Прицел ПСО',           type: 'mod', stack: 1, slot: 'sight', spread: 0.6, range: 1.2, look: 1.7 },
+  grip:    { name: 'Тактическая рукоятка', type: 'mod', stack: 1, slot: 'grip', move: 0.5 },
+  tlight:  { name: 'Тактический фонарь',   type: 'mod', stack: 1, slot: 'light', cone: 1.45 },
   a9:      { name: 'Патроны 9x18',  type: 'ammo',  stack: 50 },
   a545:    { name: 'Патроны 5.45',  type: 'ammo',  stack: 60 },
   a12:     { name: 'Дробь 12к',     type: 'ammo',  stack: 20 },
@@ -26,6 +36,10 @@ const ITEMS = {
   pack2:   { name: 'Рейдовый рюкзак', type: 'pack',  stack: 1, slots: 8 },
 };
 const DESC = {
+  kedr: 'Компактный пистолет-пулемёт под 9x18. Быстро стреляет, но разброс большой.', sks: 'Самозарядный карабин. Мощный и точный, медленный.',
+  akm: 'Калашников под 7.62. Бьёт сильнее АК-74, отдача больше.', a762: 'Мощные патроны для СКС и АКМ.',
+  sup: 'Глушит выстрел: враги слышат его гораздо ближе.', reddot: 'Красная точка. Разброс −20%.', pso: 'Оптика. Разброс −40%, дальность пули +20%, камера смотрит дальше.',
+  grip: 'Вертикальная рукоятка. Разброс в движении вдвое меньше.', tlight: 'Подствольный фонарь. Луч длиннее и шире.',
   pm: 'Пистолет Макарова. Надёжный, но слабый.', ak74: 'Автомат Калашникова. Стреляет очередями.', toz: 'Двустволка. Сносит вблизи, бесполезна вдали.',
   a9: 'Пистолетные патроны.', a545: 'Автоматные патроны.', a12: 'Дробовые патроны.',
   bandage: 'Останавливает кровотечение, немного лечит.', medkit: 'Лечит много и останавливает кровь. Долго накладывать.', stew: 'Сытная тушёнка. Чуть восстанавливает здоровье.',
@@ -37,28 +51,31 @@ const DESC = {
 };
 for (const k in DESC) ITEMS[k].desc = DESC[k];
 // цена у торговца за штуку; продажа — 40% (броня — с учётом прочности)
-const VALUE = { pm: 300, ak74: 2600, toz: 900, a9: 4, a545: 9, a12: 12, bandage: 60, medkit: 260, stew: 50, bolts: 30, wires: 60, tape: 50, powder: 70,
+const VALUE = { kedr: 1600, sks: 2200, akm: 3400, a762: 14, sup: 1400, reddot: 900, pso: 1800, grip: 600, tlight: 500, pm: 300, ak74: 2600, toz: 900, a9: 4, a545: 9, a12: 12, bandage: 60, medkit: 260, stew: 50, bolts: 30, wires: 60, tape: 50, powder: 70,
   alcohol: 80, fuel: 320, battery: 420, gpu: 2600, chain: 900, vest1: 700, vest2: 2200, pack1: 300, pack2: 1300 };
 for (const k in VALUE) ITEMS[k].value = VALUE[k];
 // ассортимент Барахольщика: [id, сколько за покупку]
-const TRADER = [['a9', 30], ['a545', 30], ['a12', 10], ['bandage', 1], ['medkit', 1], ['stew', 1], ['bolts', 5], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
-  ['pm', 1], ['toz', 1], ['ak74', 1], ['vest1', 1], ['vest2', 1], ['pack1', 1], ['pack2', 1]];
+const TRADER = [['a9', 30], ['a545', 30], ['a762', 20], ['a12', 10], ['bandage', 1], ['medkit', 1], ['stew', 1], ['bolts', 5], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
+  ['pm', 1], ['toz', 1], ['kedr', 1], ['sks', 1], ['ak74', 1], ['akm', 1], ['grip', 1], ['tlight', 1], ['reddot', 1], ['sup', 1], ['pso', 1], ['vest1', 1], ['vest2', 1], ['pack1', 1], ['pack2', 1]];
 
 // rate: пауза между выстрелами, life: дальность в секундах полёта пули
 const WEAPONS = {
-  pm:   { ammo: 'a9',   mag: 8,  dmg: 18, rate: 0.2,  spread: 0.05, pellets: 1, auto: false, reload: 1.3, life: 0.55, snd: 0 },
-  ak74: { ammo: 'a545', mag: 30, dmg: 24, rate: 0.1,  spread: 0.06, pellets: 1, auto: true,  reload: 2.2, life: 0.8,  snd: 1 },
-  toz:  { ammo: 'a12',  mag: 2,  dmg: 13, rate: 0.3,  spread: 0.2,  pellets: 6, auto: false, reload: 2.0, life: 0.38, snd: 2 },
+  pm:   { ammo: 'a9',   mag: 8,  dmg: 18, rate: 0.2,  spread: 0.05,  pellets: 1, auto: false, reload: 1.3, life: 0.55, snd: 0, slots: ['muzzle', 'light'] },
+  kedr: { ammo: 'a9',   mag: 20, dmg: 15, rate: 0.07, spread: 0.09,  pellets: 1, auto: true,  reload: 1.6, life: 0.5,  snd: 0, slots: ['muzzle', 'sight', 'light'] },
+  ak74: { ammo: 'a545', mag: 30, dmg: 24, rate: 0.1,  spread: 0.06,  pellets: 1, auto: true,  reload: 2.2, life: 0.8,  snd: 1, slots: ['muzzle', 'sight', 'grip', 'light'] },
+  akm:  { ammo: 'a762', mag: 30, dmg: 32, rate: 0.12, spread: 0.075, pellets: 1, auto: true,  reload: 2.4, life: 0.85, snd: 1, slots: ['muzzle', 'sight', 'grip', 'light'] },
+  sks:  { ammo: 'a762', mag: 10, dmg: 44, rate: 0.32, spread: 0.025, pellets: 1, auto: false, reload: 2.6, life: 1.0,  snd: 1, slots: ['muzzle', 'sight', 'light'] },
+  toz:  { ammo: 'a12',  mag: 2,  dmg: 13, rate: 0.3,  spread: 0.2,   pellets: 6, auto: false, reload: 2.0, life: 0.38, snd: 2, slots: ['light'] },
 };
 
 // [id, мин, макс, вес]
 const LOOT = {
-  crate:   [['a9', 8, 16, 3], ['a545', 10, 30, 2], ['a12', 4, 8, 2], ['powder', 1, 2, 2], ['bandage', 1, 2, 2], ['stew', 1, 1, 2], ['tape', 1, 1, 1], ['vest1', 1, 1, 0.4], ['pack1', 1, 1, 0.5]],
+  crate:   [['a9', 8, 16, 3], ['a545', 10, 30, 2], ['a12', 4, 8, 2], ['powder', 1, 2, 2], ['bandage', 1, 2, 2], ['stew', 1, 1, 2], ['tape', 1, 1, 1], ['vest1', 1, 1, 0.4], ['pack1', 1, 1, 0.5], ['a762', 10, 20, 1.5], ['reddot', 1, 1, 0.3], ['grip', 1, 1, 0.3], ['tlight', 1, 1, 0.3]],
   toolbox: [['bolts', 2, 5, 4], ['wires', 1, 2, 3], ['tape', 1, 2, 3], ['battery', 1, 1, 1], ['powder', 1, 1, 1]],
   medbag:  [['bandage', 1, 3, 4], ['medkit', 1, 1, 2], ['alcohol', 1, 2, 3], ['stew', 1, 2, 2]],
   jacket:  [['a9', 4, 10, 2], ['chain', 1, 1, 1], ['alcohol', 1, 1, 1], ['stew', 1, 1, 2], ['wires', 1, 1, 1], ['tape', 1, 1, 1]],
-  safe:    [['gpu', 1, 1, 2], ['chain', 1, 2, 3], ['battery', 1, 1, 1], ['vest2', 1, 1, 0.6], ['pack2', 1, 1, 0.6]],
-  bandit:  [['bandage', 1, 1, 2], ['stew', 1, 1, 2], ['chain', 1, 1, 0.5], ['alcohol', 1, 1, 1], ['bolts', 1, 2, 1], ['powder', 1, 1, 1], ['vest1', 1, 1, 0.3], ['pack1', 1, 1, 0.3]],
+  safe:    [['gpu', 1, 1, 2], ['chain', 1, 2, 3], ['battery', 1, 1, 1], ['vest2', 1, 1, 0.6], ['pack2', 1, 1, 0.6], ['sup', 1, 1, 0.5], ['pso', 1, 1, 0.4]],
+  bandit:  [['bandage', 1, 1, 2], ['stew', 1, 1, 2], ['chain', 1, 1, 0.5], ['alcohol', 1, 1, 1], ['bolts', 1, 2, 1], ['powder', 1, 1, 1], ['vest1', 1, 1, 0.3], ['pack1', 1, 1, 0.3], ['tlight', 1, 1, 0.2], ['grip', 1, 1, 0.15]],
 };
 
 const CONT_NAMES = { crate: 'Военный ящик', toolbox: 'Ящик с инструментами', medbag: 'Медсумка', jacket: 'Куртка', safe: 'Сейф', cabinet: 'Шкаф', uaz: 'Разбитый УАЗ', body: 'Тело' };
@@ -117,9 +134,17 @@ const SKILLS = {
   vitality:  { name: 'Живучесть',    desc: '+5 к макс. здоровью за уровень' },
 };
 
+// опасность 1–5: от неё зависит оружие бандитов и шанс модулей на их стволах
+const DANGER = {
+  1: { name: 'Низкая',     w: { pm: 6, toz: 3, kedr: 1 }, boss: 'kedr', mods: 0.03 },
+  2: { name: 'Умеренная',  w: { pm: 5, toz: 3, kedr: 2, ak74: 1 }, boss: 'ak74', mods: 0.07 },
+  3: { name: 'Высокая',    w: { pm: 3, toz: 3, kedr: 2, ak74: 2, sks: 1 }, boss: 'akm', mods: 0.12 },
+  4: { name: 'Очень высокая', w: { toz: 2, kedr: 2, ak74: 3, sks: 2, akm: 1 }, boss: 'akm', mods: 0.18 },
+  5: { name: 'Смертельная', w: { kedr: 1, ak74: 3, sks: 2, akm: 3 }, boss: 'akm', mods: 0.27 },
+};
 const LOCATIONS = {
-  zone:  { name: 'Промзона',  desc: 'Контейнеры, цеха, много запчастей. Бандитов много.', ground: ',', enemies: 14 },
-  forest:{ name: 'Окраина',   desc: 'Лес и дачные домики. Меньше врагов, больше медицины.', ground: '"', enemies: 10 },
+  zone:  { name: 'Промзона',  desc: 'Контейнеры, цеха, много запчастей. Бандитов много.', ground: ',', enemies: 14, danger: 3 },
+  forest:{ name: 'Окраина',   desc: 'Лес и дачные домики. Меньше врагов, больше медицины.', ground: '"', enemies: 10, danger: 2 },
 };
 
 // задания: goal.type = fetch (принести в схрон) / kill / boss / extract / build

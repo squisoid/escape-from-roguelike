@@ -93,6 +93,11 @@
   #objText { white-space: pre-line; }
   .report { max-width: 640px; } .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; margin: 10px 0; text-align: left; }
   .stats div { display: flex; justify-content: space-between; border-bottom: 1px dotted #3a3b31; padding: 3px 0; font-size: 13px; } .stats span { color: var(--dim); }
+  .mods { display: flex; gap: 3px; margin-top: 4px; } .mods i { width: 22px; height: 22px; border: 1px solid #4a4b40; background: #141512; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 10px; color: var(--dim); cursor: pointer; }
+  .mods i img { width: 18px; height: 18px; } .mods i:hover { border-color: var(--acc); } .mods i.empty { border-style: dashed; cursor: default; }
+  .npc { display: flex; gap: 14px; align-items: flex-start; margin: 6px 0 10px; } .npc img { width: 128px; height: 128px; image-rendering: pixelated; border: 2px solid var(--line); flex: none; }
+  .npc p { margin: 0 0 6px; }
+  .danger { display: inline-flex; gap: 2px; vertical-align: middle; margin-left: 8px; } .danger i { width: 9px; height: 9px; background: #3a3b31; } .danger i.on { background: #d0453a; }
   .ctrl { margin-top: 18px; color: var(--dim); font-size: 13px; line-height: 1.6; text-align: center; }
 </style>
 </head>
