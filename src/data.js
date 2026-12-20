@@ -73,7 +73,7 @@ const TRADER = [['a9', 30], ['a545', 30], ['a762', 20], ['a12', 10], ['bandage',
 // rate: пауза между выстрелами, life: дальность в секундах полёта пули
 const WEAPONS = {
   pm:   { kick: 1, ammo: 'a9',   mag: 8,  dmg: 21, rate: 0.2,  spread: 0.05,  pellets: 1, auto: false, reload: 1.3, life: 0.55, snd: 0, slots: ['muzzle', 'light'], pistol: true },
-  kedr: { kick: 0.6, ammo: 'a9',   mag: 20, dmg: 15, rate: 0.07, spread: 0.09,  pellets: 1, auto: true,  reload: 1.6, life: 0.5,  snd: 0, slots: ['muzzle', 'sight', 'light'] },
+  kedr: { kick: 0.9, ammo: 'a9',   mag: 20, dmg: 12, rate: 0.085, spread: 0.1,  pellets: 1, auto: true,  reload: 1.6, life: 0.5,  snd: 0, slots: ['muzzle', 'sight', 'light'] },
   ak74: { kick: 1, ammo: 'a545', mag: 30, dmg: 24, rate: 0.1,  spread: 0.06,  pellets: 1, auto: true,  reload: 2.2, life: 0.8,  snd: 1, slots: ['muzzle', 'sight', 'grip', 'light'] },
   akm:  { kick: 1.6, ammo: 'a762', mag: 30, dmg: 32, rate: 0.12, spread: 0.075, pellets: 1, auto: true,  reload: 2.4, life: 0.85, snd: 1, slots: ['muzzle', 'sight', 'grip', 'light'] },
   sks:  { kick: 2.2, ammo: 'a762', mag: 10, dmg: 44, rate: 0.32, spread: 0.025, pellets: 1, auto: false, reload: 2.6, life: 1.0,  snd: 1, slots: ['muzzle', 'sight', 'light'] },
@@ -150,13 +150,13 @@ const SKILLS = {
 // опасность 1–5: от неё зависит оружие бандитов и шанс модулей на их стволах
 // боссы локаций: hp, оружие с модулями, охрана, скорость/меткость/зрение, гранаты, особый лут
 const BOSSES = {
-  zone:     { name: 'Бригадир', say: 'Кто пустил чужого? Валите его!', desc: 'Главный у бандитов. Держит при себе двух бойцов.', hp: 180, w: 'akm', mods: {}, guards: 2, loot: [['chain', 1], ['a762', 30], ['medkit', 1], ['vest2', 1, 60]] },
-  forest:   { name: 'Лесник', say: 'Тише... Я тебя вижу.', desc: 'Одиночка-снайпер. Видит издалека и стреляет точно.', hp: 150, w: 'sks', mods: { sight: 'pso' }, sight: 330, acc: 0.35, loot: [['pso', 1], ['a762', 40], ['medkit', 1], ['stew', 2]] },
-  city:     { name: 'Валет', say: 'Ну что, сыграем?', desc: 'Быстрый и тихий: Кедр с глушителем, двое подручных.', hp: 150, w: 'kedr', mods: { muzzle: 'sup', sight: 'reddot' }, guards: 2, spd: 1.6, loot: [['sup', 1], ['gpu', 1], ['a9', 40], ['medkit', 1]] },
-  port:     { name: 'Боцман', say: 'Сейчас я тебя на дно отправлю!', desc: 'Здоровяк с дробовиком. Выдерживает очень много.', hp: 300, w: 'toz', mods: { light: 'tlight' }, guards: 2, spd: 0.8, loot: [['chain', 2], ['a12', 16], ['vest2', 1, 80], ['alcohol', 2]] },
-  military: { name: 'Полковник', say: 'Нарушитель на объекте! Огонь!', desc: 'Лучшее снаряжение, трое охранников, бросает гранаты.', hp: 240, w: 'akm', mods: { sight: 'pso', grip: 'grip', light: 'tlight' }, guards: 3, acc: 0.7, nades: 3, loot: [['vest2', 1, 100], ['pack2', 1], ['grenade', 2], ['a762', 60], ['gpu', 1]] },
-  rail:     { name: 'Машинист', say: 'Поезд дальше не идёт!', desc: 'Засел у вокзала. Закидывает гранатами, кто подходит.', hp: 200, w: 'ak74', mods: { grip: 'grip' }, guards: 1, nades: 3, loot: [['grenade', 2], ['battery', 1], ['a545', 40], ['medkit', 1]] },
-  mall:     { name: 'Хозяин', say: 'Магазин закрыт. Навсегда.', desc: 'Держит торговый центр. Охрана из трёх человек.', hp: 210, w: 'akm', mods: { sight: 'reddot', muzzle: 'sup' }, guards: 3, loot: [['chain', 3], ['gpu', 1], ['reddot', 1], ['medkit', 1]] },
+  zone:     { name: 'Бригадир', say: 'Кто пустил чужого? Валите его!', desc: 'Главный у бандитов. Держит при себе двух бойцов.', hp: 240, w: 'akm', mods: {}, guards: 2, loot: [['chain', 1], ['a762', 30], ['medkit', 1], ['vest2', 1, 60]] },
+  forest:   { name: 'Лесник', say: 'Тише... Я тебя вижу.', desc: 'Одиночка-снайпер. Видит издалека и стреляет точно.', hp: 190, w: 'sks', mods: { sight: 'pso' }, sight: 330, acc: 0.35, loot: [['pso', 1], ['a762', 40], ['medkit', 1], ['stew', 2]] },
+  city:     { name: 'Валет', say: 'Ну что, сыграем?', desc: 'Быстрый и тихий: Кедр с глушителем, двое подручных.', hp: 190, w: 'kedr', mods: { muzzle: 'sup', sight: 'reddot' }, guards: 2, spd: 1.6, loot: [['sup', 1], ['gpu', 1], ['a9', 40], ['medkit', 1]] },
+  port:     { name: 'Боцман', say: 'Сейчас я тебя на дно отправлю!', desc: 'Здоровяк с дробовиком. Выдерживает очень много.', hp: 360, w: 'toz', mods: { light: 'tlight' }, guards: 2, spd: 0.8, loot: [['chain', 2], ['a12', 16], ['vest2', 1, 80], ['alcohol', 2]] },
+  military: { name: 'Полковник', say: 'Нарушитель на объекте! Огонь!', desc: 'Лучшее снаряжение, трое охранников, бросает гранаты.', hp: 320, w: 'akm', mods: { sight: 'pso', grip: 'grip', light: 'tlight' }, guards: 3, acc: 0.7, nades: 3, loot: [['vest2', 1, 100], ['pack2', 1], ['grenade', 2], ['a762', 60], ['gpu', 1]] },
+  rail:     { name: 'Машинист', say: 'Поезд дальше не идёт!', desc: 'Засел у вокзала. Закидывает гранатами, кто подходит.', hp: 260, w: 'ak74', mods: { grip: 'grip' }, guards: 1, nades: 3, loot: [['grenade', 2], ['battery', 1], ['a545', 40], ['medkit', 1]] },
+  mall:     { name: 'Хозяин', say: 'Магазин закрыт. Навсегда.', desc: 'Держит торговый центр. Охрана из трёх человек.', hp: 280, w: 'akm', mods: { sight: 'reddot', muzzle: 'sup' }, guards: 3, loot: [['chain', 3], ['gpu', 1], ['reddot', 1], ['medkit', 1]] },
 };
 // реплики бандитов
 const BARKS = {

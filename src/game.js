@@ -334,7 +334,7 @@ function fire(c, ang, wd, spread) {
   if (quiet === 1) S.parts.push({ k: 'flash', x: ox, y: oy, t: 0.05, a: ang, z: 0 });
   S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2 });
   if (c.team === 0) SFX.shot(wd.snd, 0.45 * quiet); else { c.shotT = S.t + 1.5; const h = hear(c.x, c.y, 900); SFX.shot(wd.snd, 0.4 * h.v * quiet, h.pan, h.muff); }
-  if (c.team === 0) { S.shake = Math.min(4, S.shake + wd.kick * (c.ads ? 0.6 : 1)); c.recoil = Math.min(0.06, c.recoil + wd.kick * 0.006 * (c.ads ? 0.5 : 1)); alertEnemies(c.x, c.y, 300 * quiet); }
+  if (c.team === 0) { S.shake = Math.min(4, S.shake + wd.kick * (c.ads ? 0.6 : 1)); c.recoil = Math.min(0.07, c.recoil + wd.kick * 0.006 * (wd.auto ? 1.7 : 1) * (c.ads ? 0.5 : 1)); /* очередь раскачивает сильнее одиночных */ alertEnemies(c.x, c.y, 300 * quiet); }
 }
 // ---------- Гранаты ----------
 function throwGrenade() {
