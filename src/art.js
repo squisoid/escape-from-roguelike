@@ -90,6 +90,8 @@ const GPAL = {
   ',': ['#463e31', '#4b4334', '#534a3a', '#3e372b'],
   '"': ['#33412c', '#384731', '#3f4f36', '#2c3926'],
   '_': ['#4e5154', '#535659', '#585b5e', '#4a4d50'],
+  'w': ['#1c3446', '#203a4e', '#244258', '#18303f'],
+  '=': ['#6a665e', '#726d64', '#7a756b', '#625e56'],
 };
 const GPAL_RGB = {}; for (const k in GPAL) GPAL_RGB[k] = GPAL[k].map(hx);
 function vnoise(x, y) {
@@ -117,11 +119,15 @@ function renderGround(m, seed) {
     if (ch === '.' && r() < .04) { g.fillStyle = 'rgba(10,10,12,.28)'; g.beginPath(); g.ellipse(x + 8, y + 8, 4 + r() * 5, 2 + r() * 3, 0, 0, 7); g.fill(); }
     if (ch === '"' && r() < .55) for (let k = 0; k < 3; k++) { const bx = x + r() * 15 | 0, by = y + r() * 14 | 0; P(g, r() < .5 ? '#4f633f' : '#27331f', bx, by, 1, 2); P(g, '#5a7048', bx + 1, by - 1, 1, 2); }
     if (ch === ',' && r() < .3) P(g, '#665c4a', x + r() * 15, y + r() * 15, 1, 1);
+    if (ch === 'w' && r() < .5) P(g, '#3a6078', x + r() * 12 | 0, y + r() * 15 | 0, 3 + r() * 3 | 0, 1);
+    if (ch === 'w' && ty > 0 && m.ground[(ty - 1) * m.w + tx] !== 'w') P(g, '#8aa8b8', x, y, T, 1);
     if (ch === '~') {
       g.fillStyle = '#242e37'; g.beginPath(); g.ellipse(x + 8, y + 8, 7 + r() * 4, 3 + r() * 2, 0, 0, 7); g.fill();
       P(g, '#4c5f70', x + 4, y + 7, 4, 1); P(g, '#3a4a58', x + 9, y + 9, 3, 1);
     }
   }
+  // рельсы: шпалы и две нитки
+  for (const rl of m.rails || []) { const y0 = rl.y * T; for (let x = 0; x < W; x += 5) P(g, '#2e241a', x, y0 + 1, 3, 14); P(g, '#8a8f96', 0, y0 + 4, W, 1); P(g, '#8a8f96', 0, y0 + 11, W, 1); P(g, '#5a5e64', 0, y0 + 5, W, 1); P(g, '#5a5e64', 0, y0 + 12, W, 1); }
   for (const rd of m.roads || []) {
     g.fillStyle = 'rgba(160,150,100,.45)';
     if (rd.d === 'h') { const cy = rd.y * T + rd.h * T / 2 - 1; for (let x = rd.x * T; x < (rd.x + rd.w) * T; x += 16) g.fillRect(x, cy, 8, 1); }
@@ -130,7 +136,7 @@ function renderGround(m, seed) {
   // тени от блоков на юг
   for (let ty = 0; ty < m.h - 1; ty++) for (let tx = 0; tx < m.w; tx++) {
     const b = m.block[ty * m.w + tx];
-    if (b && b !== 'o' && b !== 'fence' && !m.block[(ty + 1) * m.w + tx]) P(g, 'rgba(0,0,0,.3)', tx * T + 3, (ty + 1) * T, T, 4);
+    if (b && b !== 'o' && b !== 'fence' && b !== 'water' && !m.block[(ty + 1) * m.w + tx]) P(g, 'rgba(0,0,0,.3)', tx * T + 3, (ty + 1) * T, T, 4);
   }
   return c;
 }
@@ -341,6 +347,20 @@ const REGION_MAP = (function () {
   for (let i = 0; i < 6; i++) P(g, ['#7a3a2a', '#3a5370', '#4a5a34'][i % 3], 128 + i * 6, 52, 5, 2);
   // дачи на окраине
   for (const [x, y] of [[44, 24], [54, 22], [60, 32], [46, 36], [38, 30]]) { P(g, '#6a4a30', x, y, 5, 4); P(g, '#8a5a3a', x, y, 5, 1); }
+  // море и порт
+  for (let y = 62; y < 108; y++) { const x0 = 186 - (y - 62) * 0.6 | 0; P(g, '#24465e', x0, y, 192 - x0, 1); if (y % 3 === 0) P(g, '#3e6a84', x0 + 2 + (y * 7) % 6, y, 3, 1); }
+  for (const [x, y] of [[170, 70], [172, 82], [168, 92]]) { P(g, '#6a6a64', x, y, 8, 5); P(g, '#84847c', x, y, 8, 1); }
+  for (let i = 0; i < 8; i++) P(g, ['#7a3a2a', '#3a5370', '#4a5a34'][i % 3], 160 + (i % 4) * 5, 76 + (i >> 2) * 4, 4, 2);
+  // железная дорога со станцией
+  for (let x = 0; x < 192; x += 2) { P(g, '#5a4a3a', x, 100, 1, 3); } P(g, '#9a9ea4', 0, 101, 192, 1);
+  P(g, '#6a4a3a', 138, 92, 16, 6); P(g, '#8a5a3a', 138, 92, 16, 1); for (let i = 0; i < 4; i++) P(g, ['#3a5370', '#7a3a2a'][i % 2], 100 + i * 9, 99, 7, 2);
+  // город: кварталы
+  for (let by = 42; by < 60; by += 7) for (let bx = 72; bx < 98; bx += 8) { P(g, '#5d5a55', bx, by, 6, 5); P(g, '#7a4636', bx, by + 4, 6, 1); P(g, '#84807a', bx, by, 6, 1); }
+  // торговый центр с парковкой
+  P(g, '#55524e', 54, 74, 16, 9); P(g, '#7a766e', 54, 74, 16, 1); P(g, '#c84a3a', 59, 76, 6, 2); P(g, '#4a4a46', 52, 84, 20, 4); for (let i = 0; i < 5; i++) P(g, '#8a8f96', 53 + i * 4, 85, 2, 1);
+  // военная база: забор и казармы
+  for (let x = 6; x < 34; x++) { P(g, '#8a8a80', x, 6, 1, 1); P(g, '#8a8a80', x, 26, 1, 1); } for (let y = 6; y < 27; y++) { P(g, '#8a8a80', 6, y, 1, 1); P(g, '#8a8a80', 33, y, 1, 1); }
+  for (const [x, y] of [[10, 9], [10, 15], [22, 9], [22, 20]]) { P(g, '#4d6b48', x, y, 8, 3); P(g, '#5f8058', x, y, 8, 1); }
   // бункер — база
   P(g, '#2a2a26', 28, 84, 8, 6); P(g, '#4a4a42', 28, 84, 8, 1); P(g, '#e3b341', 31, 86, 2, 2);
   // сетка карты

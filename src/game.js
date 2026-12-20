@@ -1002,7 +1002,7 @@ function render(dt) {
   const tx0 = Math.max(0, (sx / T | 0) - 1), tx1 = Math.min(m.w - 1, ((sx + VW) / T | 0) + 1), ty0 = Math.max(0, (sy / T | 0) - 1), ty1 = Math.min(m.h - 1, ((sy + VH) / T | 0) + 3);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const b = m.block[ty * m.w + tx];
-    if (b && b !== 'o') L.push([ty * T + T, () => { const t = blockTex(b, (tx * 7 + ty * 13) % 3); ctx.drawImage(t, tx * T - sx, ty * T + T - t.height - sy); }]);
+    if (b && b !== 'o' && b !== 'water') L.push([ty * T + T, () => { const t = blockTex(b, (tx * 7 + ty * 13) % 3); ctx.drawImage(t, tx * T - sx, ty * T + T - t.height - sy); }]);
   }
   const inView = (x, y) => x > sx - 40 && x < sx + VW + 40 && y > sy - 20 && y < sy + VH + 50;
   for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.y, () => drawObj(o, sx, sy)]);
