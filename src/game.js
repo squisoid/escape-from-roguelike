@@ -621,10 +621,11 @@ function dollHTML() {
     <span>Здоровье ${Math.ceil(S.kind === 'base' ? SAVE.hp : S.player.hp)}/${maxHP()}<br>Защита ${prot}%</span></div>${slot('weapon', 'ОСНОВНОЕ [1]')}${slot('pistol', 'ПИСТОЛЕТ [2]')}</div>`;
 }
 function bagHTML(act) { return `<h3>Рюкзак <small>${SAVE.backpack.length}/${bagSlots()}</small></h3>${grid(SAVE.backpack, act, 'bag')}`; }
-const DRAG_HINT = '<p class="dim">Перетаскивай вещи мышью между окнами и на слоты. ПКМ по оружию — вынуть патроны. Наведи — описание.</p>';
+const DRAG_HINT = '<p class="dim">Перетаскивай вещи мышью между окнами и на слоты. ПКМ по предмету — меню. Наведи — описание.</p>';
 function showPanel(fn, wide) { panel = fn; $('panel').classList.remove('hidden'); $('panel').classList.toggle('wide', !!wide); refreshPanel(); $('panel').scrollTop = 0; }
 function refreshPanel() { if (panel) $('panel').innerHTML = panel(); }
 function closePanel() {
+  closeMenu();
   const c = S && S.ui && S.ui.cont;
   if (c && c.type === 'pile' && !c.items.length) S.conts.splice(S.conts.indexOf(c), 1);
   panel = null; if (S) S.ui = null; $('panel').classList.add('hidden'); $('tip').classList.add('hidden');
@@ -712,17 +713,30 @@ function unload(src, i) {
   w.mag -= n; if (w === S.player.weapon) S.player.reload = 0;
   log(`Разряжено: ${ITEMS[w.id].name}, ${n} шт. ${ITEMS[ammo].name}`); SFX.pick();
 }
+// ПКМ по предмету — контекстное меню
+function itemMenu(src, i) {
+  const slot = src.startsWith('slot:'), inv = invOf(src), it = slot ? SAVE[src.slice(5)] : inv && inv[i]; if (!it) return [];
+  const T = ITEMS[it.id].type, raid = S.kind !== 'base', home = raid ? 'bag' : 'stash', m = [];
+  if (T === 'med' && raid && !slot) m.push(['Использовать', () => { closePanel(); startHeal(it.id, inv); }]);
+  if (!slot && EQUIP.includes(slotOf(it))) m.push(['Надеть', () => equipAt(inv, i)]);
+  if (slot) m.push(['Снять', () => moveItem(src, 0, home)]);
+  if (WEAPONS[it.id] && it.mag) m.push([`Разрядить (${it.mag})`, () => unload(src, i)]);
+  if (src === 'cont') m.push(['Взять', () => takeItem(S.ui.cont, i)]);
+  if (raid && src !== 'cont') m.push(['Выкинуть', () => moveItem(src, i, 'ground')]);
+  if (!raid) m.push(['Выкинуть', () => { if (!confirm(`Выкинуть «${ITEMS[it.id].name}»${it.n > 1 ? ' x' + it.n : ''}? Вещь пропадёт.`)) return; if (slot) { SAVE[src.slice(5)] = null; syncHand(); } else inv.splice(i, 1); log('Выброшено: ' + ITEMS[it.id].name); }]);
+  return m;
+}
+function closeMenu() { $('cmenu').classList.add('hidden'); }
 $('panel').addEventListener('contextmenu', e => {
   const c = e.target.closest('[data-src]'); if (!c) return;
-  const [src, i] = c.dataset.src.split('|'), inv = invOf(src), it = inv && inv[+i], T = it && ITEMS[it.id].type;
-  // ПКМ: медицина — использовать на месте; в контейнере снаряжение — надеть (Shift+ПКМ — разрядить)
-  if (T === 'med' && S.kind !== 'base' && (src === 'bag' || src === 'cont')) startHeal(it.id, inv);
-  else if (src === 'cont' && EQUIP.includes(T) && !e.shiftKey) {
-    inv.splice(+i, 1);
-    if (!equip(it, SAVE.backpack.length < bagSlots() ? SAVE.backpack : inv)) inv.splice(+i, 0, it); else SFX.pick();
-  } else unload(src, +i);
-  if (S.kind === 'base') writeSave(); refreshPanel();
+  e.preventDefault(); $('tip').classList.add('hidden');
+  const [src, i] = c.dataset.src.split('|'), items = itemMenu(src, +i); if (!items.length) return;
+  const el = $('cmenu'); el.innerHTML = items.map(([t], k) => `<button data-m="${k}">${t}</button>`).join('');
+  el.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; closeMenu(); items[+b.dataset.m][1](); if (S.kind === 'base') writeSave(); if (panel) refreshPanel(); };
+  el.classList.remove('hidden'); el.style.left = Math.min(e.clientX, innerWidth - el.offsetWidth - 4) + 'px'; el.style.top = Math.min(e.clientY, innerHeight - el.offsetHeight - 4) + 'px';
 });
+addEventListener('mousedown', e => { if (!(e.target.closest && e.target.closest('#cmenu'))) closeMenu(); });
+addEventListener('wheel', closeMenu);
 $('panel').addEventListener('dragend', () => { drag = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); });
 
 // ---------- Окна ----------
@@ -731,7 +745,7 @@ function openLoot(c) {
   showPanel(() => `<div class="two"><div data-drop="cont"><h2>${c.name}</h2>${grid(c.items, 'take:', 'cont')}
       <div class="row"><button data-a="takeall">Взять всё [E]</button><button data-a="close">Закрыть [E / Esc]</button></div></div>
     <div data-drop="bag"><h2>Снаряжение</h2>${dollHTML()}${bagHTML('put:')}</div></div>
-    <p class="dim">Клик: из контейнера — в рюкзак, из рюкзака — в контейнер. Можно перетаскивать.<br>ПКМ: медицина — применить сразу, снаряжение — надеть, Shift+ПКМ по оружию — вынуть патроны.</p>`, true);
+    <p class="dim">Клик: из контейнера — в рюкзак, из рюкзака — в контейнер. Можно перетаскивать.<br>ПКМ по предмету — меню: использовать, надеть, разрядить, выкинуть.</p>`, true);
 }
 function takeItem(c, i) {
   const it = c.items[i];
@@ -1258,7 +1272,7 @@ addEventListener('keydown', e => {
     case 'KeyG': throwGrenade(); break;
     case 'KeyF': if (S.ui && S.ui.kind === 'loot') act('takeall'); break;
     case 'Tab': S.ui && S.ui.kind === 'inv' ? closePanel() : openInv(); break;
-    case 'Escape': closePanel(); break;
+    case 'Escape': closeMenu(); closePanel(); break;
   }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });

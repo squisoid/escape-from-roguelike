@@ -80,6 +80,8 @@
   .shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin: 6px 0; }
   .pr { display: block; font-size: 12px; color: var(--acc); } .pr.bad { color: #ff8070; }
   .money b { color: var(--acc); font-size: 18px; }
+  #cmenu { position: fixed; z-index: 30; background: #0d0e0c; border: 1px solid var(--acc); box-shadow: 0 6px 18px #000; display: flex; flex-direction: column; min-width: 140px; }
+  #cmenu button { all: unset; padding: 5px 12px; font-size: 13px; cursor: pointer; color: var(--ink); } #cmenu button:hover { background: var(--acc); color: #111; }
   #tip { position: fixed; z-index: 20; pointer-events: none; max-width: 280px; background: #0d0e0c; border: 1px solid var(--acc); padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 18px #000; }
   #tip b { color: var(--acc); display: block; } #tip i { color: var(--dim); font-size: 11px; } #tip p { margin: 4px 0; }
   #tip ul { margin: 4px 0 0; padding-left: 16px; color: #c8c0a0; font-size: 12px; }
@@ -125,9 +127,10 @@
 <div id="panel" class="hidden"></div>
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
-<script src="src/data.js?v=15"></script>
-<script src="src/art.js?v=15"></script>
-<script src="src/world.js?v=15"></script>
-<script src="src/game.js?v=15"></script>
+<div id="cmenu" class="hidden"></div>
+<script src="src/data.js?v=18"></script>
+<script src="src/art.js?v=18"></script>
+<script src="src/world.js?v=18"></script>
+<script src="src/game.js?v=18"></script>
 </body>
 </html>
