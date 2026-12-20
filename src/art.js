@@ -23,12 +23,16 @@ function whiteOf(c) { const w = cnv(c.width, c.height), g = w.getContext('2d'); 
 
 // ---------- Персонажи ----------
 const LOOKS = {
-  player: { helmet: '#55633f', skin: '#c4956c', top: '#5d6647', camo: '#434b33', vest: '#3a4130', vest2: '#4f5842', pants: '#4a5038', boots: '#252320', goggles: '#2a3138' },
+  player: { helmet: '#55633f', skin: '#c4956c', top: '#5d6647', camo: '#434b33', pants: '#4a5038', boots: '#252320', goggles: '#2a3138' },
   bandits: [
     { mask: '#1d1d1f', skin: '#c4956c', top: '#25335c', stripe: '#d8d8d8', pants: '#25335c', boots: '#1c1c1c' },
     { mask: '#1d1d1f', skin: '#b88a64', top: '#1e1e22', stripe: '#c83a3a', pants: '#1e1e22', boots: '#1c1c1c' },
     { hair: '#2a2018', cap: '#3a3a3a', skin: '#c4956c', top: '#4a3426', pants: '#2e2e36', boots: '#1c1c1c' },
     { mask: '#3a4a2a', skin: '#b88a64', top: '#5a5a40', camo: '#46462f', pants: '#3a3a30', boots: '#24221e' },
+    { hair: '#8a6a3a', skin: '#c4956c', top: '#6a6a6e', stripe: '#3a3a40', pants: '#2a3a5a', boots: '#1c1c1c' },
+    { mask: '#5a2a20', skin: '#c4956c', top: '#3a2a22', camo: '#2a1e18', pants: '#2e2e30', boots: '#1a1a1a' },
+    { cap: '#c8a24a', hair: '#1a1410', skin: '#b88a64', top: '#2a4a3a', stripe: '#e0e0e0', pants: '#1e1e22', boots: '#1c1c1c' },
+    { helmet: '#3a3a36', skin: '#c4956c', top: '#4a4a40', camo: '#3a3a32', pants: '#3a3a32', boots: '#1c1c1c', goggles: '#1a1a1a' },
   ],
   boss: { hair: '#1a1410', cap: '#151515', skin: '#c4956c', top: '#18181b', stripe: '#2c2c30', pants: '#222226', boots: '#111', chain: true },
   bosses: {
@@ -89,8 +93,31 @@ const GUNS = {};
   P(g, '#7a4c2c', 0, 1, 10, 2); P(g, '#5a3620', 0, 3, 3, 1); P(g, '#2a2b2e', 7, 0, 6, 2); P(g, '#45484c', 8, 0, 4, 1); P(g, '#8a5a34', 10, 1, 6, 2); P(g, '#18191b', 13, 0, 7, 1); P(g, '#2a2b2e', 9, 3, 2, 1); GUNS.sks = c;
   c = cnv(17, 6); g = c.getContext('2d');
   P(g, '#9a6234', 0, 1, 4, 2); P(g, '#7a4c2c', 0, 3, 2, 1); P(g, '#2a2b2e', 4, 0, 7, 3); P(g, '#45484c', 4, 0, 7, 1);
-  P(g, '#9a6234', 9, 1, 4, 2); P(g, '#18191b', 13, 1, 4, 1); P(g, '#6a2a20', 7, 3, 2, 2); P(g, '#6a2a20', 8, 5, 2, 1); P(g, '#3a2c22', 5, 3, 1, 2); GUNS.akm = c;
+  P(g, '#9a6234', 9, 1, 4, 2); P(g, '#18191b', 13, 1, 4, 1); P(g, '#6a2a20', 7, 3, 2, 2); P(g, '#6a2a20', 8, 5, 2, 1); P(g, '#3a2c22', 5, 3, 1, 2);
+  GUNS.akm = c;
+  c = cnv(10, 4); g = c.getContext('2d'); // АПС
+  P(g, '#2b2d30', 0, 0, 10, 2); P(g, '#45484c', 1, 0, 8, 1); P(g, '#3a2c22', 1, 2, 2, 2); P(g, '#2b2d30', 4, 2, 1, 1); GUNS.aps = c;
+  c = cnv(20, 5); g = c.getContext('2d'); // МР-133
+  P(g, '#1e1f22', 0, 1, 5, 2); P(g, '#1e1f22', 0, 3, 2, 1); P(g, '#2a2b2e', 5, 0, 5, 3); P(g, '#45484c', 5, 0, 5, 1); P(g, '#38383b', 10, 0, 10, 1); P(g, '#2a2a2c', 10, 1, 9, 1); P(g, '#4a3424', 11, 2, 5, 2); P(g, '#2a2b2e', 6, 3, 1, 2); GUNS.mp133 = c;
+  c = cnv(22, 7); g = c.getContext('2d'); // РПК
+  P(g, '#6a4228', 0, 1, 5, 3); P(g, '#5a3620', 0, 4, 2, 1); P(g, '#232528', 5, 0, 7, 3); P(g, '#3a3d41', 5, 0, 7, 1); P(g, '#7a4c2c', 10, 1, 4, 2); P(g, '#18191b', 14, 1, 8, 1);
+  P(g, '#2a2b2e', 8, 3, 3, 2); P(g, '#2a2b2e', 9, 5, 3, 2); P(g, '#3a2c22', 6, 3, 1, 2); P(g, '#2a2b2e', 18, 2, 1, 4); P(g, '#2a2b2e', 20, 2, 1, 4); GUNS.rpk = c;
+  c = cnv(25, 5); g = c.getContext('2d'); // СВД
+  P(g, '#7a4c2c', 0, 1, 2, 3); P(g, '#7a4c2c', 2, 1, 4, 1); P(g, '#7a4c2c', 2, 3, 4, 1); P(g, '#232528', 6, 0, 7, 3); P(g, '#3a3d41', 6, 0, 7, 1); P(g, '#8a5a34', 12, 1, 5, 2); P(g, '#18191b', 17, 1, 8, 1);
+  P(g, '#2a2b2e', 9, 3, 2, 2); P(g, '#3a2c22', 7, 3, 1, 2); GUNS.svd = c;
 })();
+// где рисовать оружие на иконке 16x16
+const GUN_OFS = { pm: [4, 6], ak74: [0, 5], toz: [-1, 6], kedr: [2, 6], sks: [-2, 6], akm: [0, 5], aps: [3, 6], mp133: [-2, 6], rpk: [-3, 5], svd: [-5, 6] };
+// модули поверх оружия: (x,y) — где у спрайта рукоять, L — длина до дула, H — высота спрайта
+function drawMods(g, m, x, y, L, H) {
+  if (m.muzzle === 'comp') { P(g, '#3a3d41', x + L, y - 1, 3, 2); P(g, '#151517', x + L + 1, y - 1, 1, 1); } else if (m.muzzle) P(g, '#151517', x + L, y - 1, 5, 2);
+  const sx = x + (L * 0.45 | 0);
+  if (m.sight === 'pso') P(g, '#1e1f22', sx, y - 3, 5, 2);
+  else if (m.sight) { P(g, '#1e1f22', sx, y - 3, 3, 2); P(g, m.sight === 'cobra' ? '#5ad15a' : '#ff3a2a', sx + 2, y - 3); }
+  if (m.grip) P(g, '#232528', x + (L * 0.7 | 0), y + H - 2, 1, 3);
+  if (m.light === 'laser') { P(g, '#2a2b2e', x + L - 4, y + H - 2, 3, 1); P(g, '#ff2a2a', x + L - 1, y + H - 2); } else if (m.light) P(g, '#e8e0a0', x + L - 4, y + H - 2, 3, 1);
+  if (m.mag) P(g, '#2a2b2e', x + (L * 0.4 | 0), y + H - 1, 2, 4);
+}
 
 // ---------- Земля (попиксельно, с размытыми краями) ----------
 const GPAL = {
@@ -284,6 +311,13 @@ function mkObj(name, w, h, fn, out = true) { const c = cnv(w, h), g = c.getConte
   mkObj('d_signal', 10, 30, g => { P(g, '#5a5d60', 4, 8, 2, 22); P(g, '#2a2c2e', 1, 0, 8, 10); disc(g, 5, 3, 1, '#d0453a'); disc(g, 5, 7, 1, '#3a6a3a'); P(g, '#2a2c2e', 2, 28, 6, 2); });
   mkObj('d_sleepers', 20, 10, g => { for (let i = 0; i < 3; i++) { P(g, '#3a2a1a', i, 6 - i * 3, 19 - i, 3); P(g, '#5a4026', i, 6 - i * 3, 19 - i, 1); } });
   mkObj('d_cart', 14, 12, g => { P(g, '#a8acb2', 1, 2, 11, 1); P(g, '#a8acb2', 1, 2, 1, 6); P(g, '#a8acb2', 11, 2, 1, 6); P(g, '#a8acb2', 1, 7, 11, 1); for (let x = 3; x < 11; x += 2) P(g, '#7a7e84', x, 3, 1, 4); P(g, '#5a5d60', 12, 0, 2, 3); P(g, '#1a1a1a', 2, 9, 2, 2); P(g, '#1a1a1a', 9, 9, 2, 2); });
+  mkObj('d_tires', 20, 14, g => { for (const [x, y] of [[0, 6], [8, 6], [4, 1]]) { disc(g, x + 6, y + 4, 5, '#1a1a1a'); disc(g, x + 6, y + 4, 2, '#3a3a3a'); P(g, '#2e2e2e', x + 2, y + 1, 3, 1); } });
+  mkObj('d_logs', 30, 14, g => { for (let i = 0; i < 3; i++) { P(g, '#6a4a2c', 0, 9 - i * 4, 30, 4); P(g, '#7a5a38', 0, 9 - i * 4, 30, 1); disc(g, 28, 11 - i * 4, 2, '#c8a070'); } });
+  mkObj('d_sedan', 34, 18, (g, r) => { P(g, '#5a6a7a', 1, 7, 32, 7); P(g, '#6a7a8a', 8, 2, 16, 6); P(g, '#1a2430', 10, 3, 5, 4); P(g, '#1a2430', 17, 3, 5, 4); P(g, '#e8e0a0', 31, 8, 2, 2); P(g, '#141414', 4, 12, 6, 6); P(g, '#141414', 24, 12, 6, 6); for (let i = 0; i < 8; i++) P(g, '#6a3a1a', 2 + r() * 30 | 0, 7 + r() * 6 | 0, 2, 1); });
+  mkObj('d_container', 34, 22, g => { P(g, '#2a5a8a', 0, 2, 34, 20); P(g, '#3a6a9a', 0, 2, 34, 2); for (let x = 2; x < 34; x += 3) P(g, '#1e4a7a', x, 4, 1, 18); P(g, '#c8c8c8', 4, 8, 10, 2); });
+  mkObj('d_hedgehog', 16, 14, g => { for (let i = 0; i < 12; i++) { P(g, '#5a5d60', i + 1, 13 - i, 2, 1); P(g, '#4a4d50', 13 - i, 13 - i, 2, 1); } P(g, '#5a5d60', 7, 2, 2, 12); });
+  mkObj('d_cistern', 36, 20, g => { P(g, '#2e241a', 0, 17, 36, 3); P(g, '#1a1a1a', 4, 14, 6, 5); P(g, '#1a1a1a', 26, 14, 6, 5); P(g, '#3a3a3a', 1, 12, 34, 3); P(g, '#2a2a2a', 2, 2, 32, 11); P(g, '#3a3a3a', 2, 2, 32, 2); P(g, '#e3b341', 14, 6, 8, 3); P(g, '#2a2a2a', 16, 0, 4, 2); });
+  mkObj('d_vending', 14, 24, g => { P(g, '#b0362a', 0, 2, 14, 22); P(g, '#c8483a', 0, 2, 14, 2); P(g, 'rgba(160,200,220,.7)', 2, 5, 7, 12); for (let y = 6; y < 16; y += 3) P(g, ['#e3b341', '#5ad15a', '#4a9ad0', '#e0e0e0'][y % 4], 3, y, 5, 1); P(g, '#1a1a1a', 10, 7, 2, 4); P(g, '#1a1a1a', 2, 19, 10, 3); });
   mkObj('d_billboard', 30, 30, g => { P(g, '#5a5d60', 6, 14, 2, 16); P(g, '#5a5d60', 22, 14, 2, 16); P(g, '#e8e0c0', 0, 0, 30, 15); P(g, '#c8453a', 1, 1, 28, 6); P(g, '#fff', 3, 3, 12, 2); P(g, '#3a6a8a', 1, 7, 28, 7); P(g, '#e3b341', 18, 9, 9, 3); });
   // базa
   mkObj('generator0', 30, 22, (g, r) => { P(g, '#4a4436', 0, 4, 28, 6); P(g, '#3a3529', 0, 10, 28, 12); for (let x = 3; x < 16; x += 2) P(g, '#2a2620', x, 12, 1, 6); P(g, '#2a2620', 19, 12, 7, 5); P(g, '#5a1a1a', 21, 13, 2, 1); P(g, '#2a2a2a', 24, 0, 3, 5); for (let i = 0; i < 8; i++) P(g, '#6a4a2a', r() * 27 | 0, 4 + r() * 16 | 0, 2, 1); P(g, '#1a1a1a', 27, 18, 3, 1); });
@@ -338,21 +372,26 @@ const ICON = {};
   };
   // ключи: общий вид, цвет бородки свой у каждой локации
   Object.keys(KEYS).forEach((k, i) => { draw['key_' + k] = g => { disc(g, 5, 8, 4, '#c8a24a'); disc(g, 5, 8, 2, '#0000'); g.clearRect(4, 7, 2, 2); P(g, '#c8a24a', 8, 7, 7, 2); P(g, ['#d0453a', '#5ad15a', '#4a9ad0', '#e0e0e0', '#8a5ad0', '#e07a30', '#e0d040'][i], 11, 9, 2, 3); P(g, '#c8a24a', 14, 9, 1, 2); }; });
+  for (const k in GUN_OFS) if (!draw[k]) draw[k] = g => g.drawImage(GUNS[k], ...GUN_OFS[k]);
+  Object.assign(draw, {
+    comp: g => { P(g, '#3a3d41', 3, 5, 10, 6); P(g, '#55585c', 3, 5, 10, 1); for (let x = 5; x < 12; x += 2) P(g, '#151517', x, 7, 1, 2); },
+    cobra: g => { P(g, '#2a2b2e', 2, 11, 12, 2); P(g, '#232528', 3, 4, 10, 7); P(g, '#5a8a6a', 5, 5, 6, 5); P(g, '#5ad15a', 8, 7, 1, 1); P(g, '#232528', 12, 2, 2, 3); },
+    laser: g => { P(g, '#2a2b2e', 2, 6, 10, 4); P(g, '#45484c', 2, 6, 10, 1); P(g, '#ff2a2a', 12, 7, 3, 1); P(g, '#ff8a7a', 12, 7, 1, 1); },
+    extmag: g => { P(g, '#2a2b2e', 5, 1, 6, 4); for (let i = 0; i < 9; i++) P(g, '#2a2b2e', 5 + (i / 3 | 0), 5 + i, 6, 1); P(g, '#45484c', 5, 1, 1, 13); },
+    vest3: g => { P(g, '#2e3a2a', 2, 2, 12, 13); P(g, '#2e3a2a', 1, 0, 5, 3); P(g, '#2e3a2a', 10, 0, 5, 3); P(g, '#151a12', 6, 0, 4, 4); P(g, '#45523a', 3, 5, 10, 4); for (let x = 3; x < 13; x += 3) P(g, '#20281c', x, 10, 2, 4); P(g, '#c8a24a', 7, 6, 2, 1); },
+    pack3: g => { P(g, '#3a4030', 2, 2, 12, 13); P(g, '#4a5238', 2, 1, 12, 4); P(g, '#2a3020', 2, 5, 12, 1); P(g, '#2a3020', 0, 6, 2, 8); P(g, '#2a3020', 14, 6, 2, 8); P(g, '#2a3020', 4, 8, 3, 5); P(g, '#2a3020', 9, 8, 3, 5); P(g, '#c8a24a', 7, 3, 2, 1); },
+  });
   for (const id in draw) { const c = cnv(16, 16), g = c.getContext('2d'); draw[id](g); outline(c, '#0a0a0a'); ICON[id] = c.toDataURL(); }
 })();
 
 // ---------- Портреты для диалогов (64×64) ----------
 // иконка оружия с модулями: тот же рисунок, что в руках персонажа (кэш по набору модулей)
-const GUN_OFS = { pm: [4, 6], ak74: [0, 5], toz: [-1, 6], kedr: [2, 6], sks: [-2, 6], akm: [0, 5] }, _gi = {};
+const _gi = {};
 function iconOf(it) {
   const m = it.mods; if (!m || !GUN_OFS[it.id] || !Object.keys(m).length) return ICON[it.id];
   const key = it.id + JSON.stringify(m); if (_gi[key]) return _gi[key];
-  const c = cnv(16, 16), g = c.getContext('2d'), [ox, oy] = GUN_OFS[it.id], G = GUNS[it.id], x = ox + 2, y = oy + 1, L = G.width - 2;
-  g.drawImage(G, ox, oy);
-  if (m.muzzle) P(g, '#151517', x + L, y - 1, 3, 2);
-  if (m.sight) { P(g, '#1e1f22', x + (L * 0.45 | 0), y - 3, m.sight === 'pso' ? 5 : 3, 2); if (m.sight === 'reddot') P(g, '#ff3a2a', x + (L * 0.45 | 0) + 2, y - 3); }
-  if (m.grip) P(g, '#232528', x + (L * 0.7 | 0), y + G.height - 2, 1, 3);
-  if (m.light) P(g, '#e8e0a0', x + L - 4, y + G.height - 2, 3, 1);
+  const c = cnv(16, 16), g = c.getContext('2d'), [ox, oy] = GUN_OFS[it.id], G = GUNS[it.id];
+  g.drawImage(G, ox, oy); drawMods(g, m, ox + 2, oy + 1, G.width - 2, G.height);
   outline(c, '#0a0a0a'); return _gi[key] = c.toDataURL();
 }
 const PORTRAITS = (function () {

@@ -143,8 +143,8 @@ const EXIT_KIND = {
 };
 // декор локаций: [спрайт, ширина в клетках]
 const DECOR = {
-  zone: [['d_pipes', 2], ['d_transformer', 1]], forest: [['d_haystack', 1], ['d_well', 1]], city: [['d_dumpster', 1], ['d_kiosk', 1]],
-  port: [['d_bollard', 1], ['d_pallets', 1]], military: [['d_sandbags', 1], ['d_wreck', 2]], rail: [['d_signal', 1], ['d_sleepers', 1]], mall: [['d_cart', 1], ['d_billboard', 2]],
+  zone: [['d_pipes', 2], ['d_transformer', 1], ['d_tires', 1]], forest: [['d_haystack', 1], ['d_well', 1], ['d_logs', 2]], city: [['d_dumpster', 1], ['d_kiosk', 1], ['d_sedan', 2]],
+  port: [['d_bollard', 1], ['d_pallets', 1], ['d_container', 2]], military: [['d_sandbags', 1], ['d_wreck', 2], ['d_hedgehog', 1]], rail: [['d_signal', 1], ['d_sleepers', 1], ['d_cistern', 2]], mall: [['d_cart', 1], ['d_billboard', 2], ['d_vending', 1]],
 };
 const GEN = {
   zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket'], safe: .08,
@@ -257,7 +257,7 @@ function tryRaid(loc, seed) {
   for (let i = 0; i < G.barrels; i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0; if (free(x - 1, y - 1, 3, 3)) { obj(m, 'barrel', x, y, { v: r() * 3 | 0 }); mark(x, y, 1, 1); } }
   for (const ry of rowsH) for (let x = 4; x < W; x += 14) { const y = ry - 1; if (free(x, y, 1, 1)) { obj(m, 'lamp', x, y, { light: { r: 80, c: '255,220,150' } }); mark(x, y, 1, 1); } }
   // декор локации
-  for (let i = 0, n = 0; i < 200 && n < 16; i++) {
+  for (let i = 0, n = 0; i < 300 && n < 24; i++) {
     const [spr, w] = DECOR[loc][r() * DECOR[loc].length | 0], x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0;
     if (free(x - 1, y - 1, w + 2, 3)) { obj(m, 'decor', x, y, { spr }); if (w > 1) blocks(m, x, y, w, 1, 'o'); if (w > 1) m.objs[m.objs.length - 1].x += (w - 1) * T / 2; mark(x - 1, y - 1, w + 2, 3); n++; }
   }
@@ -316,7 +316,7 @@ function tryRaid(loc, seed) {
   const B = BOSSES[loc], cand = m.enemies.filter(e => !e.pmc && Math.hypot(e.tx - sp.x, e.ty - sp.y) > 30), bo = (cand.length ? cand : m.enemies)[r() * (cand.length || m.enemies.length) | 0];
   if (bo) {
     Object.assign(bo, { boss: loc, w: B.w });
-    for (let k = 0, n = 0; k < 12 && n < (B.guards || 0); k++) { const tx = bo.tx + (r() * 5 | 0) - 2, ty = bo.ty + (r() * 5 | 0) - 2; if (!solidAt(m, tx, ty) && seen[ty * W + tx] && !(room && tx >= room.x && tx < room.x + room.w && ty >= room.y && ty < room.y + room.h)) { enemy(m, tx, ty, { w: pool[pool.length - 1][0] }); n++; } }
+    for (let k = 0, n = 0; k < 12 && n < (B.guards || 0); k++) { const tx = bo.tx + (r() * 5 | 0) - 2, ty = bo.ty + (r() * 5 | 0) - 2; if (!solidAt(m, tx, ty) && seen[ty * W + tx] && !(room && tx >= room.x && tx < room.x + room.w && ty >= room.y && ty < room.y + room.h)) { enemy(m, tx, ty, { w: D.boss }); n++; } }
   }
   m.danger = L.danger;
   return m;
