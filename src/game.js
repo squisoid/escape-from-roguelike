@@ -118,7 +118,7 @@ function mkChar(x, y, spr, team) { return { x, y, spr, team, hp: 100, max: 100, 
 function mkEnemy(e, kind) {
   const pro = kind === 'prologue', bk = e.boss === true ? 'zone' : e.boss, B = bk && BOSSES[bk];
   const c = mkChar(e.tx * T + 8, e.ty * T + 12, B ? SPR.bosses[bk] || SPR.boss : SPR.bandits[Math.random() * 4 | 0], 1);
-  c.max = c.hp = B ? (pro ? 140 : B.hp) : (pro ? 50 : 70);
+  c.max = c.hp = B ? (pro ? 140 : B.hp) : (pro ? 50 : 60);
   const w = e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : {};
   if (B) Object.assign(c, { bk, bname: B.name, spd: B.spd || 1, acc: B.acc || 1, nades: pro ? 0 : B.nades || 0 });
   if (e.pmc) { Object.assign(c, { spr: SPR.pmc, pmc: true, bname: 'ЧВК', bag: [], looted: 0, spd: 1.1, acc: 0.6, pathN: 6000 }); c.max = c.hp = 150; mods.sight = 'reddot'; mods.grip = 'grip'; }
@@ -207,7 +207,7 @@ function update(dt) {
 // ---------- Игрок ----------
 function playerSpread(wd) {
   const p = S.player;
-  return (p.recoil || 0) + (p.arm ? 1.7 : 1) * wd.spread * modStat(p.weapon, 'spread') * (1 - 0.04 * lvl('shooting')) * (SAVE.modules.range >= 2 ? 0.85 : 1) * (p.moving ? 1 + (p.sprint ? 1.2 : 0.4) * modStat(p.weapon, 'move') : 1) * (p.ads ? 0.45 : 1);
+  return (p.recoil || 0) + (p.arm ? 1.35 : 1) * wd.spread * modStat(p.weapon, 'spread') * (1 - 0.04 * lvl('shooting')) * (SAVE.modules.range >= 2 ? 0.85 : 1) * (p.moving ? 1 + (p.sprint ? 1.2 : 0.4) * modStat(p.weapon, 'move') : 1) * (p.ads ? 0.45 : 1);
 }
 function updatePlayer(p, dt) {
   let dx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), dy = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
@@ -333,8 +333,8 @@ function fire(c, ang, wd, spread) {
   if (c.team === 0) { S.st.shots++; S.st.pellets += wd.pellets; gunSt(c.weapon.id).shots++; }
   if (quiet === 1) S.parts.push({ k: 'flash', x: ox, y: oy, t: 0.05, a: ang, z: 0 });
   S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2 });
-  if (c.team === 0) SFX.shot(wd.snd, 0.45 * quiet); else { const h = hear(c.x, c.y, 900); SFX.shot(wd.snd, 0.4 * h.v * quiet, h.pan, h.muff); }
-  if (c.team === 0) { S.shake = Math.min(4, S.shake + wd.kick * (c.ads ? 0.6 : 1)); c.recoil = Math.min(0.12, c.recoil + wd.kick * 0.012 * (c.ads ? 0.6 : 1)); alertEnemies(c.x, c.y, 300 * quiet); }
+  if (c.team === 0) SFX.shot(wd.snd, 0.45 * quiet); else { c.shotT = S.t + 1.5; const h = hear(c.x, c.y, 900); SFX.shot(wd.snd, 0.4 * h.v * quiet, h.pan, h.muff); }
+  if (c.team === 0) { S.shake = Math.min(4, S.shake + wd.kick * (c.ads ? 0.6 : 1)); c.recoil = Math.min(0.06, c.recoil + wd.kick * 0.006 * (c.ads ? 0.5 : 1)); alertEnemies(c.x, c.y, 300 * quiet); }
 }
 // ---------- Гранаты ----------
 function throwGrenade() {
@@ -411,7 +411,7 @@ function damage(c, dmg, b) {
     S.shake = Math.min(5, S.shake + 3); S.flash = Math.min(0.8, S.flash + 0.4); S.search = null;
     xp('vitality', dmg / 5);
     if (!c.bleed && Math.random() < (arm ? 0.15 : 0.3)) { c.bleed = true; log('Кровотечение! [H] — бинт', 'red'); }
-    if (dmg >= 8 && Math.random() < 0.2) { if (Math.random() < .5) { if (!c.leg) { c.leg = true; log('Перелом ноги! Хромаешь, бег недоступен. Нужна шина', 'red'); } } else if (!c.arm) { c.arm = true; log('Ранена рука! Разброс больше. Нужна шина', 'red'); } }
+    if (dmg >= 12 && Math.random() < 0.1) { if (Math.random() < .5) { if (!c.leg) { c.leg = true; log('Перелом ноги! Хромаешь, бег недоступен. Нужна шина', 'red'); } } else if (!c.arm) { c.arm = true; log('Ранена рука! Разброс больше. Нужна шина', 'red'); } }
     if (c.hp <= 0) die('Убит в перестрелке.');
   } else {
     const mine = b.team === 0; if (mine) { S.hitT = 0.15; xp('shooting', 1.5); }
@@ -1145,7 +1145,7 @@ function render(dt) {
   for (const e of m.extracts) if (inView(e.x, e.y)) L.push([e.y, () => ctx.drawImage(OBJ.extract, e.x - sx - 2, e.y - sy - 26)]);
   const it = !S.player.dead && !screenOn ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
-  const VR = S.fogEv ? 150 : 300, seeIt = e => S.kind === 'base' || (dist(e, S.player) < VR && los(m, S.player.x, S.player.y - 4, e.x, e.y - 4));
+  const VR = S.fogEv ? 150 : 300, seeIt = e => S.kind === 'base' || e.shotT > S.t || dist(e, S.player) < 60 || (dist(e, S.player) < VR && los(m, S.player.x, S.player.y - 4, e.x, e.y - 4));
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seeIt(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
   const p = S.player;
   L.push([p.y, () => p.dead ? ctx.drawImage(SPR.player.dead, p.x - sx - 11, p.y - sy - 14) : drawChar(p, sx, sy)]);
@@ -1257,7 +1257,7 @@ function renderFog(sx, sy) {
   const p = S.player; if (S.kind === 'base' || p.dead) return;
   const R = S.fogEv ? 150 : 300, px = p.x - sx, py = p.y - 4 - sy;
   fctx.globalCompositeOperation = 'source-over'; fctx.clearRect(0, 0, VW, VH);
-  fctx.fillStyle = S.fogEv ? 'rgba(110,116,122,.8)' : 'rgba(3,5,9,.5)'; fctx.fillRect(0, 0, VW, VH);
+  fctx.fillStyle = S.fogEv ? 'rgba(110,116,122,.7)' : 'rgba(3,5,9,.3)'; fctx.fillRect(0, 0, VW, VH);
   fctx.globalCompositeOperation = 'destination-out';
   const g = fctx.createRadialGradient(px, py, R * 0.55, px, py, R); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
   fctx.fillStyle = g; fctx.beginPath();

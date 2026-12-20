@@ -72,7 +72,7 @@ const TRADER = [['a9', 30], ['a545', 30], ['a762', 20], ['a12', 10], ['bandage',
 
 // rate: пауза между выстрелами, life: дальность в секундах полёта пули
 const WEAPONS = {
-  pm:   { kick: 1.2, ammo: 'a9',   mag: 8,  dmg: 18, rate: 0.2,  spread: 0.05,  pellets: 1, auto: false, reload: 1.3, life: 0.55, snd: 0, slots: ['muzzle', 'light'], pistol: true },
+  pm:   { kick: 1, ammo: 'a9',   mag: 8,  dmg: 21, rate: 0.2,  spread: 0.05,  pellets: 1, auto: false, reload: 1.3, life: 0.55, snd: 0, slots: ['muzzle', 'light'], pistol: true },
   kedr: { kick: 0.6, ammo: 'a9',   mag: 20, dmg: 15, rate: 0.07, spread: 0.09,  pellets: 1, auto: true,  reload: 1.6, life: 0.5,  snd: 0, slots: ['muzzle', 'sight', 'light'] },
   ak74: { kick: 1, ammo: 'a545', mag: 30, dmg: 24, rate: 0.1,  spread: 0.06,  pellets: 1, auto: true,  reload: 2.2, life: 0.8,  snd: 1, slots: ['muzzle', 'sight', 'grip', 'light'] },
   akm:  { kick: 1.6, ammo: 'a762', mag: 30, dmg: 32, rate: 0.12, spread: 0.075, pellets: 1, auto: true,  reload: 2.4, life: 0.85, snd: 1, slots: ['muzzle', 'sight', 'grip', 'light'] },
