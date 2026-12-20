@@ -177,7 +177,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (S && !screenOn) update(dt);
-  if (S) render(dt);
+  if (S) { S.fogDt = dt; render(dt); }
   requestAnimationFrame(frame);
 }
 function update(dt) {
@@ -1252,6 +1252,17 @@ function lightClip(g, l, sx, sy) {
   g.closePath(); g.clip();
 }
 // туман войны: всё, что вне прямой видимости, затемнено; враги там не рисуются
+// расстояние до первой непрозрачной клетки по лучу (обход сетки DDA)
+function rayDist(ox, oy, c, s, R) {
+  let tx = Math.floor(ox / T), ty = Math.floor(oy / T);
+  const stx = c > 0 ? 1 : -1, sty = s > 0 ? 1 : -1, ddx = Math.abs(T / (c || 1e-9)), ddy = Math.abs(T / (s || 1e-9));
+  let mx = (c > 0 ? (tx + 1) * T - ox : ox - tx * T) / Math.abs(c || 1e-9), my = (s > 0 ? (ty + 1) * T - oy : oy - ty * T) / Math.abs(s || 1e-9);
+  for (;;) {
+    let d; if (mx < my) { d = mx; mx += ddx; tx += stx; } else { d = my; my += ddy; ty += sty; }
+    if (d >= R) return R;
+    if (bulletSolid(S.m, tx, ty)) return d;
+  }
+}
 function renderFog(sx, sy) {
   const p = S.player; if (S.kind === 'base' || p.dead) return;
   const R = S.fogEv ? 150 : 300, px = p.x - sx, py = p.y - 4 - sy;
@@ -1259,14 +1270,16 @@ function renderFog(sx, sy) {
   fctx.fillStyle = S.fogEv ? 'rgba(110,116,122,.7)' : 'rgba(3,5,9,.3)'; fctx.fillRect(0, 0, VW, VH);
   fctx.globalCompositeOperation = 'destination-out';
   const g = fctx.createRadialGradient(px, py, R * 0.55, px, py, R); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  fctx.fillStyle = g; fctx.beginPath();
-  for (let i = 0; i <= 120; i++) {
-    const a = i / 120 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); let d = 6;
-    while (d < R && !bulletSolid(S.m, Math.floor((p.x + c * d) / T), Math.floor((p.y - 4 + sn * d) / T))) d += 4;
-    if (d < R) d += 12; // стену, о которую упёрся взгляд, видно
-    if (i) fctx.lineTo(px + c * d, py + sn * d); else fctx.moveTo(px + c * d, py + sn * d);
+  // лучи считаются точно по сетке (без ступенек), дальность сглаживается во времени, край размыт
+  const N = 240, ox = p.x, oy = p.y - 4, D = S.fogD = S.fogD && S.fogD.length === N ? S.fogD : new Float32Array(N).fill(R), k = Math.min(1, (S.fogDt || 0.016) * 14);
+  fctx.fillStyle = g; fctx.filter = 'blur(3px)'; fctx.beginPath();
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+    let d = rayDist(ox, oy, c, sn, R); if (d < R) d = Math.min(R, d + 10); // стену, о которую упёрся взгляд, видно
+    D[i] += (d - D[i]) * (d < D[i] ? Math.max(k, 0.5) : k); // закрывается быстро, открывается плавно
+    if (i) fctx.lineTo(px + c * D[i], py + sn * D[i]); else fctx.moveTo(px + c * D[i], py + sn * D[i]);
   }
-  fctx.closePath(); fctx.fill(); fctx.globalCompositeOperation = 'source-over';
+  fctx.closePath(); fctx.fill(); fctx.filter = 'none'; fctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(fcv, 0, 0);
 }
 function renderLights(sx, sy) {
