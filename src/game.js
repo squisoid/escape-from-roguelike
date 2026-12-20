@@ -1,8 +1,8 @@
 'use strict';
 // Ядро: цикл, игрок, бандиты, стрельба, лут, база, интерфейс.
-const VW = 480, VH = 270;
+let VW = 480, VH = 270; // логический размер кадра; подстраивается под окно в resize()
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const lcv = cnv(VW, VH), lctx = lcv.getContext('2d');
+const lcv = cnv(VW, VH), lctx = lcv.getContext('2d'), fcv = cnv(VW, VH), fctx = fcv.getContext('2d');
 ctx.imageSmoothingEnabled = false; // поворот оружия без мыла: ближайший пиксель
 const $ = id => document.getElementById(id);
 const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, pressed: false };
@@ -1252,7 +1252,6 @@ function lightClip(g, l, sx, sy) {
   g.closePath(); g.clip();
 }
 // туман войны: всё, что вне прямой видимости, затемнено; враги там не рисуются
-const fcv = cnv(VW, VH), fctx = fcv.getContext('2d');
 function renderFog(sx, sy) {
   const p = S.player; if (S.kind === 'base' || p.dead) return;
   const R = S.fogEv ? 150 : 300, px = p.x - sx, py = p.y - 4 - sy;
@@ -1392,10 +1391,12 @@ function updateHUD(it) {
 // ---------- Ввод и размер ----------
 function resize() {
   // целый масштаб в физических пикселях (учёт масштаба Windows 125%/150%), иначе пиксели разной ширины и мыло
-  const dpr = devicePixelRatio || 1, s = Math.min(innerWidth * dpr / VW, innerHeight * dpr / VH), k = s >= 1 ? Math.floor(s) : s;
-  scale = k / dpr;
-  cv.style.width = VW * k / dpr + 'px'; cv.style.height = VH * k / dpr + 'px';
-  cv.style.left = Math.round((innerWidth * dpr - VW * k) / 2) / dpr + 'px'; cv.style.top = Math.round((innerHeight * dpr - VH * k) / 2) / dpr + 'px';
+  // кадр на весь экран: масштаб — по меньшей стороне относительно 480x270, лишнее окно показывает больше карты
+  const dpr = devicePixelRatio || 1, W = innerWidth * dpr, H = innerHeight * dpr, k = Math.max(1, Math.floor(Math.min(W / 480, H / 270)));
+  VW = Math.ceil(W / k); VH = Math.ceil(H / k); scale = k / dpr;
+  for (const c of [cv, lcv, fcv]) { c.width = VW; c.height = VH; }
+  ctx.imageSmoothingEnabled = false;
+  cv.style.width = VW * k / dpr + 'px'; cv.style.height = VH * k / dpr + 'px'; cv.style.left = cv.style.top = '0px';
 }
 addEventListener('resize', resize); resize();
 addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouse.x = clamp((e.clientX - r.left) / r.width * VW, 0, VW - 1); mouse.y = clamp((e.clientY - r.top) / r.height * VH, 0, VH - 1); });
