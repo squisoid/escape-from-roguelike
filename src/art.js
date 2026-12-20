@@ -31,6 +31,14 @@ const LOOKS = {
     { mask: '#3a4a2a', skin: '#b88a64', top: '#5a5a40', camo: '#46462f', pants: '#3a3a30', boots: '#24221e' },
   ],
   boss: { hair: '#1a1410', cap: '#151515', skin: '#c4956c', top: '#18181b', stripe: '#2c2c30', pants: '#222226', boots: '#111', chain: true },
+  bosses: {
+    forest:   { hair: '#5a4020', cap: '#3a4a2a', skin: '#b88a64', top: '#4a5a30', camo: '#33401f', pants: '#3a4228', boots: '#24221e' },
+    city:     { hair: '#141414', cap: '#141414', skin: '#c4956c', top: '#8a2420', stripe: '#1a1a1a', pants: '#1e1e22', boots: '#111', chain: true },
+    port:     { hair: '#3a2a1a', cap: '#1e2a44', skin: '#c88f68', top: '#d8d8d8', stripe: '#25335c', pants: '#25335c', boots: '#1a1a1a' },
+    military: { helmet: '#4a5a3a', skin: '#c4956c', top: '#56603f', camo: '#3c4430', vest: '#2e3426', vest2: '#40482f', pants: '#4a5038', boots: '#1c1a16', goggles: '#1a1d20' },
+    rail:     { hair: '#2a2018', cap: '#2a2a2e', skin: '#c4956c', top: '#2c3440', vest: '#d0702a', vest2: '#e0a040', pants: '#2c3440', boots: '#1a1a1a' },
+    mall:     { hair: '#0e0e0e', skin: '#d0a07a', top: '#2a2a30', stripe: '#c8c8cc', pants: '#2a2a30', boots: '#0c0c0c', chain: true },
+  },
 };
 
 function humanFrame(L, back, frame, seed) {

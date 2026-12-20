@@ -137,6 +137,16 @@ const SKILLS = {
 };
 
 // опасность 1–5: от неё зависит оружие бандитов и шанс модулей на их стволах
+// боссы локаций: hp, оружие с модулями, охрана, скорость/меткость/зрение, гранаты, особый лут
+const BOSSES = {
+  zone:     { name: 'Бригадир', desc: 'Главный у бандитов. Держит при себе двух бойцов.', hp: 180, w: 'akm', mods: {}, guards: 2, loot: [['chain', 1], ['a762', 30], ['medkit', 1], ['vest2', 1, 60]] },
+  forest:   { name: 'Лесник', desc: 'Одиночка-снайпер. Видит издалека и стреляет точно.', hp: 150, w: 'sks', mods: { sight: 'pso' }, sight: 330, acc: 0.35, loot: [['pso', 1], ['a762', 40], ['medkit', 1], ['stew', 2]] },
+  city:     { name: 'Валет', desc: 'Быстрый и тихий: Кедр с глушителем, двое подручных.', hp: 150, w: 'kedr', mods: { muzzle: 'sup', sight: 'reddot' }, guards: 2, spd: 1.6, loot: [['sup', 1], ['gpu', 1], ['a9', 40], ['medkit', 1]] },
+  port:     { name: 'Боцман', desc: 'Здоровяк с дробовиком. Выдерживает очень много.', hp: 300, w: 'toz', mods: { light: 'tlight' }, guards: 2, spd: 0.8, loot: [['chain', 2], ['a12', 16], ['vest2', 1, 80], ['alcohol', 2]] },
+  military: { name: 'Полковник', desc: 'Лучшее снаряжение, трое охранников, бросает гранаты.', hp: 240, w: 'akm', mods: { sight: 'pso', grip: 'grip', light: 'tlight' }, guards: 3, acc: 0.7, nades: 3, loot: [['vest2', 1, 100], ['pack2', 1], ['grenade', 2], ['a762', 60], ['gpu', 1]] },
+  rail:     { name: 'Машинист', desc: 'Засел у вокзала. Закидывает гранатами, кто подходит.', hp: 200, w: 'ak74', mods: { grip: 'grip' }, guards: 1, nades: 3, loot: [['grenade', 2], ['battery', 1], ['a545', 40], ['medkit', 1]] },
+  mall:     { name: 'Хозяин', desc: 'Держит торговый центр. Охрана из трёх человек.', hp: 210, w: 'akm', mods: { sight: 'reddot', muzzle: 'sup' }, guards: 3, loot: [['chain', 3], ['gpu', 1], ['reddot', 1], ['medkit', 1]] },
+};
 const DANGER = {
   1: { name: 'Низкая',     w: { pm: 6, toz: 3, kedr: 1 }, boss: 'kedr', mods: 0.03 },
   2: { name: 'Умеренная',  w: { pm: 5, toz: 3, kedr: 2, ak74: 1 }, boss: 'ak74', mods: 0.07 },

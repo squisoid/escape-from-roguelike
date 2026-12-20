@@ -275,7 +275,12 @@ function tryRaid(loc, seed) {
   // оружие бандитов — по рейтингу опасности карты
   const D = DANGER[L.danger], pool = Object.entries(D.w), sum = pool.reduce((a, x) => a + x[1], 0);
   m.enemies.forEach(e => { let q = r() * sum; e.w = pool.find(x => (q -= x[1]) < 0)[0]; });
-  if (m.enemies.length > 3) Object.assign(m.enemies[r() * m.enemies.length | 0], { boss: true, w: D.boss });
+  // босс локации с охраной
+  const B = BOSSES[loc], cand = m.enemies.filter(e => Math.hypot(e.tx - sp.x, e.ty - sp.y) > 30), bo = (cand.length ? cand : m.enemies)[r() * (cand.length || m.enemies.length) | 0];
+  if (bo) {
+    Object.assign(bo, { boss: loc, w: B.w });
+    for (let k = 0, n = 0; k < 12 && n < (B.guards || 0); k++) { const tx = bo.tx + (r() * 5 | 0) - 2, ty = bo.ty + (r() * 5 | 0) - 2; if (!solidAt(m, tx, ty) && seen[ty * W + tx]) { enemy(m, tx, ty, { w: pool[pool.length - 1][0] }); n++; } }
+  }
   m.danger = L.danger;
   return m;
 }
