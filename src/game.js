@@ -229,7 +229,7 @@ function updatePlayer(p, dt) {
   moveChar(p, dx * sp * dt, dy * sp * dt);
   p.moving = mv; p.sprint = sprint; if (mv) p.anim += dt * (sprint ? 12 : 8);
   const w = { x: mouse.x + S.cx, y: mouse.y + S.cy };
-  p.aim = Math.atan2(w.y - (p.y - 8), w.x - p.x);
+  p.aim = Math.atan2(w.y - (p.y - GUN_Y), w.x - p.x);
   if (p.bleed) { p.hp -= dt * 1.2; if (Math.random() < dt * 1.5) bloodDecal(S.ground, p.x, p.y, false); if (p.hp <= 0) return die('Истёк кровью.'); }
   p.cool -= dt;
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) finishReload(p); }
@@ -324,7 +324,7 @@ function swapWeapon() {
 
 // ---------- Стрельба ----------
 function fire(c, ang, wd, spread) {
-  const ox = c.x + Math.cos(ang) * 11, oy = c.y - 8 + Math.sin(ang) * 11;
+  const ox = c.x + Math.cos(ang) * 11, oy = c.y - GUN_Y + Math.sin(ang) * 11;
   const mul = c.team === 0 ? (SAVE.modules.workbench >= 3 ? 1.15 : 1) : c.dmgMul, rng = c.team === 0 ? modStat(c.weapon, 'range') : 1, quiet = modStat(c.weapon, 'quiet');
   for (let i = 0; i < wd.pellets; i++) {
     const a = ang + (Math.random() - 0.5) * 2 * spread, v = 430 * (0.9 + Math.random() * 0.2);
@@ -1226,18 +1226,32 @@ function drawChar(c, sx, sy) {
   if (!back) drawGun(c, x, y);
   if (c.boss) P(ctx, '#c8453a', x - 1, y - 25, 3, 2);
 }
+const GUN_Y = 10; // высота рук над ногами
 function drawGun(c, x, y) {
   if (!c.weapon) return;
-  const g = GUNS[c.weapon.id], r = Math.cos(c.aim) >= 0;
-  ctx.save(); ctx.translate(x + (r ? 2 : -2), y - 8); ctx.rotate(c.aim); if (!r) ctx.scale(1, -1);
-  ctx.drawImage(g, -2, -1);
-  // модули на стволе
-  const m = c.weapon.mods || {}, L = g.width - 2;
-  if (m.muzzle) { ctx.fillStyle = '#151517'; ctx.fillRect(L, -1, 5, 2); }
-  if (m.sight) { ctx.fillStyle = '#1e1f22'; ctx.fillRect(L * 0.45 | 0, -3, m.sight === 'pso' ? 5 : 3, 2); if (m.sight === 'reddot') { ctx.fillStyle = '#ff3a2a'; ctx.fillRect((L * 0.45 | 0) + 2, -3, 1, 1); } }
-  if (m.grip) { ctx.fillStyle = '#232528'; ctx.fillRect(L * 0.7 | 0, g.height - 2, 1, 3); }
-  if (m.light) { ctx.fillStyle = '#d8d0a0'; ctx.fillRect(L - 4, g.height - 2, 3, 1); }
-  ctx.restore();
+  const r = Math.cos(c.aim) >= 0, spr = gunSprite(c.weapon, c.aim, r), R = spr.width >> 1;
+  ctx.drawImage(spr, x + (r ? 2 : -2) - R, y - GUN_Y - R);
+}
+// повёрнутое оружие: поворот считается попиксельно (ближайший пиксель, без сглаживания краёв), 64 направления, кэш
+const _gr = {};
+function gunSprite(w, aim, r) {
+  const step = Math.round(aim / (Math.PI * 2) * 64) & 63, key = w.id + JSON.stringify(w.mods || {}) + r + step;
+  if (_gr[key]) return _gr[key];
+  const G = GUNS[w.id], L = G.width - 2, bw = G.width + 6, bh = G.height + 7, b = cnv(bw, bh), g = b.getContext('2d'), px = 2, py = 4, m = w.mods || {};
+  g.drawImage(G, 0, 3); // точка вращения (2,4) — там, где ладонь
+  if (m.muzzle) P(g, '#151517', px + L, py - 1, 5, 2);
+  if (m.sight) { P(g, '#1e1f22', px + (L * 0.45 | 0), py - 3, m.sight === 'pso' ? 5 : 3, 2); if (m.sight === 'reddot') P(g, '#ff3a2a', px + (L * 0.45 | 0) + 2, py - 3); }
+  if (m.grip) P(g, '#232528', px + (L * 0.7 | 0), py + G.height - 2, 1, 3);
+  if (m.light) P(g, '#d8d0a0', px + L - 4, py + G.height - 2, 3, 1);
+  const src = g.getImageData(0, 0, bw, bh).data, R = Math.ceil(Math.hypot(bw, bh)) + 1, D = R * 2, out = cnv(D, D), o = out.getContext('2d'), img = o.createImageData(D, D), d = img.data;
+  const a = step / 64 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+  for (let j = 0; j < D; j++) for (let i = 0; i < D; i++) {
+    const vx = i + 0.5 - R, vy = j + 0.5 - R, ux = vx * ca + vy * sa, uy = (-vx * sa + vy * ca) * (r ? 1 : -1);
+    const sx = Math.floor(px + ux), sy = Math.floor(py + uy); if (sx < 0 || sy < 0 || sx >= bw || sy >= bh) continue;
+    const si = (sy * bw + sx) * 4, di = (j * D + i) * 4; if (!src[si + 3]) continue;
+    d[di] = src[si]; d[di + 1] = src[si + 1]; d[di + 2] = src[si + 2]; d[di + 3] = 255;
+  }
+  o.putImageData(img, 0, 0); return _gr[key] = out;
 }
 // область, куда достаёт свет фонаря: лучи по кругу до первой стены (карта статична — считаем один раз)
 function lightPoly(l) {
