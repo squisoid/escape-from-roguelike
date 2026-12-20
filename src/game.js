@@ -615,7 +615,7 @@ function extractDone(e) {
 }
 function gunSt(id) { return S.st.gun[id] = S.st.gun[id] || { shots: 0, hits: 0, dmg: 0, kills: 0 }; }
 // стоимость всего, что на тебе и в рюкзаке
-function gearValue() { return [...SAVE.backpack, ...EQUIP.map(s => SAVE[s] && Object.assign({ n: 1 }, SAVE[s]))].filter(Boolean).reduce((v, it) => v + price(it.id) * it.n, 0); }
+function gearValue() { return [...SAVE.backpack, ...EQUIP.map(s => SAVE[s] && Object.assign({ n: 1 }, SAVE[s]))].filter(Boolean).reduce((v, it) => v + worth(it) * it.n, 0); }
 function raidReport(ok, sub) {
   const st = S.st, val = gearValue(), t = 12 * 60 - S.timer;
   const acc = st.pellets ? Math.round(st.hits / st.pellets * 100) : 0;
@@ -678,13 +678,13 @@ function tipHTML(it) {
   if (I.type === 'ammo') st.push('Для: ' + Object.keys(WEAPONS).filter(k => WEAPONS[k].ammo === it.id).map(k => ITEMS[k].name).join(', '));
   const use = [...Object.keys(MODULES).filter(k => MODULES[k].cost.some(c => c[it.id])).map(k => MODULES[k].name), ...RECIPES.filter(r => r.in[it.id]).map(r => 'крафт ' + ITEMS[r.out[0]].name)];
   if (use.length) st.push('Нужно: ' + [...new Set(use)].join(', '));
-  st.push(`Цена ${price(it.id)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
+  st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
   return `<b>${I.name}</b><i>${TYPE_N[I.type]}</i><p>${I.desc}</p><ul>${st.map(x => `<li>${x}</li>`).join('')}</ul>`;
 }
 // клетка предмета; src = "место|индекс" для перетаскивания
 function itemCell(it, act, extra = '', src = '') {
   const I = ITEMS[it.id], info = it.mag != null ? ` (${it.mag})` : it.dur != null ? ` ${Math.ceil(it.dur)}/${I.dur}` : '';
-  return `<div class="cell" ${act ? `data-a="${act}"` : ''} ${src ? `draggable="true" data-src="${src}"` : ''} ${src && I.type === 'weapon' ? `data-drop="load:${src}"` : ''} data-t="${esc(tipHTML(it))}"><img src="${ICON[it.id]}" draggable="false"><span class="n">${it.n > 1 ? it.n : ''}</span><span class="nm">${I.name}${info}</span>${extra}</div>`;
+  return `<div class="cell" ${act ? `data-a="${act}"` : ''} ${src ? `draggable="true" data-src="${src}"` : ''} ${src && I.type === 'weapon' ? `data-drop="load:${src}"` : ''} data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false">${it.mods ? `<span class="mm">${Object.values(it.mods).map(m => `<img src="${ICON[m]}">`).join('')}</span>` : ''}<span class="n">${it.n > 1 ? it.n : ''}</span><span class="nm">${I.name}${info}</span>${extra}</div>`;
 }
 // сетка-место: loc = bag / stash / cont / ground; клик выполняет act + индекс
 function grid(inv, act, loc) {
@@ -699,7 +699,9 @@ function marketTick() {
   }
 }
 const trend = id => { const k = (SAVE.mkt || {})[id] || 1; return k > 1.08 ? ' <i class="up">▲</i>' : k < 0.92 ? ' <i class="dn">▼</i>' : ''; };
-function sellPrice(it) { const I = ITEMS[it.id]; return Math.max(1, Math.floor(price(it.id) * 0.4 * it.n * (I.dur && it.dur != null ? 0.3 + 0.7 * it.dur / I.dur : 1))); }
+// цена экземпляра: оружие стоит вместе с модулями
+const worth = it => price(it.id) + Object.values(it.mods || {}).reduce((s, m) => s + price(m), 0);
+function sellPrice(it) { const I = ITEMS[it.id]; return Math.max(1, Math.floor(worth(it) * 0.4 * it.n * (I.dur && it.dur != null ? 0.3 + 0.7 * it.dur / I.dur : 1))); }
 const PORTRAIT = (() => { const c = cnv(18, 22); c.getContext('2d').drawImage(SPR.player.front[0], 0, 0); return c.toDataURL(); })();
 // схема персонажа: слоты принимают перетаскивание, клик по слоту — снять
 function dollHTML() {
@@ -707,7 +709,7 @@ function dollHTML() {
     const o = SAVE[s], I = o && ITEMS[o.id];
     const info = !o ? '' : WEAPONS[o.id] ? `${o.mag}/${WEAPONS[o.id].mag}${SAVE.hand === s ? ' · в руках' : ''}` : s === 'armor' ? `${Math.ceil(o.dur)}/${I.dur}` : `+${I.slots} слотов`;
     return `<div class="slot s-${s}" data-drop="slot:${s}" ${o ? `data-a="unequip:${s}" draggable="true" data-src="slot:${s}|0" data-t="${esc(tipHTML(Object.assign({ n: 1 }, o)))}"` : ''}><small>${label}</small>`
-      + (o ? `<img src="${ICON[o.id]}" draggable="false"><span>${I.name}</span><span class="dim">${info}</span>` : '<span class="dim">пусто</span>')
+      + (o ? `<img src="${iconOf(o)}" draggable="false"><span>${I.name}</span><span class="dim">${info}</span>` : '<span class="dim">пусто</span>')
       + ((s === 'weapon' || s === 'pistol') && o ? `<div class="mods">${WEAPONS[o.id].slots.map(sl => { const m = o.mods && o.mods[sl]; return m
         ? `<i data-a="unmod:${s}-${sl}" data-t="${esc(tipHTML({ id: m, n: 1 }) + '<p>Клик — снять</p>')}"><img src="${ICON[m]}" draggable="false"></i>`
         : `<i data-a="noop" class="empty" data-t="${esc('<b>' + SLOT_N[sl] + '</b><p>Пустой слот. Перетащи сюда модуль.</p>')}">${SLOT_N[sl][0]}</i>`; }).join('')}</div>` : '') + '</div>';

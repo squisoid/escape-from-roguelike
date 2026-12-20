@@ -342,6 +342,19 @@ const ICON = {};
 })();
 
 // ---------- Портреты для диалогов (64×64) ----------
+// иконка оружия с модулями: тот же рисунок, что в руках персонажа (кэш по набору модулей)
+const GUN_OFS = { pm: [4, 6], ak74: [0, 5], toz: [-1, 6], kedr: [2, 6], sks: [-2, 6], akm: [0, 5] }, _gi = {};
+function iconOf(it) {
+  const m = it.mods; if (!m || !GUN_OFS[it.id] || !Object.keys(m).length) return ICON[it.id];
+  const key = it.id + JSON.stringify(m); if (_gi[key]) return _gi[key];
+  const c = cnv(16, 16), g = c.getContext('2d'), [ox, oy] = GUN_OFS[it.id], G = GUNS[it.id], x = ox + 2, y = oy + 1, L = G.width - 2;
+  g.drawImage(G, ox, oy);
+  if (m.muzzle) P(g, '#151517', x + L, y - 1, 3, 2);
+  if (m.sight) { P(g, '#1e1f22', x + (L * 0.45 | 0), y - 3, m.sight === 'pso' ? 5 : 3, 2); if (m.sight === 'reddot') P(g, '#ff3a2a', x + (L * 0.45 | 0) + 2, y - 3); }
+  if (m.grip) P(g, '#232528', x + (L * 0.7 | 0), y + G.height - 2, 1, 3);
+  if (m.light) P(g, '#e8e0a0', x + L - 4, y + G.height - 2, 3, 1);
+  outline(c, '#0a0a0a'); return _gi[key] = c.toDataURL();
+}
 const PORTRAITS = (function () {
   const mk = f => { const c = cnv(64, 64), g = c.getContext('2d'); f(g); return c.toDataURL(); };
   const glow = (g, x, y, r, cols) => cols.forEach((col, i) => disc(g, x, y, r * (1 - i / cols.length) | 0, col));
