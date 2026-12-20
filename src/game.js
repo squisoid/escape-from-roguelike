@@ -1046,7 +1046,7 @@ function lightPoly(l) {
   const gy = l.gy ?? l.y + 8, t0 = Math.floor(l.x / T) + ',' + Math.floor(gy / T), pts = [];
   for (let i = 0; i < 72; i++) {
     const a = i / 72 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); let d = 2;
-    for (; d < l.r; d += 3) { const tx = Math.floor((l.x + c * d) / T), ty = Math.floor((gy + sn * d) / T); if (tx + ',' + ty !== t0 && bulletSolid(S.m, tx, ty)) break; }
+    for (; d < l.r; d += 3) { const tx = Math.floor((l.x + c * d) / T), ty = Math.floor((gy + sn * d) / T); if (tx + ',' + ty !== t0 && bulletSolid(S.m, tx, ty) && S.m.block[ty * S.m.w + tx] !== 'o') break; /* тень дают только стены и контейнеры, не мебель */ }
     if (d < l.r) d += 5; // подсветить край стены
     pts.push(c * d, sn * d);
   }
