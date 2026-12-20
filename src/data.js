@@ -1,0 +1,142 @@
+// Данные игры: предметы, оружие, лут, модули базы, навыки.
+// Все балансные числа живут здесь, код их только читает.
+
+const ITEMS = {
+  pm:      { name: 'ПМ',            type: 'weapon', stack: 1 },
+  ak74:    { name: 'АК-74',         type: 'weapon', stack: 1 },
+  toz:     { name: 'ТОЗ-34',        type: 'weapon', stack: 1 },
+  a9:      { name: 'Патроны 9x18',  type: 'ammo',  stack: 50 },
+  a545:    { name: 'Патроны 5.45',  type: 'ammo',  stack: 60 },
+  a12:     { name: 'Дробь 12к',     type: 'ammo',  stack: 20 },
+  bandage: { name: 'Бинт',          type: 'med',   stack: 5, heal: 15, stopBleed: true, time: 1.5 },
+  medkit:  { name: 'Аптечка',       type: 'med',   stack: 2, heal: 60, stopBleed: true, time: 3 },
+  stew:    { name: 'Тушёнка',       type: 'med',   stack: 3, heal: 12, time: 2 },
+  bolts:   { name: 'Болты',         type: 'part',  stack: 20 },
+  wires:   { name: 'Провода',       type: 'part',  stack: 10 },
+  tape:    { name: 'Изолента',      type: 'part',  stack: 10 },
+  powder:  { name: 'Порох',         type: 'part',  stack: 10 },
+  alcohol: { name: 'Спирт',         type: 'part',  stack: 5 },
+  fuel:    { name: 'Канистра',      type: 'part',  stack: 3 },
+  battery: { name: 'Аккумулятор',   type: 'part',  stack: 3 },
+  gpu:     { name: 'Видеокарта',    type: 'valuable', stack: 3 },
+  chain:   { name: 'Золотая цепь',  type: 'valuable', stack: 5 },
+  vest1:   { name: 'Бронежилет 6Б2',  type: 'armor', stack: 1, prot: 0.25, dur: 40 },
+  vest2:   { name: 'Бронежилет 6Б13', type: 'armor', stack: 1, prot: 0.4,  dur: 80 },
+  pack1:   { name: 'Сумка-мешок',     type: 'pack',  stack: 1, slots: 4 },
+  pack2:   { name: 'Рейдовый рюкзак', type: 'pack',  stack: 1, slots: 8 },
+};
+const DESC = {
+  pm: 'Пистолет Макарова. Надёжный, но слабый.', ak74: 'Автомат Калашникова. Стреляет очередями.', toz: 'Двустволка. Сносит вблизи, бесполезна вдали.',
+  a9: 'Пистолетные патроны.', a545: 'Автоматные патроны.', a12: 'Дробовые патроны.',
+  bandage: 'Останавливает кровотечение, немного лечит.', medkit: 'Лечит много и останавливает кровь. Долго накладывать.', stew: 'Сытная тушёнка. Чуть восстанавливает здоровье.',
+  bolts: 'Метизы. Нужны для построек и патронов.', wires: 'Медный провод. Электрика базы.', tape: 'Изолента. Чинит всё.', powder: 'Сырьё для патронов.',
+  alcohol: 'Медицинский спирт. Сырьё для бинтов и аптечек.', fuel: 'Топливо для генератора.', battery: 'Автомобильный аккумулятор.',
+  gpu: 'Ценная электроника для высоких уровней модулей.', chain: 'Золото. Нужна для поздних построек.',
+  vest1: 'Лёгкий бронежилет. Гасит часть урона, пока цел.', vest2: 'Тяжёлая броня. Держит автоматную пулю.',
+  pack1: 'Простой мешок с лямками.', pack2: 'Вместительный армейский рюкзак.',
+};
+for (const k in DESC) ITEMS[k].desc = DESC[k];
+// цена у торговца за штуку; продажа — 40% (броня — с учётом прочности)
+const VALUE = { pm: 300, ak74: 2600, toz: 900, a9: 4, a545: 9, a12: 12, bandage: 60, medkit: 260, stew: 50, bolts: 30, wires: 60, tape: 50, powder: 70,
+  alcohol: 80, fuel: 320, battery: 420, gpu: 2600, chain: 900, vest1: 700, vest2: 2200, pack1: 300, pack2: 1300 };
+for (const k in VALUE) ITEMS[k].value = VALUE[k];
+// ассортимент Барахольщика: [id, сколько за покупку]
+const TRADER = [['a9', 30], ['a545', 30], ['a12', 10], ['bandage', 1], ['medkit', 1], ['stew', 1], ['bolts', 5], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
+  ['pm', 1], ['toz', 1], ['ak74', 1], ['vest1', 1], ['vest2', 1], ['pack1', 1], ['pack2', 1]];
+
+// rate: пауза между выстрелами, life: дальность в секундах полёта пули
+const WEAPONS = {
+  pm:   { ammo: 'a9',   mag: 8,  dmg: 18, rate: 0.2,  spread: 0.05, pellets: 1, auto: false, reload: 1.3, life: 0.55, snd: 0 },
+  ak74: { ammo: 'a545', mag: 30, dmg: 24, rate: 0.1,  spread: 0.06, pellets: 1, auto: true,  reload: 2.2, life: 0.8,  snd: 1 },
+  toz:  { ammo: 'a12',  mag: 2,  dmg: 13, rate: 0.3,  spread: 0.2,  pellets: 6, auto: false, reload: 2.0, life: 0.38, snd: 2 },
+};
+
+// [id, мин, макс, вес]
+const LOOT = {
+  crate:   [['a9', 8, 16, 3], ['a545', 10, 30, 2], ['a12', 4, 8, 2], ['powder', 1, 2, 2], ['bandage', 1, 2, 2], ['stew', 1, 1, 2], ['tape', 1, 1, 1], ['vest1', 1, 1, 0.4], ['pack1', 1, 1, 0.5]],
+  toolbox: [['bolts', 2, 5, 4], ['wires', 1, 2, 3], ['tape', 1, 2, 3], ['battery', 1, 1, 1], ['powder', 1, 1, 1]],
+  medbag:  [['bandage', 1, 3, 4], ['medkit', 1, 1, 2], ['alcohol', 1, 2, 3], ['stew', 1, 2, 2]],
+  jacket:  [['a9', 4, 10, 2], ['chain', 1, 1, 1], ['alcohol', 1, 1, 1], ['stew', 1, 1, 2], ['wires', 1, 1, 1], ['tape', 1, 1, 1]],
+  safe:    [['gpu', 1, 1, 2], ['chain', 1, 2, 3], ['battery', 1, 1, 1], ['vest2', 1, 1, 0.6], ['pack2', 1, 1, 0.6]],
+  bandit:  [['bandage', 1, 1, 2], ['stew', 1, 1, 2], ['chain', 1, 1, 0.5], ['alcohol', 1, 1, 1], ['bolts', 1, 2, 1], ['powder', 1, 1, 1], ['vest1', 1, 1, 0.3], ['pack1', 1, 1, 0.3]],
+};
+
+const CONT_NAMES = { crate: 'Военный ящик', toolbox: 'Ящик с инструментами', medbag: 'Медсумка', jacket: 'Куртка', safe: 'Сейф', cabinet: 'Шкаф', uaz: 'Разбитый УАЗ', body: 'Тело' };
+
+// cost[i] / req[i]: переход с уровня i на i+1
+const MODULES = {
+  generator: {
+    name: 'Генератор', max: 2,
+    desc: ['Сломан. На базе темно.', 'Свет и питание. Можно строить модули.', 'Стабильное питание. Открывает 3-и уровни модулей.'],
+    cost: [{ fuel: 1, wires: 2 }, { fuel: 2, battery: 1, bolts: 4 }],
+    req: [{}, {}],
+  },
+  workbench: {
+    name: 'Верстак', max: 3,
+    desc: ['Не построен.', 'Крафт патронов 9x18.', 'Крафт 5.45 и дроби, сборка ТОЗ-34.', 'Тюнинг оружия: урон +15%.'],
+    cost: [{ bolts: 4, tape: 1 }, { bolts: 8, wires: 2, powder: 2 }, { gpu: 1, bolts: 10, battery: 1 }],
+    req: [{ generator: 1 }, { generator: 1 }, { generator: 2 }],
+  },
+  medstation: {
+    name: 'Медпункт', max: 3,
+    desc: ['Не построен. Между рейдами лечишься только до 60%.', 'На базе здоровье восстанавливается: 0.5 ед/с. Крафт бинтов.', 'Восстановление 1 ед/с. Крафт аптечек.', 'Восстановление 1.5 ед/с. Макс. здоровье +25.'],
+    cost: [{ bandage: 2, alcohol: 1 }, { alcohol: 3, tape: 2, wires: 1 }, { gpu: 1, medkit: 2, chain: 2 }],
+    req: [{ generator: 1 }, { generator: 1 }, { generator: 2 }],
+  },
+  stash: {
+    name: 'Схрон', max: 3,
+    desc: ['20 мест.', '35 мест.', '60 мест.', '100 мест.'],
+    cost: [{ bolts: 3 }, { bolts: 6, tape: 2 }, { chain: 3, bolts: 10 }],
+    req: [{}, { generator: 1 }, { generator: 2 }],
+  },
+  range: {
+    name: 'Тир', max: 2,
+    desc: ['Не построен.', 'Опыт стрельбы x1.5.', 'Опыт стрельбы x2, разброс -15%.'],
+    cost: [{ bolts: 5, a9: 30 }, { a545: 60, tape: 2, wires: 2 }],
+    req: [{ generator: 1 }, { generator: 2 }],
+  },
+};
+const STASH_SLOTS = [20, 35, 60, 100];
+
+const RECIPES = [
+  { m: 'workbench',  l: 1, out: ['a9', 24],    in: { powder: 1, bolts: 1 } },
+  { m: 'workbench',  l: 2, out: ['a545', 30],  in: { powder: 2, bolts: 1 } },
+  { m: 'workbench',  l: 2, out: ['a12', 10],   in: { powder: 1, bolts: 1 } },
+  { m: 'workbench',  l: 2, out: ['toz', 1],    in: { bolts: 6, tape: 2 } },
+  { m: 'workbench',  l: 1, out: ['pack1', 1],  in: { tape: 2, wires: 1 } },
+  { m: 'workbench',  l: 3, out: ['vest1', 1],  in: { bolts: 8, tape: 3 } },
+  { m: 'medstation', l: 1, out: ['bandage', 2], in: { alcohol: 1 } },
+  { m: 'medstation', l: 2, out: ['medkit', 1], in: { alcohol: 2, bandage: 2 } },
+];
+
+const SKILLS = {
+  shooting:  { name: 'Стрельба',     desc: 'Разброс -4% за уровень' },
+  endurance: { name: 'Выносливость', desc: 'Бег +0.5 с за уровень' },
+  strength:  { name: 'Сила',         desc: '+1 слот рюкзака за уровень' },
+  search:    { name: 'Поиск',        desc: 'Обыск быстрее на 6% за уровень' },
+  vitality:  { name: 'Живучесть',    desc: '+5 к макс. здоровью за уровень' },
+};
+
+const LOCATIONS = {
+  zone:  { name: 'Промзона',  desc: 'Контейнеры, цеха, много запчастей. Бандитов много.', ground: ',', enemies: 14 },
+  forest:{ name: 'Окраина',   desc: 'Лес и дачные домики. Меньше врагов, больше медицины.', ground: '"', enemies: 10 },
+};
+
+// задания: goal.type = fetch (принести в схрон) / kill / boss / extract / build
+const QUESTS = {
+  ded: [
+    { name: 'Свет в конце', text: 'Без света мы тут как кроты. Запусти генератор — канистра и провода у тебя в схроне.', goal: { type: 'build', m: 'generator', l: 1 }, reward: { money: 300, items: [['bandage', 3]] } },
+    { name: 'Разведка боем', text: 'Сходи на Окраину, глянь, что там творится, и вернись живым. Мне нужен глаз.', goal: { type: 'extract', loc: 'forest' }, reward: { money: 500, items: [['a9', 40]] } },
+    { name: 'Верстак', text: 'Руки без инструмента — пустые. Собери верстак, будем мастерить.', goal: { type: 'build', m: 'workbench', l: 1 }, reward: { money: 400, items: [['tape', 2]] } },
+    { name: 'Аптечка на чёрный день', text: 'Принеси спирт и пару бинтов. Медпункт сам себя не соберёт.', goal: { type: 'fetch', items: { alcohol: 2, bandage: 3 } }, reward: { money: 600, items: [['medkit', 1]] } },
+    { name: 'Чистка промзоны', text: 'Бандиты на промзоне совсем обнаглели. Убери пятерых.', goal: { type: 'kill', loc: 'zone', n: 5 }, reward: { money: 1200, items: [['vest1', 1]] } },
+    { name: 'Голова Бригадира', text: 'Бригадир — главный у них. Пока он жив, покоя не будет.', goal: { type: 'boss', n: 1 }, reward: { money: 3000, items: [['pack2', 1]] } },
+  ],
+  trader: [
+    { name: 'Первая сделка', text: 'Ты новенький? Принеси пару банок тушёнки — проверю, что ты не трепло.', goal: { type: 'fetch', items: { stew: 2 } }, reward: { money: 400 } },
+    { name: 'Проводка', text: 'Мне нужны провода и изолента. Много. Ну, сколько найдёшь — нет, ровно столько.', goal: { type: 'fetch', items: { wires: 3, tape: 2 } }, reward: { money: 900, items: [['a545', 30]] } },
+    { name: 'Конкуренты', text: 'Бандиты с Окраины перехватывают мои посылки. Трое — и мы в расчёте.', goal: { type: 'kill', loc: 'forest', n: 3 }, reward: { money: 1000, items: [['pack1', 1]] } },
+    { name: 'Железо', text: 'Покупатель ищет видеокарту и аккумулятор. Не спрашивай зачем.', goal: { type: 'fetch', items: { gpu: 1, battery: 1 } }, reward: { money: 4500 } },
+    { name: 'Золотая лихорадка', text: 'Цепи. Золотые. Две штуки. Плачу больше, чем на прилавке.', goal: { type: 'fetch', items: { chain: 2 } }, reward: { money: 2600, items: [['vest2', 1]] } },
+  ],
+};

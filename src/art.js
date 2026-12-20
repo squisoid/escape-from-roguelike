@@ -1,0 +1,255 @@
+// Процедурный пиксель-арт: все спрайты рисуются кодом при старте, файлов картинок нет.
+const T = 16;
+
+function cnv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// детерминированный ГСЧ (mulberry32)
+function R(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
+function hx(c) { const n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
+function sh(c, f) { return '#' + hx(c).map(v => Math.max(0, Math.min(255, Math.round(v * f))).toString(16).padStart(2, '0')).join(''); }
+function P(g, col, x, y, w = 1, h = 1) { g.fillStyle = col; g.fillRect(x, y, w, h); }
+function disc(g, cx, cy, r, col) { g.fillStyle = col; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); g.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } }
+
+// тёмная обводка вокруг непрозрачных пикселей
+function outline(c, col = '#0f1011') {
+  const g = c.getContext('2d'), W = c.width, H = c.height, d = g.getImageData(0, 0, W, H), a = d.data, [r, gg, b] = hx(col), o = [];
+  const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && a[(y * W + x) * 4 + 3] > 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!op(x, y) && (op(x - 1, y) || op(x + 1, y) || op(x, y - 1) || op(x, y + 1))) o.push(y * W + x);
+  for (const i of o) { a[i * 4] = r; a[i * 4 + 1] = gg; a[i * 4 + 2] = b; a[i * 4 + 3] = 255; }
+  g.putImageData(d, 0, 0); return c;
+}
+// белая копия спрайта для вспышки попадания
+function whiteOf(c) { const w = cnv(c.width, c.height), g = w.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; P(g, '#ffffff', 0, 0, c.width, c.height); return w; }
+
+// ---------- Персонажи ----------
+const LOOKS = {
+  player: { helmet: '#55633f', skin: '#c4956c', top: '#5d6647', camo: '#434b33', vest: '#3a4130', vest2: '#4f5842', pants: '#4a5038', boots: '#252320', goggles: '#2a3138' },
+  bandits: [
+    { mask: '#1d1d1f', skin: '#c4956c', top: '#25335c', stripe: '#d8d8d8', pants: '#25335c', boots: '#1c1c1c' },
+    { mask: '#1d1d1f', skin: '#b88a64', top: '#1e1e22', stripe: '#c83a3a', pants: '#1e1e22', boots: '#1c1c1c' },
+    { hair: '#2a2018', cap: '#3a3a3a', skin: '#c4956c', top: '#4a3426', pants: '#2e2e36', boots: '#1c1c1c' },
+    { mask: '#3a4a2a', skin: '#b88a64', top: '#5a5a40', camo: '#46462f', pants: '#3a3a30', boots: '#24221e' },
+  ],
+  boss: { hair: '#1a1410', cap: '#151515', skin: '#c4956c', top: '#18181b', stripe: '#2c2c30', pants: '#222226', boots: '#111', chain: true },
+};
+
+function humanFrame(L, back, frame, seed) {
+  const c = cnv(18, 22), g = c.getContext('2d'); g.translate(1, 1);
+  const r = R(seed);
+  const lL = frame === 1 ? 1 : 0, rL = frame === 2 ? 1 : 0;
+  P(g, L.pants, 5, 14, 3, 5 - lL); P(g, L.pants, 8, 14, 3, 5 - rL);
+  P(g, L.boots, 5, 18 - lL, 3, 2); P(g, L.boots, 8, 18 - rL, 3, 2);
+  P(g, L.top, 4, 8, 8, 7);
+  const aL = frame === 2 ? 1 : 0, aR = frame === 1 ? 1 : 0;
+  P(g, L.top, 2, 9 - aL, 2, 5); P(g, L.top, 12, 9 - aR, 2, 5);
+  P(g, L.skin, 2, 14 - aL, 2, 1); P(g, L.skin, 12, 14 - aR, 2, 1);
+  if (L.camo) for (let i = 0; i < 7; i++) P(g, L.camo, 4 + (r() * 7 | 0), 8 + (r() * 6 | 0), 2, 1);
+  if (L.stripe) { P(g, L.stripe, 2, 9 - aL, 1, 5); P(g, L.stripe, 13, 9 - aR, 1, 5); P(g, L.stripe, 5, 14, 1, 4 - lL); P(g, L.stripe, 10, 14, 1, 4 - rL); if (!back) P(g, sh(L.top, 1.5), 7, 8, 1, 7); }
+  if (L.vest) { P(g, L.vest, 4, 9, 8, 5); P(g, sh(L.vest, 1.2), 4, 9, 8, 1); if (!back) { P(g, L.vest2, 5, 11, 2, 2); P(g, L.vest2, 9, 11, 2, 2); P(g, L.vest2, 7, 11, 2, 2); } else P(g, L.vest2, 5, 10, 6, 3); }
+  P(g, '#26231e', 4, 14, 8, 1);
+  P(g, L.skin, 5, 2, 6, 6); P(g, sh(L.skin, 0.8), 5, 7, 6, 1);
+  if (back) P(g, L.mask || L.hair || L.helmet || L.skin, 5, 2, 6, 6);
+  else if (L.mask) { P(g, L.mask, 5, 2, 6, 6); P(g, L.skin, 6, 4, 4, 1); P(g, '#151515', 6, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1); }
+  else { P(g, '#151515', 6, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1); if (L.hair) P(g, L.hair, 5, 2, 6, 1); P(g, sh(L.skin, 0.75), 7, 6, 2, 1); }
+  if (L.goggles && !back) P(g, L.goggles, 5, 4, 6, 1), P(g, '#6c8aa0', 6, 4, 1, 1);
+  if (L.helmet) { P(g, L.helmet, 4, 1, 8, 3); P(g, L.helmet, 5, 0, 6, 1); P(g, sh(L.helmet, 1.3), 5, 1, 3, 1); P(g, sh(L.helmet, 0.7), 4, 3, 8, 1); }
+  if (L.cap) { P(g, L.cap, 4, 1, 8, 2); P(g, L.cap, 5, 0, 6, 1); if (!back) P(g, sh(L.cap, 0.7), 4, 3, 8, 1); }
+  if (L.chain && !back) { P(g, '#e0b84a', 6, 8, 4, 1); P(g, '#e0b84a', 7, 9, 2, 1); }
+  return outline(c);
+}
+// набор кадров: front/back x [стоит, шаг1, шаг2], труп, белые копии
+function makeCharSprites(L, seed) {
+  const s = { front: [0, 1, 2].map(f => humanFrame(L, false, f, seed)), back: [0, 1, 2].map(f => humanFrame(L, true, f, seed)) };
+  s.whiteF = whiteOf(s.front[0]); s.whiteB = whiteOf(s.back[0]);
+  const d = cnv(22, 18), g = d.getContext('2d'); g.translate(11, 9); g.rotate(-Math.PI / 2); g.drawImage(s.front[0], -9, -11); s.dead = d;
+  return s;
+}
+
+// ---------- Оружие (смотрит вправо, рукоять около x=2) ----------
+const GUNS = {};
+(function () {
+  let c = cnv(8, 4), g = c.getContext('2d');
+  P(g, '#2b2d30', 0, 0, 8, 2); P(g, '#45484c', 1, 0, 6, 1); P(g, '#3a2c22', 1, 2, 2, 2); GUNS.pm = c;
+  c = cnv(17, 6); g = c.getContext('2d');
+  P(g, '#6a4228', 0, 1, 4, 2); P(g, '#5a3620', 0, 3, 2, 1); P(g, '#232528', 4, 0, 7, 3); P(g, '#3a3d41', 4, 0, 7, 1);
+  P(g, '#7a4c2c', 9, 1, 4, 2); P(g, '#18191b', 13, 1, 4, 1); P(g, '#2a2b2e', 7, 3, 2, 2); P(g, '#2a2b2e', 8, 5, 2, 1); P(g, '#3a2c22', 5, 3, 1, 2); GUNS.ak74 = c;
+  c = cnv(18, 4); g = c.getContext('2d');
+  P(g, '#6e4a2c', 0, 1, 6, 2); P(g, '#5a3a20', 0, 3, 3, 1); P(g, '#5c6066', 6, 0, 3, 3); P(g, '#2a2a2c', 9, 0, 9, 1); P(g, '#38383b', 9, 1, 9, 1); P(g, '#7a5232', 9, 2, 4, 1); GUNS.toz = c;
+})();
+
+// ---------- Земля (попиксельно, с размытыми краями) ----------
+const GPAL = {
+  '.': ['#363b40', '#3b4045', '#41464b', '#30353a'],
+  ',': ['#463e31', '#4b4334', '#534a3a', '#3e372b'],
+  '"': ['#33412c', '#384731', '#3f4f36', '#2c3926'],
+  '_': ['#4e5154', '#535659', '#585b5e', '#4a4d50'],
+};
+const GPAL_RGB = {}; for (const k in GPAL) GPAL_RGB[k] = GPAL[k].map(hx);
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const v = (a, b) => (hash(a, b) & 1023) / 1023;
+  const s = t => t * t * (3 - 2 * t), u = s(xf), w = s(yf);
+  return (v(xi, yi) * (1 - u) + v(xi + 1, yi) * u) * (1 - w) + (v(xi, yi + 1) * (1 - u) + v(xi + 1, yi + 1) * u) * w;
+}
+function renderGround(m, seed) {
+  const W = m.w * T, H = m.h * T, c = cnv(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), a = img.data, r = R(seed);
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const h = hash(px + seed, py);
+    const jx = ((h & 15) - 7.5) * 0.45, jy = (((h >> 4) & 15) - 7.5) * 0.45;
+    const tx = Math.max(0, Math.min(m.w - 1, ((px + jx) / T) | 0)), ty = Math.max(0, Math.min(m.h - 1, ((py + jy) / T) | 0));
+    let ch = m.ground[ty * m.w + tx]; if (!GPAL_RGB[ch]) ch = '.';
+    const n = vnoise(px / 22, py / 22) * 0.6 + ((h >> 8) & 255) / 255 * 0.4;
+    const col = GPAL_RGB[ch][n < 0.3 ? 3 : n < 0.55 ? 0 : n < 0.8 ? 1 : 2];
+    const i = (py * W + px) * 4; a[i] = col[0]; a[i + 1] = col[1]; a[i + 2] = col[2]; a[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) {
+    const ch = m.ground[ty * m.w + tx], x = tx * T, y = ty * T;
+    if (ch === '_') { P(g, 'rgba(0,0,0,.16)', x, y, T, 1); P(g, 'rgba(0,0,0,.16)', x, y, 1, T); if (r() < .15) P(g, '#6a6d70', x + r() * 14, y + r() * 14, 1, 1); }
+    if (ch === '.' && r() < .1) { let cx = x + r() * 16, cy = y + r() * 16; for (let k = 0; k < 9; k++) { P(g, '#2a2e32', cx | 0, cy | 0); cx += r() * 2 - .7; cy += r() * 2 - 1; } }
+    if (ch === '.' && r() < .04) { g.fillStyle = 'rgba(10,10,12,.28)'; g.beginPath(); g.ellipse(x + 8, y + 8, 4 + r() * 5, 2 + r() * 3, 0, 0, 7); g.fill(); }
+    if (ch === '"' && r() < .55) for (let k = 0; k < 3; k++) { const bx = x + r() * 15 | 0, by = y + r() * 14 | 0; P(g, r() < .5 ? '#4f633f' : '#27331f', bx, by, 1, 2); P(g, '#5a7048', bx + 1, by - 1, 1, 2); }
+    if (ch === ',' && r() < .3) P(g, '#665c4a', x + r() * 15, y + r() * 15, 1, 1);
+    if (ch === '~') {
+      g.fillStyle = '#242e37'; g.beginPath(); g.ellipse(x + 8, y + 8, 7 + r() * 4, 3 + r() * 2, 0, 0, 7); g.fill();
+      P(g, '#4c5f70', x + 4, y + 7, 4, 1); P(g, '#3a4a58', x + 9, y + 9, 3, 1);
+    }
+  }
+  for (const rd of m.roads || []) {
+    g.fillStyle = 'rgba(160,150,100,.45)';
+    if (rd.d === 'h') { const cy = rd.y * T + rd.h * T / 2 - 1; for (let x = rd.x * T; x < (rd.x + rd.w) * T; x += 16) g.fillRect(x, cy, 8, 1); }
+    else { const cx = rd.x * T + rd.w * T / 2 - 1; for (let y = rd.y * T; y < (rd.y + rd.h) * T; y += 16) g.fillRect(cx, y, 1, 8); }
+  }
+  // тени от блоков на юг
+  for (let ty = 0; ty < m.h - 1; ty++) for (let tx = 0; tx < m.w; tx++) {
+    const b = m.block[ty * m.w + tx];
+    if (b && b !== 'o' && b !== 'fence' && !m.block[(ty + 1) * m.w + tx]) P(g, 'rgba(0,0,0,.3)', tx * T + 3, (ty + 1) * T, T, 4);
+  }
+  return c;
+}
+// постоянная лужа крови на земле
+function bloodDecal(ground, x, y, big) {
+  const g = ground.getContext('2d'), r = R(x * 7 + y);
+  for (let i = 0; i < (big ? 26 : 4); i++) { const a = r() * 7, d = r() * (big ? 9 : 4); P(g, r() < .5 ? '#5a1414' : '#3e0e0e', x + Math.cos(a) * d | 0, y + Math.sin(a) * d * .6 | 0, 2, 1); }
+}
+
+// ---------- Блоки (верхняя грань + фасад) ----------
+const BLK = {
+  wall:    { h: 14, top: '#6a6d70', front: '#4a4d50', k: 'concrete' },
+  brick:   { h: 14, top: '#5d5a55', front: '#7a4636', k: 'brick' },
+  wood:    { h: 12, top: '#4e4a44', front: '#5a432c', k: 'wood' },
+  cr:      { h: 18, top: '#86402e', front: '#6a3022', k: 'cont' },
+  cg:      { h: 18, top: '#4d6b48', front: '#3b5438', k: 'cont' },
+  cu:      { h: 18, top: '#3d5d7c', front: '#2f4862', k: 'cont' },
+  barrier: { h: 7,  top: '#9a998f', front: '#76766d', k: 'barrier' },
+  fence:   { h: 14, k: 'fence' },
+  door:    { h: 14, top: '#6a6d70', front: '#4a4d50', k: 'door' },
+};
+const _blk = {};
+function blockTex(b, v) {
+  const key = b + v; if (_blk[key]) return _blk[key];
+  const s = BLK[b], h = s.h, c = cnv(16, 16 + h), g = c.getContext('2d'), r = R(v * 97 + b.charCodeAt(0) * 13);
+  if (s.k === 'fence') {
+    for (let y = 6; y < 16 + h; y++) for (let x = 0; x < 16; x++) if ((x + y) % 4 === 0 || (x - y + 64) % 4 === 0) P(g, 'rgba(140,148,156,.55)', x, y);
+    P(g, '#5f6469', 0, 3, 2, 13 + h); P(g, '#8a9096', 0, 3, 16, 1); P(g, '#8a9096', 0, 15 + h, 16, 1);
+    return _blk[key] = c;
+  }
+  P(g, s.top, 0, 0, 16, 16);
+  for (let i = 0; i < 18; i++) P(g, sh(s.top, .85 + r() * .3), r() * 16 | 0, r() * 16 | 0);
+  if (s.k === 'cont') for (let x = 1; x < 16; x += 3) P(g, sh(s.top, .82), x, 0, 1, 16);
+  if (s.k === 'brick' || s.k === 'wood') { P(g, sh(s.top, .85), 0, 7, 16, 1); }
+  if (r() < .35 && s.k === 'concrete') P(g, '#4f5c3e', r() * 12 | 0, r() * 12 | 0, 3, 2); // мох
+  P(g, sh(s.top, 1.2), 0, 15, 16, 1);
+  P(g, s.front, 0, 16, 16, h);
+  if (s.k === 'concrete' || s.k === 'door') { P(g, sh(s.front, .8), 0, 16, 1, h); P(g, sh(s.front, .9), 0, 16 + (h >> 1), 16, 1); for (let i = 0; i < 3; i++) P(g, sh(s.front, .85), r() * 16 | 0, 16, 1, 2 + r() * (h - 2) | 0); }
+  if (s.k === 'brick') for (let y = 16; y < 16 + h; y += 3) { P(g, '#5a3327', 0, y, 16, 1); const o = ((y - 16) / 3) % 2 ? 0 : 4; for (let x = o; x < 16; x += 8) P(g, '#5a3327', x, y, 1, 3); }
+  if (s.k === 'wood') for (let y = 16; y < 16 + h; y += 3) { P(g, '#3a2a1a', 0, y, 16, 1); if (r() < .5) P(g, '#8a8a80', r() * 15 | 0, y + 1); }
+  if (s.k === 'cont') { for (let x = 0; x < 16; x += 2) P(g, sh(s.front, x % 4 ? .8 : 1.12), x, 16, 1, h); for (let i = 0; i < 4; i++) P(g, '#7a4e26', r() * 15 | 0, 16 + r() * (h - 2) | 0, 1 + (r() * 2 | 0), 1 + (r() * 3 | 0)); }
+  if (s.k === 'barrier') { for (let x = 0; x < 16; x++) if (((x >> 2) & 1)) P(g, '#a8392c', x, 18, 1, 3); P(g, sh(s.front, .8), 0, 16, 16, 1); }
+  if (s.k === 'door') {
+    P(g, '#3a4046', 2, 16, 12, h); P(g, '#4a5158', 3, 17, 10, h - 1); P(g, '#2a2e33', 8, 17, 1, h - 1); P(g, '#9aa0a6', 10, 22, 2, 1);
+    for (let x = 0; x < 16; x++) P(g, (x >> 1) % 2 ? '#d9a62a' : '#1a1a1a', x, 13, 1, 3);
+  }
+  P(g, 'rgba(0,0,0,.35)', 0, 15 + h, 16, 1);
+  return _blk[key] = c;
+}
+
+// ---------- Объекты ----------
+const OBJ = {};
+function mkObj(name, w, h, fn, out = true) { const c = cnv(w, h), g = c.getContext('2d'); fn(g, R(name.length * 31 + w)); OBJ[name] = out ? outline(c) : c; }
+
+(function buildObjects() {
+  for (let v = 0; v < 3; v++) mkObj('tree' + v, 28, 34, (g, r) => {
+    r = R(v * 11 + 5);
+    P(g, '#3a2a1e', 12, 24, 4, 9); P(g, '#2a1e16', 14, 24, 2, 9);
+    for (let i = 0; i < 7; i++) disc(g, 14 + (r() - .5) * 12, 13 + (r() - .5) * 10, 6 + r() * 2 | 0, '#263521');
+    for (let i = 0; i < 5; i++) disc(g, 11 + (r() - .5) * 10, 10 + (r() - .5) * 8, 3 + r() * 2 | 0, '#34482b');
+    for (let i = 0; i < 14; i++) P(g, '#486139', 6 + r() * 14 | 0, 4 + r() * 12 | 0);
+  });
+  for (let v = 0; v < 2; v++) mkObj('spruce' + v, 22, 36, (g, r) => {
+    P(g, '#2e2016', 10, 30, 3, 6);
+    for (let t = 0; t < 4; t++) { const w = 20 - t * 4, y0 = 22 - t * 6 - v; for (let k = 0; k < 9; k++) { const ww = Math.round(w * (k + 1) / 9); P(g, '#1f3222', 11 - (ww >> 1), y0 + k, ww, 1); P(g, '#2c4430', 11 - (ww >> 1), y0 + k, 1, 1); P(g, '#16261a', 11, y0 + k, ww >> 1, 1); } }
+  });
+  const barrel = (g, col) => { P(g, col, 0, 2, 10, 11); P(g, sh(col, 1.25), 2, 2, 2, 11); P(g, sh(col, .7), 0, 5, 10, 1); P(g, sh(col, .7), 0, 9, 10, 1); P(g, sh(col, .6), 1, 0, 8, 3); P(g, sh(col, .85), 2, 1, 6, 1); };
+  ['#3a5370', '#7a3a2a', '#4a5a34'].forEach((col, i) => mkObj('barrel' + i, 10, 13, g => { barrel(g, col); P(g, '#7a5a30', 6, 7, 2, 3); }));
+  mkObj('firebarrel', 10, 13, g => { barrel(g, '#4a3a30'); P(g, '#1a1210', 2, 0, 6, 2); P(g, '#ff9a3a', 3, 1, 4, 1); });
+  mkObj('lamp', 10, 34, g => { P(g, '#4a4f55', 4, 4, 2, 30); P(g, '#5a6066', 4, 3, 6, 1); P(g, '#2a2e33', 6, 3, 4, 2); P(g, '#ffe9a8', 7, 5, 2, 1); P(g, '#3a3e44', 3, 32, 4, 2); });
+  mkObj('crate', 16, 14, g => { P(g, '#5d6a3e', 0, 0, 16, 6); P(g, '#6a784a', 0, 0, 16, 1); P(g, '#4c5833', 0, 3, 16, 1); P(g, '#4a5532', 0, 6, 16, 8); P(g, '#3a4426', 0, 9, 16, 1); P(g, '#2a2f1e', 2, 8, 2, 2); P(g, '#2a2f1e', 12, 8, 2, 2); P(g, '#c9c08a', 6, 10, 4, 1); P(g, '#c9c08a', 7, 11, 2, 1); });
+  mkObj('crateOpen', 16, 14, g => { P(g, '#1e2216', 0, 0, 16, 6); P(g, '#5d6a3e', 0, 0, 16, 1); P(g, '#4a5532', 0, 6, 16, 8); P(g, '#3a4426', 0, 9, 16, 1); P(g, '#2a2f1e', 2, 8, 2, 2); P(g, '#2a2f1e', 12, 8, 2, 2); });
+  mkObj('toolbox', 14, 9, g => { P(g, '#9a2e26', 0, 3, 14, 6); P(g, '#b8413a', 0, 3, 14, 2); P(g, '#1a1a1a', 4, 0, 6, 1); P(g, '#1a1a1a', 4, 0, 1, 3); P(g, '#1a1a1a', 9, 0, 1, 3); P(g, '#b0b4b8', 6, 6, 2, 1); });
+  mkObj('medbag', 12, 9, g => { P(g, '#55603f', 0, 2, 12, 7); P(g, '#66724c', 0, 2, 12, 2); P(g, '#3a4228', 3, 0, 6, 2); P(g, '#e8e4d8', 4, 4, 4, 4); P(g, '#c8352a', 5, 4, 2, 4); P(g, '#c8352a', 4, 5, 4, 2); });
+  mkObj('jacket', 14, 8, g => { P(g, '#5a4430', 2, 1, 10, 7); P(g, '#5a4430', 0, 2, 3, 4); P(g, '#5a4430', 11, 3, 3, 4); P(g, '#6e5640', 3, 1, 4, 2); P(g, '#2a2018', 7, 1, 1, 7); });
+  mkObj('safe', 14, 16, g => { P(g, '#4a4f56', 0, 0, 14, 4); P(g, '#3a3e44', 0, 4, 14, 12); P(g, '#2a2d32', 1, 5, 12, 10); P(g, '#a8acb2', 5, 8, 3, 3); P(g, '#2a2d32', 6, 9, 1, 1); P(g, '#a8acb2', 10, 9, 1, 3); });
+  mkObj('cabinet', 14, 24, g => { P(g, '#6a7480', 0, 0, 14, 4); P(g, '#55606c', 0, 4, 14, 20); P(g, '#3a424c', 7, 4, 1, 20); for (let y = 6; y < 11; y += 2) { P(g, '#3a424c', 2, y, 4, 1); P(g, '#3a424c', 9, y, 4, 1); } P(g, '#c0c6cc', 5, 14, 1, 3); P(g, '#c0c6cc', 9, 14, 1, 3); });
+  mkObj('uaz', 38, 26, (g, r) => {
+    P(g, '#3f4a2f', 1, 12, 36, 9); P(g, '#5f6b47', 6, 3, 22, 10); P(g, '#56623f', 28, 7, 9, 6); P(g, '#4e5a3a', 1, 6, 6, 7);
+    P(g, '#1a2026', 27, 4, 2, 9); P(g, '#1a2026', 9, 13, 7, 4); P(g, '#1a2026', 18, 13, 7, 4); P(g, '#7a8a90', 10, 13, 2, 1);
+    P(g, '#151515', 5, 19, 8, 6); P(g, '#151515', 26, 19, 8, 6); P(g, '#3a3a3a', 7, 21, 4, 2); P(g, '#3a3a3a', 28, 21, 4, 2);
+    P(g, '#151515', 0, 8, 2, 7);
+    for (let i = 0; i < 9; i++) disc(g, 4 + r() * 30, 4 + r() * 14, 1 + r() * 2 | 0, '#22241c');
+    for (let i = 0; i < 6; i++) P(g, '#0d0d0d', 3 + r() * 32 | 0, 12 + r() * 6 | 0);
+  });
+  mkObj('extract', 8, 26, g => { P(g, '#6a6f75', 1, 2, 2, 24); P(g, '#5ad15a', 3, 2, 5, 4); P(g, '#3aa13a', 3, 5, 5, 1); });
+  // базa
+  mkObj('generator0', 30, 22, (g, r) => { P(g, '#4a4436', 0, 4, 28, 6); P(g, '#3a3529', 0, 10, 28, 12); for (let x = 3; x < 16; x += 2) P(g, '#2a2620', x, 12, 1, 6); P(g, '#2a2620', 19, 12, 7, 5); P(g, '#5a1a1a', 21, 13, 2, 1); P(g, '#2a2a2a', 24, 0, 3, 5); for (let i = 0; i < 8; i++) P(g, '#6a4a2a', r() * 27 | 0, 4 + r() * 16 | 0, 2, 1); P(g, '#1a1a1a', 27, 18, 3, 1); });
+  mkObj('generator1', 30, 22, g => { P(g, '#8a7430', 0, 4, 28, 6); P(g, '#9a8440', 0, 4, 28, 1); P(g, '#6a5a24', 0, 10, 28, 12); for (let x = 3; x < 16; x += 2) P(g, '#4a3f1a', x, 12, 1, 6); P(g, '#2a2a2a', 19, 12, 7, 5); P(g, '#5ad15a', 21, 13, 1, 1); P(g, '#e3b341', 23, 13, 1, 1); P(g, '#c8453a', 21, 15, 4, 1); P(g, '#3a3a3a', 24, 0, 3, 5); P(g, '#b0362a', 28, 14, 2, 8); });
+  mkObj('workbench0', 30, 14, (g, r) => { for (let i = 0; i < 40; i++) P(g, ['#4a4a4a', '#5a4530', '#3a3a3a', '#6a6a6a'][r() * 4 | 0], 2 + r() * 26 | 0, 6 + r() * 8 | 0, 2, 1); P(g, '#5a4530', 4, 8, 14, 2); });
+  mkObj('workbench1', 32, 18, g => { P(g, '#7a5a38', 0, 4, 32, 5); P(g, '#8a6a46', 0, 4, 32, 1); P(g, '#5a4028', 0, 9, 32, 2); P(g, '#4a3420', 1, 11, 2, 7); P(g, '#4a3420', 29, 11, 2, 7); P(g, '#5a6066', 3, 1, 5, 4); P(g, '#3a3e44', 4, 0, 3, 1); P(g, '#8a8f96', 14, 5, 7, 1); P(g, '#6a4228', 21, 5, 3, 1); P(g, '#c8453a', 25, 3, 4, 2); P(g, '#2a2e33', 10, 3, 2, 2); });
+  mkObj('medstation0', 26, 22, (g, r) => { P(g, '#5a5a52', 2, 6, 10, 16); P(g, '#4a4a42', 3, 8, 8, 13); for (let i = 0; i < 12; i++) P(g, '#6a6a60', 14 + r() * 10 | 0, 14 + r() * 7 | 0, 2, 1); });
+  mkObj('medstation1', 26, 24, g => { P(g, '#c9c9c0', 0, 2, 12, 22); P(g, '#e0e0d8', 0, 2, 12, 2); P(g, '#a8a89e', 5, 4, 1, 20); P(g, '#c8352a', 3, 9, 6, 2); P(g, '#c8352a', 5, 7, 2, 6); P(g, '#4a5a3a', 13, 14, 13, 4); P(g, '#5a6a48', 13, 14, 13, 1); P(g, '#3a3a3a', 13, 18, 1, 6); P(g, '#3a3a3a', 25, 18, 1, 6); P(g, '#e8e4d8', 14, 13, 4, 2); });
+  for (let n = 2; n <= 5; n++) mkObj('stash' + n, n * 7 + 2, 24, g => { for (let i = 0; i < n; i++) { const x = i * 7; P(g, '#56606a', x, 0, 7, 24); P(g, '#66707a', x, 0, 7, 1); P(g, '#3a424c', x, 0, 1, 24); for (let y = 3; y < 8; y += 2) P(g, '#3a424c', x + 2, y, 4, 1); P(g, '#c0c6cc', x + 5, 12, 1, 3); } });
+  mkObj('range0', 30, 14, g => { for (let x = 0; x < 30; x += 6) { P(g, '#7a6a48', x, 8, 6, 6); P(g, '#8a7a56', x, 8, 6, 1); P(g, '#5a4e34', x + 5, 8, 1, 6); } });
+  mkObj('range1', 30, 28, g => { P(g, '#4a3420', 6, 2, 1, 14); P(g, '#4a3420', 23, 2, 1, 14); P(g, '#d8d0b0', 9, 0, 12, 14); disc(g, 15, 6, 4, '#1a1a1a'); disc(g, 15, 6, 3, '#d8d0b0'); disc(g, 15, 6, 1, '#c8352a'); P(g, '#1a1a1a', 13, 10, 5, 4); for (let x = 0; x < 30; x += 6) { P(g, '#7a6a48', x, 22, 6, 6); P(g, '#8a7a56', x, 22, 6, 1); P(g, '#5a4e34', x + 5, 22, 1, 6); } });
+  mkObj('journal', 20, 22, g => { P(g, '#7a5a3a', 0, 0, 20, 16); P(g, '#5a4028', 0, 15, 20, 1); P(g, '#e8e4d8', 2, 2, 5, 6); P(g, '#e3d07a', 9, 3, 5, 4); P(g, '#a8c0a0', 13, 8, 6, 6); P(g, '#c8352a', 15, 10, 1, 1); P(g, '#e8e4d8', 3, 10, 7, 4); P(g, '#4a3420', 3, 16, 2, 6); P(g, '#4a3420', 15, 16, 2, 6); });
+  mkObj('bed', 30, 14, g => { P(g, '#4a5a3a', 0, 2, 30, 8); P(g, '#5a6a48', 0, 2, 30, 2); P(g, '#e8e4d8', 1, 3, 7, 5); P(g, '#3a3a3a', 0, 10, 2, 4); P(g, '#3a3a3a', 28, 10, 2, 4); });
+  mkObj('table', 26, 14, g => { P(g, '#7a5a3a', 0, 2, 26, 5); P(g, '#8a6a46', 0, 2, 26, 1); P(g, '#5a4028', 0, 7, 26, 2); P(g, '#4a3420', 1, 9, 2, 5); P(g, '#4a3420', 23, 9, 2, 5); P(g, '#d8d0b8', 3, 3, 7, 3); P(g, '#a8c0a0', 4, 4, 2, 1); P(g, '#c8352a', 7, 4, 1, 1); P(g, '#e8e4d8', 18, 1, 3, 3); P(g, '#6a6a60', 21, 2, 1, 1); P(g, '#e3b341', 13, 0, 3, 2); P(g, '#3a3a30', 14, 2, 1, 2); });
+  mkObj('radio', 22, 16, g => { P(g, '#6a4c30', 0, 6, 22, 4); P(g, '#4a3420', 1, 10, 2, 6); P(g, '#4a3420', 19, 10, 2, 6); P(g, '#3a4030', 4, 1, 12, 6); P(g, '#5ad15a', 6, 3, 2, 1); P(g, '#e3b341', 10, 3, 4, 2); P(g, '#2a2a2a', 15, 0, 1, 2); });
+})();
+
+// ---------- Иконки предметов (16x16 → dataURL для интерфейса) ----------
+const ICON = {};
+(function buildIcons() {
+  const draw = {
+    pm: g => g.drawImage(GUNS.pm, 4, 6), ak74: g => g.drawImage(GUNS.ak74, 0, 5), toz: g => g.drawImage(GUNS.toz, -1, 6),
+    a9: g => { P(g, '#8a7a4a', 2, 7, 12, 7); P(g, '#a08e5a', 2, 7, 12, 2); for (let x = 4; x < 12; x += 3) { P(g, '#c8a24a', x, 3, 2, 4); P(g, '#8a8f96', x, 2, 2, 1); } },
+    a545: g => { P(g, '#4a5a3a', 2, 7, 12, 7); P(g, '#5a6a48', 2, 7, 12, 2); for (let x = 3; x < 13; x += 3) { P(g, '#c8a24a', x, 2, 2, 5); P(g, '#6a6a6a', x, 1, 2, 1); } },
+    a12: g => { for (let i = 0; i < 3; i++) { P(g, '#a83228', 2 + i * 4, 3, 3, 9); P(g, '#c84a3a', 2 + i * 4, 3, 1, 9); P(g, '#c8a24a', 2 + i * 4, 12, 3, 2); } },
+    bandage: g => { disc(g, 8, 8, 5, '#e8e4d8'); disc(g, 8, 8, 2, '#b8b4a8'); P(g, '#e8e4d8', 10, 11, 5, 3); },
+    medkit: g => { P(g, '#b8352a', 2, 4, 12, 10); P(g, '#d8453a', 2, 4, 12, 2); P(g, '#f0f0e8', 7, 6, 2, 6); P(g, '#f0f0e8', 5, 8, 6, 2); P(g, '#3a3a3a', 6, 2, 4, 2); },
+    stew: g => { P(g, '#8a8f96', 3, 3, 10, 11); P(g, '#b0b4b8', 3, 3, 10, 2); P(g, '#a03a2a', 3, 7, 10, 5); P(g, '#e3b341', 6, 9, 4, 1); },
+    bolts: g => { const r = R(3); for (let i = 0; i < 6; i++) { const x = 2 + r() * 10 | 0, y = 3 + r() * 9 | 0; P(g, '#8a8f96', x, y, 3, 3); P(g, '#b8bcc2', x, y, 2, 1); P(g, '#4a4e54', x + 1, y + 1); } },
+    wires: g => { for (let a = 0; a < 6.28; a += .2) { P(g, '#c8453a', 8 + Math.cos(a) * 5 | 0, 8 + Math.sin(a) * 5 | 0); P(g, '#3a6ac8', 8 + Math.cos(a) * 3 | 0, 8 + Math.sin(a) * 3 | 0); } P(g, '#c8a24a', 13, 4, 2, 1); },
+    tape: g => { disc(g, 8, 8, 6, '#2a5aa8'); disc(g, 8, 8, 3, '#1a1a1a'); disc(g, 8, 8, 2, '#c8b88a'); P(g, '#3a6ac8', 4, 4, 3, 1); },
+    powder: g => { P(g, '#3a3a3a', 4, 2, 8, 12); P(g, '#5a5a5a', 4, 2, 8, 1); P(g, '#d86a2a', 4, 6, 8, 4); P(g, '#1a1a1a', 6, 7, 4, 2); },
+    alcohol: g => { P(g, '#a8c0c8', 5, 5, 6, 9); P(g, '#c8e0e8', 5, 5, 2, 9); P(g, '#a8c0c8', 7, 1, 2, 4); P(g, '#3a3a3a', 7, 0, 2, 1); P(g, '#e8e4d8', 5, 8, 6, 3); },
+    fuel: g => { P(g, '#b0362a', 2, 3, 12, 11); P(g, '#c8483a', 2, 3, 12, 2); P(g, '#8a2a20', 5, 6, 6, 6); P(g, '#1a1a1a', 10, 1, 3, 2); P(g, '#1a1a1a', 4, 1, 4, 2); },
+    battery: g => { P(g, '#2a2a2e', 2, 5, 12, 9); P(g, '#3a3a40', 2, 5, 12, 2); P(g, '#c8453a', 4, 3, 2, 2); P(g, '#8a8f96', 10, 3, 2, 2); P(g, '#e3b341', 5, 9, 6, 2); },
+    gpu: g => { P(g, '#2a6a3a', 1, 4, 14, 9); P(g, '#3a2a2a', 1, 4, 14, 2); disc(g, 6, 9, 3, '#1a1a1a'); disc(g, 6, 9, 1, '#5a5a5a'); P(g, '#c8a24a', 2, 13, 10, 1); P(g, '#8a8f96', 11, 7, 3, 4); },
+    vest1: g => { P(g, '#5a6440', 3, 2, 10, 12); P(g, '#5a6440', 2, 1, 4, 2); P(g, '#5a6440', 10, 1, 4, 2); P(g, '#2a2a20', 6, 1, 4, 4); P(g, '#6c7850', 3, 5, 10, 1); P(g, '#454e30', 4, 9, 3, 3); P(g, '#454e30', 9, 9, 3, 3); },
+    vest2: g => { P(g, '#3c4530', 2, 2, 12, 13); P(g, '#3c4530', 2, 0, 4, 2); P(g, '#3c4530', 10, 0, 4, 2); P(g, '#1e221a', 6, 0, 4, 4); P(g, '#55603f', 4, 5, 8, 4); P(g, '#2e3424', 3, 10, 3, 4); P(g, '#2e3424', 7, 10, 2, 4); P(g, '#2e3424', 10, 10, 3, 4); },
+    pack1: g => { disc(g, 8, 9, 5, '#7a6a48'); P(g, '#7a6a48', 6, 2, 4, 3); P(g, '#5a4e34', 5, 4, 6, 1); P(g, '#8a7a56', 5, 7, 2, 3); P(g, '#3a3022', 3, 6, 1, 7); },
+    pack2: g => { P(g, '#4a5a38', 3, 3, 10, 12); P(g, '#5a6a48', 3, 2, 10, 4); P(g, '#3a4628', 3, 6, 10, 1); P(g, '#3a4628', 1, 8, 2, 6); P(g, '#3a4628', 13, 8, 2, 6); P(g, '#c8a24a', 7, 5, 2, 1); P(g, '#3a4628', 5, 9, 6, 4); },
+    chain: g => { for (let a = 0.2; a < 3; a += .3) { const x = 8 + Math.cos(a) * 6, y = 5 + Math.sin(a) * 7; P(g, '#e0b84a', x | 0, y | 0, 2, 2); P(g, '#fff0a0', x | 0, y | 0); } },
+  };
+  for (const id in draw) { const c = cnv(16, 16), g = c.getContext('2d'); draw[id](g); outline(c, '#0a0a0a'); ICON[id] = c.toDataURL(); }
+})();

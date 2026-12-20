@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Escape from Roguelike</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=PT+Mono&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#d8cfae; --dim:#8f876c; --bg:rgba(14,16,14,.93); --line:#4c4a3a; --acc:#e3b341; --red:#d0503f; --grn:#8cc063; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #070808; overflow: hidden; font: 15px 'PT Mono', monospace; color: var(--ink); user-select: none; }
+  #c { position: absolute; image-rendering: pixelated; cursor: none; }
+  .hidden { display: none !important; }
+  #fx { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55)); }
+  #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 1px 1px 0 #000; }
+  #obj { position: absolute; left: 16px; top: 14px; max-width: 380px; background: rgba(10,12,10,.6); border-left: 3px solid var(--acc); padding: 6px 10px; }
+  #obj b { color: var(--acc); font-size: 12px; letter-spacing: 2px; }
+  #log { position: absolute; left: 16px; top: calc(var(--objH, 60px) + 22px); width: 440px; }
+  .msg { margin: 3px 0; padding: 2px 8px; background: rgba(10,12,10,.55); transition: opacity 1s; font-size: 14px; }
+  .msg.fade { opacity: 0; }
+  .msg.red { color: #ff8070; } .msg.acc { color: var(--acc); } .msg.radio { color: #9fd0a0; font-style: italic; }
+  #stat { position: absolute; left: 16px; bottom: 26px; width: 260px; }
+  .lbl { font-size: 13px; color: var(--dim); margin-bottom: 4px; }
+  .lbl span { color: var(--ink); }
+  .bar { height: 10px; background: #1b1d1a; border: 2px solid #33342b; margin-bottom: 4px; }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--grn); }
+  .bar i.low { background: var(--red); }
+  .bar.thin { height: 6px; } .bar.thin i { background: #c8b070; }
+  .tag { background: var(--red); color: #fff; padding: 0 5px; font-size: 11px; margin-left: 6px; }
+  #gun { position: absolute; right: 16px; bottom: 26px; text-align: right; background: rgba(10,12,10,.6); padding: 6px 12px; border-right: 3px solid var(--acc); }
+  #gunN { font-size: 13px; color: var(--dim); } #ammo { font-size: 18px; } #ammo b { font-size: 30px; color: var(--ink); } #gunS { font-size: 11px; color: var(--dim); }
+  #topr { position: absolute; right: 16px; top: 14px; text-align: right; }
+  #loc { color: var(--dim); font-size: 13px; } #tmr { font-size: 24px; } #ext { font-size: 22px; color: var(--grn); }
+  #prompt { position: fixed; transform: translate(-50%, -100%); background: rgba(10,12,10,.8); padding: 2px 8px; border: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+  #prog { position: fixed; transform: translate(-50%, -100%); width: 110px; height: 16px; background: rgba(10,12,10,.85); border: 1px solid var(--line); }
+  #prog i { display: block; height: 100%; background: rgba(227,179,65,.55); }
+  #prog span { position: absolute; inset: 0; text-align: center; font-size: 12px; line-height: 15px; }
+  #help { position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--dim); opacity: .7; white-space: nowrap; }
+  #panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 94vw); max-height: 88vh; overflow: auto; background: var(--bg); border: 2px solid var(--line); box-shadow: 0 0 0 2px #000, 0 10px 40px #000; padding: 14px 18px; }
+  #panel h2 { margin: 0 0 8px; color: var(--acc); font-weight: 600; } #panel h2 small, h3 small { color: var(--dim); font-size: 13px; font-weight: 400; }
+  #panel h3 { margin: 14px 0 6px; font-size: 15px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+  #panel p { margin: 6px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin: 6px 0; }
+  .cell { position: relative; background: #1d1f1b; border: 1px solid #3a3b31; padding: 4px; text-align: center; min-height: 66px; }
+  .cell[data-a] { cursor: pointer; } .cell[data-a]:hover { border-color: var(--acc); background: #26281f; }
+  .cell img { width: 32px; height: 32px; image-rendering: pixelated; display: block; margin: 0 auto 2px; }
+  .cell .n { position: absolute; right: 5px; top: 3px; color: var(--acc); font-size: 13px; }
+  .cell .nm { font-size: 11px; color: var(--ink); line-height: 1.1; display: block; }
+  button { font: inherit; color: #111; background: var(--acc); border: 0; padding: 6px 14px; cursor: pointer; box-shadow: 0 3px 0 #8a6a1c; margin: 4px 6px 4px 0; }
+  button:hover { filter: brightness(1.12); } button:disabled { background: #4a4a40; color: #888; box-shadow: 0 3px 0 #2a2a24; cursor: default; filter: none; }
+  .row { display: flex; flex-wrap: wrap; margin-top: 10px; }
+  .ok { color: var(--grn); } .bad { color: #ff8070; } .dim { color: var(--dim); font-size: 13px; }
+  .req { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .req span { background: #1d1f1b; border: 1px solid #3a3b31; padding: 2px 6px; display: flex; align-items: center; gap: 4px; font-size: 13px; }
+  .req img, .rec img { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: middle; }
+  .rec { padding: 4px 0; font-size: 13px; border-bottom: 1px dashed #2e2f27; } .rec.lock { opacity: .5; } .rec button { padding: 2px 10px; margin-left: 6px; }
+  .loc { border: 1px solid #3a3b31; padding: 6px 10px; margin: 6px 0; cursor: pointer; background: #1d1f1b; } .loc p { margin: 2px 0 0; font-size: 13px; color: var(--dim); }
+  .loc.sel { border-color: var(--acc); background: #2a2a1e; }
+  .skill { margin: 6px 0; } .skill .bar { height: 6px; }
+  #screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5,6,6,.72); }
+  .title, .box { text-align: center; max-width: 640px; padding: 20px; }
+  .box { background: var(--bg); border: 2px solid var(--line); text-align: left; }
+  .box h1 { text-align: center; } .box button { display: block; margin: 14px auto 0; }
+  .title h1 { font-size: 64px; line-height: .95; margin: 0 0 10px; color: var(--acc); text-shadow: 4px 4px 0 #3a2a0a; letter-spacing: 2px; }
+  h1 { color: var(--acc); font-weight: 600; letter-spacing: 3px; }
+  .sub { color: var(--dim); text-align: center; margin-top: -8px; }
+  .title button { display: block; margin: 12px auto; font-size: 18px; padding: 10px 26px; }
+  .radio { color: #9fd0a0; font-style: italic; border-left: 3px solid #4a7a4a; padding-left: 10px; }
+  h1, h2, button, #ammo b, #tmr, #ext, #obj b, .title h1 { font-family: 'Press Start 2P', monospace; }
+  .title h1 { font-size: 44px; line-height: 1.2; } h1 { font-size: 26px; } #panel h2 { font-size: 16px; } button { font-size: 11px; } .title button { font-size: 13px; }
+  #ammo b { font-size: 22px; } #tmr, #ext { font-size: 16px; } #obj b { font-size: 11px; }
+  .doll { display: grid; grid-template-columns: 1fr 120px 1fr; grid-template-areas: "armor fig weapon" "pack fig weapon"; gap: 6px; margin: 6px 0; }
+  .slot { background: #1d1f1b; border: 1px solid #3a3b31; padding: 4px 6px; text-align: center; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 72px; }
+  .slot[data-a] { cursor: pointer; } .slot[data-a]:hover { border-color: var(--acc); }
+  .slot small { color: var(--dim); font-size: 11px; letter-spacing: 1px; } .slot img { width: 32px; height: 32px; image-rendering: pixelated; }
+  .s-armor { grid-area: armor; } .s-pack { grid-area: pack; } .s-weapon { grid-area: weapon; } .s-weapon img { width: 48px; height: 48px; }
+  .fig { grid-area: fig; text-align: center; background: radial-gradient(#2a2c24, #161714); border: 1px solid #3a3b31; padding: 6px 2px; }
+  .fig img { width: 90px; height: 110px; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+  .fig span { font-size: 11px; color: var(--dim); line-height: 1.4; }
+  .shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin: 6px 0; }
+  .pr { display: block; font-size: 12px; color: var(--acc); } .pr.bad { color: #ff8070; }
+  .money b { color: var(--acc); font-size: 18px; }
+  #tip { position: fixed; z-index: 20; pointer-events: none; max-width: 280px; background: #0d0e0c; border: 1px solid var(--acc); padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 18px #000; }
+  #tip b { color: var(--acc); display: block; } #tip i { color: var(--dim); font-size: 11px; } #tip p { margin: 4px 0; }
+  #tip ul { margin: 4px 0 0; padding-left: 16px; color: #c8c0a0; font-size: 12px; }
+  #panel.wide { width: min(980px, 96vw); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .two > div { min-width: 0; }
+  .over { outline: 2px dashed var(--acc); outline-offset: 2px; }
+  .cell[draggable] { cursor: grab; }
+  .ground { margin: 8px 0; padding: 12px; border: 1px dashed #5a4a30; color: var(--dim); text-align: center; font-size: 12px; }
+  .tabs { display: flex; gap: 6px; margin: 4px 0 8px; } .tabs button { background: #2a2b24; color: var(--dim); } .tabs button.on { background: var(--acc); color: #111; }
+  .quest { background: #1d1f1b; border: 1px solid #3a3b31; padding: 10px 12px; margin: 8px 0; } .quest p { margin: 6px 0; }
+  #objText { white-space: pre-line; }
+  .report { max-width: 640px; } .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; margin: 10px 0; text-align: left; }
+  .stats div { display: flex; justify-content: space-between; border-bottom: 1px dotted #3a3b31; padding: 3px 0; font-size: 13px; } .stats span { color: var(--dim); }
+  .ctrl { margin-top: 18px; color: var(--dim); font-size: 13px; line-height: 1.6; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="c" width="480" height="270"></canvas>
+<div id="fx"></div>
+<div id="hud" class="hidden">
+  <div id="obj"><b>ЗАДАЧА</b><div id="objText"></div></div>
+  <div id="log"></div>
+  <div id="stat"><div class="lbl">ЗДОРОВЬЕ <span id="hpN"></span><span id="bleed" class="tag hidden">КРОВОТЕЧЕНИЕ</span></div><div class="bar"><i id="hpB"></i></div><div class="bar thin"><i id="stB"></i></div></div>
+  <div id="gun"><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div>
+  <div id="topr"><div id="loc"></div><div id="tmr"></div><div id="ext"></div></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="prog" class="hidden"><i></i><span></span></div>
+  <div id="help">WASD · Shift бег · ЛКМ огонь · R перезарядка · E обыск · H лечение · Q оружие · Tab рюкзак</div>
+</div>
+<div id="panel" class="hidden"></div>
+<div id="screen" class="hidden"></div>
+<div id="tip" class="hidden"></div>
+<script src="src/data.js"></script>
+<script src="src/art.js"></script>
+<script src="src/world.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
