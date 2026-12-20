@@ -155,7 +155,7 @@ function tryRaid(loc, seed) {
   const occ = new Uint8Array(W * H), mark = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(m, i, j)) occ[j * W + i] = 1; };
   const free = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (!inb(m, i, j) || occ[j * W + i] || m.block[j * W + i]) return false; return true; };
   const tables = G.tables, loot = (x, y) => cont(m, r() < G.safe ? 'safe' : tables[r() * tables.length | 0], x, y);
-  const noSide = [];
+  const noSide = [], rooms = [];
   // море у порта: нижние ряды — вода с причалами
   if (G.sea) {
     const sy = H - 11; noSide.push(2);
@@ -180,6 +180,7 @@ function tryRaid(loc, seed) {
     }
     const py = 10 + 4 * 9 + 2; fill(m, 4, py, W - 8, 2, '_'); mark(4, py, W - 8, 2);
     const bx = 20 + (r() * 30 | 0); box(m, bx, py + 3, 20, 8, 'brick'); gap(m, bx + 9, py + 3, 2, 1); gap(m, bx + 9, py + 10, 2, 1); gap(m, bx, py + 6, 1, 2);
+    rooms.push({ x: bx, y: py + 3, w: 20, h: 8, doors: [[bx + 9, py + 3], [bx + 10, py + 3], [bx + 9, py + 10], [bx + 10, py + 10], [bx, py + 6], [bx, py + 7]] });
     for (let k = 0; k < 4; k++) loot(bx + 2 + k * 4, py + 5 + (k % 2) * 2);
     for (let k = 0; k < 3; k++) enemy(m, bx + 3 + k * 5, py + 6);
     mark(bx - 1, py + 2, 22, 10);
@@ -210,11 +211,12 @@ function tryRaid(loc, seed) {
     const w = wmin + r() * (wmax - wmin) | 0, h = hmin + r() * (hmax - hmin) | 0, x = 3 + r() * (W - w - 6) | 0, y = 3 + r() * (H - h - 6) | 0;
     if (!free(x - 2, y - 2, w + 4, h + 4)) continue;
     box(m, x, y, w, h, G.mats[r() * G.mats.length | 0], G.floor);
-    const sides = [0, 1, 2, 3].sort(() => r() - .5).slice(0, 2);
+    const sides = [0, 1, 2, 3].sort(() => r() - .5).slice(0, 2), doors = [];
     for (const s of sides) {
-      if (s < 2) { const dx = x + 2 + r() * (w - 5) | 0, dy = s ? y + h - 1 : y; gap(m, dx, dy, 2, 1); mark(dx, dy + (s ? 1 : -1), 2, 1); }
-      else { const dy = y + 2 + r() * (h - 5) | 0, dx = s === 3 ? x + w - 1 : x; gap(m, dx, dy, 1, 2); mark(dx + (s === 3 ? 1 : -1), dy, 1, 2); }
+      if (s < 2) { const dx = x + 2 + r() * (w - 5) | 0, dy = s ? y + h - 1 : y; gap(m, dx, dy, 2, 1); mark(dx, dy + (s ? 1 : -1), 2, 1); doors.push([dx, dy], [dx + 1, dy]); }
+      else { const dy = y + 2 + r() * (h - 5) | 0, dx = s === 3 ? x + w - 1 : x; gap(m, dx, dy, 1, 2); mark(dx + (s === 3 ? 1 : -1), dy, 1, 2); doors.push([dx, dy], [dx, dy + 1]); }
     }
+    rooms.push({ x, y, w, h, doors });
     mark(x - 1, y - 1, w + 2, h + 2);
     if (w > 10 && h > 8) { blocks(m, x + (w >> 1), y + (h >> 1), 1, 1, m.block[y * W + x]); }
     const nl = 2 + r() * 3 | 0;
@@ -275,11 +277,25 @@ function tryRaid(loc, seed) {
   // оружие бандитов — по рейтингу опасности карты
   const D = DANGER[L.danger], pool = Object.entries(D.w), sum = pool.reduce((a, x) => a + x[1], 0);
   m.enemies.forEach(e => { let q = r() * sum; e.w = pool.find(x => (q -= x[1]) < 0)[0]; });
+  // запертая комната: двери на замке, внутри сейфы; открывается ключом этой локации
+  const okR = rooms.filter(q => seen[(q.y + 1) * W + q.x + 1] || seen[(q.y + (q.h >> 1)) * W + q.x + (q.w >> 1)]), room = okR[r() * okR.length | 0];
+  if (room) {
+    const inside = (tx, ty) => tx > room.x && tx < room.x + room.w - 1 && ty > room.y && ty < room.y + room.h - 1;
+    m.enemies = m.enemies.filter(e => !inside(e.tx, e.ty));
+    for (const [tx, ty] of room.doors) blocks(m, tx, ty, 1, 1, 'door');
+    const [dx, dy] = room.doors[0]; obj(m, 'lock', dx, dy, { interact: 'lock', key: 'key_' + loc, doors: room.doors, solid: false });
+    const spots = []; for (let ty = room.y + 1; ty < room.y + room.h - 1; ty++) for (let tx = room.x + 1; tx < room.x + room.w - 1; tx++) if (!m.block[ty * W + tx] && !m.conts.some(c => c.tx === tx && c.ty === ty)) spots.push([tx, ty]);
+    spots.sort(() => r() - .5).slice(0, 3).forEach(([tx, ty], k) => cont(m, k < 2 ? 'safe' : 'crate', tx, ty));
+    m.lockedRoom = room;
+  }
+  // дикий ЧВК: ходит по карте, лутает и уходит через выход
+  const pc = m.enemies.filter(e => Math.hypot(e.tx - sp.x, e.ty - sp.y) > 25);
+  if (L.danger >= 2 && pc.length && r() < 0.65) Object.assign(pc[r() * pc.length | 0], { pmc: true, w: L.danger >= 4 ? 'akm' : 'ak74' });
   // босс локации с охраной
-  const B = BOSSES[loc], cand = m.enemies.filter(e => Math.hypot(e.tx - sp.x, e.ty - sp.y) > 30), bo = (cand.length ? cand : m.enemies)[r() * (cand.length || m.enemies.length) | 0];
+  const B = BOSSES[loc], cand = m.enemies.filter(e => !e.pmc && Math.hypot(e.tx - sp.x, e.ty - sp.y) > 30), bo = (cand.length ? cand : m.enemies)[r() * (cand.length || m.enemies.length) | 0];
   if (bo) {
     Object.assign(bo, { boss: loc, w: B.w });
-    for (let k = 0, n = 0; k < 12 && n < (B.guards || 0); k++) { const tx = bo.tx + (r() * 5 | 0) - 2, ty = bo.ty + (r() * 5 | 0) - 2; if (!solidAt(m, tx, ty) && seen[ty * W + tx]) { enemy(m, tx, ty, { w: pool[pool.length - 1][0] }); n++; } }
+    for (let k = 0, n = 0; k < 12 && n < (B.guards || 0); k++) { const tx = bo.tx + (r() * 5 | 0) - 2, ty = bo.ty + (r() * 5 | 0) - 2; if (!solidAt(m, tx, ty) && seen[ty * W + tx] && !(room && tx >= room.x && tx < room.x + room.w && ty >= room.y && ty < room.y + room.h)) { enemy(m, tx, ty, { w: pool[pool.length - 1][0] }); n++; } }
   }
   m.danger = L.danger;
   return m;

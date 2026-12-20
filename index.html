@@ -80,6 +80,9 @@
   .shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin: 6px 0; }
   .pr { display: block; font-size: 12px; color: var(--acc); } .pr.bad { color: #ff8070; }
   .money b { color: var(--acc); font-size: 18px; }
+  .bubble { position: absolute; transform: translate(-50%, -100%); background: #efe6c4; color: #141410; font-size: 12px; padding: 2px 6px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 0 #000; }
+  .bubble.boss { background: #c8453a; color: #fff; font-weight: bold; }
+  #needs .bad { color: #ff6a5a; } .pr .up { color: #ff6a5a; font-style: normal; } .pr .dn { color: #6fd36f; font-style: normal; }
   #cmenu { position: fixed; z-index: 30; background: #0d0e0c; border: 1px solid var(--acc); box-shadow: 0 6px 18px #000; display: flex; flex-direction: column; min-width: 140px; }
   #cmenu button { all: unset; padding: 5px 12px; font-size: 13px; cursor: pointer; color: var(--ink); } #cmenu button:hover { background: var(--acc); color: #111; }
   #tip { position: fixed; z-index: 20; pointer-events: none; max-width: 280px; background: #0d0e0c; border: 1px solid var(--acc); padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 18px #000; }
@@ -117,7 +120,7 @@
 <div id="hud" class="hidden">
   <div id="obj"><b>ЗАДАЧА</b><div id="objText"></div></div>
   <div id="log"></div>
-  <div id="stat"><div class="lbl">ЗДОРОВЬЕ <span id="hpN"></span><span id="bleed" class="tag hidden">КРОВОТЕЧЕНИЕ</span></div><div class="bar"><i id="hpB"></i></div><div class="bar thin"><i id="stB"></i></div></div>
+  <div id="stat"><div class="lbl">ЗДОРОВЬЕ <span id="hpN"></span><span id="bleed" class="tag hidden">КРОВОТЕЧЕНИЕ</span><span id="leg" class="tag hidden">ПЕРЕЛОМ НОГИ</span><span id="arm" class="tag hidden">РАНЕНА РУКА</span></div><div id="needs" class="lbl"></div><div class="bar"><i id="hpB"></i></div><div class="bar thin"><i id="stB"></i></div></div>
   <div id="gun"><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div>
   <div id="topr"><div id="loc"></div><div id="tmr"></div><div id="ext"></div></div>
   <div id="prompt" class="hidden"></div>
@@ -128,9 +131,9 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=18"></script>
-<script src="src/art.js?v=18"></script>
-<script src="src/world.js?v=18"></script>
-<script src="src/game.js?v=18"></script>
+<script src="src/data.js?v=20"></script>
+<script src="src/art.js?v=20"></script>
+<script src="src/world.js?v=20"></script>
+<script src="src/game.js?v=20"></script>
 </body>
 </html>
