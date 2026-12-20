@@ -80,6 +80,10 @@
   .shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin: 6px 0; }
   .pr { display: block; font-size: 12px; color: var(--acc); } .pr.bad { color: #ff8070; }
   .money b { color: var(--acc); font-size: 18px; }
+  #hotbar { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 4px; pointer-events: none; }
+  .hk { position: relative; width: 74px; height: 50px; background: rgba(12,13,11,.82); border: 1px solid #3a3b31; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 3px; }
+  .hk b { position: absolute; left: 4px; top: 2px; color: var(--acc); font-size: 12px; } .hk img { width: 24px; height: 24px; image-rendering: pixelated; }
+  .hk span { font-size: 10px; color: var(--ink); white-space: nowrap; overflow: hidden; max-width: 70px; } .hk.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; } .hk.off { opacity: .4; }
   .bubble { position: absolute; transform: translate(-50%, -100%); background: #efe6c4; color: #141410; font-size: 12px; padding: 2px 6px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 0 #000; }
   .bubble.boss { background: #c8453a; color: #fff; font-weight: bold; }
   #needs .bad { color: #ff6a5a; } .pr .up { color: #ff6a5a; font-style: normal; } .pr .dn { color: #6fd36f; font-style: normal; }
@@ -125,15 +129,16 @@
   <div id="topr"><div id="loc"></div><div id="tmr"></div><div id="ext"></div></div>
   <div id="prompt" class="hidden"></div>
   <div id="prog" class="hidden"><i></i><span></span></div>
+  <div id="hotbar"></div>
   <div id="help">WASD · Shift бег · ЛКМ огонь · ПКМ прицел · R перезарядка · E обыск · H лечение · G граната · 1/2 оружие · 3 аптечка · Tab рюкзак</div>
 </div>
 <div id="panel" class="hidden"></div>
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=20"></script>
-<script src="src/art.js?v=20"></script>
-<script src="src/world.js?v=20"></script>
-<script src="src/game.js?v=20"></script>
+<script src="src/data.js?v=21"></script>
+<script src="src/art.js?v=21"></script>
+<script src="src/world.js?v=21"></script>
+<script src="src/game.js?v=21"></script>
 </body>
 </html>

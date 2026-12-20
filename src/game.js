@@ -339,8 +339,11 @@ function fire(c, ang, wd, spread) {
 // ---------- Гранаты ----------
 function throwGrenade() {
   const p = S.player;
-  if (p.dead || S.ui || S.kind === 'base' || S.heal || (p.throwCd || 0) > S.t) return;
-  if (!invTake(SAVE.backpack, 'grenade', 1)) { log('Нет гранат'); return; }
+  if (p.dead || (p.throwCd || 0) > S.t) return;
+  if (S.kind === 'base') { log('На базе гранаты не бросают'); return; }
+  if (S.ui) closePanel();
+  if (S.heal) { log('Сначала закончи лечение'); return; }
+  if (!invTake(SAVE.backpack, 'grenade', 1)) { log('Нет гранат в рюкзаке', 'red'); return; }
   lob(p, mouse.x + S.cx, mouse.y + S.cy + 8);
   p.throwCd = S.t + 0.8; SFX.click(); log('Граната!', 'red');
   if (S.st) gunSt('grenade').shots++;
@@ -1355,6 +1358,12 @@ function updateHUD(it) {
   $('bleed').classList.toggle('hidden', !p.bleed);
   $('leg').classList.toggle('hidden', !p.leg); $('arm').classList.toggle('hidden', !p.arm);
   $('needs').innerHTML = S.kind === 'raid' ? `<span class="${p.food < 20 ? 'bad' : ''}">Еда ${Math.ceil(p.food)}</span> · <span class="${p.water < 20 ? 'bad' : ''}">Вода ${Math.ceil(p.water)}</span>` : '';
+  // панель быстрых клавиш
+  const slot = (k, id, txt, on) => `<div class="hk${on ? ' on' : ''}${id ? '' : ' off'}"><b>${k}</b>${id ? `<img src="${ICON[id]}">` : ''}<span>${txt}</span></div>`;
+  const wp = SAVE.weapon, ps = SAVE.pistol, nMed = invCount(SAVE.backpack, 'medkit'), nNade = invCount(SAVE.backpack, 'grenade'), nBand = invCount(SAVE.backpack, 'bandage');
+  const hb = slot('1', wp && wp.id, wp ? ITEMS[wp.id].name : 'пусто', SAVE.hand === 'weapon' && wp) + slot('2', ps && ps.id, ps ? ITEMS[ps.id].name : 'пусто', SAVE.hand === 'pistol' && ps)
+    + slot('3', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + slot('G', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
+  if ($('hotbar').dataset.h !== hb) { $('hotbar').innerHTML = hb; $('hotbar').dataset.h = hb; }
   for (const b of S.bubbles) {
     if (!b.el) { b.el = document.createElement('div'); b.el.className = 'bubble' + (b.boss ? ' boss' : ''); b.el.textContent = b.text; $('hud').appendChild(b.el); }
     const c = toCss(b.c.x, b.c.y - 28); b.el.style.left = c.x + 'px'; b.el.style.top = c.y + 'px'; b.el.style.opacity = Math.min(1, b.t * 2);
