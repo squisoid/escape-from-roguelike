@@ -131,6 +131,21 @@ function buildRaid(loc, seed) {
   throw new Error('raid gen failed');
 }
 // профили генерации: чем застроена локация. pre — особые постройки до общей застройки
+// вид выхода по названию
+const EXIT_KIND = {
+  'Ж/Д мост': 'bridge', 'Блокпост': 'gate', 'Дыра в заборе': 'fence', 'Канализация': 'sewer',
+  'Лодочная станция': 'boat', 'Лесная тропа': 'trail', 'Старая трасса': 'car', 'Вышка': 'tower',
+  'Переулок': 'fence', 'Метро': 'metro', 'Автобусная остановка': 'bus', 'Мост через реку': 'bridge',
+  'Причал': 'boat', 'Таможня': 'gate', 'Портовые ворота': 'gate', 'Лодка контрабандиста': 'boat',
+  'КПП': 'gate', 'Вертолётная площадка': 'heli', 'Пролом в стене': 'fence', 'Овраг': 'trail',
+  'Депо': 'door', 'Сортировочная': 'rail', 'Пешеходный мост': 'bridge', 'Водокачка': 'tower',
+  'Парковка': 'car', 'Погрузочная рампа': 'car', 'Служебный выход': 'door', 'Остановка': 'bus',
+};
+// декор локаций: [спрайт, ширина в клетках]
+const DECOR = {
+  zone: [['d_pipes', 2], ['d_transformer', 1]], forest: [['d_haystack', 1], ['d_well', 1]], city: [['d_dumpster', 1], ['d_kiosk', 1]],
+  port: [['d_bollard', 1], ['d_pallets', 1]], military: [['d_sandbags', 1], ['d_wreck', 2]], rail: [['d_signal', 1], ['d_sleepers', 1]], mall: [['d_cart', 1], ['d_billboard', 2]],
+};
 const GEN = {
   zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket'], safe: .08,
     conts: 40, barriers: 26, barrels: 22, trees: 60, exits: ['Ж/Д мост', 'Блокпост', 'Дыра в заборе', 'Канализация'] },
@@ -241,6 +256,11 @@ function tryRaid(loc, seed) {
   for (let i = 0; i < G.barriers; i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0, w = r() < .5 ? 2 : 1; if (free(x - 1, y - 1, w + 2, 3)) { blocks(m, x, y, w, 1, 'barrier'); mark(x - 1, y - 1, w + 2, 3); } }
   for (let i = 0; i < G.barrels; i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0; if (free(x - 1, y - 1, 3, 3)) { obj(m, 'barrel', x, y, { v: r() * 3 | 0 }); mark(x, y, 1, 1); } }
   for (const ry of rowsH) for (let x = 4; x < W; x += 14) { const y = ry - 1; if (free(x, y, 1, 1)) { obj(m, 'lamp', x, y, { light: { r: 80, c: '255,220,150' } }); mark(x, y, 1, 1); } }
+  // декор локации
+  for (let i = 0, n = 0; i < 200 && n < 16; i++) {
+    const [spr, w] = DECOR[loc][r() * DECOR[loc].length | 0], x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0;
+    if (free(x - 1, y - 1, w + 2, 3)) { obj(m, 'decor', x, y, { spr }); if (w > 1) blocks(m, x, y, w, 1, 'o'); if (w > 1) m.objs[m.objs.length - 1].x += (w - 1) * T / 2; mark(x - 1, y - 1, w + 2, 3); n++; }
+  }
   // лут снаружи
   for (let i = 0; i < 10; i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0; if (free(x, y, 1, 1)) { loot(x, y); mark(x, y, 1, 1); } }
   // лагеря бандитов
@@ -267,7 +287,8 @@ function tryRaid(loc, seed) {
   const exSides = [(side + 2) % 4, (side + 1 + (r() < .5 ? 0 : 2)) % 4].map(s => noSide.includes(s) ? (s + 1) % 4 === side ? (s + 3) % 4 : (s + 1) % 4 : s);
   for (const s of exSides) {
     const p = edgePt(s); if (!p) return null;
-    m.extracts.push({ x: p.x * T + 8, y: p.y * T + 12, name: G.exits[m.extracts.length + (r() < .5 ? 0 : 2)] });
+    const name = G.exits[m.extracts.length + (r() < .5 ? 0 : 2)];
+    m.extracts.push({ x: p.x * T + 8, y: p.y * T + 12, name, kind: EXIT_KIND[name] });
   }
   // связность
   const seen = reach(m, sp.x, sp.y);

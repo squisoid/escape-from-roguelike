@@ -1142,7 +1142,9 @@ function render(dt) {
   }
   const inView = (x, y) => x > sx - 40 && x < sx + VW + 40 && y > sy - 20 && y < sy + VH + 50;
   for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.y, () => drawObj(o, sx, sy)]);
-  for (const e of m.extracts) if (inView(e.x, e.y)) L.push([e.y, () => ctx.drawImage(OBJ.extract, e.x - sx - 2, e.y - sy - 26)]);
+  // выход: свой спрайт за спиной у точки эвакуации (плоские — люк, вертолётка — под ногами)
+  for (const e of m.extracts) if (inView(e.x, e.y)) { const img = OBJ['ex_' + e.kind] || OBJ.extract, flat = e.kind === 'heli' || e.kind === 'sewer';
+    L.push([flat ? e.y - 40 : e.y - 8, () => ctx.drawImage(img, Math.round(e.x - sx - img.width / 2), Math.round(e.y - sy - img.height + (flat ? img.height / 2 + 2 : -4)))]); }
   const it = !S.player.dead && !screenOn ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   const VR = S.fogEv ? 150 : 300, seeIt = e => S.kind === 'base' || e.shotT > S.t || dist(e, S.player) < 60 || (dist(e, S.player) < VR && los(m, S.player.x, S.player.y - 4, e.x, e.y - 4));
