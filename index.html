@@ -164,6 +164,8 @@
   img.hd { image-rendering: auto; }
   .hk.w { width: 72px; } .hk.w img { width: 64px; height: 28px; }
   @media (max-width: 1180px) { #topr { bottom: 68px; } } /* узкое окно: плашка выхода над слотами */
+  #musicBtn { position: fixed; right: 10px; top: 10px; z-index: 40; width: 34px; height: 34px; padding: 0; margin: 0; font: 18px 'PT Mono', monospace; color: var(--acc); background: rgba(9,12,15,.86); border: 1px solid #3a4852; box-shadow: 0 0 0 1px #000; cursor: pointer; }
+  #musicBtn.off { color: #666; text-decoration: line-through; } #musicBtn:hover { border-color: var(--acc); filter: none; }
 </style>
 </head>
 <body>
@@ -179,15 +181,16 @@
   <div id="prompt" class="hidden"></div>
   <div id="prog" class="hidden"><i></i><span></span></div>
   <div id="hotbar"></div>
-  <div id="help">WASD · Shift бег · ЛКМ огонь · ПКМ прицел · R перезарядка · T патроны · E обыск · H лечение · G граната · 1/2 оружие · 3 аптечка · Tab рюкзак</div>
+  <div id="help">WASD · Shift бег · ЛКМ огонь · ПКМ прицел · R перезарядка · T патроны · E обыск · H лечение · G граната · 1/2 оружие · 3 аптечка · Tab рюкзак · M музыка</div>
 </div>
 <div id="panel" class="hidden"></div>
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=52"></script>
-<script src="src/art.js?v=52"></script>
-<script src="src/world.js?v=52"></script>
-<script src="src/game.js?v=52"></script>
+<script src="src/data.js?v=53"></script>
+<script src="src/art.js?v=53"></script>
+<script src="src/world.js?v=53"></script>
+<script src="src/music.js?v=53"></script>
+<script src="src/game.js?v=53"></script>
 </body>
 </html>
