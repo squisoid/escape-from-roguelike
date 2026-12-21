@@ -1,10 +1,10 @@
 // Сетка инвентаря: у предмета есть размер в ячейках (ITEMS[].size) и место {x, y, r} в своём контейнере, r — повёрнут.
 // Контейнер — обычный массив предметов; ширина сетки постоянная, вместимость cap — число ячеек (последний ряд может быть неполным).
-const BAG_W = 6, STASH_W = 10, CONT_W = 6, NO_CAP = 999; // NO_CAP — без предела: контейнеры в рейде, награды в схрон
+const BAG_W = 6, STASH_W = 10, CONT_W = 6, SHOP_W = 8, NO_CAP = 999; // NO_CAP — без предела: контейнеры в рейде, награды в схрон
 const sizeOf = (it, r = it.r) => { const [w, h] = ITEMS[it.id].size; return r ? [h, w] : [w, h]; };
 const area = it => ITEMS[it.id].size[0] * ITEMS[it.id].size[1];
 const SHOP = []; // витрина Барахольщика: предметы из TRADER, уложенные в сетку (заполняется ниже)
-const gridW = inv => inv === SHOP ? STASH_W : inv === SAVE.backpack ? BAG_W : inv === SAVE.stash ? STASH_W : CONT_W;
+const gridW = inv => inv === SHOP ? SHOP_W : inv === SAVE.backpack ? BAG_W : inv === SAVE.stash ? STASH_W : CONT_W;
 const gridRows = (W, cap) => cap >= NO_CAP ? 200 : Math.ceil(cap / W);
 const usedCells = inv => inv.reduce((s, it) => s + area(it), 0);
 
@@ -42,10 +42,10 @@ function putItem(inv, it, cap, at) {
   if (!p) return false;
   setPos(it, p); inv.push(it); return true;
 }
-// переложить всё плотно, крупное вперёд; false — не вышло, места не тронуты
-function repack(items, W, cap) {
+// переложить всё плотно, крупное вперёд (group — сперва по разделам); false — не вышло, места не тронуты
+function repack(items, W, cap, group = () => 0) {
   const cl = items.map(it => ({ id: it.id })), occ = new Set();
-  for (const i of items.map((_, i) => i).sort((a, b) => area(items[b]) - area(items[a]) || a - b)) {
+  for (const i of items.map((_, i) => i).sort((a, b) => group(items[a]) - group(items[b]) || area(items[b]) - area(items[a]) || a - b)) {
     const p = findSpot(occ, W, cap, cl[i]); if (!p) return false;
     setPos(cl[i], p); occupy(occ, W, cl[i]);
   }
@@ -57,14 +57,19 @@ function fitAll(items, W, cap) {
   if (tidy(cl, cap, W).over) return repack(items, W, cap);
   items.forEach((it, i) => setPos(it, cl[i])); return true;
 }
-// сортировка: слить стопки, упорядочить по типу и уложить плотно
-const SORT_T = ['weapon', 'armor', 'helmet', 'pack', 'mod', 'ammo', 'throw', 'med', 'key', 'quest', 'valuable', 'bp', 'part'];
+// разделы вещей: [ключ, название, предмет на значке]; порядок — и для сортировки
+const CATS = [['gun', 'Оружие', 'ak74'], ['mod', 'Модули', 'reddot'], ['ammo', 'Патроны', 'a545'], ['gear', 'Защита и рюкзаки', 'vest2'], ['med', 'Медицина', 'medkit'], ['food', 'Еда и вода', 'stew'],
+  ['part', 'Материалы', 'bolts'], ['val', 'Ценности', 'chain'], ['misc', 'Ключи и прочее', 'key_zone']];
+const CAT_OF = { weapon: 'gun', throw: 'gun', mod: 'mod', ammo: 'ammo', armor: 'gear', helmet: 'gear', pack: 'gear', med: 'med', part: 'part', valuable: 'val' };
+const catOf = it => { const I = ITEMS[it.id]; return I.repair ? 'gear' : I.tn === 'Еда' || I.tn === 'Напиток' ? 'food' : CAT_OF[I.type] || 'misc'; };
+const catIdx = it => CATS.findIndex(c => c[0] === catOf(it));
+// сортировка: слить стопки и уложить по разделам, а если так не влезает — просто плотно
 function sortInv(inv, cap) {
   for (let i = inv.length - 1; i > 0; i--) { const it = inv[i], st = ITEMS[it.id].stack;
     if (st > 1) for (const o of inv) { if (o === it || !it.n) break; if (o.id === it.id && o.n < st) { const k = Math.min(st - o.n, it.n); o.n += k; it.n -= k; } }
     if (!it.n) inv.splice(i, 1); }
-  inv.sort((a, b) => SORT_T.indexOf(ITEMS[a.id].type) - SORT_T.indexOf(ITEMS[b.id].type) || (a.id < b.id ? -1 : a.id > b.id ? 1 : b.n - a.n));
-  return repack(inv, gridW(inv), cap);
+  inv.sort((a, b) => catIdx(a) - catIdx(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : b.n - a.n));
+  return repack(inv, gridW(inv), cap, catIdx) || repack(inv, gridW(inv), cap);
 }
 for (const [id, n] of TRADER) SHOP.push(Object.assign({ id, n }, ITEMS[id].type === 'weapon' ? { mag: 0 } : ITEMS[id].dur ? { dur: ITEMS[id].dur } : null));
 sortInv(SHOP, NO_CAP);
