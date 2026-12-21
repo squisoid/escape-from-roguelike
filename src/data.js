@@ -166,7 +166,7 @@ const RECIPES = [
 const SKILLS = {
   shooting:  { name: 'Стрельба',     desc: 'Разброс -4% за уровень' },
   endurance: { name: 'Выносливость', desc: 'Бег +0.5 с за уровень' },
-  strength:  { name: 'Сила',         desc: '+1 слот рюкзака за уровень' },
+  strength:  { name: 'Сила',         desc: '+1 слот рюкзака и +2 кг к переносимому весу за уровень' },
   search:    { name: 'Поиск',        desc: 'Обыск быстрее на 6% за уровень' },
   vitality:  { name: 'Живучесть',    desc: '+5 к макс. здоровью за уровень' },
 };
@@ -252,3 +252,81 @@ const QUESTS = {
     { name: 'Смена владельца', text: 'Торговый центр будет моим. Осталось убрать Хозяина.', goal: { type: 'boss', loc: 'mall', n: 1 }, reward: { money: 5000, items: [['gpu', 1]] } },
   ],
 };
+
+// ---------- Бронебойные патроны ----------
+// cal — калибр (id базовых патронов, его ждёт WEAPONS[].ammo); pen — доля брони, которую пуля игнорирует; dmg — множитель урона
+for (const k of ['a9', 'a545', 'a762', 'a12']) ITEMS[k].cal = k;
+Object.assign(ITEMS, {
+  a9p:    { name: 'Патроны 9x18 ПБМ', type: 'ammo', stack: 50, cal: 'a9',   pen: 0.5,  dmg: 0.9, value: 14, desc: 'Бронебойные пистолетные. Пробивают половину брони, урон чуть ниже.' },
+  a545bp: { name: 'Патроны 5.45 БП',  type: 'ammo', stack: 60, cal: 'a545', pen: 0.6,  dmg: 0.92, value: 28, desc: 'Бронебойные автоматные. Пробивают 60% брони.' },
+  a762bp: { name: 'Патроны 7.62 БП',  type: 'ammo', stack: 40, cal: 'a762', pen: 0.7,  dmg: 0.95, value: 40, desc: 'Бронебойные винтовочные. Броня почти не спасает.' },
+  a12s:   { name: 'Пуля 12к',         type: 'ammo', stack: 20, cal: 'a12',  pen: 0.35, slug: true, value: 30, desc: 'Тяжёлая пуля вместо дроби: один мощный снаряд, бьёт дальше и пробивает треть брони.' },
+});
+const calOf = id => ITEMS[id].cal || id;
+// бронебойные чаще у охраны и боссов на опасных локациях
+const AP_OF = { a9: 'a9p', a545: 'a545bp', a762: 'a762bp', a12: 'a12s' };
+LOOT.crate.push(['a9p', 8, 16, 0.3], ['a545bp', 10, 20, 0.25], ['a12s', 3, 6, 0.3]);
+LOOT.safe.push(['a545bp', 20, 30, 0.6], ['a762bp', 10, 20, 0.5]);
+LOOT.airdrop.push(['a545bp', 30, 50, 1], ['a762bp', 20, 30, 1]);
+
+// ---------- Чертежи ----------
+// рецепт с bp: true открывается только изученным чертежом (предмет bp_<выход>, находится в рейдах)
+RECIPES.push(
+  { m: 'workbench',  l: 1, out: ['grenade', 1],  in: { powder: 2, bolts: 2 }, bp: true },
+  { m: 'workbench',  l: 1, out: ['a12s', 6],     in: { powder: 1, bolts: 2 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['a9p', 24],     in: { powder: 2, bolts: 2 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['a545bp', 30],  in: { powder: 3, bolts: 2, tape: 1 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['comp', 1],     in: { bolts: 5, tape: 1 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['extmag', 1],   in: { bolts: 5, wires: 1, tape: 1 }, bp: true },
+  { m: 'workbench',  l: 3, out: ['a762bp', 20],  in: { powder: 3, bolts: 3, battery: 1 }, bp: true },
+  { m: 'workbench',  l: 3, out: ['sup', 1],      in: { bolts: 6, tape: 3, alcohol: 1 }, bp: true },
+  { m: 'workbench',  l: 3, out: ['vest2', 1],    in: { bolts: 10, tape: 4, chain: 1 }, bp: true },
+  { m: 'medstation', l: 1, out: ['splint', 1],   in: { tape: 1, bolts: 1 }, bp: true },
+  { m: 'medstation', l: 2, out: ['water', 2],    in: { alcohol: 1, wires: 1 }, bp: true },
+);
+const BLUEPRINTS = [];
+for (const r of RECIPES) if (r.bp) {
+  const id = 'bp_' + r.out[0]; r.bp = id; BLUEPRINTS.push(id);
+  ITEMS[id] = { name: 'Чертёж: ' + ITEMS[r.out[0]].name, type: 'bp', stack: 1, out: r.out[0], value: 600 + Math.round(ITEMS[r.out[0]].value * r.out[1] * 0.4),
+    desc: 'Изучи на базе — откроется рецепт в модуле «' + MODULES[r.m].name + '» (ур. ' + r.l + '). Изученный чертёж можно продать.' };
+}
+for (const id of BLUEPRINTS) { LOOT.safe.push([id, 1, 1, 0.25]); LOOT.airdrop.push([id, 1, 1, 0.35]); LOOT.toolbox.push([id, 1, 1, 0.06]); LOOT.crate.push([id, 1, 1, 0.04]); }
+
+// ---------- Вес ----------
+// кг за штуку; для патронов — за патрон. Лимит: 30 кг + 2 за уровень Силы + перк «Ишак»
+const WEIGHT = {
+  pm: 0.8, aps: 1.2, kedr: 1.6, mp133: 3.4, toz: 3.2, sks: 3.9, ak74: 3.3, akm: 3.6, rpk: 5, svd: 4.3,
+  a9: 0.01, a9p: 0.01, a545: 0.012, a545bp: 0.012, a762: 0.016, a762bp: 0.016, a12: 0.045, a12s: 0.045, grenade: 0.3,
+  sup: 0.5, reddot: 0.25, pso: 0.6, grip: 0.2, tlight: 0.2, comp: 0.3, cobra: 0.3, laser: 0.15, extmag: 0.5,
+  bandage: 0.05, medkit: 0.4, stew: 0.35, water: 0.55, splint: 0.2,
+  bolts: 0.1, wires: 0.2, tape: 0.1, powder: 0.3, alcohol: 0.5, fuel: 5, battery: 6, gpu: 0.5, chain: 0.1,
+  vest1: 4, vest2: 8, vest3: 10, pack1: 0.6, pack2: 1.2, pack3: 1.8, tablet: 0.6, cipher: 0.3, falcon: 2,
+};
+for (const k in ITEMS) ITEMS[k].kg = WEIGHT[k] ?? (ITEMS[k].type === 'key' || ITEMS[k].type === 'bp' ? 0.02 : 0.2);
+const BASE_KG = 30;
+
+// ---------- Перки ----------
+// очки: 1 за уровень персонажа (опыт за убийства, обыск, эвакуации, задания). В ветке перки берутся по порядку.
+const PERK_TREE = [
+  { name: 'Боец', perks: [
+    { id: 'steady', name: 'Твёрдая рука', desc: 'Отдача −20%.' },
+    { id: 'quick', name: 'Быстрые руки', desc: 'Перезарядка на 20% быстрее.' },
+    { id: 'pierce', name: 'Знаток брони', desc: 'Твои пули игнорируют ещё 15% брони цели.' },
+    { id: 'adren', name: 'Адреналин', desc: 'После убийства 4 с бег без расхода выносливости и +15% скорости.' },
+  ] },
+  { name: 'Выживальщик', perks: [
+    { id: 'medic', name: 'Санитар', desc: 'Медицина применяется на 30% быстрее.' },
+    { id: 'tough', name: 'Крепкий', desc: 'Кровотечения и переломы вдвое реже.' },
+    { id: 'camel', name: 'Верблюд', desc: 'Голод и жажда растут на 35% медленнее.' },
+    { id: 'second', name: 'Второе дыхание', desc: 'Раз за рейд смертельный урон оставляет 25 здоровья и останавливает кровь.' },
+  ] },
+  { name: 'Мародёр', perks: [
+    { id: 'mule', name: 'Ишак', desc: '+8 кг к переносимому весу.' },
+    { id: 'eye', name: 'Намётанный глаз', desc: 'Обыск на 25% быстрее.' },
+    { id: 'haggle', name: 'Торгаш', desc: 'Покупка у Барахольщика −10%, продажа +20%.' },
+    { id: 'lucky', name: 'Везунчик', desc: 'В контейнерах чаще попадается лишний предмет.' },
+  ] },
+];
+const PERKS = Object.fromEntries(PERK_TREE.flatMap(b => b.perks.map((p, i) => [p.id, Object.assign(p, { branch: b.name, tier: i, prev: i ? b.perks[i - 1].id : null })])));
+// опыт персонажа: уровень L нужен 80·L·(L+1)/2 опыта
+const EXP = { kill: 15, pmc: 40, boss: 120, search: 3, extract: 60, quest: 50 };
