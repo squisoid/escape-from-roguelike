@@ -148,6 +148,10 @@ function humanFrame(L, back, frame, seed, noArms) {
     P(g, L.ears, 4, 3, 2, 3); P(g, '#8a7a54', 4, 4, 1, 1); if (back) { P(g, L.ears, 10, 3, 2, 3); P(g, '#8a7a54', 11, 4, 1, 1); }
   }
   if (L.helm) drawHelm(g, HELMS[L.helm], back);
+  if (L.beard && !back) { // седые брови, усы и борода
+    P(g, sh(L.beard, 1.12), 6, 3, 1, 1); P(g, sh(L.beard, 1.12), 9, 3, 1, 1); P(g, L.beard, 5, 6, 6, 2); P(g, sh(L.beard, 1.12), 6, 6, 4, 1); P(g, '#7a5a40', 7, 7, 2, 1); P(g, sh(L.beard, 0.88), 6, 8, 4, 1);
+  }
+  if (L.ushanka) { P(g, L.ushanka, 5, 0, 6, 1); P(g, L.ushanka, 4, 1, 8, 1); P(g, L.fur, 4, 2, 8, 1); P(g, L.ushanka, 3, 3, 2, 3); P(g, L.ushanka, 11, 3, 2, 3); if (!back) P(g, '#c8a24a', 7, 1, 2, 1); }
   if (L.chain && !back) { P(g, '#e0b84a', 6, 8, 4, 1); P(g, '#e0b84a', 7, 9, 2, 1); }
   if (noArms) { g.clearRect(0, 11, 4, 5); g.clearRect(12, 11, 4, 5); } // остаются только плечи
   return outline(rim(c));
