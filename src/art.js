@@ -509,22 +509,3 @@ const REGION_MAP = (function () {
   for (let y = 0; y < 108; y += 24) P(g, 'rgba(0,0,0,.18)', 0, y, 192, 1);
   return c.toDataURL();
 })();
-
-// ---------- Рисованные спрайты (img/spr, из листов Gemini) ----------
-// загружаются асинхронно и подменяют процедурные; пока не загрузились — видны старые
-function loadImg(src) { return new Promise(ok => { const i = new Image(); i.onload = () => { const c = cnv(i.width, i.height); c.getContext('2d').drawImage(i, 0, 0); ok(c); }; i.onerror = () => ok(null); i.src = 'img/spr/' + src + '.png'; }); }
-// набор кадров персонажа из двух картинок (спереди/сзади); шаг — нога приподнята на 1 пикс.
-function imgChar(f, b) {
-  const step = (c, left) => { const o = cnv(c.width, c.height), g = o.getContext('2d'), h = c.height, w = c.width, y0 = h * 0.7 | 0, hw = w >> 1;
-    g.drawImage(c, 0, 0); const sx = left ? 0 : hw; g.clearRect(sx, y0, w - hw, h - y0); g.drawImage(c, sx, y0, w - hw, h - y0, sx, y0 - 1, w - hw, h - y0); return o; };
-  const s = { img: true, front: [f, step(f, true), step(f, false)], back: [b, step(b, true), step(b, false)] };
-  s.whiteF = whiteOf(f); s.whiteB = whiteOf(b);
-  const d = cnv(f.height, f.width), g = d.getContext('2d'); g.translate(f.height / 2, f.width / 2); g.rotate(-Math.PI / 2); g.drawImage(f, -f.width / 2, -f.height / 2); s.dead = d;
-  return s;
-}
-async function loadArt() {
-  const L = async n => loadImg(n), ch = async n => { const [f, b] = await Promise.all([L(n + '_f'), L(n + '_b')]); return f && b ? imgChar(f, b) : null; };
-  const props = { uaz: 'uaz', crate: 'crate', crateOpen: 'crateOpen', safe: 'safe', firebarrel: 'firebarrel', d_tires: 'd_tires', barrel0: 'barrel', barrel1: 'barrel', barrel2: 'barrel', tree0: 'tree', tree1: 'tree', tree2: 'tree', spruce0: 'spruce', spruce1: 'spruce' };
-  await Promise.all(Object.entries(props).map(async ([k, f]) => { const c = await L(f); if (c) OBJ[k] = c; }));
-  return { soldier: await ch('soldier'), black: await ch('tracksuit_black'), blue: await ch('tracksuit_blue'), boss: await ch('boss_leather') };
-}

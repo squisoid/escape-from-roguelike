@@ -7,11 +7,6 @@ ctx.imageSmoothingEnabled = false; // поворот оружия без мыл�
 const $ = id => document.getElementById(id);
 const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, pressed: false };
 const SPR = { pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), ded: makeCharSprites({ hair: '#c8c8c0', cap: '#4a4a3a', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
-loadArt().then(a => { // рисованные персонажи: игрок — боец, бандиты — спортивки, Бригадир — кожанка
-  if (a.soldier) { Object.assign(SPR.player, a.soldier); GUN_Y = 13; }
-  const bs = [a.black, a.blue].filter(Boolean); if (bs.length) SPR.bandits.splice(0, SPR.bandits.length, ...bs);
-  if (a.boss) Object.assign(SPR.boss, a.boss);
-});
 let SAVE = loadSave(), S = null, scale = 2, panel = null, screenOn = true;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1280,13 +1275,13 @@ function drawChar(c, sx, sy) {
   const img = c.flash > 0 ? (back ? c.spr.whiteB : c.spr.whiteF) : (back ? c.spr.back : c.spr.front)[f];
   const x = Math.round(c.x - sx), y = Math.round(c.y - sy);
   P(ctx, 'rgba(0,0,0,.35)', x - 5, y - 1, 10, 2); P(ctx, 'rgba(0,0,0,.35)', x - 4, y + 1, 8, 1);
-  const me = c.team === 0, arm = me ? SAVE.armor && SAVE.armor.id : c.armor && c.armor.id, pk = me ? SAVE.pack && SAVE.pack.id : c.pack, gear = c.flash <= 0 && !c.dead && !c.spr.img; // у рисованных спрайтов снаряжение уже нарисовано
+  const me = c.team === 0, arm = me ? SAVE.armor && SAVE.armor.id : c.armor && c.armor.id, pk = me ? SAVE.pack && SAVE.pack.id : c.pack, gear = c.flash <= 0 && !c.dead;
   if (back) drawGun(c, x, y); else if (gear && pk) drawPack(pk, x, y, 'behind');
-  ctx.save(); if (flip) { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } ctx.drawImage(img, x - (img.width >> 1), y - img.height + 1); ctx.restore();
+  ctx.save(); if (flip) { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } ctx.drawImage(img, x - 9, y - 21); ctx.restore();
   if (gear && arm) drawVest(arm, x, y, back);
   if (gear && pk) drawPack(pk, x, y, back ? 'back' : 'straps');
   if (!back) drawGun(c, x, y);
-  if (c.boss) P(ctx, '#c8453a', x - 1, y - img.height - 3, 3, 2);
+  if (c.boss) P(ctx, '#c8453a', x - 1, y - 25, 3, 2);
 }
 // снаряжение поверх спрайта: торс 8 пикс. шириной, x-4..x+4, y-12..y-5
 const VEST = { vest1: ['#5a6440', '#6c7850', '#454e30'], vest2: ['#3c4530', '#55603f', '#2e3424'], vest3: ['#2e3a2a', '#45523a', '#20281c'] };
@@ -1304,7 +1299,7 @@ function drawPack(id, x, y, mode) { // back — вид со спины; behind �
   else if (mode === 'behind') { P(ctx, c, l - 1, y - 15, w + 2, h - 2); P(ctx, dk, l - 1, y - 15, w + 2, 1); }
   else { P(ctx, '#2a2620', x - 3, y - 12, 1, 4); P(ctx, '#2a2620', x + 2, y - 12, 1, 4); }
 }
-let GUN_Y = 10; // высота рук над ногами (у рисованных спрайтов выше)
+const GUN_Y = 10; // высота рук над ногами
 function drawGun(c, x, y) {
   if (!c.weapon) return;
   const r = Math.cos(c.aim) >= 0, spr = gunSprite(c.weapon, c.aim, r), R = spr.width >> 1;
