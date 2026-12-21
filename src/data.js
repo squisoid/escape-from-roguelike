@@ -59,9 +59,9 @@ const ITEMS = {
   vest1:   { name: 'Бронежилет 6Б2',  type: 'armor', stack: 1, prot: 0.25, dur: 40 },
   vest2:   { name: 'Бронежилет 6Б13', type: 'armor', stack: 1, prot: 0.4,  dur: 80 },
   vest3:   { name: 'Штурмовой 6Б43',  type: 'armor', stack: 1, prot: 0.5,  dur: 120 },
-  pack1:   { name: 'Сумка-мешок',     type: 'pack',  stack: 1, slots: 4 },
-  pack2:   { name: 'Рейдовый рюкзак', type: 'pack',  stack: 1, slots: 8 },
-  pack3:   { name: 'Тактический рюкзак', type: 'pack', stack: 1, slots: 12 },
+  pack1:   { name: 'Сумка-мешок',     type: 'pack',  stack: 1, slots: 6 },
+  pack2:   { name: 'Рейдовый рюкзак', type: 'pack',  stack: 1, slots: 18 },
+  pack3:   { name: 'Тактический рюкзак', type: 'pack', stack: 1, slots: 30 },
   tablet:  { name: 'Планшет командира', type: 'quest', stack: 1, desc: 'Сюжетный предмет. Вынеси из рейда.' },
   cipher:  { name: 'Шифроблокнот',      type: 'quest', stack: 1, desc: 'Сюжетный предмет. Вынеси из рейда.' },
   falcon:  { name: 'Кейс «Сокол»',      type: 'quest', stack: 1, desc: 'Сюжетный предмет. Вынеси из рейда.' },
@@ -166,7 +166,7 @@ const MODULES = {
   },
   stash: {
     name: 'Схрон', max: 3,
-    desc: ['20 мест.', '35 мест.', '60 мест.', '100 мест.'],
+    desc: ['60 ячеек.', '100 ячеек.', '160 ячеек.', '240 ячеек.'],
     cost: [{ bolts: 3 }, { bolts: 6, tape: 2 }, { chain: 3, bolts: 10 }],
     req: [{}, { generator: 1 }, { generator: 2 }],
   },
@@ -179,7 +179,7 @@ const MODULES = {
 };
 // детали для построек: у Барахольщика по 1 шт каждой, завоз — после каждого рейда
 const PARTS = new Set(Object.values(MODULES).flatMap(m => m.cost.flatMap(c => Object.keys(c))).filter(k => ['part', 'valuable'].includes(ITEMS[k].type)));
-const STASH_SLOTS = [20, 35, 60, 100];
+const STASH_SLOTS = [60, 100, 160, 240]; // ячеек, по 10 в ряду
 
 const RECIPES = [
   { m: 'workbench',  l: 1, out: ['a9', 24],    in: { powder: 1, bolts: 1 } },
@@ -195,7 +195,7 @@ const RECIPES = [
 const SKILLS = {
   shooting:  { name: 'Стрельба',     desc: 'Разброс -4% за уровень' },
   endurance: { name: 'Выносливость', desc: 'Бег +0.5 с за уровень' },
-  strength:  { name: 'Сила',         desc: '+1 слот рюкзака и +2 кг к переносимому весу за уровень' },
+  strength:  { name: 'Сила',         desc: '+1 ячейка рюкзака и +2 кг к переносимому весу за уровень' },
   search:    { name: 'Поиск',        desc: 'Обыск быстрее на 6% за уровень' },
   vitality:  { name: 'Живучесть',    desc: '+5 к макс. здоровью за уровень' },
 };
@@ -323,6 +323,15 @@ for (const r of RECIPES) if (r.bp) {
     desc: 'Изучи на базе — откроется рецепт в модуле «' + MODULES[r.m].name + '» (ур. ' + r.l + '). Изученный чертёж можно продать.' };
 }
 for (const id of BLUEPRINTS) { LOOT.safe.push([id, 1, 1, 0.25]); LOOT.airdrop.push([id, 1, 1, 0.35]); LOOT.toolbox.push([id, 1, 1, 0.06]); LOOT.crate.push([id, 1, 1, 0.04]); }
+
+// ---------- Размер в сетке инвентаря ----------
+// [ширина, высота] в ячейках; чего нет в списке — одна ячейка. BAG_CELLS — карманы без рюкзака, рюкзак добавляет ITEMS[].slots
+const SIZE = {
+  pm: [2, 1], aps: [2, 1], kedr: [3, 2], ak74: [4, 2], akm: [4, 2], rpk: [5, 2], svd: [5, 2], sks: [5, 1], mp133: [5, 1], toz: [5, 1],
+  vest1: [2, 2], vest2: [2, 3], vest3: [3, 3], pack1: [2, 2], pack2: [2, 3], pack3: [3, 3],
+};
+for (const k in ITEMS) ITEMS[k].size = SIZE[k] || [1, 1];
+const BAG_CELLS = 12;
 
 // ---------- Вес ----------
 // кг за штуку; для патронов — за патрон. Лимит: 30 кг + 2 за уровень Силы + перк «Ишак»

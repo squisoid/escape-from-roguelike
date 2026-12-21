@@ -482,13 +482,13 @@ function iconOf(it) {
 const GUN_K = 7; // пикселей картинки на один пиксель мира
 // GHOLD — где на картинке ствола руки: g — ладонь на рукояти или шейке приклада, f — вторая рука на цевье (у «Кедра» — на магазине)
 // out — ствол без приклада: держат на вытянутых руках, число — вынос ладони от груди; остальные упираются прикладом в плечо
-const GHOLD = { pm: { g: [12, 30], f: [17, 36], out: 7 }, aps: { g: [12, 30], f: [17, 36], out: 7 }, kedr: { g: [16, 36], f: [43, 36], out: 4 },
+const GHOLD = { pm: { g: [12, 30], f: [17, 36], out: 6.5 }, aps: { g: [12, 30], f: [17, 36], out: 6.5 }, kedr: { g: [16, 36], f: [43, 36], out: 4 },
   ak74: { g: [43, 26], f: [100, 16] }, akm: { g: [44, 27], f: [98, 18] }, rpk: { g: [47, 27], f: [104, 19] }, svd: { g: [52, 24], f: [120, 16] },
   sks: { g: [38, 17], f: [104, 15] }, mp133: { g: [42, 15], f: [118, 14] }, toz: { g: [50, 19], f: [122, 15] } };
 // хват: ось ствола всегда идёт через (0,0) — точку на груди, откуда летят пули; hold — ладонь вдоль оси, up — насколько ось поднята над этой точкой, muz — дуло, gy и f — руки в осях ствола (вдоль, вниз)
 // raise 0…1: от «у груди» до вскинутого к глазу
 function gunPose(it, aim, raise = 0) {
-  const H = GHOLD[it.id], M = GANCH[it.id].muzzle, mz = it.mods && it.mods.muzzle, hold = H.out ? (H.out - 1.5 + raise * 2.5) * (1 - 0.35 * Math.abs(Math.sin(aim))) : H.g[0] / GUN_K - 4 * Math.abs(Math.cos(aim)); // боком приклад заходит за плечо, вниз и вверх — от груди
+  const H = GHOLD[it.id], M = GANCH[it.id].muzzle, mz = it.mods && it.mods.muzzle, hold = H.out ? (H.out - 1.5 + raise) * (1 - 0.35 * Math.abs(Math.sin(aim))) : H.g[0] / GUN_K - 4 * Math.abs(Math.cos(aim)); // боком приклад заходит за плечо, вниз и вверх — от груди
   return { hold, up: -1 + raise * (H.out ? 5.5 : 4.5), muz: hold + (M[0] - H.g[0] + (mz && gunReady(it) ? GIMG[mz].width : 0)) / GUN_K, gy: (H.g[1] - M[1]) / GUN_K, f: [hold + (H.f[0] - H.g[0]) / GUN_K, (H.f[1] - M[1]) / GUN_K] };
 }
 function gunPix(it) {
