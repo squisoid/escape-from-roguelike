@@ -30,19 +30,8 @@ function whiteOf(c) { const w = cnv(c.width, c.height), g = w.getContext('2d'); 
 
 // ---------- Персонажи ----------
 const LOOKS = {
-  player: { helmet: '#55633f', skin: '#c4956c', top: '#5d6647', camo: '#434b33', pants: '#4a5038', boots: '#252320', goggles: '#2a3138' },
-  heroes: { // варианты облика
-    stalker: { side: true, hood: '#5c5236', gas: '#2b2d2a', lens: '#f0a83a', skin: '#c4956c', top: '#6a5f40', coat: '#5c5236', strap: '#33291c', glove: '#2a2622', pants: '#3b3d38', knee: '#24262a', boots: '#1f1b18' },
-    operator: { side: true, helmet: '#8a7650', ears: '#2a2d30', nvg: '#1c1f22', mask: '#2e3130', skin: '#c4956c', top: '#8f7d58', camo: '#6b5f40', camo2: '#a8966c', strap: '#4a4630', glove: '#2a2c2c', pants: '#85744f', knee: '#3a3a30', boots: '#4a3a28' },
-    drifter: { side: true, beanie: '#3b4650', hair: '#4a2e1c', beard: '#7a4a28', skin: '#cf9d74', top: '#6b3f26', open: '#b8b09a', scarf: '#a8382c', glove: '#3a2a20', pants: '#3a4a62', knee: '#4e6080', boots: '#2a1e16' },
-    partisan: { side: true, ushanka: '#6a5a44', fur: '#9a8a6c', beard: '#7a7266', skin: '#c4956c', top: '#56603f', camo: '#3a4229', camo2: '#7d7a50', scarf: '#c9b98e', strap: '#3a2a1c', glove: '#4a3826', pants: '#4a4a38', boots: '#2a221a' },
-    chemist: { side: true, hazmat: '#d0a52c', lens: '#8fc4cc', skin: '#c4956c', top: '#d0a52c', strap: '#3a3c3a', glove: '#23272a', pants: '#b98f24', knee: '#8f6e1c', boots: '#23272a' },
-    sniper: { side: true, ghillie: ['#5d6a34', '#404a26', '#7d7c44', '#33391f'], mask: '#39422a', skin: '#b88a64', top: '#4a5630', glove: '#39422a', pants: '#4a5630', boots: '#2a2a1c' },
-    merc: { side: true, hair: '#1c1613', bandana: '#b8322a', shades: '#0e0f12', skin: '#c98f66', top: '#c98f66', vest: '#24272b', vest2: '#3c4148', tank: true, glove: '#1c1d20', pants: '#4a4c50', knee: '#2a2c30', boots: '#17171a' },
-    scout: { side: true, tail: '#b4582a', cap: '#2f4a4a', skin: '#dba985', top: '#3f6664', strap: '#2a2f30', glove: '#26292a', pants: '#4a4238', knee: '#2c2924', boots: '#241e1a' },
-    heavy: { side: true, altyn: '#7d8890', skin: '#c4956c', top: '#3b424a', vest: '#2a3036', vest2: '#4c565f', pads: '#59646e', glove: '#1b1d20', pants: '#343a42', knee: '#59646e', boots: '#15171a' },
-    vdv: { side: true, hair: '#8a6236', beret: '#2f74b8', skin: '#cf9d74', top: '#4f6a3a', camo: '#34482a', camo2: '#7a8450', telin: '#3a78b8', glove: '#2a2a22', pants: '#4f6a3a', knee: '#34482a', boots: '#1a1a18' },
-  },
+  // оператор: балаклава и активные наушники
+  player: { side: true, mask: '#3c403c', ears: '#23262a', skin: '#c4956c', top: '#8f7d58', camo: '#6b5f40', camo2: '#a8966c', strap: '#4a4630', glove: '#2a2c2c', pants: '#85744f', knee: '#3a3a30', boots: '#4a3a28' },
   bandits: [
     { mask: '#1d1d1f', skin: '#c4956c', top: '#25335c', stripe: '#d8d8d8', pants: '#25335c', boots: '#1c1c1c' },
     { mask: '#1d1d1f', skin: '#b88a64', top: '#1e1e22', stripe: '#c83a3a', pants: '#1e1e22', boots: '#1c1c1c' },
@@ -102,13 +91,13 @@ function humanFrame(L, back, frame, seed, noArms) {
   const aL = frame === 2 ? 1 : 0, aR = frame === 1 ? 1 : 0;
   P(g, L.top, 2, 9 - aL, 2, 5); P(g, L.top, 12, 9 - aR, 2, 5);
   P(g, L.glove || L.skin, 2, 14 - aL, 2, 1); P(g, L.glove || L.skin, 12, 14 - aR, 2, 1);
-  if (L.knee) { P(g, L.knee, 5, 16 - lL, 2, 1); P(g, L.knee, 9, 16 - rL, 2, 1); }
   if (L.camo) for (let i = 0; i < 7; i++) P(g, L.camo, 4 + (r() * 7 | 0), 8 + (r() * 6 | 0), 2, 1);
   if (L.camo2) { // пятнистый камуфляж: второй цвет на торсе, руках и штанах
     for (let i = 0; i < 6; i++) P(g, L.camo2, 4 + (r() * 7 | 0), 8 + (r() * 6 | 0), 2, 1);
     P(g, L.camo2, 2, 10 - aL, 2, 1); P(g, L.camo2, 12, 12 - aR, 2, 1); P(g, L.camo, 2, 12 - aL, 1, 1); P(g, L.camo, 13, 10 - aR, 1, 1);
     P(g, L.camo2, 5, 15, 2, 1); P(g, L.camo, 6, 17 - lL, 2, 1); P(g, L.camo, 8, 15, 2, 1); P(g, L.camo2, 9, 17 - rL, 2, 1);
   }
+  if (L.knee) { P(g, L.knee, 5, 16 - lL, 2, 1); P(g, L.knee, 9, 16 - rL, 2, 1); }
   if (L.tel) { // тельняшка: поперечные полосы через грудь и рукава
     for (let y = 9; y < 14; y += 2) P(g, L.tel, 4, y, 8, 1);
     for (let y = 9; y < 13; y += 2) { P(g, L.tel, 2, y - aL, 2, 1); P(g, L.tel, 12, y - aR, 2, 1); }
@@ -116,13 +105,11 @@ function humanFrame(L, back, frame, seed, noArms) {
   if (L.badge && !back) P(g, L.badge, 9, 9, 2, 1), P(g, sh(L.badge, 0.7), 9, 10, 2, 1);
   if (L.stripe) { P(g, L.stripe, 2, 9 - aL, 1, 5); P(g, L.stripe, 13, 9 - aR, 1, 5); P(g, L.stripe, 5, 14, 1, 4 - lL); P(g, L.stripe, 10, 14, 1, 4 - rL); if (!back) P(g, sh(L.top, 1.5), 7, 8, 1, 7); }
   if (L.vest) { P(g, L.vest, 4, 9, 8, 5); P(g, sh(L.vest, 1.2), 4, 9, 8, 1); if (!back) { P(g, L.vest2, 5, 11, 2, 2); P(g, L.vest2, 9, 11, 2, 2); P(g, L.vest2, 7, 11, 2, 2); } else P(g, L.vest2, 5, 10, 6, 3); }
-  if (L.open && !back) { P(g, L.open, 7, 8, 3, 6); P(g, sh(L.open, 0.75), 7, 11, 3, 1); P(g, sh(L.top, 1.3), 6, 8, 1, 6); P(g, sh(L.top, 0.65), 10, 8, 1, 6); }
   if (L.strap) { // разгрузка: лямки и подсумки
     if (back) { P(g, L.strap, 5, 8, 1, 5); P(g, L.strap, 10, 8, 1, 5); P(g, L.strap, 6, 10, 4, 1); }
     else { P(g, L.strap, 5, 8, 1, 3); P(g, L.strap, 10, 8, 1, 3); P(g, L.strap, 4, 11, 8, 3); for (const x of [5, 7, 9]) P(g, sh(L.strap, 1.5), x, 11, 1, 2); }
   }
   P(g, '#26231e', 4, 14, 8, 1);
-  if (L.coat) { P(g, L.coat, 4, 15, 8, 2); P(g, sh(L.coat, 0.7), 4, 16, 8, 1); if (!back) P(g, L.pants, 7, 15, 2, 2); } // полы плаща
   P(g, L.skin, 5, 2, 6, 6); P(g, sh(L.skin, 0.8), 5, 7, 6, 1);
   if (back) P(g, L.mask || L.hair || L.helmet || L.skin, 5, 2, 6, 6);
   else if (L.mask) { P(g, L.mask, 5, 2, 6, 6); P(g, L.skin, 6, 4, 4, 1); P(g, '#151515', 6, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1); }
@@ -130,50 +117,14 @@ function humanFrame(L, back, frame, seed, noArms) {
   if (L.goggles && !back) P(g, L.goggles, 5, 4, 6, 1), P(g, '#6c8aa0', 6, 4, 1, 1);
   if (L.helmet) { P(g, L.helmet, 4, 1, 8, 3); P(g, L.helmet, 5, 0, 6, 1); P(g, sh(L.helmet, 1.3), 5, 1, 3, 1); P(g, sh(L.helmet, 0.7), 4, 3, 8, 1); }
   if (L.cap) { P(g, L.cap, 4, 1, 8, 2); P(g, L.cap, 5, 0, 6, 1); if (!back) P(g, sh(L.cap, 0.7), 4, 3, 8, 1); }
-  if (L.side && !back && !L.gas) { // взгляд в сторону прицела, а не в камеру
-    const f = L.mask || L.skin; P(g, f, 5, 3, 6, 4); P(g, L.skin, 6, 4, 5, 1); P(g, '#151515', 7, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1);
-    if (!L.mask) { P(g, sh(L.skin, 0.8), 5, 4, 1, 3); P(g, sh(L.skin, 1.12), 8, 5, 1, 1); }
+  if (L.side && L.mask) { // балаклава: взгляд в сторону прицела, а не в камеру
+    P(g, L.mask, 6, 1, 4, 1); P(g, sh(L.mask, 1.35), 6, 1, 3, 1); P(g, sh(L.mask, 0.75), 5, 7, 6, 1);
+    if (!back) { P(g, L.mask, 5, 2, 6, 3); P(g, L.skin, 6, 4, 5, 1); P(g, '#151515', 7, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1); P(g, sh(L.mask, 1.25), 8, 5, 2, 1); }
   }
-  if (L.beard && !back) { P(g, L.beard, 5, 5, 1, 2); P(g, L.beard, 6, 6, 5, 2); P(g, sh(L.beard, 0.65), 8, 6, 2, 1); }
-  if (L.beanie) { P(g, L.beanie, 5, 0, 6, 1); P(g, L.beanie, 4, 1, 8, 2); P(g, sh(L.beanie, 1.35), 6, 0, 3, 1); P(g, sh(L.beanie, 0.75), 4, 3, 8, 1); for (let x = 5; x < 12; x += 2) P(g, sh(L.beanie, 1.1), x, 3, 1, 1); }
-  if (L.ushanka) { // уши шапки опущены
-    P(g, L.ushanka, 5, 0, 6, 1); P(g, L.ushanka, 4, 1, 8, 2); P(g, L.fur, 4, 2, 8, 2); P(g, L.fur, 3, 3, 2, 4); P(g, L.fur, 11, 3, 2, 4); P(g, sh(L.fur, 0.75), 3, 6, 2, 1); P(g, sh(L.fur, 0.75), 11, 6, 2, 1);
-    if (back) P(g, sh(L.fur, 0.85), 5, 4, 6, 2); else P(g, '#c8352a', 8, 2, 1, 1);
+  if (L.ears) { // наушники: дуга через темя и чашки
+    P(g, L.ears, 5, 1, 1, 2); P(g, L.ears, 6, 0, 4, 1); P(g, L.ears, 10, 1, 1, 2);
+    P(g, L.ears, 4, 3, 2, 3); P(g, '#8a7a54', 4, 4, 1, 1); if (back) { P(g, L.ears, 10, 3, 2, 3); P(g, '#8a7a54', 11, 4, 1, 1); }
   }
-  if (L.hood) {
-    P(g, L.hood, 5, 0, 6, 1); P(g, L.hood, 4, 1, 8, 7); P(g, sh(L.hood, 1.3), 5, 0, 4, 1); P(g, sh(L.hood, 0.7), 4, 7, 8, 1);
-    if (back) P(g, sh(L.hood, 0.75), 8, 1, 1, 6); else P(g, '#15140f', 6, 2, 5, 5);
-  }
-  if (L.gas && !back) { // противогаз: два стекла и фильтр
-    P(g, L.gas, 6, 3, 5, 4); P(g, L.lens, 6, 3, 2, 2); P(g, L.lens, 9, 3, 2, 2); P(g, sh(L.lens, 1.5), 6, 3, 1, 1); P(g, sh(L.lens, 1.5), 9, 3, 1, 1); P(g, sh(L.gas, 1.9), 9, 6, 3, 2); P(g, sh(L.gas, 1.2), 11, 6, 1, 2);
-  }
-  if (L.hazmat) { // костюм химзащиты: капюшон с прозрачным щитком, баллон за спиной
-    P(g, L.hazmat, 5, 0, 6, 1); P(g, L.hazmat, 4, 1, 8, 7); P(g, sh(L.hazmat, 1.25), 5, 0, 5, 1); P(g, sh(L.hazmat, 0.7), 4, 7, 8, 1);
-    if (back) { P(g, '#5d6a70', 6, 8, 4, 6); P(g, '#8d9aa0', 6, 8, 1, 6); P(g, '#c8352a', 7, 7, 2, 1); }
-    else { P(g, L.lens, 5, 2, 7, 4); P(g, L.skin, 7, 3, 4, 3); P(g, '#151515', 7, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1); P(g, '#e6f6f8', 5, 2, 3, 1); P(g, '#e6f6f8', 5, 3, 1, 1); P(g, '#23272a', 7, 6, 3, 2); P(g, '#5d6a70', 8, 7, 1, 1); }
-  }
-  if (L.ghillie) { // маскхалат: лохматый силуэт
-    const q = R(seed + 9), G = L.ghillie, leaf = (x0, y0, w, h, n) => { for (let i = 0; i < n; i++) P(g, G[q() * 4 | 0], x0 + (q() * w | 0), y0 + (q() * h | 0), 1, 2); };
-    P(g, G[0], 5, 0, 6, 1); P(g, G[0], 4, 1, 8, back ? 7 : 2); P(g, G[1], 3, 2, 2, 7); P(g, G[1], 11, 2, 2, 7); P(g, G[1], 3, 8, 10, 1);
-    leaf(4, 0, 8, back ? 7 : 2, back ? 26 : 9); leaf(3, 2, 2, 6, 6); leaf(11, 2, 2, 6, 6); leaf(4, 8, 8, 7, 34); leaf(2, 9, 2, 3, 5); leaf(12, 9, 2, 3, 5); leaf(4, 14, 8, 3, 12);
-    P(g, G[0], 3, 0, 1, 2); P(g, G[2], 12, 1, 1, 1); P(g, G[1], 7, -1, 1, 1);
-  }
-  if (L.tank) { P(g, sh(L.skin, 0.8), 2, 12 - aL, 2, 1); P(g, sh(L.skin, 0.8), 12, 12 - aR, 2, 1); }
-  if (L.bandana) { P(g, L.bandana, 5, 0, 6, 1); P(g, L.bandana, 4, 1, 8, 2); P(g, sh(L.bandana, 1.3), 5, 0, 3, 1); P(g, sh(L.bandana, 0.7), 4, 2, 8, 1); if (back) { P(g, L.bandana, 7, 3, 2, 4); P(g, sh(L.bandana, 0.7), 8, 4, 1, 3); } else P(g, L.bandana, 3, 2, 1, 3); }
-  if (L.shades && !back) { P(g, L.shades, 5, 4, 6, 1); P(g, L.shades, 7, 5, 1, 1); P(g, L.shades, 9, 5, 2, 1); P(g, '#8aa0b8', 7, 4, 1, 1); P(g, sh(L.skin, 0.6), 7, 7, 3, 1); }
-  if (L.tail) { // хвост из-под кепки
-    if (back) { P(g, L.tail, 5, 3, 6, 4); P(g, sh(L.tail, 1.3), 7, 3, 2, 8); P(g, sh(L.tail, 0.7), 9, 4, 1, 6); }
-    else { P(g, L.tail, 5, 3, 1, 4); P(g, L.tail, 3, 3, 2, 5); P(g, sh(L.tail, 1.3), 3, 4, 1, 3); P(g, L.tail, 3, 8, 1, 2); P(g, sh(L.cap, 0.7), 7, 3, 6, 1); }
-  }
-  if (L.altyn) { // тяжёлый шлем с забралом
-    P(g, L.altyn, 5, 0, 6, 1); P(g, L.altyn, 4, 1, 8, 7); P(g, sh(L.altyn, 1.3), 5, 1, 4, 1); P(g, sh(L.altyn, 0.7), 4, 7, 8, 1); P(g, sh(L.altyn, 0.75), 4, 5, 1, 2);
-    if (!back) { P(g, sh(L.altyn, 0.8), 6, 2, 6, 1); P(g, '#101418', 6, 3, 6, 2); P(g, '#5f8ea8', 7, 3, 2, 1); P(g, sh(L.altyn, 0.6), 8, 6, 3, 1); } else P(g, sh(L.altyn, 0.8), 5, 4, 6, 1);
-  }
-  if (L.pads) { P(g, L.pads, 2, 8 - aL, 3, 3); P(g, L.pads, 11, 8 - aR, 3, 3); P(g, sh(L.pads, 1.3), 2, 8 - aL, 2, 1); P(g, sh(L.pads, 1.3), 11, 8 - aR, 2, 1); }
-  if (L.telin && !back) { P(g, '#e8e8e0', 6, 8, 4, 3); P(g, L.telin, 6, 9, 4, 1); P(g, '#e8e8e0', 7, 11, 2, 1); }
-  if (L.beret) { P(g, L.beret, 4, 0, 7, 1); P(g, L.beret, 3, 1, 9, 1); P(g, L.beret, 3, 2, 8, 1); P(g, sh(L.beret, 1.3), 4, 0, 4, 1); P(g, sh(L.beret, 0.6), 5, 3, 6, 1); if (!back) P(g, '#e8c24a', 9, 1, 1, 2); }
-  if (L.ears) { P(g, L.ears, 4, 4, 1, 3); P(g, sh(L.ears, 1.7), 4, 5, 1, 1); if (back) { P(g, L.ears, 11, 4, 1, 3); P(g, L.ears, 5, 5, 6, 1); } else P(g, L.nvg, 8, 0, 3, 2), P(g, '#5fd08a', 10, 1, 1, 1); }
-  if (L.scarf) { P(g, L.scarf, 4, 7, 8, 2); P(g, sh(L.scarf, 0.7), 5, 8, 6, 1); if (back) P(g, L.scarf, 6, 9, 2, 3); else P(g, L.scarf, 5, 9, 2, 2); }
   if (L.chain && !back) { P(g, '#e0b84a', 6, 8, 4, 1); P(g, '#e0b84a', 7, 9, 2, 1); }
   if (noArms) { g.clearRect(0, 11, 4, 5); g.clearRect(12, 11, 4, 5); } // остаются только плечи
   return outline(rim(c));
