@@ -884,12 +884,12 @@ function vitHTML() {
     + `<div class="vt"><span>Голова</span><b>${protOf('helmet')}%</b></div><div class="vt"><span>Тело</span><b>${protOf('armor')}%</b></div>` + bad.map(t => `<em>${t}</em>`).join('');
 }
 // схема персонажа: слоты принимают перетаскивание, клик по слоту — снять
-// mini — только слоты, для окна торговли; в подсказке цена продажи
+// mini — только слоты, для торговли и выхода в рейд
 function dollHTML(mini) {
   const slot = (s, label, key) => {
     const o = SAVE[s], I = o && ITEMS[o.id], gun = s === 'weapon' || s === 'pistol', wear = WORN[s] && o ? clamp(o.dur / I.dur * 100, 0, 100) : null;
     const info = !o ? '' : gun ? `${o.mag}/${magOf(o)}` : WORN[s] ? `${Math.ceil(o.dur)}/${I.dur}` : `+${I.slots} ячеек`;
-    return `<div class="slot s-${s}${gun ? ' gun' : ''}${o ? '' : ' none'}${gun && o && SAVE.hand === s ? ' hand' : ''}" data-drop="slot:${s}" ${o ? `data-a="unequip:${s}" data-src="slot:${s}|0" data-t="${esc(tipHTML(Object.assign({ n: 1 }, o)) + (mini ? `<p>Продать: ${sellPrice(Object.assign({ n: 1 }, o))} ₽ — перетащи в товары</p>` : ''))}"` : ''}><small>${label}${key ? ` <kbd>${key}</kbd>` : ''}${gun && o && SAVE.hand === s ? '<em>в руках</em>' : ''}</small>`
+    return `<div class="slot s-${s}${gun ? ' gun' : ''}${o ? '' : ' none'}${gun && o && SAVE.hand === s ? ' hand' : ''}" data-drop="slot:${s}" ${o ? `data-a="unequip:${s}" data-src="slot:${s}|0" data-t="${esc(tipHTML(Object.assign({ n: 1 }, o)) + (mini && S.ui.kind === 'trader' ? `<p>Продать: ${sellPrice(Object.assign({ n: 1 }, o))} ₽ — перетащи в товары</p>` : ''))}"` : ''}><small>${label}${key ? ` <kbd>${key}</kbd>` : ''}${gun && o && SAVE.hand === s ? '<em>в руках</em>' : ''}</small>`
       + (o ? `<img src="${iconOf(o)}" draggable="false"${isHD(o.id) ? ' class="hd"' : ''}><div class="si"><span>${I.name}</span><b>${info}</b></div>` : '<span class="dim">пусто</span>')
       + (wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`)
       + (gun && o ? `<div class="mods">${WEAPONS[o.id].slots.map(sl => { const m = o.mods && o.mods[sl]; return m
@@ -903,7 +903,7 @@ function bagHTML(act, loc = 'bag', tag) {
   return `<h3 class="hd2">Рюкзак <small>${usedCells(SAVE.backpack)}/${bagSlots()}</small>${loc ? sortBtn('bag') : ''}<small class="kg ${over ? 'bad' : ''}">${over ? 'перегруз · ' : ''}${kgTxt()}</small></h3><div class="kgbar${over ? ' low' : ''}" data-t="${esc('<b>Вес</b><p>Считается всё: рюкзак, оружие, броня. Больше лимита — ходишь медленнее, выносливость тает.</p>')}"><i style="width:${Math.min(100, kg / max * 100)}%"></i></div><div class="sc" data-sc="bag">${grid(SAVE.backpack, act, loc, bagSlots(), tag)}</div>`;
 }
 const xBtn = key => `<button class="x" data-a="close">Закрыть <kbd>${key}</kbd></button>`;
-function showPanel(fn, wide) { panel = fn; $('panel').classList.remove('hidden'); $('panel').classList.toggle('wide', !!wide); $('panel').classList.toggle('w3', wide === 3); $('panel').classList.toggle('prepw', wide === 2); refreshPanel(); $('panel').scrollTop = 0; }
+function showPanel(fn, wide) { panel = fn; $('panel').classList.remove('hidden'); $('panel').classList.toggle('wide', !!wide); $('panel').classList.toggle('w3', wide === 3); refreshPanel(); $('panel').scrollTop = 0; }
 function refreshPanel() {
   if (!panel) return;
   const P = $('panel'), at = {}; P.querySelectorAll('[data-sc]').forEach(e => at[e.dataset.sc] = e.scrollTop); // прокрутка сеток переживает перерисовку
@@ -1272,7 +1272,7 @@ function openTrader(tab) {
     if (t === 'quest') return h + questHTML('trader');
     const buyTag = it => { const out = soldOut(it.id), c = buyCost(it); return { html: out ? 'нет' : c + trend(it.id), cls: out ? 'sold' : buyBlock(it) ? 'poor' : '', tip: out ? '<p class="bad">Нет в наличии — завоз после рейда</p>' : `<p>Купить${it.n > 1 ? ' ' + it.n + ' шт.' : ''}: ${c} ₽</p>` }; };
     const sellTag = it => ({ html: sellPrice(it) + trend(it.id), cls: '', tip: `<p>Продать${it.n > 1 ? ' всё' : ''}: ${sellPrice(it)} ₽</p>` });
-    return h + `<div class="cols trade"><div data-drop="bag">${dollHTML(true)}${bagHTML('sellbag:', 'bag', sellTag)}</div>
+    return h + `<div class="cols trade"><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('sellbag:', 'bag', sellTag)}</div>
       <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('sell:', sellTag)}</div>
       <div class="other" data-drop="shop"><h3 class="hd2">Товары <small>${catName('shop').slice(3)}</small></h3>${shopGrid(buyTag)}</div></div>
       <p class="dim">Клик по товару — купить в схрон, по своей вещи — продать. Можно тянуть: товар в рюкзак или схрон, свою вещь или снаряжение — в товары. Детали для построек — по одной штуке, завоз после рейда.</p>`;
@@ -1298,7 +1298,7 @@ function openRaid() {
   showPanel(() => {
     const w = SAVE.weapon || SAVE.pistol, ammo = [SAVE.weapon, SAVE.pistol].filter(Boolean).reduce((a, x) => a + ammoTypes(x).reduce((b, k) => b + invCount(SAVE.backpack, k), 0), 0);
     const Ls = LOCATIONS[S.ui.loc];
-    return `<div class="ph"><h2>Выход в рейд</h2>${xBtn('E')}</div><div class="cols prep"><div><h3>Карта района <small>клик по метке — выбрать локацию</small></h3>
+    return `<div class="ph"><h2>Выход в рейд</h2>${xBtn('E')}</div><div class="cols trade prep"><div><h3>Карта района <small>клик по метке — выбрать локацию</small></h3>
       <div class="rmap"><img src="${REGION_MAP}">
         <span class="mk base" style="left:${32 / 1.92}%;top:${87 / 1.08}%"><i></i><b>База</b></span>
         ${Object.entries(LOCATIONS).map(([k, L]) => `<span class="mk d${L.danger} ${S.ui.story == null && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i></i><b>${L.name}</b></span>`).join('')}
@@ -1306,11 +1306,13 @@ function openRaid() {
       </div>
       ${S.ui.story != null ? storyHTML(S.ui.story) : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies} · босс: <b>${BOSSES[S.ui.loc].name}</b> (${ITEMS[BOSSES[S.ui.loc].w].name}) — ${BOSSES[S.ui.loc].desc}</p></div>`}`
       + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
+      + (SAVE.hp < maxHP() ? `<p class="bad">Здоровье: ${Math.ceil(SAVE.hp)}/${maxHP()}</p>` : '')
       + `<p class="dim">Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.</p>
-      <div class="row"><button data-a="raid" ${S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button><button data-a="module:stash">Схрон</button></div>`
-      + `</div><div>${dollHTML()}`
-      + bagHTML('', '') + '</div></div>';
-  }, 2);
+      <div class="row"><button data-a="raid" ${S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button></div>`
+      + `</div><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('tostash:')}</div>
+      <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('tobag:')}</div></div>
+      <p class="dim">Клик — переложить между схроном и рюкзаком, снаряжение надевается в пустой слот. Тяни мышью, R — повернуть, ПКМ — меню.</p>`;
+  }, 3);
 }
 
 // ---------- Задания ----------
