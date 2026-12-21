@@ -36,7 +36,7 @@
   #gun { position: absolute; right: 16px; bottom: 26px; text-align: right; background: rgba(10,12,10,.6); padding: 6px 12px; border-right: 3px solid var(--acc); }
   #gunN { font-size: 13px; color: var(--dim); } #ammo { font-size: 18px; } #ammo b { font-size: 30px; color: var(--ink); } #gunS { font-size: 11px; color: var(--dim); }
   #topr { position: absolute; right: 16px; top: 14px; text-align: right; }
-  #loc { color: var(--dim); font-size: 13px; } #tmr { font-size: 24px; } #ext { font-size: 22px; color: var(--grn); }
+  #loc { color: var(--dim); font-size: 13px; } #tmr { font-size: 24px; }
   #prompt { position: fixed; transform: translate(-50%, -100%); background: rgba(10,12,10,.8); padding: 2px 8px; border: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
   #prog { position: fixed; transform: translate(-50%, -100%); width: 110px; height: 16px; background: rgba(10,12,10,.85); border: 1px solid var(--line); }
   #prog i { display: block; height: 100%; background: rgba(227,179,65,.55); }
@@ -72,9 +72,9 @@
   .sub { color: var(--dim); text-align: center; margin-top: -8px; }
   .title button { display: block; margin: 12px auto; font-size: 18px; padding: 10px 26px; }
   .radio { color: #9fd0a0; font-style: italic; border-left: 3px solid #4a7a4a; padding-left: 10px; }
-  h1, h2, button, #ammo b, #tmr, #ext, #obj b, .title h1 { font-family: 'Press Start 2P', monospace; }
+  h1, h2, button, #ammo b, #tmr, #obj b, .title h1 { font-family: 'Press Start 2P', monospace; }
   .title h1 { font-size: 44px; line-height: 1.2; } h1 { font-size: 26px; } #panel h2 { font-size: 16px; } button { font-size: 11px; } .title button { font-size: 13px; }
-  #ammo b { font-size: 22px; } #tmr, #ext { font-size: 16px; } #obj b { font-size: 11px; }
+  #ammo b { font-size: 22px; } #tmr { font-size: 16px; } #obj b { font-size: 11px; }
   .pr { display: block; font-size: 12px; color: var(--acc); } .pr.bad { color: #ff8070; }
   .money b { color: var(--acc); font-size: 18px; }
   #hotbar { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 4px; pointer-events: none; }
@@ -157,7 +157,7 @@
   .hk img { width: 28px; height: 28px; } .hk b { position: static; order: 3; color: var(--dim); font-size: 10px; } .hk span { position: absolute; right: 2px; top: 0; font-size: 10px; color: var(--ink); }
   .hk.on { border-color: var(--acc); box-shadow: 0 0 0 1px #000; } .hk.on b { color: var(--acc); }
   #topr { left: 50%; right: auto; top: auto; bottom: 10px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 5px 12px; font-size: 12px; white-space: nowrap; }
-  #topr #loc { color: #8fbf8a; text-transform: uppercase; } #topr #tmr { font-size: 12px; border-left: 1px solid #3a3b31; padding-left: 10px; } #topr #tmr:empty { display: none; } #topr #ext { font-size: 12px; }
+  #topr #loc { color: #8fbf8a; text-transform: uppercase; } #topr #tmr { font-size: 12px; border-left: 1px solid #3a3b31; padding-left: 10px; } #topr #tmr:empty { display: none; }
   #gun { right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-right: 1px solid #3a3b31; }
   #gunI { height: auto; image-rendering: pixelated; } #gunI:not([src]), #gunI[src=""] { display: none; }
   #gunN { font-size: 12px; color: var(--ink); text-transform: uppercase; } #ammo b { font-size: 18px; }
@@ -186,6 +186,14 @@
   #rpop { position: absolute; right: 16px; top: 52px; width: 400px; transition: opacity .4s, transform .4s; } #rpop.off { opacity: 0; transform: translateY(-8px); }
   @keyframes rnz { 33% { transform: translate(17px, -23px); } 66% { transform: translate(-29px, 11px); } }
   @keyframes rjit { 0%, 91%, 95% { transform: none; } 92% { transform: translateX(3px) skewX(-4deg); } 94% { transform: translateX(-2px); opacity: .8; } }
+  /* отсчёт эвакуации: по центру, чуть выше героя, чтобы не закрывать его и врагов рядом */
+  #ext { position: absolute; left: 50%; top: 29%; transform: translate(-50%, -50%); width: min(420px, 90vw); text-align: center; animation: extin .3s ease-out; }
+  #ext b, #ext strong { display: block; font-family: 'Press Start 2P', monospace; font-weight: 400; color: var(--grn); }
+  #ext b, #ext strong, #ext small { text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 2px 4px #000; } /* обводка вместо подложки */
+  #ext b { font-size: 18px; } #ext strong { margin: 10px 0 8px; font-size: 24px; color: #fff; }
+  #ext .ebar { width: 200px; height: 6px; margin: 0 auto; background: #1b1d1a; border: 1px solid #000; } #ext .ebar i { display: block; height: 100%; width: 0; background: var(--grn); }
+  #ext small { display: block; margin-top: 8px; font-size: 14px; color: var(--ink); }
+  @keyframes extin { from { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
   @media (max-width: 1180px) { #topr { bottom: 68px; } } /* узкое окно: плашка выхода над слотами */
   #stations { position: absolute; right: 10px; top: 142px; bottom: 88px; display: flex; flex-flow: column wrap-reverse; align-content: flex-start; gap: 4px; pointer-events: none; } #stations:empty { display: none; }
   .st { pointer-events: auto; position: relative; width: 62px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 0 3px; box-sizing: border-box; cursor: pointer; background: rgba(12,13,11,.86); border: 1px solid #3a3b31; box-shadow: 0 0 0 1px #000; }
@@ -273,7 +281,8 @@
   <div id="tags"><span id="bleed" class="tag hidden">КРОВОТЕЧЕНИЕ</span><span id="leg" class="tag hidden">ПЕРЕЛОМ НОГИ</span><span id="arm" class="tag hidden">РАНЕНА РУКА</span></div>
   <div id="stat"><div class="row"><b class="ic hp">✚</b><div class="bar"><i id="hpB"></i></div><span id="hpN"></span></div><div class="row"><b class="ic">»</b><div class="bar thin"><i id="stB"></i></div></div><div id="needs" class="lbl"></div></div>
   <div id="gun"><img id="gunI" alt=""><div><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div></div>
-  <div id="topr"><span id="loc"></span><span id="tmr"></span><span id="ext"></span></div>
+  <div id="topr"><span id="loc"></span><span id="tmr"></span></div>
+  <div id="ext" class="hidden"><b>ЭВАКУАЦИЯ</b><strong id="extT"></strong><div class="ebar"><i id="extB"></i></div><small id="extN"></small></div>
   <div id="prompt" class="hidden"></div>
   <div id="prog" class="hidden"><i></i><span></span></div>
   <div id="hotbar"></div>

@@ -721,11 +721,12 @@ function objectiveText() {
 }
 
 // ---------- Рейд: эвакуация ----------
+const EXTRACT_T = 5;
 function updateExtract(dt) {
   const p = S.player; let near = null;
   for (const e of S.m.extracts) if (Math.hypot(e.x - p.x, e.y - p.y) < 26) near = e;
   if (near && near.cost && (SAVE.money || 0) < near.cost) { if (!S.paidMsg) { S.paidMsg = 1; log(`Выход платный: нужно ${near.cost} ₽, у тебя ${SAVE.money || 0} ₽`, 'red'); } S.extractT = 0; return; }
-  if (near) { S.extractT += dt; if (S.extractT >= 5) { if (near.cost) { SAVE.money -= near.cost; log(`Заплачено за выход: ${near.cost} ₽`); } extractDone(near); } } else S.extractT = 0;
+  if (near) { S.extractT += dt; S.extractAt = near; if (S.extractT >= EXTRACT_T) { if (near.cost) { SAVE.money -= near.cost; log(`Заплачено за выход: ${near.cost} ₽`); } extractDone(near); } } else S.extractT = 0;
 }
 function extractDone(e) {
   let report = raidReport(true, e.name);
@@ -1877,7 +1878,11 @@ function updateHUD(it) {
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
   $('tmr').textContent = S.kind === 'raid' ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
-  $('ext').textContent = S.extractT > 0 ? `ЭВАКУАЦИЯ ${(5 - S.extractT).toFixed(1)}` : '';
+  const ex = S.extractT > 0 && !p.dead; $('ext').classList.toggle('hidden', !ex);
+  if (ex) {
+    $('extT').textContent = Math.max(0, EXTRACT_T - S.extractT).toFixed(1); $('extB').style.width = clamp(S.extractT / EXTRACT_T * 100, 0, 100) + '%';
+    $('extN').textContent = `${S.extractAt.name} · не выходи из зоны`;
+  }
   const pr = $('prompt'), pg = $('prog');
   if (it && !panel && !S.search && !p.dead) { const c = toCss(p.x, p.y - 30); pr.textContent = promptText(it); pr.style.left = c.x + 'px'; pr.style.top = c.y + 'px'; pr.classList.remove('hidden'); }
   else pr.classList.add('hidden');
