@@ -1459,7 +1459,7 @@ function updateHUD(it) {
   $('leg').classList.toggle('hidden', !p.leg); $('arm').classList.toggle('hidden', !p.arm);
   $('needs').innerHTML = S.kind === 'raid' ? `<span class="${p.food < 20 ? 'bad' : ''}">Еда ${Math.ceil(p.food)}</span> · <span class="${p.water < 20 ? 'bad' : ''}">Вода ${Math.ceil(p.water)}</span>` : '';
   // панель быстрых клавиш
-  const slot = (k, id, txt, on) => `<div class="hk${on ? ' on' : ''}${id ? '' : ' off'}"><b>${k}</b>${id ? `<img src="${ICON[id]}">` : ''}<span>${txt}</span></div>`;
+  const slot = (k, id, txt, on) => `<div class="hk${on ? ' on' : ''}${id ? '' : ' off'}" title="${txt}">${id ? `<img src="${ICON[id]}">` : ''}<span>${id && /×/.test(txt) ? txt.replace(/.*×/, '×') : ''}</span><b>[${k}]</b></div>`;
   const wp = SAVE.weapon, ps = SAVE.pistol, nMed = invCount(SAVE.backpack, 'medkit'), nNade = invCount(SAVE.backpack, 'grenade'), nBand = invCount(SAVE.backpack, 'bandage');
   const hb = slot('1', wp && wp.id, wp ? ITEMS[wp.id].name : 'пусто', SAVE.hand === 'weapon' && wp) + slot('2', ps && ps.id, ps ? ITEMS[ps.id].name : 'пусто', SAVE.hand === 'pistol' && ps)
     + slot('3', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + slot('G', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
@@ -1469,9 +1469,10 @@ function updateHUD(it) {
     const c = toCss(b.c.x, b.c.y - 28); b.el.style.left = c.x + 'px'; b.el.style.top = c.y + 'px'; b.el.style.opacity = Math.min(1, b.t * 2);
   }
   $('gunN').textContent = w ? ITEMS[w.id].name : 'Без оружия';
+  const gi = w ? iconOf(w) : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
   $('mag').textContent = w ? (p.reload > 0 ? '··' : w.mag) : '-';
   $('res').textContent = w ? invCount(SAVE.backpack, WEAPONS[w.id].ammo) : '-';
-  $('gunS').textContent = (w ? `${ITEMS[WEAPONS[w.id].ammo].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + (invCount(SAVE.backpack, 'grenade') ? ` · Гранат: ${invCount(SAVE.backpack, 'grenade')} [G]` : '');
+  $('gunS').textContent = (w ? `${ITEMS[WEAPONS[w.id].ammo].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
   $('tmr').textContent = S.kind === 'raid' ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
   $('ext').textContent = S.extractT > 0 ? `ЭВАКУАЦИЯ ${(5 - S.extractT).toFixed(1)}` : '';

@@ -131,6 +131,25 @@
   .mk.base { cursor: default; } .mk.base i { background: #5ad15a; width: 10px; height: 10px; }
   @keyframes pulse { 50% { outline-color: transparent; } }
   .ctrl { margin-top: 18px; color: var(--dim); font-size: 13px; line-height: 1.6; text-align: center; }
+  /* стиль A: нижняя панель — здоровье слева, слоты рядом, выход по центру, оружие справа */
+  #stat, #gun, #topr, .hk { background: rgba(9,12,15,.86); border: 1px solid #3a4852; box-shadow: 0 0 0 1px #000; }
+  #stat { left: 10px; bottom: 10px; width: 210px; padding: 6px 8px 5px; }
+  #stat .row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  #stat .bar { flex: 1; margin: 0; height: 8px; } #stat .bar.thin { height: 5px; } #stat .bar i { background: #b8473a; } #stat .bar.thin i { background: #6fa45e; }
+  #stat .ic { width: 12px; font-size: 11px; color: var(--dim); text-align: center; } #stat .ic.hp { color: #d0503f; }
+  #hpN { font-size: 11px; color: var(--ink); min-width: 52px; text-align: right; } #needs { font-size: 11px; margin: 0; }
+  #tags { position: absolute; left: 10px; bottom: 96px; } #tags .tag { margin: 0 4px 0 0; }
+  #hotbar { left: 230px; bottom: 10px; transform: none; gap: 3px; }
+  .hk { width: 42px; height: 48px; justify-content: space-between; padding: 5px 0 2px; }
+  .hk img { width: 28px; height: 28px; } .hk b { position: static; order: 3; color: var(--dim); font-size: 10px; } .hk span { position: absolute; right: 2px; top: 0; font-size: 10px; color: var(--ink); }
+  .hk.on { border-color: var(--acc); box-shadow: 0 0 0 1px #000; } .hk.on b { color: var(--acc); }
+  #topr { left: max(50%, 570px); right: auto; top: auto; bottom: 10px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 5px 12px 9px; font-size: 12px; white-space: nowrap; }
+  #topr #loc { color: #8fbf8a; text-transform: uppercase; } #topr #tmr { font-size: 12px; border-left: 1px solid #3a4852; padding-left: 10px; } #topr #tmr:empty { display: none; } #topr #ext { font-size: 12px; }
+  #topr .cmp { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 3px; background: repeating-linear-gradient(90deg, #5a6a74 0 1px, transparent 1px 8px); }
+  #gun { right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-right: 1px solid #3a4852; }
+  #gunI { width: 64px; height: 64px; image-rendering: pixelated; } #gunI[src=""] { display: none; }
+  #gunN { font-size: 12px; color: var(--ink); text-transform: uppercase; } #ammo b { font-size: 18px; }
+  #help { top: 4px; bottom: auto; font-size: 11px; }
 </style>
 </head>
 <body>
@@ -139,9 +158,10 @@
 <div id="hud" class="hidden">
   <div id="obj"><b>ЗАДАЧА</b><div id="objText"></div></div>
   <div id="log"></div>
-  <div id="stat"><div class="lbl">ЗДОРОВЬЕ <span id="hpN"></span><span id="bleed" class="tag hidden">КРОВОТЕЧЕНИЕ</span><span id="leg" class="tag hidden">ПЕРЕЛОМ НОГИ</span><span id="arm" class="tag hidden">РАНЕНА РУКА</span></div><div id="needs" class="lbl"></div><div class="bar"><i id="hpB"></i></div><div class="bar thin"><i id="stB"></i></div></div>
-  <div id="gun"><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div>
-  <div id="topr"><div id="loc"></div><div id="tmr"></div><div id="ext"></div></div>
+  <div id="tags"><span id="bleed" class="tag hidden">КРОВОТЕЧЕНИЕ</span><span id="leg" class="tag hidden">ПЕРЕЛОМ НОГИ</span><span id="arm" class="tag hidden">РАНЕНА РУКА</span></div>
+  <div id="stat"><div class="row"><b class="ic hp">✚</b><div class="bar"><i id="hpB"></i></div><span id="hpN"></span></div><div class="row"><b class="ic">»</b><div class="bar thin"><i id="stB"></i></div></div><div id="needs" class="lbl"></div></div>
+  <div id="gun"><img id="gunI"><div><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div></div>
+  <div id="topr"><span id="loc"></span><span id="tmr"></span><span id="ext"></span><i class="cmp"></i></div>
   <div id="prompt" class="hidden"></div>
   <div id="prog" class="hidden"><i></i><span></span></div>
   <div id="hotbar"></div>
@@ -151,9 +171,9 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=38"></script>
-<script src="src/art.js?v=38"></script>
-<script src="src/world.js?v=38"></script>
-<script src="src/game.js?v=38"></script>
+<script src="src/data.js?v=42"></script>
+<script src="src/art.js?v=42"></script>
+<script src="src/world.js?v=42"></script>
+<script src="src/game.js?v=42"></script>
 </body>
 </html>
