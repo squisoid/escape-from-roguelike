@@ -80,7 +80,7 @@ const LOOKS = {
   },
 };
 
-function humanFrame(L, back, frame, seed) {
+function humanFrame(L, back, frame, seed, noArms) {
   const c = cnv(18, 22), g = c.getContext('2d'); g.translate(1, 1);
   const r = R(seed);
   const lL = frame === 1 ? 1 : 0, rL = frame === 2 ? 1 : 0;
@@ -112,12 +112,16 @@ function humanFrame(L, back, frame, seed) {
   if (L.helmet) { P(g, L.helmet, 4, 1, 8, 3); P(g, L.helmet, 5, 0, 6, 1); P(g, sh(L.helmet, 1.3), 5, 1, 3, 1); P(g, sh(L.helmet, 0.7), 4, 3, 8, 1); }
   if (L.cap) { P(g, L.cap, 4, 1, 8, 2); P(g, L.cap, 5, 0, 6, 1); if (!back) P(g, sh(L.cap, 0.7), 4, 3, 8, 1); }
   if (L.chain && !back) { P(g, '#e0b84a', 6, 8, 4, 1); P(g, '#e0b84a', 7, 9, 2, 1); }
+  if (noArms) { g.clearRect(0, 11, 4, 5); g.clearRect(12, 11, 4, 5); } // остаются только плечи
   return outline(rim(c));
 }
 // набор кадров: front/back x [стоит, шаг1, шаг2], труп, белые копии
 function makeCharSprites(L, seed) {
   const s = { front: [0, 1, 2].map(f => humanFrame(L, false, f, seed)), back: [0, 1, 2].map(f => humanFrame(L, true, f, seed)) };
   s.whiteF = whiteOf(s.front[0]); s.whiteB = whiteOf(s.back[0]);
+  // с оружием: тело без рук, руки рисует drawArm в game.js — от плеча до ствола
+  const armed = s.armed = { front: [0, 1, 2].map(f => humanFrame(L, false, f, seed, true)), back: [0, 1, 2].map(f => humanFrame(L, true, f, seed, true)) };
+  armed.whiteF = whiteOf(armed.front[0]); armed.whiteB = whiteOf(armed.back[0]); s.look = L;
   const d = cnv(22, 18), g = d.getContext('2d'); g.translate(11, 9); g.rotate(-Math.PI / 2); g.drawImage(s.front[0], -9, -11); s.dead = d;
   return s;
 }
@@ -153,27 +157,6 @@ const GUNS = {};
 })();
 // где рисовать оружие на иконке 16x16
 const GUN_OFS = { pm: [4, 6], ak74: [0, 5], toz: [-1, 6], kedr: [2, 6], sks: [-2, 6], akm: [0, 5], aps: [3, 6], mp133: [-2, 6], rpk: [-3, 5], svd: [-5, 6] };
-// модули поверх оружия в руках: (x,y) — где у спрайта рукоять, L — длина до дула, H — высота спрайта, id — ствол
-// TINYMAG — где у маленького спрайта низ штатного магазина (у пистолетов — низ рукояти), в координатах спрайта GUNS
-const TINYMAG = { pm: [1, 4], aps: [1, 4], kedr: [6, 5], ak74: [8, 6], akm: [8, 6], rpk: [9, 7], svd: [9, 5] };
-function drawMods(g, m, x, y, L, H, id) {
-  const mz = m.muzzle, ml = { sup_p: 3, sup_smg: 4, sup: 5, sup_r: 6 }[mz];
-  if (ml) P(g, '#151517', x + L, y - 1, ml, 2);
-  else if (mz) { const w = mz === 'comp_p' ? 1 : mz === 'comp_r' ? 3 : 2; P(g, '#3a3d41', x + L, y - 1, w + 1, 2); P(g, '#151517', x + L + 1, y - 1, 1, 1); }
-  const sx = x + (L * 0.45 | 0);
-  if (m.sight === 'pso') P(g, '#1e1f22', sx, y - 3, 5, 2);
-  else if (m.sight) { P(g, '#1e1f22', sx, y - 3, 3, 2); P(g, m.sight === 'cobra' ? '#5ad15a' : '#ff3a2a', sx + 2, y - 3); }
-  if (m.grip) P(g, '#232528', x + (L * 0.7 | 0), y + H - 2, 1, 3);
-  const lx = WEAPONS[id] && WEAPONS[id].cls === 'pistol' ? x + L - 3 : x + L - 4, lw = WEAPONS[id] && WEAPONS[id].cls === 'pistol' ? 2 : 3;
-  if (m.light === 'laser' || m.light === 'laser_p') { P(g, '#2a2b2e', lx, y + H - 2, lw, 1); P(g, '#ff2a2a', lx + lw, y + H - 2); } else if (m.light) P(g, '#e8e0a0', lx, y + H - 2, lw, 1);
-  const t = TINYMAG[id]; if (!m.mag || !t) return;
-  const mx = t[0], my = t[1] + 3; // спрайт ствола нарисован со сдвигом (0,3)
-  if (m.mag === 'mag_mg') { disc(g, mx + 2, my + 1, 2, '#2a2b2e'); P(g, '#45484c', mx + 1, my, 1, 1); }
-  else if (m.mag === 'mag_p') P(g, '#2a2b2e', mx, my, 2, 1);
-  else if (m.mag === 'extmag') { P(g, '#1e1f22', mx, my, 2, 1); P(g, '#1e1f22', mx + 1, my + 1, 2, 1); P(g, '#1e1f22', mx + 2, my + 2, 2, 1); }
-  else P(g, '#2a2b2e', mx, my, 2, m.mag === 'mag_r' ? 2 : 3);
-}
-
 // ---------- Земля (попиксельно, с размытыми краями) ----------
 const GPAL = {
   '.': ['#363b40', '#3b4045', '#41464b', '#30353a'],
@@ -451,7 +434,7 @@ const ICON = {};
 })();
 
 // ---------- Портреты для диалогов (64×64) ----------
-// иконка оружия с модулями: тот же рисунок, что в руках персонажа (кэш по набору модулей)
+// иконки оружия с модулями (кэш по набору модулей)
 const _gi = {};
 // рисованные иконки стволов и модулей (img/guns, img/mods — нарезка листов Gemini)
 // GANCH — точки крепления модулей на иконке ствола: дуло, верх ствольной коробки, низ цевья; mag — задний верхний угол магазина (у пистолетов — задний край низа рукояти)
@@ -465,13 +448,12 @@ const GIMG = {};
 const isHD = id => id in GANCH; // крупная иконка: уменьшать сглаженно, а не по пикселю
 for (const id in GANCH) { ICON[id] = 'img/guns/' + id + '.png'; (GIMG[id] = new Image()).src = ICON[id]; }
 for (const id of Object.keys(ITEMS).filter(k => ITEMS[k].type === 'mod')) { ICON[id] = 'img/mods/' + id + '.png'; (GIMG[id] = new Image()).src = 'img/mods/' + id + '_s.png'; }
-// иконка ствола с навешенными модулями; пока картинки грузятся — голый ствол (без кэша)
-function iconOf(it) {
-  const m = it.mods; if (!m || !GANCH[it.id] || !Object.keys(m).length) return ICON[it.id];
-  if ([it.id, ...Object.values(m)].some(k => !GIMG[k] || !GIMG[k].complete)) return ICON[it.id];
-  const key = it.id + JSON.stringify(m); if (_gi[key]) return _gi[key];
+const gunReady = it => [it.id, ...Object.values(it.mods || {})].every(k => GIMG[k] && GIMG[k].complete);
+// ствол с навешенными модулями на холсте с полями GPAD: одна и та же картинка для иконки и для оружия в руках
+const GPAD = 48;
+function gunCanvas(it) {
   // стволы и модули нарезаны в одном масштабе (~1.7 px/см), модули рисуются 1:1
-  const G = GIMG[it.id], A = GANCH[it.id], pd = 48, c = cnv(G.width + pd * 2, G.height + pd * 2), g = c.getContext('2d');
+  const m = it.mods || {}, G = GIMG[it.id], A = GANCH[it.id], pd = GPAD, c = cnv(G.width + pd * 2, G.height + pd * 2), g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
   g.drawImage(G, pd, pd);
   if (m.mag && MAGCUT[it.id]) { // стереть штатный магазин
@@ -482,10 +464,63 @@ function iconOf(it) {
     const [dx, dy] = a ? [x - a[0], y - a[1]] : sl === 'muzzle' ? [x, y - (h >> 1)] : sl === 'sight' ? [x - (w >> 1), y - h + 1] : [x - (w >> 1), y];
     g.drawImage(im, pd + dx, pd + dy, w, h);
   }
+  return c;
+}
+// иконка ствола с модулями; пока картинки грузятся — голый ствол (без кэша)
+function iconOf(it) {
+  const m = it.mods; if (!m || !GANCH[it.id] || !Object.keys(m).length) return ICON[it.id];
+  if (!gunReady(it)) return ICON[it.id];
+  const key = it.id + JSON.stringify(m); if (_gi[key]) return _gi[key];
+  const c = gunCanvas(it), g = c.getContext('2d');
   // обрезать пустые поля
   const d = g.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const o = cnv(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0); return _gi[key] = o.toDataURL();
+}
+
+// ---------- Оружие в руках: та же картинка, что в инвентаре, уменьшенная и повёрнутая ----------
+const GUN_K = 7; // пикселей картинки на один пиксель мира
+// GHOLD — где на картинке ствола руки: g — ладонь на рукояти или шейке приклада, f — вторая рука на цевье (у «Кедра» — на магазине)
+// out — ствол без приклада: держат на вытянутых руках, число — вынос ладони от груди; остальные упираются прикладом в плечо
+const GHOLD = { pm: { g: [12, 30], f: [17, 36], out: 7 }, aps: { g: [12, 30], f: [17, 36], out: 7 }, kedr: { g: [16, 36], f: [43, 36], out: 4 },
+  ak74: { g: [43, 26], f: [100, 16] }, akm: { g: [44, 27], f: [98, 18] }, rpk: { g: [47, 27], f: [104, 19] }, svd: { g: [52, 24], f: [120, 16] },
+  sks: { g: [38, 17], f: [104, 15] }, mp133: { g: [42, 15], f: [118, 14] }, toz: { g: [50, 19], f: [122, 15] } };
+// хват: ось ствола всегда идёт через (0,0) — точку на груди, откуда летят пули; hold — ладонь вдоль оси, up — насколько ось поднята над этой точкой, muz — дуло, gy и f — руки в осях ствола (вдоль, вниз)
+// raise 0…1: от «у груди» до вскинутого к глазу
+function gunPose(it, aim, raise = 0) {
+  const H = GHOLD[it.id], M = GANCH[it.id].muzzle, mz = it.mods && it.mods.muzzle, hold = H.out ? (H.out - 1.5 + raise * 2.5) * (1 - 0.35 * Math.abs(Math.sin(aim))) : H.g[0] / GUN_K - 4 * Math.abs(Math.cos(aim)); // боком приклад заходит за плечо, вниз и вверх — от груди
+  return { hold, up: -1 + raise * (H.out ? 5.5 : 4.5), muz: hold + (M[0] - H.g[0] + (mz && gunReady(it) ? GIMG[mz].width : 0)) / GUN_K, gy: (H.g[1] - M[1]) / GUN_K, f: [hold + (H.f[0] - H.g[0]) / GUN_K, (H.f[1] - M[1]) / GUN_K] };
+}
+function gunPix(it) {
+  const G = gunCanvas(it); let src = null;
+  try { src = G.getContext('2d').getImageData(0, 0, G.width, G.height).data; } catch (e) { /* игра открыта как file:// — пиксели картинок читать нельзя */ }
+  return { G, src };
+}
+// 64 направления, r — смотрит вправо, dn — точек холста на пиксель мира; кэш. null — картинки ещё грузятся
+const _gr = {}, _gc = {}; // _gc — собранный ствол с обвесом и его пиксели
+function gunSprite(it, aim, r, dn) {
+  const step = Math.round(aim / (Math.PI * 2) * 64) & 63, id = it.id + JSON.stringify(it.mods || {}), key = id + r + step + '/' + dn;
+  if (_gr[key]) return _gr[key];
+  if (!gunReady(it)) return null;
+  const { G, src } = _gc[id] = _gc[id] || gunPix(it), px = GPAD + GHOLD[it.id].g[0], py = GPAD + GANCH[it.id].muzzle[1], q = GUN_K / dn;
+  const R = Math.ceil(Math.hypot(Math.max(px, G.width - px), Math.max(py, G.height - py)) / q) + 1, D = R * 2, out = cnv(D, D), o = out.getContext('2d');
+  const a = step / 64 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+  if (!src) { o.translate(R, R); o.rotate(a); o.scale(1 / q, (r ? 1 : -1) / q); o.imageSmoothingQuality = 'high'; o.drawImage(G, -px, -py); return _gr[key] = out; }
+  // каждый пиксель — среднее по N×N точкам картинки, края без полупрозрачности
+  const img = o.createImageData(D, D), d = img.data, N = 4;
+  for (let j = 0; j < D; j++) for (let i = 0; i < D; i++) {
+    let n = 0, cr = 0, cg = 0, cb = 0;
+    for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) {
+      const vx = (i + (u + .5) / N - R) * q, vy = (j + (v + .5) / N - R) * q;
+      const x = Math.floor(px + vx * ca + vy * sa), y = Math.floor(py + (-vx * sa + vy * ca) * (r ? 1 : -1));
+      if (x < 0 || y < 0 || x >= G.width || y >= G.height) continue;
+      const s = (y * G.width + x) * 4; if (src[s + 3] < 128) continue;
+      n++; cr += src[s]; cg += src[s + 1]; cb += src[s + 2];
+    }
+    if (n < N * N * 0.33) continue;
+    const t = (j * D + i) * 4; d[t] = cr / n; d[t + 1] = cg / n; d[t + 2] = cb / n; d[t + 3] = 255;
+  }
+  o.putImageData(img, 0, 0); return _gr[key] = out;
 }
 const PORTRAITS = (function () {
   const mk = f => { const c = cnv(64, 64), g = c.getContext('2d'); f(g); return c.toDataURL(); };
