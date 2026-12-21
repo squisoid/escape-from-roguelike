@@ -3,9 +3,9 @@
 // Играет через <audio>, поэтому работает и при открытии index.html с диска.
 // Треки зациклены с перекрёстным затуханием. Кнопка ♪ в правом верхнем углу или клавиша M — выключить/включить (запоминается).
 const MUSIC = {
-  TRACKS: { base: 'base', prologue: 'forest', forest: 'forest', zone: 'zone', rail: 'rail', city: 'city', mall: 'mall', port: 'port', military: 'military' },
+  TRACKS: { base: 'hideout', prologue: 'forest', forest: 'forest', zone: 'zone', rail: 'rail', city: 'city', mall: 'mall', port: 'port', military: 'military' },
   CREDITS: [
-    ['Убежище', 'Envision', 'Kevin MacLeod (incompetech.com)', 'CC BY 4.0'],
+    ['Убежище', 'Equatorial Complex', 'Kevin MacLeod (incompetech.com)', 'CC BY 4.0'],
     ['Окраина, пролог', 'Wind', 'Alexandr Zhelanov (soundcloud.com/alexandr-zhelanov)', 'CC BY 3.0'],
     ['Промзона', 'Insistent', 'yd (opengameart.org)', 'CC0'],
     ['Ж/Д станция', 'Station', 'Alexandr Zhelanov (soundcloud.com/alexandr-zhelanov)', 'CC BY 3.0'],
@@ -14,7 +14,7 @@ const MUSIC = {
     ['Порт', 'Space Graveyard', 'TinyWorlds (opengameart.org)', 'CC0'],
     ['Военная база', 'Stay the Course', 'Kevin MacLeod (incompetech.com)', 'CC BY 4.0'],
   ],
-  VOL: { base: 0.45, raid: 0.35 }, FADE: 2.5, XF: 4, // громкость, затухание при смене, нахлёст на стыке петли (с)
+  VOL: { base: 0.38, raid: 0.35 }, FADE: 2.5, XF: 4, // громкость, затухание при смене, нахлёст на стыке петли (с)
   on: localStorage.getItem('efr_music') !== '0', ready: false, want: null, cur: null, deck: [], d: 0, timer: 0,
 
   boot() { // вызывается при первом жесте игрока (браузер не даёт играть звук раньше)
