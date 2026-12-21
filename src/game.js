@@ -395,8 +395,8 @@ function fire(c, ang, wd, spread) {
     S.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
   }
   if (c.team === 0) { S.st.shots++; S.st.pellets += n; gunSt(c.weapon.id).shots++; }
-  const gl = c.weapon ? gunLen(c.weapon) : 11, gx = c.weapon ? (Math.cos(ang) >= 0 ? 2 : -2) : 0; // вспышка — у дула нарисованного ствола
-  if (quiet === 1) S.parts.push({ k: 'flash', x: c.x + gx + Math.cos(ang) * gl, y: c.y - GUN_Y + Math.sin(ang) * gl, t: 0.05, a: ang, z: 0 });
+  const gl = c.weapon ? gunPose(c.weapon, ang).muz : 11; // вспышка — у дула нарисованного ствола
+  if (quiet === 1) S.parts.push({ k: 'flash', x: c.x + Math.cos(ang) * gl, y: c.y - GUN_Y + Math.sin(ang) * gl, t: 0.05, a: ang, z: 0 });
   S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2 });
   if (c.team === 0) SFX.shot(wd.snd, 0.45 * quiet); else { c.shotT = S.t + 1.5; const h = hear(c.x, c.y, 900); SFX.shot(wd.snd, 0.4 * h.v * quiet, h.pan, h.muff); }
   if (c.team === 0) { const kick = wd.kick * modStat(c.weapon, 'kick') * (perk('steady') ? 0.8 : 1); S.shake = Math.min(4, S.shake + kick * (c.ads ? 0.6 : 1)); c.recoil = Math.min(0.07, c.recoil + kick * 0.006 * (wd.auto ? 1.7 : 1) * (c.ads ? 0.5 : 1)); /* очередь раскачивает сильнее одиночных */ alertEnemies(c.x, c.y, 300 * quiet); }
@@ -1448,7 +1448,7 @@ function bracket(x, y) {
 function drawChar(c, sx, sy) {
   const back = Math.sin(c.aim) < -0.35, flip = Math.cos(c.aim) < 0;
   const f = c.moving ? 1 + (Math.floor(c.anim) % 2) : 0;
-  const img = c.flash > 0 ? (back ? c.spr.whiteB : c.spr.whiteF) : (back ? c.spr.back : c.spr.front)[f];
+  const body = c.weapon ? c.spr.armed : c.spr, img = c.flash > 0 ? (back ? body.whiteB : body.whiteF) : (back ? body.back : body.front)[f];
   const x = Math.round(c.x - sx), y = Math.round(c.y - sy);
   P(ctx, 'rgba(0,0,0,.35)', x - 5, y - 1, 10, 2); P(ctx, 'rgba(0,0,0,.35)', x - 4, y + 1, 8, 1);
   const me = c.team === 0, arm = me ? SAVE.armor && SAVE.armor.id : c.armor && c.armor.id, pk = me ? SAVE.pack && SAVE.pack.id : c.pack, gear = c.flash <= 0 && !c.dead;
@@ -1476,10 +1476,24 @@ function drawPack(id, x, y, mode) { // back — вид со спины; behind �
   else { P(ctx, '#2a2620', x - 3, y - 12, 1, 4); P(ctx, '#2a2620', x + 2, y - 12, 1, 4); }
 }
 const GUN_Y = 10; // высота рук над ногами
+// оружие и обе руки: рукава от плеч до ствола, поверх ствола — кисти
 function drawGun(c, x, y) {
   if (!c.weapon) return;
-  const r = Math.cos(c.aim) >= 0, spr = gunSprite(c.weapon, c.aim, r, DN); if (!spr) return;
-  const w = spr.width / DN; ctx.drawImage(spr, x + (r ? 2 : -2) - w / 2, y - GUN_Y - w / 2, w, w);
+  const r = Math.cos(c.aim) >= 0, ca = Math.cos(c.aim), sa = Math.sin(c.aim), s = r ? 1 : -1, p = gunPose(c.weapon, c.aim), cy = y - GUN_Y;
+  const at = (u, v) => [x + ca * u - sa * v * s, cy + sa * u + ca * v * s]; // точка в осях ствола → экран
+  const L = c.spr.look, white = c.flash > 0, sh1 = [x - 5 * s, y - 11], sh2 = [x + 5 * s, y - 11], g = at(p.hold, p.gy);
+  // вторая рука не длиннее ARM: на длинном стволе сдвигается по цевью к себе
+  let u = p.f[0], f = at(u, p.f[1]); while (u > p.hold + 1 && Math.hypot(f[0] - sh2[0], f[1] - sh2[1]) > ARM) f = at(--u, p.f[1]);
+  drawArm(L, white, sh1, g); drawArm(L, white, sh2, f);
+  const spr = gunSprite(c.weapon, c.aim, r, DN);
+  if (spr) { const w = spr.width / DN, k = v => Math.round(v * DN) / DN; ctx.drawImage(spr, k(x + ca * p.hold) - w / 2, k(cy + sa * p.hold) - w / 2, w, w); }
+  for (const [hx, hy] of [g, f]) P(ctx, white ? '#ffffff' : L.skin, Math.round(hx) - 1, Math.round(hy) - 1, 2, 2);
+}
+const ARM = 9; // длина руки
+function drawArm(L, white, a, b) {
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])))), pt = i => [Math.round(a[0] + (b[0] - a[0]) * i / n) - 1, Math.round(a[1] + (b[1] - a[1]) * i / n) - 1];
+  for (let i = 0; i <= n; i++) { const [px, py] = pt(i); P(ctx, '#0f1011', px - 1, py, 4, 2); P(ctx, '#0f1011', px, py - 1, 2, 4); }
+  for (let i = 0; i <= n; i++) P(ctx, white ? '#ffffff' : L.tel && i % 3 === 1 ? L.tel : L.stripe && !L.tel && i === n - 2 ? L.stripe : L.top, ...pt(i), 2, 2);
 }
 // область, куда достаёт свет фонаря: лучи по кругу до первой стены (карта статична — считаем один раз)
 function lightPoly(l) {
