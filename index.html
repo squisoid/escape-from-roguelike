@@ -154,6 +154,7 @@
   .cell img, .slot img, .hk img, .rec img, .shop img, #panel img { object-fit: contain; }
   .cell img.w { width: 100%; max-width: 96px; height: 32px; } .cell img.w ~ .mm { display: none; } /* модули уже видны на иконке */
   .s-weapon img, .s-pistol img { width: 100%; max-width: 120px; height: 44px; }
+  img.hd { image-rendering: auto; }
   .hk.w { width: 72px; } .hk.w img { width: 64px; height: 28px; }
   @media (max-width: 1180px) { #topr { bottom: 68px; } } /* узкое окно: плашка выхода над слотами */
 </style>
@@ -166,7 +167,7 @@
   <div id="log"></div>
   <div id="tags"><span id="bleed" class="tag hidden">КРОВОТЕЧЕНИЕ</span><span id="leg" class="tag hidden">ПЕРЕЛОМ НОГИ</span><span id="arm" class="tag hidden">РАНЕНА РУКА</span></div>
   <div id="stat"><div class="row"><b class="ic hp">✚</b><div class="bar"><i id="hpB"></i></div><span id="hpN"></span></div><div class="row"><b class="ic">»</b><div class="bar thin"><i id="stB"></i></div></div><div id="needs" class="lbl"></div></div>
-  <div id="gun"><img id="gunI" alt="" onload="this.style.width = this.naturalWidth * 2 + 'px'"><div><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div></div>
+  <div id="gun"><img id="gunI" alt="" onload="this.style.width = this.naturalWidth * (this.naturalWidth > 100 ? 1 : 2) + 'px'"><div><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div></div>
   <div id="topr"><span id="loc"></span><span id="tmr"></span><span id="ext"></span><i class="cmp"></i></div>
   <div id="prompt" class="hidden"></div>
   <div id="prog" class="hidden"><i></i><span></span></div>
@@ -177,9 +178,9 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=47"></script>
-<script src="src/art.js?v=47"></script>
-<script src="src/world.js?v=47"></script>
-<script src="src/game.js?v=47"></script>
+<script src="src/data.js?v=48"></script>
+<script src="src/art.js?v=48"></script>
+<script src="src/world.js?v=48"></script>
+<script src="src/game.js?v=48"></script>
 </body>
 </html>
