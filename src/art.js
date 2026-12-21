@@ -191,10 +191,10 @@ function vnoise(x, y) {
   return (v(xi, yi) * (1 - u) + v(xi + 1, yi) * u) * (1 - w) + (v(xi, yi + 1) * (1 - u) + v(xi + 1, yi + 1) * u) * w;
 }
 function renderGround(m, seed) {
-  const W = m.w * T, H = m.h * T, c = cnv(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), a = img.data, r = R(seed);
+  const W = m.w * T, H = m.h * T, c = cnv(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), a = img.data, r = R(seed), jk = m.paint ? 0 : 0.45; // на базе границы полов ровные
   for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
     const h = hash(px + seed, py);
-    const jx = ((h & 15) - 7.5) * 0.45, jy = (((h >> 4) & 15) - 7.5) * 0.45;
+    const jx = ((h & 15) - 7.5) * jk, jy = (((h >> 4) & 15) - 7.5) * jk;
     const tx = Math.max(0, Math.min(m.w - 1, ((px + jx) / T) | 0)), ty = Math.max(0, Math.min(m.h - 1, ((py + jy) / T) | 0));
     let ch = m.ground[ty * m.w + tx]; if (!GPAL_RGB[ch]) ch = '.';
     const n = vnoise(px / 22, py / 22) * 0.6 + ((h >> 8) & 255) / 255 * 0.4;
@@ -211,6 +211,7 @@ function renderGround(m, seed) {
     if (ch === ',' && r() < .3) P(g, '#665c4a', x + r() * 15, y + r() * 15, 1, 1);
     if (ch === 'w' && r() < .5) P(g, '#3a6078', x + r() * 12 | 0, y + r() * 15 | 0, 3 + r() * 3 | 0, 1);
     if (ch === 'w' && ty > 0 && m.ground[(ty - 1) * m.w + tx] !== 'w') P(g, '#8aa8b8', x, y, T, 1);
+    if (ch === 'D' || ch === 'K' || ch === 'M') floorTile(g, ch, x, y, r); // полы базы
     if (ch === '~') {
       g.fillStyle = '#242e37'; g.beginPath(); g.ellipse(x + 8, y + 8, 7 + r() * 4, 3 + r() * 2, 0, 0, 7); g.fill();
       P(g, '#4c5f70', x + 4, y + 7, 4, 1); P(g, '#3a4a58', x + 9, y + 9, 3, 1);
@@ -234,10 +235,11 @@ function renderGround(m, seed) {
     if (rd.d === 'h') { const cy = rd.y * T + rd.h * T / 2 - 1; for (let x = rd.x * T; x < (rd.x + rd.w) * T; x += 16) g.fillRect(x, cy, 8, 1); }
     else { const cx = rd.x * T + rd.w * T / 2 - 1; for (let y = rd.y * T; y < (rd.y + rd.h) * T; y += 16) g.fillRect(cx, y, 1, 8); }
   }
+  if (m.paint) m.paint(g);
   // тени от блоков на юг
   for (let ty = 0; ty < m.h - 1; ty++) for (let tx = 0; tx < m.w; tx++) {
     const b = m.block[ty * m.w + tx];
-    if (b && b !== 'o' && b !== 'fence' && b !== 'water' && !m.block[(ty + 1) * m.w + tx]) P(g, 'rgba(0,0,0,.3)', tx * T + 3, (ty + 1) * T, T, 4);
+    if (b && b !== 'o' && b !== 'low' && b !== 'fence' && b !== 'water' && !m.block[(ty + 1) * m.w + tx]) P(g, 'rgba(0,0,0,.3)', tx * T + 3, (ty + 1) * T, T, 4);
   }
   return c;
 }
@@ -276,6 +278,7 @@ function blockTex(b, v) {
   P(g, sh(s.top, 1.2), 0, 15, 16, 1);
   P(g, s.front, 0, 16, 16, h);
   if (s.k === 'concrete' || s.k === 'door') { P(g, sh(s.front, .8), 0, 16, 1, h); P(g, sh(s.front, .9), 0, 16 + (h >> 1), 16, 1); for (let i = 0; i < 3; i++) P(g, sh(s.front, .85), r() * 16 | 0, 16, 1, 2 + r() * (h - 2) | 0); }
+  if (s.k === 'paint') { const y0 = 16 + (h >> 1) - 1; P(g, s.low, 0, y0, 16, 16 + h - y0); P(g, sh(s.low, .7), 0, y0, 16, 1); P(g, sh(s.low, .6), 0, 14 + h, 16, 1); P(g, sh(s.front, .8), 0, 16, 16, 1); for (let i = 0; i < 3; i++) P(g, sh(s.front, .86), r() * 15 | 0, 17, 1, 2 + r() * 4 | 0); if (v === 1) { P(g, '#8d8f80', 5, y0 + 2, 3, 2); P(g, '#6f7264', 6, y0 + 3, 3, 1); } }
   if (s.k === 'brick') for (let y = 16; y < 16 + h; y += 3) { P(g, '#5a3327', 0, y, 16, 1); const o = ((y - 16) / 3) % 2 ? 0 : 4; for (let x = o; x < 16; x += 8) P(g, '#5a3327', x, y, 1, 3); }
   if (s.k === 'wood') for (let y = 16; y < 16 + h; y += 3) { P(g, '#3a2a1a', 0, y, 16, 1); if (r() < .5) P(g, '#8a8a80', r() * 15 | 0, y + 1); }
   if (s.k === 'cont') { for (let x = 0; x < 16; x += 2) P(g, sh(s.front, x % 4 ? .8 : 1.12), x, 16, 1, h); for (let i = 0; i < 4; i++) P(g, '#7a4e26', r() * 15 | 0, 16 + r() * (h - 2) | 0, 1 + (r() * 2 | 0), 1 + (r() * 3 | 0)); }
@@ -388,20 +391,6 @@ function mkObj(name, w, h, fn, out = true) { const c = cnv(w, h), g = c.getConte
     P(g, '#5a4028', 0, 0, 30, 20); P(g, '#a8804a', 1, 1, 28, 18); P(g, '#5a4028', 3, 20, 2, 2); P(g, '#5a4028', 25, 20, 2, 2);
     for (const [x, y, red] of [[3, 3, 0], [11, 2, 1], [19, 3, 0], [6, 11, 1], [15, 10, 0], [22, 11, 0]]) { P(g, '#e8e4d8', x, y, 6, 7); P(g, '#5a5a5a', x + 1, y + 1, 4, 3); P(g, '#8a8a8a', x + 1, y + 5, 4, 1); if (red) P(g, '#c8352a', x, y + 3, 6, 1); P(g, '#c8352a', x + 2, y - 1, 2, 1); } });
   mkObj('d_billboard', 30, 30, g => { P(g, '#5a5d60', 6, 14, 2, 16); P(g, '#5a5d60', 22, 14, 2, 16); P(g, '#e8e0c0', 0, 0, 30, 15); P(g, '#c8453a', 1, 1, 28, 6); P(g, '#fff', 3, 3, 12, 2); P(g, '#3a6a8a', 1, 7, 28, 7); P(g, '#e3b341', 18, 9, 9, 3); });
-  // базa
-  mkObj('generator0', 30, 22, (g, r) => { P(g, '#4a4436', 0, 4, 28, 6); P(g, '#3a3529', 0, 10, 28, 12); for (let x = 3; x < 16; x += 2) P(g, '#2a2620', x, 12, 1, 6); P(g, '#2a2620', 19, 12, 7, 5); P(g, '#5a1a1a', 21, 13, 2, 1); P(g, '#2a2a2a', 24, 0, 3, 5); for (let i = 0; i < 8; i++) P(g, '#6a4a2a', r() * 27 | 0, 4 + r() * 16 | 0, 2, 1); P(g, '#1a1a1a', 27, 18, 3, 1); });
-  mkObj('generator1', 30, 22, g => { P(g, '#8a7430', 0, 4, 28, 6); P(g, '#9a8440', 0, 4, 28, 1); P(g, '#6a5a24', 0, 10, 28, 12); for (let x = 3; x < 16; x += 2) P(g, '#4a3f1a', x, 12, 1, 6); P(g, '#2a2a2a', 19, 12, 7, 5); P(g, '#5ad15a', 21, 13, 1, 1); P(g, '#e3b341', 23, 13, 1, 1); P(g, '#c8453a', 21, 15, 4, 1); P(g, '#3a3a3a', 24, 0, 3, 5); P(g, '#b0362a', 28, 14, 2, 8); });
-  mkObj('workbench0', 30, 14, (g, r) => { for (let i = 0; i < 40; i++) P(g, ['#4a4a4a', '#5a4530', '#3a3a3a', '#6a6a6a'][r() * 4 | 0], 2 + r() * 26 | 0, 6 + r() * 8 | 0, 2, 1); P(g, '#5a4530', 4, 8, 14, 2); });
-  mkObj('workbench1', 32, 18, g => { P(g, '#7a5a38', 0, 4, 32, 5); P(g, '#8a6a46', 0, 4, 32, 1); P(g, '#5a4028', 0, 9, 32, 2); P(g, '#4a3420', 1, 11, 2, 7); P(g, '#4a3420', 29, 11, 2, 7); P(g, '#5a6066', 3, 1, 5, 4); P(g, '#3a3e44', 4, 0, 3, 1); P(g, '#8a8f96', 14, 5, 7, 1); P(g, '#6a4228', 21, 5, 3, 1); P(g, '#c8453a', 25, 3, 4, 2); P(g, '#2a2e33', 10, 3, 2, 2); });
-  mkObj('medstation0', 26, 22, (g, r) => { P(g, '#5a5a52', 2, 6, 10, 16); P(g, '#4a4a42', 3, 8, 8, 13); for (let i = 0; i < 12; i++) P(g, '#6a6a60', 14 + r() * 10 | 0, 14 + r() * 7 | 0, 2, 1); });
-  mkObj('medstation1', 26, 24, g => { P(g, '#c9c9c0', 0, 2, 12, 22); P(g, '#e0e0d8', 0, 2, 12, 2); P(g, '#a8a89e', 5, 4, 1, 20); P(g, '#c8352a', 3, 9, 6, 2); P(g, '#c8352a', 5, 7, 2, 6); P(g, '#4a5a3a', 13, 14, 13, 4); P(g, '#5a6a48', 13, 14, 13, 1); P(g, '#3a3a3a', 13, 18, 1, 6); P(g, '#3a3a3a', 25, 18, 1, 6); P(g, '#e8e4d8', 14, 13, 4, 2); });
-  for (let n = 2; n <= 5; n++) mkObj('stash' + n, n * 7 + 2, 24, g => { for (let i = 0; i < n; i++) { const x = i * 7; P(g, '#56606a', x, 0, 7, 24); P(g, '#66707a', x, 0, 7, 1); P(g, '#3a424c', x, 0, 1, 24); for (let y = 3; y < 8; y += 2) P(g, '#3a424c', x + 2, y, 4, 1); P(g, '#c0c6cc', x + 5, 12, 1, 3); } });
-  mkObj('range0', 30, 14, g => { for (let x = 0; x < 30; x += 6) { P(g, '#7a6a48', x, 8, 6, 6); P(g, '#8a7a56', x, 8, 6, 1); P(g, '#5a4e34', x + 5, 8, 1, 6); } });
-  mkObj('range1', 30, 28, g => { P(g, '#4a3420', 6, 2, 1, 14); P(g, '#4a3420', 23, 2, 1, 14); P(g, '#d8d0b0', 9, 0, 12, 14); disc(g, 15, 6, 4, '#1a1a1a'); disc(g, 15, 6, 3, '#d8d0b0'); disc(g, 15, 6, 1, '#c8352a'); P(g, '#1a1a1a', 13, 10, 5, 4); for (let x = 0; x < 30; x += 6) { P(g, '#7a6a48', x, 22, 6, 6); P(g, '#8a7a56', x, 22, 6, 1); P(g, '#5a4e34', x + 5, 22, 1, 6); } });
-  mkObj('journal', 20, 22, g => { P(g, '#7a5a3a', 0, 0, 20, 16); P(g, '#5a4028', 0, 15, 20, 1); P(g, '#e8e4d8', 2, 2, 5, 6); P(g, '#e3d07a', 9, 3, 5, 4); P(g, '#a8c0a0', 13, 8, 6, 6); P(g, '#c8352a', 15, 10, 1, 1); P(g, '#e8e4d8', 3, 10, 7, 4); P(g, '#4a3420', 3, 16, 2, 6); P(g, '#4a3420', 15, 16, 2, 6); });
-  mkObj('bed', 30, 14, g => { P(g, '#4a5a3a', 0, 2, 30, 8); P(g, '#5a6a48', 0, 2, 30, 2); P(g, '#e8e4d8', 1, 3, 7, 5); P(g, '#3a3a3a', 0, 10, 2, 4); P(g, '#3a3a3a', 28, 10, 2, 4); });
-  mkObj('table', 26, 14, g => { P(g, '#7a5a3a', 0, 2, 26, 5); P(g, '#8a6a46', 0, 2, 26, 1); P(g, '#5a4028', 0, 7, 26, 2); P(g, '#4a3420', 1, 9, 2, 5); P(g, '#4a3420', 23, 9, 2, 5); P(g, '#d8d0b8', 3, 3, 7, 3); P(g, '#a8c0a0', 4, 4, 2, 1); P(g, '#c8352a', 7, 4, 1, 1); P(g, '#e8e4d8', 18, 1, 3, 3); P(g, '#6a6a60', 21, 2, 1, 1); P(g, '#e3b341', 13, 0, 3, 2); P(g, '#3a3a30', 14, 2, 1, 2); });
-  mkObj('radio', 22, 16, g => { P(g, '#6a4c30', 0, 6, 22, 4); P(g, '#4a3420', 1, 10, 2, 6); P(g, '#4a3420', 19, 10, 2, 6); P(g, '#3a4030', 4, 1, 12, 6); P(g, '#5ad15a', 6, 3, 2, 1); P(g, '#e3b341', 10, 3, 4, 2); P(g, '#2a2a2a', 15, 0, 1, 2); });
 })();
 
 // ---------- Иконки предметов (16x16 → dataURL для интерфейса) ----------

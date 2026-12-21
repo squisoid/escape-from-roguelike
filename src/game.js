@@ -250,7 +250,7 @@ function playerSpread(wd) {
 function updatePlayer(p, dt) {
   let dx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), dy = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
   const mv = !!(dx || dy); if (mv) { const l = Math.hypot(dx, dy); dx /= l; dy /= l; }
-  p.ads = mouse.aim && !S.ui && S.kind !== 'base'; // ПКМ: прицеливание
+  p.ads = mouse.aim && !S.ui && (S.kind !== 'base' || inRange()); // ПКМ: прицеливание
   // перегруз: до 150% лимита — медленнее и выносливость тратится быстрее, дальше бег недоступен
   const over = p.over = S.kind === 'base' ? 0 : carryKg() / kgMax(), adr = p.adr > S.t;
   const sprint = mv && (keys.ShiftLeft || keys.ShiftRight) && p.stam > 0 && !S.heal && !p.ads && !p.leg && over <= 1.5;
@@ -278,6 +278,7 @@ function updatePlayer(p, dt) {
   if (S.heal) { S.heal.t += dt; if (S.heal.t >= S.heal.dur) finishHeal(); }
   if (S.search) { S.search.t += dt; if (S.search.t >= S.search.dur) { const c = S.search.c; S.search = null; c.searched = true; xp('search', 4); if (S.kind === 'raid') { dailyEvent('search', {}); gainExp(EXP.search); } openLoot(c); } }
   const wd = p.weapon && WEAPONS[p.weapon.id];
+  if (S.kind === 'base') updateRange(p, wd);
   if (wd && mouse.down && !S.ui && S.kind !== 'base' && p.cool <= 0 && p.reload <= 0 && !S.heal && (wd.auto || mouse.pressed)) {
     if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
     else { SFX.click(); p.cool = 0.3; startReload(p); }
@@ -306,12 +307,14 @@ function setAmmo(w, id) { if (id === WEAPONS[w.id].ammo) delete w.ammo; else w.a
 function returnRounds(w, inv, cap) { if (!w.mag) return; const id = ammoOf(w), n = invAdd(inv, id, w.mag, cap); if (n < w.mag && S.kind !== 'base') dropToGround({ id, n: w.mag - n }); w.mag = 0; }
 function startReload(p, want) {
   const w = p.weapon; if (!w || p.reload > 0) return;
+  if (inRange()) { rangeReload(p); return; }
   const cur = ammoOf(w), am = want || (invCount(SAVE.backpack, cur) ? cur : ammoTypes(w).find(k => invCount(SAVE.backpack, k)));
   if (!want && w.mag >= magOf(w)) return;
   if (!am) { log('Нет патронов: ' + ITEMS[WEAPONS[w.id].ammo].name, 'red'); return; }
   p.reload = p.reloadDur = reloadT(w); p.reloadAmmo = am; SFX.reload();
 }
 function finishReload(p) {
+  if (p.reloadAmmo === 'range') { S.rng.mag = magOf(p.weapon); return; }
   const w = p.weapon, am = p.reloadAmmo || ammoOf(w);
   if (am !== ammoOf(w)) { returnRounds(w, SAVE.backpack, bagSlots()); setAmmo(w, am); }
   w.mag += invTake(SAVE.backpack, am, magOf(w) - w.mag);
@@ -454,13 +457,14 @@ function updateBullets(dt) {
     const steps = Math.ceil(Math.hypot(b.vx, b.vy) * dt / 4); let dead = b.life <= 0;
     for (let s = 0; s < steps && !dead; s++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
+      if (b.shot && rangeHit(b, b.y - b.vy * dt / steps)) { dead = true; break; }
       if (bulletSolid(S.m, Math.floor(b.x / T), Math.floor((b.y + 8) / T))) {
         for (let k = 0; k < 4; k++) S.parts.push({ k: 'spark', x: b.x, y: b.y + 8, z: 8, vx: -b.vx * .1 + (Math.random() - .5) * 60, vy: -b.vy * .1 + (Math.random() - .5) * 60, vz: 30 + Math.random() * 40, t: 0.25 });
         dead = true; break;
       }
       for (const c of targets) if (c.team !== b.team && !c.dead && Math.abs(b.x - c.x) < 5 && b.y > c.y - 17 && b.y < c.y - 1) { damage(c, b.dmg, b); dead = true; break; }
     }
-    if (dead) S.bullets.splice(i, 1);
+    if (dead) { S.bullets.splice(i, 1); if (b.shot) rangeDone(b.shot); }
   }
 }
 function damage(c, dmg, b) {
@@ -618,6 +622,7 @@ function promptText(it) {
   if (it.kind === 'lock') return invCount(SAVE.backpack, it.o.key) ? `[E] Открыть: ${ITEMS[it.o.key].name}` : `Заперто. Нужен «${ITEMS[it.o.key].name}»`;
   if (it.kind === 'exit') return '[E] Выход в рейд';
   if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkPts() > 0 ? ' (!)' : '');
+  if (it.kind === 'cat') return '[E] Погладить кота';
   if (it.kind === 'wanted') return '[E] Доска розыска';
   if (it.kind === 'trader') return '[E] Рация: Барахольщик' + (questMark('trader') ? ' (!)' : '');
   if (it.kind === 'ded') return '[E] Поговорить с Дедом' + (questMark('ded') ? ' (!)' : '');
@@ -640,6 +645,7 @@ function interact() {
   else if (it.kind === 'exit') openRaid();
   else if (it.kind === 'module') openModule(it.o.id);
   else if (it.kind === 'journal') openSkills();
+  else if (it.kind === 'cat') petCat();
   else if (it.kind === 'wanted') openWanted();
   else if (it.kind === 'trader') openTrader();
   else if (it.kind === 'ded') openDed();
@@ -662,12 +668,13 @@ function updateObjectives() {
 }
 function objectiveTarget() {
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].pos();
+  if (S.kind === 'base' && !SAVE.modules.generator) return S.m.objs.find(o => o.id === 'generator');
   return null;
 }
 function objectiveText() {
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
   const q = questLines() ? '\n' + questLines() : '';
-  if (S.kind === 'base') return (SAVE.modules.generator ? 'Улучшай базу. Выход в рейд — дверь внизу.' : 'Почини генератор: канистра + 2 провода (в схроне).') + q;
+  if (S.kind === 'base') return (SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') : 'Почини генератор: канистра + 2 провода (в схроне).') + q;
   return 'Найди лут и выберись: ' + S.m.extracts.map(e => e.name).join(' / ') + q;
 }
 
@@ -739,7 +746,7 @@ function finishPrologue() {
   arriveBase();
   showScreen(`<div class="box"><h1 class="ok">ТЫ ДОМА</h1>
     <p>Дверь бункера лязгает за спиной. Дед светит фонарём в лицо и хрипло смеётся:</p>
-    ${radioCall('ded', 'Живой, чертяка. Добро пожаловать на базу. Генератор у дальней стены — запускай, и начнём обживаться. Дальше будешь ходить в рейды: промзона, окраина. Что принесёшь — то и построим. Вот 500 рублей на первое время, у рации можно связаться с Барахольщиком.', { live: true })}
+    ${radioCall('ded', 'Живой, чертяка. Добро пожаловать на базу. Генератор за мастерской — запускай, и начнём обживаться. Дальше будешь ходить в рейды: промзона, окраина. Что принесёшь — то и построим. Вот 500 рублей на первое время, у рации можно связаться с Барахольщиком.', { live: true })}
     <button data-a="tobase">На базу</button></div>`);
 }
 
@@ -1219,8 +1226,7 @@ function act(a, ev) {
       for (const [id, n] of Object.entries(MODULES[v].cost[SAVE.modules[v]])) invTake(SAVE.stash, id, n);
       SAVE.modules[v]++; S.player.max = maxHP(); writeSave(); SFX.pick();
       log(`${MODULES[v].name}: уровень ${SAVE.modules[v]}`, 'acc');
-      if (v === 'generator') { const pos = { x: S.player.x, y: S.player.y }; startScene('base'); S.player.x = pos.x; S.player.y = pos.y; log('Свет есть! База ожила.', 'radio'); openModule(v); return; }
-      break;
+      rebuildBase(); if (v === 'generator') log('Свет есть! База ожила.', 'radio'); openModule(v); return;
     }
     case 'craft': {
       const r = RECIPES[i];
@@ -1261,7 +1267,7 @@ function act(a, ev) {
     case 'ctrlok': closeControls(); return;
     case 'start': hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
     case 'retry': SAVE = newSave(); startScene('prologue'); hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
-    case 'tobase': hideScreen(); startScene('base'); if (!SAVE.modules.generator) log('Дед: «Генератор у левой стены. Канистра и провода у тебя в схроне.»', 'radio'); return;
+    case 'tobase': hideScreen(); startScene('base'); if (!SAVE.modules.generator) log('Дед: «Генераторная слева, через мастерскую. Канистра и провода у тебя в схроне.»', 'radio'); return;
   }
   refreshPanel();
 }
@@ -1366,8 +1372,10 @@ function showDeath(reason) {
 function camera(dt, snap) {
   const p = S.player, W = S.m.w * T, H = S.m.h * T;
   const look = 0.25 * modStat(p.weapon, 'look');
+  const pad = S.kind === 'base' ? 28 : 0;
   let tx = p.x + (mouse.x - VW / 2) * look - VW / 2, ty = p.y - 8 + (mouse.y - VH / 2) * look - VH / 2;
-  tx = W < VW ? (W - VW) / 2 : clamp(tx, 0, W - VW); ty = H < VH ? (H - VH) / 2 : clamp(ty, 0, H - VH);
+  tx = W < VW ? (W - VW) / 2 : clamp(tx, 0, W - VW + pad); // на базе карта выезжает из-под панелей HUD
+  ty = H < VH ? (H - VH) / 2 : clamp(ty, -pad, H - VH + pad);
   const k = snap ? 1 : Math.min(1, dt * 8);
   S.cam.x += (tx - S.cam.x) * k; S.cam.y += (ty - S.cam.y) * k;
 }
@@ -1382,14 +1390,14 @@ function render(dt) {
   const tx0 = Math.max(0, (sx / T | 0) - 1), tx1 = Math.min(m.w - 1, ((sx + VW) / T | 0) + 1), ty0 = Math.max(0, (sy / T | 0) - 1), ty1 = Math.min(m.h - 1, ((sy + VH) / T | 0) + 3);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const b = m.block[ty * m.w + tx];
-    if (b && b !== 'o' && b !== 'water') L.push([ty * T + T, () => { const t = blockTex(b, (tx * 7 + ty * 13) % 3); ctx.drawImage(t, tx * T - sx, ty * T + T - t.height - sy); }]);
+    if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = blockTex(b, (tx * 7 + ty * 13) % 3); ctx.drawImage(t, tx * T - sx, ty * T + T - t.height - sy); }]);
   }
   const inView = (x, y) => x > sx - 40 && x < sx + VW + 40 && y > sy - 20 && y < sy + VH + 50;
-  for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.y, () => drawObj(o, sx, sy)]);
+  for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.k ?? o.y, () => drawObj(o, sx, sy)]);
   // выход: свой спрайт за спиной у точки эвакуации (плоские — люк, вертолётка — под ногами)
   for (const e of m.extracts) if (inView(e.x, e.y)) { const img = OBJ['ex_' + e.kind] || OBJ.extract, flat = e.kind === 'heli' || e.kind === 'sewer';
     L.push([flat ? e.y - 40 : e.y - 8, () => ctx.drawImage(img, Math.round(e.x - sx - img.width / 2), Math.round(e.y - sy - img.height + (flat ? img.height / 2 + 2 : -4)))]); }
-  const it = !S.player.dead && !screenOn ? nearestInteract() : null;
+  const it = !S.player.dead && !screenOn && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   const VR = S.fogEv ? 150 : 300, seeIt = e => S.kind === 'base' || e.shotT > S.t || dist(e, S.player) < 60 || (dist(e, S.player) < VR && los(m, S.player.x, S.player.y - 4, e.x, e.y - 4));
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seeIt(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
@@ -1398,7 +1406,7 @@ function render(dt) {
   L.sort((a, b) => a[0] - b[0]);
   for (const [, f] of L) f();
   if (!p.dead) { ctx.globalAlpha = 0.28; drawChar(p, sx, sy); ctx.globalAlpha = 1; }
-  if (it && it.kind !== 'cont') bracket(it.x - sx, it.y - sy - 10);
+  if (it && it.kind !== 'cont') bracket(it.x - sx, it.y - sy - 10 - (it.o && it.o.z || 0));
   // пули и частицы
   ctx.strokeStyle = 'rgba(255,225,140,.95)'; ctx.lineWidth = 1; ctx.beginPath();
   for (const b of S.bullets) { ctx.moveTo(b.x - sx, b.y - sy); ctx.lineTo(b.x - b.vx * 0.014 - sx, b.y - b.vy * 0.014 - sy); }
@@ -1432,19 +1440,20 @@ function grade() {
   ctx.fillStyle = _vg.g; ctx.fillRect(0, 0, VW, VH);
 }
 function drawObj(o, sx, sy) {
-  const x = Math.round(o.x - sx), y = Math.round(o.y - sy);
+  const x = Math.round(o.x - sx), y = Math.round(o.y - sy) - (o.z || 0) + (o.id === 'generator' && SAVE.modules.generator && (S.t * 14 | 0) % 3 === 0 ? 1 : 0); // z — висит на стене; генератор дрожит
   let img = null;
   if (o.type === 'tree') img = o.v < 3 ? OBJ['tree' + o.v] : OBJ['spruce' + (o.v - 3)];
   else if (o.type === 'barrel') img = OBJ['barrel' + (o.v || 0)];
   else if (o.type === 'firebarrel') { if (!o.hidden) img = OBJ.firebarrel; }
-  else if (o.type === 'module') { const l = SAVE.modules[o.id]; img = o.id === 'stash' ? OBJ['stash' + (2 + l)] : OBJ[o.id + (l ? 1 : 0)]; }
+  else if (o.type === 'module') { const l = SAVE.modules[o.id]; img = OBJ[o.id + (o.id === 'stash' ? 2 + l : l)]; }
   else if (o.sit) { ctx.drawImage(SPR.ded.front[0], 0, 0, 18, 15, x - 9, y - 23, 18, 15); return; } // сидит: только верх, ноги под столом
-  else if (o.type === 'decor') img = OBJ[o.spr];
+  else if (o.type === 'decor') img = OBJ[o.fx === 'cat' ? 'b_cat' + ((S.t * 1.5 | 0) % 2) : o.spr];
   else if (o.type === 'door') return;
   else img = OBJ[o.type];
   if (img) {
-    const sw = o.type === 'tree' ? 14 : img.width - 2; P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
+    const sw = o.type === 'tree' ? 14 : img.width - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
     ctx.drawImage(img, x - (img.width >> 1), y - img.height + 1);
+    if (o.fx) baseFx(o, x, y, img);
   }
   if (o.type === 'firebarrel') for (let i = 0; i < 6; i++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 3 + Math.random() * 6 | 0, y - (o.hidden ? 4 : 13) - Math.random() * 7 | 0, 1, 2);
   if (o.type === 'module') { const l = SAVE.modules[o.id], M = MODULES[o.id]; for (let i = 0; i < M.max; i++) P(ctx, i < l ? '#e3b341' : '#3a3a34', x - M.max * 2 + i * 4, y + 3, 3, 2); }
@@ -1625,13 +1634,14 @@ const GLYPH = { 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 2: [7, 1, 7, 4, 7], 3: [
 function drawMarkers(sx, sy) {
   if (screenOn || S.player.dead) return;
   const t = objectiveTarget(); if (t) arrowTo(t.x, t.y, sx, sy, '#e3b341');
+  if (S.kind === 'base') { baseMarks(sx, sy); rangeMarks(sx, sy); }
   if (S.kind === 'raid') for (const e of S.m.extracts) arrowTo(e.x, e.y, sx, sy, e.cost ? '#e3b341' : '#6fd36f');
   if (S.drop && !S.drop.searched) arrowTo(S.drop.x, S.drop.y, sx, sy, '#ff5a4a');
   if (S.storyCont && S.storyCont.items.some(i => ITEMS[i.id].type === 'quest')) arrowTo(S.storyCont.x, S.storyCont.y, sx, sy, '#4ac8ff');
 }
 function drawCrosshair() {
   const p = S.player, w = p.weapon && WEAPONS[p.weapon.id], g = 3 + (w ? playerSpread(w) * 60 : 2) | 0, x = mouse.x | 0, y = mouse.y | 0;
-  ctx.fillStyle = S.kind === 'base' ? '#8f876c' : '#efe6c4';
+  ctx.fillStyle = S.kind === 'base' && !inRange() ? '#8f876c' : '#efe6c4';
   ctx.fillRect(x - g - 3, y, 3, 1); ctx.fillRect(x + g + 1, y, 3, 1); ctx.fillRect(x, y - g - 3, 1, 3); ctx.fillRect(x, y + g + 1, 1, 3); ctx.fillRect(x, y, 1, 1);
   if (S.hitT > 0) { ctx.fillStyle = '#ff5a4a'; for (let i = 2; i < 5; i++) { ctx.fillRect(x - i, y - i, 1, 1); ctx.fillRect(x + i, y - i, 1, 1); ctx.fillRect(x - i, y + i, 1, 1); ctx.fillRect(x + i, y + i, 1, 1); } }
 }
@@ -1667,8 +1677,9 @@ function updateHUD(it) {
   }
   $('gunN').textContent = w ? ITEMS[w.id].name : 'Без оружия';
   const gi = w ? iconOf(w) : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
-  $('mag').textContent = w ? (p.reload > 0 ? '··' : w.mag) : '-';
-  $('res').textContent = w ? invCount(SAVE.backpack, ammoOf(w)) : '-';
+  $('mag').textContent = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) : '-';
+  $('res').textContent = w ? (inRange() ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
+  stationBar();
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
   $('tmr').textContent = S.kind === 'raid' ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
