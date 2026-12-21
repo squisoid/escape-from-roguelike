@@ -191,6 +191,11 @@
   @keyframes rnz { 33% { transform: translate(17px, -23px); } 66% { transform: translate(-29px, 11px); } }
   @keyframes rjit { 0%, 91%, 95% { transform: none; } 92% { transform: translateX(3px) skewX(-4deg); } 94% { transform: translateX(-2px); opacity: .8; } }
   @media (max-width: 1180px) { #topr { bottom: 68px; } } /* узкое окно: плашка выхода над слотами */
+  #stations { position: absolute; right: 10px; top: 142px; bottom: 88px; display: flex; flex-flow: column wrap-reverse; align-content: flex-start; gap: 4px; pointer-events: none; } #stations:empty { display: none; }
+  .st { pointer-events: auto; position: relative; width: 62px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 0 3px; box-sizing: border-box; cursor: pointer; background: rgba(12,13,11,.86); border: 1px solid #3a3b31; box-shadow: 0 0 0 1px #000; }
+  .st img { width: 50px; height: 30px; object-fit: contain; image-rendering: pixelated; } .st span { font-size: 10px; line-height: 1; color: var(--dim); }
+  .st:hover, .st.on { border-color: var(--acc); background: #26281f; } .st:hover span, .st.on span { color: var(--ink); } .st.raid { border-color: #8a6a1c; } .st.raid span { color: var(--acc); }
+  .st b { position: absolute; right: 2px; top: 1px; font-size: 13px; line-height: 1; color: #ffcf4a; } .st b.up { color: #7ae06a; }
   #musicBtn { position: fixed; right: 10px; top: 10px; z-index: 40; width: 34px; height: 34px; padding: 0; margin: 0; font: 18px 'PT Mono', monospace; color: var(--acc); background: rgba(9,12,15,.86); border: 1px solid #3a4852; box-shadow: 0 0 0 1px #000; cursor: pointer; }
   #musicBtn.off { color: #666; text-decoration: line-through; } #musicBtn:hover { border-color: var(--acc); filter: none; }
 </style>
@@ -209,17 +214,18 @@
   <div id="prompt" class="hidden"></div>
   <div id="prog" class="hidden"><i></i><span></span></div>
   <div id="hotbar"></div>
+  <div id="stations"></div>
   <div id="help">WASD · Shift бег · ЛКМ огонь · ПКМ прицел · R перезарядка · T патроны · E обыск · H лечение · G граната · 1/2 оружие · 3 аптечка · Tab рюкзак · M музыка · J задания · K навыки</div>
 </div>
 <div id="panel" class="hidden"></div>
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=57"></script>
-<script src="src/art.js?v=57"></script>
-<script src="src/world.js?v=57"></script>
-<script src="src/base.js?v=57"></script>
-<script src="src/music.js?v=57"></script>
-<script src="src/game.js?v=57"></script>
+<script src="src/data.js?v=58"></script>
+<script src="src/art.js?v=58"></script>
+<script src="src/world.js?v=58"></script>
+<script src="src/base.js?v=58"></script>
+<script src="src/music.js?v=58"></script>
+<script src="src/game.js?v=58"></script>
 </body>
 </html>

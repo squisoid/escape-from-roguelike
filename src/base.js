@@ -167,7 +167,12 @@ function buildBase(save) {
   if (L.medstation) { put('b_curtain', 28, 3); } else put('b_junk', 28, 3, 2);
   // тир
   mod('range', 32, 9, 3);
-  if (L.range) { put('b_bags', 31, 9); put('b_bags', 35, 9); put('b_bags', 36, 9); put('b_target0', 32, 3); put('b_target1', 34, 3); if (L.range > 1) { put('b_target1', 36, 4); put('b_target0', 33, 5); } }
+  if (L.range) {
+    put('b_bags', 31, 9); put('b_bags', 35, 9); put('b_bags', 36, 9);
+    const tgt = (v, tx, ty, o) => { const t = put('b_target' + v, tx, ty, 1, Object.assign({ fx: 'target', cy: v ? 14 : 18, holes: [], solid: false }, o)); t.x0 = t.x; m.targets.push(t); }; // cy — высота яблочка над полом
+    m.targets = []; tgt(0, 32, 3); tgt(1, 34, 3); if (L.range > 1) { tgt(1, 36, 4); tgt(0, 33, 6, { move: 26 }); }
+    for (let x = 31; x < 37; x++) m.block[9 * m.w + x] = 'low'; // через стойку стреляют
+  }
   else { put('b_junk', 33, 4, 2); put('b_crates', 35, 6, 2); }
   // схрон
   mod('stash', 1, 9, 3); if (L.stash) put('b_shelf', 5, 9, 2); else put('b_junk', 5, 9, 2);
@@ -218,6 +223,7 @@ function rebuildBase() {
 
 // ---------- Анимация и подсказки ----------
 function baseFx(o, x, y, img) { // x — центр, y — низ спрайта
+  if (o.fx === 'target') { for (const h of o.holes) P(ctx, h.hot > S.t ? '#ffcf4a' : '#0a0a0a', x + h.x, y - o.cy + h.y, 1, 1); return; }
   const l = x - (img.width >> 1), t = y - img.height + 1, on = SAVE.modules.generator, q = S.t;
   if (o.fx === 'gate') { const b = (q * 2 | 0) % 2; for (const dx of [6, 48]) { P(ctx, '#2a2a2a', l + dx, t + 5, 4, 3); P(ctx, b ? '#ff5a3a' : '#7a1a12', l + dx + 1, t + 5, 2, 2); } }
   else if (o.fx === 'med' && SAVE.modules.medstation > 2) for (let i = 0; i < 12; i++) { const k = (i + (q * 14 | 0)) % 12; P(ctx, '#5af08a', l + 33 + i, t + 7 + (k === 5 ? -3 : k === 6 ? 2 : 0), 1, 1); }
@@ -238,3 +244,70 @@ function baseMarks(sx, sy) {
     if (o.interact === 'module' && canBuild(o.id)) { const yy = y - 40; P(ctx, '#0e160c', x - 4, yy - 1, 9, 10); for (let i = 0; i < 4; i++) P(ctx, '#7ae06a', x - i, yy + i, i * 2 + 1, 1); P(ctx, '#7ae06a', x - 1, yy + 4, 3, 4); }
   }
 }
+
+// ---------- Тир: стрельба по мишеням. Патроны казённые, опыт не идёт ----------
+const RNG_SERIES = 10;
+function inRange() { const p = S.player; return S.kind === 'base' && SAVE.modules.range > 0 && !p.dead && p.x > 31 * T && p.y > 10 * T - 2 && p.y < 13 * T; }
+// свой магазин тира: настоящий не тратится
+function rangeMag(w) { const r = S.rng || (S.rng = { shots: 0, sum: 0, pops: [] }); if (r.w !== w) { r.w = w; r.mag = magOf(w); } return r.mag; }
+function rangeReload(p) { if (rangeMag(p.weapon) >= magOf(p.weapon)) return; p.reload = p.reloadDur = reloadT(p.weapon); p.reloadAmmo = 'range'; SFX.reload(); }
+function rangeText() { const r = S.rng, b = SAVE.rangeBest; return `Тир: ЛКМ — огонь, ПКМ — прицел. Патроны бесплатные.\nСерия: ${r ? r.shots : 0}/${RNG_SERIES} · очки ${r ? r.sum : 0}${b ? ' · рекорд ' + b : ''}`; }
+function updateRange(p, wd) {
+  for (const o of S.m.targets || []) if (o.move) o.x = o.x0 + Math.sin(S.t * 0.9) * o.move;
+  if (!inRange()) { if (p.reload > 0 && p.reloadAmmo === 'range') p.reload = 0; return; }
+  if (!wd || !mouse.down || S.ui || p.cool > 0 || p.reload > 0 || S.heal || !(wd.auto || mouse.pressed)) return;
+  if (rangeMag(p.weapon) <= 0) { SFX.click(); p.cool = 0.3; rangeReload(p); return; }
+  const n0 = S.bullets.length; fire(p, p.aim, wd, playerSpread(wd)); S.rng.mag--; p.cool = wd.rate;
+  const shot = { left: S.bullets.length - n0, best: 0 }; for (let i = n0; i < S.bullets.length; i++) S.bullets[i].shot = shot;
+}
+// пуля долетела до высоты яблочка: очки по отклонению от центра
+function rangeHit(b, y0) {
+  for (const o of S.m.targets || []) {
+    const cy = o.y - o.cy, dx = b.x - o.x; if (!(y0 > cy && b.y <= cy) || Math.abs(dx) > 7) continue;
+    const pts = Math.max(1, 10 - Math.floor(Math.abs(dx) * 1.3)), h = { x: Math.round(dx), y: Math.round((Math.random() - .5) * Math.min(6, 2 + Math.abs(dx))), hot: S.t + 0.25 };
+    o.holes.push(h); if (o.holes.length > 14) o.holes.shift();
+    if (pts > b.shot.best) { b.shot.best = pts; b.shot.o = o; }
+    S.hitT = 0.12; SFX.tone(pts > 8 ? 1250 : 820, 0.09, 0.05, 'triangle', 600);
+    return true;
+  }
+  return false;
+}
+function rangeDone(shot) {
+  if (--shot.left > 0) return;
+  const r = S.rng; if (!r) return;
+  if (shot.o) r.pops.push({ o: shot.o, n: shot.best, t: S.t });
+  r.shots++; r.sum += shot.best;
+  if (r.shots < RNG_SERIES) return;
+  const rec = r.sum > (SAVE.rangeBest || 0); if (rec) { SAVE.rangeBest = r.sum; writeSave(); }
+  log(`Серия: ${r.sum} из ${RNG_SERIES * 10}${rec ? ' — новый рекорд!' : ''}`, 'acc'); r.shots = r.sum = 0;
+}
+function rangeMarks(sx, sy) {
+  if (!S.rng) return; S.rng.pops = S.rng.pops.filter(q => S.t - q.t < 0.9);
+  for (const q of S.rng.pops) pxText(q.n, Math.round(q.o.x - sx), Math.round(q.o.y - sy - 36 - (S.t - q.t) * 10), q.n > 8 ? '#ffcf4a' : q.n > 5 ? '#efe6c4' : '#a39a7f');
+}
+
+// ---------- Кнопки станций: открыть любую, не подходя ----------
+const STATIONS = [
+  ['exit', 'В рейд', () => 'b_gate', () => openRaid()],
+  ...[['stash', 'Схрон'], ['workbench', 'Верстак'], ['medstation', 'Медпункт'], ['range', 'Тир'], ['generator', 'Генератор']].map(([id, n]) => [id, n, () => id + (id === 'stash' ? 2 + SAVE.modules[id] : SAVE.modules[id]), () => openModule(id)]),
+  ['ded', 'Дед', () => null, () => openDed()], ['trader', 'Рация', () => 'b_comms', () => openTrader()], ['journal', 'Журнал', () => 'b_desk', () => openSkills()], ['wanted', 'Розыск', () => 'board', () => openWanted()],
+];
+const stationOf = u => u && (u.kind === 'module' ? u.id : { raid: 'exit', skills: 'journal' }[u.kind] || u.kind);
+const _thumb = {};
+function thumb(k) { return _thumb[k] || (_thumb[k] = k === 'ded' ? PORTRAITS.ded : OBJ[k].toDataURL()); }
+function stationBar() {
+  const el = $('stations'); if (S.kind !== 'base') { if (el._h) el.innerHTML = el._h = ''; return; }
+  const u = S.ui, cur = stationOf(u);
+  const h = STATIONS.map(([id, name, spr]) => {
+    const mark = (id === 'ded' || id === 'trader') && questMark(id) || id === 'journal' && perkPts() > 0 ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
+    return `<div class="st${id === 'exit' ? ' raid' : ''}${cur === id ? ' on' : ''}" data-st="${id}"><img src="${thumb(spr() || id)}" alt=""><span>${name}</span>${mark}</div>`;
+  }).join('');
+  if (el._h !== h) { el._h = h; el.innerHTML = h; }
+}
+document.getElementById('stations').addEventListener('mousedown', e => {
+  const b = e.target.closest('[data-st]'); if (!b || e.button || !S || S.kind !== 'base' || screenOn) return;
+  e.preventDefault(); SFX.init();
+  const id = b.dataset.st, u = S.ui, was = stationOf(u);
+  closePanel(); if (was === id) return; // повторное нажатие закрывает
+  STATIONS.find(s => s[0] === id)[3](); SFX.click();
+});

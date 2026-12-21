@@ -18,7 +18,7 @@ function cont(m, type, tx, ty, items) { m.conts.push({ type, tx, ty, x: tx * T +
 function enemy(m, tx, ty, o = {}) { m.enemies.push(Object.assign({ tx, ty }, o)); }
 
 function solidAt(m, tx, ty) { return !inb(m, tx, ty) || !!m.block[ty * m.w + tx]; }
-function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water'; }
+function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water' && b !== 'low'; }
 function solidPx(m, x, y) { return solidAt(m, Math.floor(x / T), Math.floor(y / T)); }
 // прямая видимость: шаги по 4px, забор и барьеры не мешают
 function los(m, x0, y0, x1, y1) {
