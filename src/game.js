@@ -1090,6 +1090,21 @@ function unload(src, i) {
   log(`Разряжено: ${ITEMS[w.id].name}, ${n} шт. ${ITEMS[ammo].name}`); SFX.pick();
 }
 // ПКМ по предмету — контекстное меню
+// повернуть лежащую вещь: на месте, а если мешают соседи — на ближайшее свободное место
+function turnItem(src, i) {
+  const inv = invOf(src), it = inv && src !== 'shop' && inv[i]; if (!it || ITEMS[it.id].size[0] === ITEMS[it.id].size[1]) return;
+  if (src === 'stash' && FILT.stash !== 'all') { log('Повернуть вещь можно в разделе «Всё»', 'red'); return; }
+  const W = gridW(inv), cap = capFor(inv), occ = tidy(inv, cap, W, it).occ, r = it.r ? 0 : 1, [w, h] = sizeOf(it, r); let best = null, bd = 1e9;
+  for (let y = 0; y < Math.min(gridRows(W, cap), it.y + 30); y++) for (let x = 0; x + w <= W; x++) {
+    const d = Math.abs(x - it.x) + Math.abs(y - it.y); if (d < bd && cellsFree(occ, W, cap, x, y, w, h)) { bd = d; best = { x, y, r }; }
+  }
+  if (best) { setPos(it, best); SFX.pick(); } else log('Не повернуть: нет места', 'red');
+}
+// [R] без перетаскивания — вещь под курсором
+function turnHover() {
+  const e = document.elementFromPoint(ptr.x, ptr.y), c = e && e.closest('.ti[data-src]'); if (!c) return;
+  const [src, i] = c.dataset.src.split('|'); turnItem(src, +i); $('tip').classList.add('hidden'); if (S.kind === 'base') writeSave(); refreshPanel();
+}
 function itemMenu(src, i) {
   const slot = src.startsWith('slot:'), inv = invOf(src), it = slot ? SAVE[src.slice(5)] : inv && inv[i]; if (!it) return [];
   if (src === 'shop') return [[`Купить в схрон за ${buyCost(it)} ₽`, () => buy(it)], ['Купить в рюкзак', () => buy(it, null, 'bag')]];
@@ -1098,9 +1113,7 @@ function itemMenu(src, i) {
   if (WEAPONS[it.id]) m.push(['Осмотреть', () => inspect(it)]);
   if (T === 'med' && raid && !slot) m.push(['Использовать', () => { closePanel(); startHeal(it.id, inv); }]);
   if (!slot && EQUIP.includes(slotOf(it))) m.push(['Надеть', () => equipAt(inv, i)]);
-  if (!slot && ITEMS[it.id].size[0] !== ITEMS[it.id].size[1]) m.push(['Повернуть', () => {
-    const W = gridW(inv), cap = capFor(inv), occ = tidy(inv, cap, W, it).occ, t = { x: it.x, y: it.y, r: it.r ? 0 : 1 };
-    if (cellsFree(occ, W, cap, t.x, t.y, ...sizeOf(it, t.r))) setPos(it, t); else log('Не повернуть: мешают соседние вещи', 'red'); }]);
+  if (!slot && ITEMS[it.id].size[0] !== ITEMS[it.id].size[1]) m.push(['Повернуть [R]', () => turnItem(src, i)]);
   if (slot) m.push(['Снять', () => moveItem(src, 0, home)]);
   if (WEAPONS[it.id] && it.mag) m.push([`Разрядить (${it.mag})`, () => unload(src, i)]);
   if (src === 'cont') m.push(['Взять', () => takeItem(S.ui.cont, i)]);
@@ -1163,7 +1176,7 @@ function openLoot(c) {
   showPanel(() => `<div class="ph"><h2>${c.name}</h2>${xBtn('Esc')}</div><div class="cols three"><div data-drop="bag">${dollHTML()}</div><div data-drop="bag">${bagHTML('put:')}</div>
     <div class="other" data-drop="cont"><h3 class="hd2">${c.name} <small>${c.items.length ? c.items.length + ' шт.' : ''}</small></h3><div class="sc" data-sc="cont">${grid(c.items, 'take:', 'cont', NO_CAP)}</div>
       <button data-a="takeall" ${c.items.length ? '' : 'disabled'}>Взять всё [E]</button></div></div>
-    <p class="dim">Клик — переложить: из контейнера в рюкзак и обратно. ПКМ — меню: использовать, надеть, разрядить, выкинуть. Тяни мышью, R — повернуть.</p>`, 3);
+    <p class="dim">Клик — переложить: из контейнера в рюкзак и обратно. ПКМ — меню: использовать, надеть, разрядить, выкинуть. Тяни мышью, R — повернуть вещь под курсором.</p>`, 3);
 }
 function takeItem(c, i) {
   const it = c.items[i];
@@ -1184,7 +1197,7 @@ function openInv(tab) {
     else if (S.kind === 'base') h += stashHTML(''); // дома рядом с рюкзаком сразу открыт схрон
     else h += `<div class="cols"><div>${dollHTML()}</div><div>${bagHTML('use:')}
     <div class="ground" data-drop="ground">Перетащи сюда, чтобы бросить на землю</div></div></div>
-    <p class="dim">Клик: медицина — лечиться, снаряжение — надеть. Shift+клик — бросить на землю. Тяни мышью, R — повернуть, ПКМ — меню.</p>`;
+    <p class="dim">Клик: медицина — лечиться, снаряжение — надеть. Shift+клик — бросить на землю. Тяни мышью, R — повернуть вещь под курсором, ПКМ — меню.</p>`;
     return h;
   }, S.kind === 'base' && S.ui.tab === 'gear' ? 3 : true);
 }
@@ -1207,7 +1220,7 @@ function questsHTML() {
 function stashHTML(up) {
   return `<div class="cols three"><div data-drop="bag">${dollHTML()}</div><div data-drop="bag">${bagHTML('tostash:')}<button data-a="allstash" ${SAVE.backpack.length ? '' : 'disabled'}>Всё в схрон</button></div>
     <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('tobag:')}</div><div class="upg">${up}</div></div>
-    <p class="dim">Клик — переложить между схроном и рюкзаком. Снаряжение из схрона надевается в пустой слот, Shift+клик — заменить. Тяни мышью, R — повернуть, ПКМ — меню.</p>`;
+    <p class="dim">Клик — переложить между схроном и рюкзаком. Снаряжение из схрона надевается в пустой слот, Shift+клик — заменить. Тяни мышью, R — повернуть вещь под курсором, ПКМ — меню.</p>`;
 }
 function openModule(id) {
   S.ui = { kind: 'module', id };
@@ -1311,7 +1324,7 @@ function openRaid() {
       <div class="row"><button data-a="raid" ${S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button></div>`
       + `</div><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('tostash:')}</div>
       <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('tobag:')}</div></div>
-      <p class="dim">Клик — переложить между схроном и рюкзаком, снаряжение надевается в пустой слот. Тяни мышью, R — повернуть, ПКМ — меню.</p>`;
+      <p class="dim">Клик — переложить между схроном и рюкзаком, снаряжение надевается в пустой слот. Тяни мышью, R — повернуть вещь под курсором, ПКМ — меню.</p>`;
   }, 3);
 }
 
@@ -1465,7 +1478,9 @@ addEventListener('click', e => { if (e.target.closest && e.target.closest('.rcal
 $('panel').addEventListener('click', e => { if (dragged) return; const a = e.target.closest('[data-a]'); if (a && !a.disabled) act(a.dataset.a, e); });
 $('screen').addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (a) act(a.dataset.a, e); });
 // всплывающее описание предмета
+const ptr = { x: 0, y: 0 };
 addEventListener('mousemove', e => {
+  ptr.x = e.clientX; ptr.y = e.clientY;
   const t = e.target.closest && e.target.closest('[data-t]'), tip = $('tip');
   if (!t || drag) { tip.classList.add('hidden'); return; }
   if (tip.dataset.src !== t.dataset.t) { tip.innerHTML = t.dataset.t; tip.dataset.src = t.dataset.t; }
@@ -1523,7 +1538,7 @@ const CONTROLS = [
     ['E', 'обыскать, открыть, поговорить'], ['F', 'забрать весь лут'], ['Tab', 'рюкзак и снаряжение'], ['J', 'задания'], ['K', 'навыки и перки'],
     ['M', 'музыка вкл/выкл'], ['Esc', 'закрыть окно'], ['F1', 'этот экран']]],
   ['Вещи в рюкзаке', [
-    ['ЛКМ', 'надеть или использовать'], ['Shift ЛКМ', 'в рейде выкинуть; в схроне надеть с заменой'], ['ПКМ', 'меню: осмотреть, разрядить, выкинуть'], ['Тянуть', 'переложить или надеть на слот'], ['R', 'повернуть вещь, пока тянешь']]],
+    ['ЛКМ', 'надеть или использовать'], ['Shift ЛКМ', 'в рейде выкинуть; в схроне надеть с заменой'], ['ПКМ', 'меню: осмотреть, разрядить, выкинуть'], ['Тянуть', 'переложить или надеть на слот'], ['R', 'повернуть вещь под курсором или пока тянешь']]],
 ];
 let ctrlNext = null; // что открыть после экрана управления
 function showControls(next, btn = 'Дальше') {
@@ -1961,7 +1976,7 @@ addEventListener('keydown', e => {
   switch (e.code) {
     case 'F1': closePanel(); showControls(hideScreen, 'Вернуться в игру'); break;
     case 'KeyE': interact(); break;
-    case 'KeyR': startReload(S.player); break;
+    case 'KeyR': if (panel) { turnHover(); break; } startReload(S.player); break;
     case 'KeyT': switchAmmo(); break;
     case 'KeyH': startHeal(); break;
     case 'KeyQ': swapWeapon(); break;
