@@ -8,6 +8,8 @@ const $ = id => document.getElementById(id);
 const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, pressed: false };
 const SPR = { pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), guards: Object.fromEntries(Object.entries(LOOKS.guards).map(([k, ls], i) => [k, ls.map((l, j) => makeCharSprites(l, 70 + i * 5 + j))])), ded: makeCharSprites({ hair: '#c8c8c0', cap: '#4a4a3a', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
 let SAVE = loadSave(), S = null, scale = 2, DN = 1, panel = null, screenOn = true;
+// вскидка оружия: raise плавно идёт к 1 (целится) или к 0
+const raiseTo = (c, on, dt) => { c.raise += clamp((on ? 1 : 0) - c.raise, -dt * 5, dt * 7); };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -137,7 +139,7 @@ function bark(e, kind, text) {
 }
 
 // ---------- Сцены ----------
-function mkChar(x, y, spr, team) { return { x, y, spr, team, hp: 100, max: 100, aim: 0, moving: false, anim: 0, flash: 0, cool: 0, reload: 0, dead: false }; }
+function mkChar(x, y, spr, team) { return { x, y, spr, team, hp: 100, max: 100, aim: 0, moving: false, anim: 0, flash: 0, cool: 0, reload: 0, raise: 0, dead: false }; }
 function mkEnemy(e, kind) {
   const pro = kind === 'prologue', bk = e.boss === true ? 'zone' : e.boss, B = bk && BOSSES[bk], C = e.guard && BOSSES[e.guard] && BOSSES[e.guard].crew;
   const gs = C && SPR.guards[e.guard], c = mkChar(e.tx * T + 8, e.ty * T + 12, B ? SPR.bosses[bk] || SPR.boss : gs ? gs[Math.random() * gs.length | 0] : SPR.bandits[Math.random() * SPR.bandits.length | 0], 1);
@@ -273,6 +275,7 @@ function updatePlayer(p, dt) {
   const w = { x: mouse.x + S.cx, y: mouse.y + S.cy };
   p.aim = Math.atan2(w.y - (p.y - GUN_Y), w.x - p.x);
   if (p.bleed) { p.hp -= dt * 1.2; if (Math.random() < dt * 1.5) bloodDecal(S.ground, p.x, p.y, false); if (p.hp <= 0) return die('Истёк кровью.'); }
+  raiseTo(p, p.ads && p.reload <= 0 && !S.heal, dt);
   p.cool -= dt;
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) finishReload(p); }
   if (S.heal) { S.heal.t += dt; if (S.heal.t >= S.heal.dur) finishHeal(); }
@@ -387,16 +390,16 @@ function swapWeapon() {
 function fire(c, ang, wd, spread) {
   const ox = c.x + Math.cos(ang) * 11, oy = c.y - GUN_Y + Math.sin(ang) * 11;
   const mul = c.team === 0 ? (SAVE.modules.workbench >= 3 ? 1.15 : 1) : c.dmgMul, rng = c.team === 0 ? modStat(c.weapon, 'range') : 1, quiet = modStat(c.weapon, 'quiet');
+  const ps = c.weapon ? gunPose(c.weapon, ang, c.raise) : { muz: 11, up: 0 }, gl = ps.muz; // вспышка — у дула нарисованного ствола
   // тип патронов: бронебойные режут броню, пуля 12к — один тяжёлый снаряд вместо дроби
   const A = ITEMS[c.weapon ? ammoOf(c.weapon) : wd.ammo], slug = A.slug && wd.pellets > 1, n = slug ? 1 : wd.pellets;
   const dmg = (slug ? wd.dmg * wd.pellets * 0.6 : wd.dmg * (A.dmg || 1)) * mul, pen = (A.pen || 0) + (c.team === 0 && perk('pierce') ? 0.15 : 0);
   for (let i = 0; i < n; i++) {
     const a = ang + (Math.random() - 0.5) * 2 * spread * (slug ? 0.4 : 1), v = 430 * (0.9 + Math.random() * 0.2);
-    S.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
+    S.bullets.push({ up: ps.up, x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
   }
   if (c.team === 0) { S.st.shots++; S.st.pellets += n; gunSt(c.weapon.id).shots++; }
-  const gl = c.weapon ? gunPose(c.weapon, ang).muz : 11; // вспышка — у дула нарисованного ствола
-  if (quiet === 1) S.parts.push({ k: 'flash', x: c.x + Math.cos(ang) * gl, y: c.y - GUN_Y + Math.sin(ang) * gl, t: 0.05, a: ang, z: 0 });
+  if (quiet === 1) S.parts.push({ k: 'flash', x: c.x + Math.cos(ang) * gl, y: c.y - GUN_Y - ps.up + Math.sin(ang) * gl, t: 0.05, a: ang, z: 0 });
   S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2 });
   if (c.team === 0) SFX.shot(wd.snd, 0.45 * quiet); else { c.shotT = S.t + 1.5; const h = hear(c.x, c.y, 900); SFX.shot(wd.snd, 0.4 * h.v * quiet, h.pan, h.muff); }
   if (c.team === 0) { const kick = wd.kick * modStat(c.weapon, 'kick') * (perk('steady') ? 0.8 : 1); S.shake = Math.min(4, S.shake + kick * (c.ads ? 0.6 : 1)); c.recoil = Math.min(0.07, c.recoil + kick * 0.006 * (wd.auto ? 1.7 : 1) * (c.ads ? 0.5 : 1)); /* очередь раскачивает сильнее одиночных */ alertEnemies(c.x, c.y, 300 * quiet); }
@@ -531,6 +534,7 @@ function updateEnemy(e, dt) {
   const df = toP - e.aim, fov = Math.abs(Math.atan2(Math.sin(df), Math.cos(df))) < 1.3;
   const sight = e.sight * (1 - S.ambient * 0.3) * (S.fogEv ? 0.55 : 1);
   const sees = !p.dead && d < sight && (d < 50 || fov || e.state === 'combat') && los(m, e.x, e.y - 2, p.x, p.y - 2);
+  raiseTo(e, sees && e.reload <= 0, dt); // вскинул — сейчас будет стрелять
   if (sees) {
     if (e.state !== 'combat') { e.state = 'combat'; e.react = 0.45 + Math.random() * 0.4; alertEnemies(e.x, e.y, 160); if (e.boss) bark(e, null, BOSSES[e.bk].say); else if (e.crew) bark(e, 'spot', e.crew.say[Math.random() * e.crew.say.length | 0]); else if (!e.pmc && Math.random() < .6) bark(e, 'spot'); }
     e.last = { x: p.x, y: p.y }; e.lost = 0;
@@ -1381,7 +1385,8 @@ function render(dt) {
   if (it && it.kind !== 'cont') bracket(it.x - sx, it.y - sy - 10);
   // пули и частицы
   ctx.strokeStyle = 'rgba(255,225,140,.95)'; ctx.lineWidth = 1; ctx.beginPath();
-  for (const b of S.bullets) { ctx.moveTo(b.x - sx, b.y - sy); ctx.lineTo(b.x - b.vx * 0.014 - sx, b.y - b.vy * 0.014 - sy); }
+  // пуля вылетает из нарисованного дула и за 0.15 с сходится с настоящей траекторией (b.up — только для вида)
+  for (const b of S.bullets) { const y = b.y - sy - (b.up = b.up * Math.exp(-15 * dt)); ctx.moveTo(b.x - sx, y); ctx.lineTo(b.x - b.vx * 0.014 - sx, y - b.vy * 0.014); }
   ctx.stroke();
   for (const q of S.parts) {
     const x = q.x - sx | 0, y = q.y - q.z - sy | 0;
@@ -1453,7 +1458,11 @@ function drawChar(c, sx, sy) {
   P(ctx, 'rgba(0,0,0,.35)', x - 5, y - 1, 10, 2); P(ctx, 'rgba(0,0,0,.35)', x - 4, y + 1, 8, 1);
   const me = c.team === 0, arm = me ? SAVE.armor && SAVE.armor.id : c.armor && c.armor.id, pk = me ? SAVE.pack && SAVE.pack.id : c.pack, gear = c.flash <= 0 && !c.dead;
   if (back) drawGun(c, x, y); else if (gear && pk) drawPack(pk, x, y, 'behind');
-  ctx.save(); if (flip) { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } ctx.drawImage(img, x - 9, y - 21); ctx.restore();
+  ctx.save(); if (flip) { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } 
+  if (c.weapon && c.raise > 0) { // целится: голова наклоняется к прикладу
+    const k = v => Math.round(v * c.raise * DN) / DN; ctx.drawImage(img, 0, 9, 18, 13, x - 9, y - 12, 18, 13); ctx.drawImage(img, 0, 0, 18, 9, x - 9 + k(Math.abs(Math.cos(c.aim))), y - 21 + (back ? 0 : k(1)), 18, 9);
+  } else ctx.drawImage(img, x - 9, y - 21);
+  ctx.restore();
   if (gear && arm) drawVest(arm, x, y, back);
   if (gear && pk) drawPack(pk, x, y, back ? 'back' : 'straps');
   if (!back) drawGun(c, x, y);
@@ -1479,7 +1488,7 @@ const GUN_Y = 10; // высота рук над ногами
 // оружие и обе руки: рукава от плеч до ствола, поверх ствола — кисти
 function drawGun(c, x, y) {
   if (!c.weapon) return;
-  const r = Math.cos(c.aim) >= 0, ca = Math.cos(c.aim), sa = Math.sin(c.aim), s = r ? 1 : -1, p = gunPose(c.weapon, c.aim), cy = y - GUN_Y;
+  const r = Math.cos(c.aim) >= 0, ca = Math.cos(c.aim), sa = Math.sin(c.aim), s = r ? 1 : -1, p = gunPose(c.weapon, c.aim, c.raise), cy = y - GUN_Y - p.up;
   const at = (u, v) => [x + ca * u - sa * v * s, cy + sa * u + ca * v * s]; // точка в осях ствола → экран
   const L = c.spr.look, white = c.flash > 0, sh1 = [x - 5 * s, y - 11], sh2 = [x + 5 * s, y - 11], g = at(p.hold, p.gy);
   // вторая рука не длиннее ARM: на длинном стволе сдвигается по цевью к себе
