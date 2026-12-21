@@ -261,8 +261,7 @@ function drawPunch(c, sx, sy) { // оружие за спиной, выпад к
   const o = c.punchO, a = Math.atan2(o.y - 4 - c.y, o.x - c.x), k = Math.sin(Math.min(1, (c.punch - S.t) / 0.16) * Math.PI), ca = Math.cos(a), sa = Math.sin(a), sv = [c.weapon, c.aim, c.punch];
   const lx = sx - Math.round(ca * 3 * k), ly = sy - Math.round(sa * 2 * k), hand = () => {
     const x = Math.round(c.x - lx) + (S.bagN % 2 ? 3 : -3) * (Math.abs(ca) < 0.7 ? 1 : 0), y = Math.round(c.y - ly) - 11, n = Math.round(4 + 6 * k);
-    for (let i = 2; i < n; i++) P(ctx, LOOKS.player.top, x + Math.round(ca * i) - 1, y + Math.round(sa * i * 0.7), 3, 3);
-    P(ctx, '#14120c', x + Math.round(ca * n) - 2, y + Math.round(sa * n * 0.7) - 1, 5, 5); P(ctx, LOOKS.player.glove, x + Math.round(ca * n) - 1, y + Math.round(sa * n * 0.7), 3, 3);
+    const e = [x + ca * n, y + sa * n * 0.7]; heroArm(c, [x, y], e); heroHand(c, e, a);
   };
   c.weapon = null; c.aim = a; c.punch = 0; const back = sa < -0.35;
   if (back) hand(); drawChar(c, lx, ly); if (!back) hand();
