@@ -102,7 +102,7 @@ const SFX = {
       const s = a.createBufferSource(), f = a.createBiquadFilter(); this.ambG = a.createGain();
       s.buffer = this.nb; s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; this.ambG.gain.value = 0.03;
       s.connect(f).connect(this.ambG).connect(a.destination); s.start();
-      MUSIC.boot(a);
+      MUSIC.boot();
     } catch (e) { this.ac = null; }
   },
   noise(dur, freq, vol, type = 'lowpass', q = 1, pan = 0) {
@@ -1422,6 +1422,7 @@ function act(a, ev) {
     case 'title': showTitle(); return;
     case 'cont': hideScreen(); startScene('base'); return;
     case 'ctrl': showControls(showTitle, 'Назад'); return;
+    case 'credits': showScreen(MUSIC.creditsHTML()); return;
     case 'comic': showComic(comicI + 1); return;
     case 'comicskip': showComic(COMIC.length); return;
     case 'ctrlok': closeControls(); return;
@@ -1510,7 +1511,8 @@ function showTitle(ask) {
     : `${has ? `<button data-a="cont">Продолжить<small>уровень ${charLvl()} · ${SAVE.money} ₽ · рейдов: ${SAVE.raids}</small></button>` : ''}
       <button data-a="new"${has ? ' class="alt"' : ''}>Новая игра</button>
       ${has ? '' : '<button disabled>Продолжить<small>сохранения пока нет</small></button>'}
-      <button data-a="ctrl" class="alt">Управление</button>`;
+      <button data-a="ctrl" class="alt">Управление</button>
+      <button data-a="credits" class="alt">Музыка</button>`;
   showScreen(`<div class="tbg"></div><div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p><nav class="tmenu">${menu}</nav></div>`);
   $('screen').querySelector('.tmenu button:not(:disabled)').focus({ preventScroll: true });
 }
