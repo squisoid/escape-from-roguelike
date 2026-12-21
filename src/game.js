@@ -147,7 +147,7 @@ function startScene(kind, opt = {}) {
   S.lights = m.lights.concat(m.objs.filter(o => o.light).map(o => ({ x: o.x, y: o.y - (o.type === 'lamp' ? 28 : 10), r: o.light.r, c: o.light.c, flick: o.type === 'firebarrel', gy: o.y - 2 })));
   for (const e of m.extracts) S.lights.push({ x: e.x, y: e.y - 12, r: 56, c: '90,220,90', gy: e.y });
   for (const l of S.lights) l.poly = lightPoly(l);
-  S.rain = m.rain ? Array.from({ length: 150 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
+  S.rain = m.rain ? Array.from({ length: 260 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
   SFX.amb(m.rain);
   if (kind === 'raid') raidEvent();
   if (opt.story != null) { // сюжет: предмет в самом дальнем от старта контейнере
@@ -1220,11 +1220,20 @@ function render(dt) {
   // дождь
   for (const d of S.rain) {
     if (!screenOn) { d.y += d.s * dt; d.x -= d.s * dt * 0.2; if (d.y > VH) { d.y -= VH + 10; d.x = Math.random() * (VW + 60); } if (d.x < 0) d.x += VW; }
-    P(ctx, 'rgba(170,190,215,.35)', d.x | 0, d.y | 0, 1, 4);
+    P(ctx, 'rgba(170,190,215,.3)', d.x | 0, d.y | 0, 1, 5);
   }
+  if (S.rain.length) for (let i = 0; i < 14; i++) { const x = Math.random() * VW | 0, y = Math.random() * VH | 0; P(ctx, 'rgba(180,200,220,.35)', x - 1, y, 3, 1); P(ctx, 'rgba(180,200,220,.25)', x, y - 1, 1, 1); } // брызги
+  grade();
   drawMarkers(sx, sy);
   if (!panel && !screenOn) drawCrosshair();
   updateHUD(it);
+}
+// цветокоррекция: холодный тон и виньетка
+let _vg = null;
+function grade() {
+  ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#d2dae4'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over';
+  if (!_vg || _vg.w !== VW || _vg.h !== VH) { const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.55); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,8,14,.55)'); _vg = { g, w: VW, h: VH }; }
+  ctx.fillStyle = _vg.g; ctx.fillRect(0, 0, VW, VH);
 }
 function drawObj(o, sx, sy) {
   const x = Math.round(o.x - sx), y = Math.round(o.y - sy);

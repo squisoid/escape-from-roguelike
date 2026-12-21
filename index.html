@@ -8,6 +8,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
   :root { --ink:#d8cfae; --dim:#8f876c; --bg:rgba(14,16,14,.93); --line:#4c4a3a; --acc:#e3b341; --red:#d0503f; --grn:#8cc063; }
+  /* стиль A: холодный военный интерфейс */
+  :root { --ink:#c9d3d8; --dim:#7d8a92; --bg:rgba(12,16,20,.92); --line:#34414a; --acc:#d9b24a; --red:#c8503f; --grn:#7fae6a; }
+  .bar { height: 6px; background: #10161b; border: 1px solid #2c3840; } .bar.thin { height: 4px; }
+  .hk { background: rgba(10,14,18,.78); border: 1px solid #2c3840; } #hud { text-shadow: 0 1px 0 #000; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #070808; overflow: hidden; font: 15px 'PT Mono', monospace; color: var(--ink); user-select: none; }
   #c { position: absolute; image-rendering: pixelated; cursor: none; }
@@ -147,9 +151,9 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=34"></script>
-<script src="src/art.js?v=34"></script>
-<script src="src/world.js?v=34"></script>
-<script src="src/game.js?v=34"></script>
+<script src="src/data.js?v=38"></script>
+<script src="src/art.js?v=38"></script>
+<script src="src/world.js?v=38"></script>
+<script src="src/game.js?v=38"></script>
 </body>
 </html>

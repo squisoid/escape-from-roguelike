@@ -11,6 +11,13 @@ function P(g, col, x, y, w = 1, h = 1) { g.fillStyle = col; g.fillRect(x, y, w, 
 function disc(g, cx, cy, r, col) { g.fillStyle = col; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); g.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } }
 
 // тёмная обводка вокруг непрозрачных пикселей
+function rim(c, k = 0.32) {
+  const g = c.getContext('2d'), W = c.width, H = c.height, d = g.getImageData(0, 0, W, H), a = d.data, L = [184, 200, 216];
+  const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && a[(y * W + x) * 4 + 3] > 0, hit = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (op(x, y) && (!op(x, y - 1) || !op(x - 1, y))) hit.push((y * W + x) * 4);
+  for (const i of hit) for (let j = 0; j < 3; j++) a[i + j] += (L[j] - a[i + j]) * k;
+  g.putImageData(d, 0, 0); return c;
+}
 function outline(c, col = '#0f1011') {
   const g = c.getContext('2d'), W = c.width, H = c.height, d = g.getImageData(0, 0, W, H), a = d.data, [r, gg, b] = hx(col), o = [];
   const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && a[(y * W + x) * 4 + 3] > 0;
@@ -67,7 +74,7 @@ function humanFrame(L, back, frame, seed) {
   if (L.helmet) { P(g, L.helmet, 4, 1, 8, 3); P(g, L.helmet, 5, 0, 6, 1); P(g, sh(L.helmet, 1.3), 5, 1, 3, 1); P(g, sh(L.helmet, 0.7), 4, 3, 8, 1); }
   if (L.cap) { P(g, L.cap, 4, 1, 8, 2); P(g, L.cap, 5, 0, 6, 1); if (!back) P(g, sh(L.cap, 0.7), 4, 3, 8, 1); }
   if (L.chain && !back) { P(g, '#e0b84a', 6, 8, 4, 1); P(g, '#e0b84a', 7, 9, 2, 1); }
-  return outline(c);
+  return outline(rim(c));
 }
 // набор кадров: front/back x [стоит, шаг1, шаг2], труп, белые копии
 function makeCharSprites(L, seed) {
@@ -121,10 +128,10 @@ function drawMods(g, m, x, y, L, H) {
 
 // ---------- Земля (попиксельно, с размытыми краями) ----------
 const GPAL = {
-  '.': ['#363b40', '#3b4045', '#41464b', '#30353a'],
-  ',': ['#463e31', '#4b4334', '#534a3a', '#3e372b'],
-  '"': ['#33412c', '#384731', '#3f4f36', '#2c3926'],
-  '_': ['#4e5154', '#535659', '#585b5e', '#4a4d50'],
+  '.': ['#33383d', '#383d42', '#3e4348', '#2d3237'],
+  ',': ['#3c3a34', '#413e37', '#48443c', '#35332e'],
+  '"': ['#2d3a2c', '#324031', '#384736', '#273326'],
+  '_': ['#4a4e52', '#4f5357', '#54585c', '#46494d'],
   'w': ['#1c3446', '#203a4e', '#244258', '#18303f'],
   '=': ['#6a665e', '#726d64', '#7a756b', '#625e56'],
 };
@@ -159,6 +166,17 @@ function renderGround(m, seed) {
     if (ch === '~') {
       g.fillStyle = '#242e37'; g.beginPath(); g.ellipse(x + 8, y + 8, 7 + r() * 4, 3 + r() * 2, 0, 0, 7); g.fill();
       P(g, '#4c5f70', x + 4, y + 7, 4, 1); P(g, '#3a4a58', x + 9, y + 9, 3, 1);
+    }
+  }
+  if (m.rain) { // мокро: лужи с бликом по верхнему краю, битый бетон, общее затемнение
+    g.fillStyle = 'rgba(8,16,26,.14)'; g.fillRect(0, 0, W, H);
+    for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) {
+      const ch = m.ground[ty * m.w + tx], x = tx * T, y = ty * T; if (m.block[ty * m.w + tx] || !(ch === '.' || ch === ',' || ch === '_')) continue;
+      if (r() < .07) { const cx = x + 8, cy = y + 8, rx = 5 + r() * 9, ry = 2 + r() * 4;
+        g.fillStyle = '#1b232b'; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill();
+        g.fillStyle = 'rgba(120,145,165,.35)'; g.fillRect(cx - rx * .6 | 0, cy - ry + 1 | 0, rx | 0, 1); P(g, 'rgba(170,190,210,.4)', cx + 2 | 0, cy | 0, 2, 1); }
+      if (r() < .05) for (let k = 0; k < 4; k++) { const bx = x + r() * 14 | 0, by = y + r() * 14 | 0; P(g, '#5a5d60', bx, by, 2, 1); P(g, '#3a3d40', bx, by + 1, 2, 1); }
+      if (r() < .04) P(g, 'rgba(150,170,190,.25)', x + r() * 14 | 0, y + r() * 15 | 0, 1, 1);
     }
   }
   // рельсы: шпалы и две нитки
@@ -224,7 +242,7 @@ function blockTex(b, v) {
 
 // ---------- Объекты ----------
 const OBJ = {};
-function mkObj(name, w, h, fn, out = true) { const c = cnv(w, h), g = c.getContext('2d'); fn(g, R(name.length * 31 + w)); OBJ[name] = out ? outline(c) : c; }
+function mkObj(name, w, h, fn, out = true) { const c = cnv(w, h), g = c.getContext('2d'); fn(g, R(name.length * 31 + w)); OBJ[name] = out ? outline(rim(c, 0.22)) : c; }
 
 (function buildObjects() {
   for (let v = 0; v < 3; v++) mkObj('tree' + v, 28, 34, (g, r) => {

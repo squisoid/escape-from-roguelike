@@ -52,7 +52,7 @@ function reach(m, sx, sy) { // карта достижимости от точк
 // ================= ПРОЛОГ =================
 function buildPrologue() {
   const m = newMap(72, 48, '"'), r = R(7);
-  m.name = 'Пролог: Дорога домой'; m.ambient = 0.6; m.rain = true; m.seed = 7;
+  m.name = 'Пролог: Дорога домой'; m.ambient = 0.2; m.rain = true; m.seed = 7;
   for (let i = 0; i < 50; i++) fill(m, r() * 72 | 0, r() * 48 | 0, 2 + r() * 5 | 0, 2 + r() * 4 | 0, ',');
   road(m, 0, 37, 62, 4, 'h'); road(m, 52, 8, 4, 33, 'v');
   fill(m, 44, 8, 27, 8, '.'); fill(m, 6, 11, 21, 22, ','); fill(m, 24, 15, 24, 16, '.');
