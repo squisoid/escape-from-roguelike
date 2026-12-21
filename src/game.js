@@ -860,7 +860,8 @@ const catName = loc => FILT[loc] === 'all' ? '' : ' · ' + CATS.find(c => c[0] =
 // схрон: целиком — со своими местами, раздел — отдельной укладкой
 function stashGrid(act, tag) {
   const c = FILT.stash, only = c === 'all' ? null : catList(SAVE.stash, c);
-  return `${catBar('stash')}<div class="sc" data-sc="stash">${only && !only.length ? '<p class="dim">В этом разделе пусто</p>' : grid(SAVE.stash, act, 'stash', stashSlots(), tag, only)}</div>`;
+  const cap = gridRows(STASH_W, stashSlots()), rows = SAVE.stash.reduce((m, it) => Math.max(m, (it.y || 0) + sizeOf(it)[1]), cap);
+  return `${catBar('stash')}<div class="sc" data-sc="stash" style="--rows:${rows};--warn:${rows > cap ? 45 : 5}px">${only && !only.length ? '<p class="dim">В этом разделе пусто</p>' : grid(SAVE.stash, act, 'stash', stashSlots(), tag, only)}</div>`;
 }
 function shopGrid(tag) {
   return `${catBar('shop')}<div class="sc" data-sc="shop">${CATS.filter(c => FILT.shop === 'all' || FILT.shop === c[0]).map(([k, n]) => { const l = catList(SHOP, k); return l.length ? `<h4>${n}</h4>${grid(SHOP, 'buy:', 'shop', NO_CAP, tag, l)}` : ''; }).join('')}</div>`;
