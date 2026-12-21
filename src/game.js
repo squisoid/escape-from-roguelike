@@ -628,6 +628,7 @@ function promptText(it) {
   if (it.kind === 'exit') return '[E] Выход в рейд';
   if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkPts() > 0 ? ' (!)' : '');
   if (it.kind === 'cat') return '[E] Погладить кота';
+  if (it.kind === 'trophy') return `Трофеи с боссов: ${Object.keys(TROPHY).filter(k => (SAVE.wanted || {})[k]).length}/${Object.keys(TROPHY).length}`; // просто полка, без окна
   if (it.kind === 'wanted') return '[E] Доска розыска';
   if (it.kind === 'trader') return '[E] Рация: Барахольщик' + (questMark('trader') ? ' (!)' : '');
   if (it.kind === 'ded') return '[E] Поговорить с Дедом' + (questMark('ded') ? ' (!)' : '');

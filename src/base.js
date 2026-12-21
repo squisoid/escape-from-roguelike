@@ -182,7 +182,7 @@ function buildBase(save) {
   // связь
   put('b_comms', 32, 14, 3, { interact: 'trader', fx: 'comms' }); put('b_rack', 36, 14, 1, { fx: 'rack' }); put('b_mast', 31, 14); put('b_crates', 35, 17, 2); wall('b_map', 32, 14, 3, 31);
   // общий зал: трофеи, розыск, кухня, стол Деда, телевизор
-  wall('b_shelfwall', 15, 9, 3, 17, { fx: 'trophy', interact: 'wanted' }); put('board', 28, 9, 2, { interact: 'wanted' });
+  wall('b_shelfwall', 15, 9, 3, 17, { fx: 'trophy', interact: 'trophy' }); put('board', 28, 9, 2, { interact: 'wanted' });
   put('b_kitchen', 22, 9, 3);
   put('ded', 13, 13, 1, { sit: true }); put('b_table', 12, 13, 3, { interact: 'ded' }).y += 3; put('b_stool', 11, 14, 1, { solid: false }); put('b_stool', 15, 14, 1, { solid: false });
   put('b_stove', 19, 17, 1, { fx: 'stove' }); put('b_tv', 25, 12, 2, { fx: 'tv' }); put('b_sofa', 24, 17, 3); put('b_fridge', 21, 9); put('b_bag', 15, 18);
