@@ -1662,7 +1662,7 @@ function drawGun(c, x, y) {
   drawArm(L, white, sh1, g, x); drawArm(L, white, sh2, f, x);
   const spr = gunSprite(c.weapon, c.aim, r, DN);
   if (spr) { const w = spr.width / DN, k = v => Math.round(v * DN) / DN; ctx.drawImage(spr, k(x + ca * p.hold) - w / 2, k(cy + sa * p.hold) - w / 2, w, w); }
-  for (const [hx, hy] of [g, f]) P(ctx, white ? '#ffffff' : L.skin, Math.round(hx) - 1, Math.round(hy) - 1, 2, 2);
+  for (const [hx, hy] of [g, f]) P(ctx, white ? '#ffffff' : L.glove || L.skin, Math.round(hx) - 1, Math.round(hy) - 1, 2, 2);
 }
 const ARM = 7; // длина руки
 // рука чуть согнута в локте; на фоне тела контур — тень цвета рукава, чёрный только снаружи
