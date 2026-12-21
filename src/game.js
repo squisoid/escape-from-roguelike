@@ -1228,10 +1228,9 @@ function render(dt) {
   if (!panel && !screenOn) drawCrosshair();
   updateHUD(it);
 }
-// цветокоррекция: холодный тон и виньетка
+// виньетка
 let _vg = null;
 function grade() {
-  ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#d2dae4'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over';
   if (!_vg || _vg.w !== VW || _vg.h !== VH) { const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.55); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,8,14,.55)'); _vg = { g, w: VW, h: VH }; }
   ctx.fillStyle = _vg.g; ctx.fillRect(0, 0, VW, VH);
 }
