@@ -1469,7 +1469,7 @@ function updateHUD(it) {
     const c = toCss(b.c.x, b.c.y - 28); b.el.style.left = c.x + 'px'; b.el.style.top = c.y + 'px'; b.el.style.opacity = Math.min(1, b.t * 2);
   }
   $('gunN').textContent = w ? ITEMS[w.id].name : 'Без оружия';
-  const gi = w ? iconOf(w) : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
+  const gi = w ? (WEAPONS[w.id] ? `img/guns/${w.id}.png` : iconOf(w)) : ''; /* рисованная иконка из листа Gemini */ if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
   $('mag').textContent = w ? (p.reload > 0 ? '··' : w.mag) : '-';
   $('res').textContent = w ? invCount(SAVE.backpack, WEAPONS[w.id].ammo) : '-';
   $('gunS').textContent = (w ? `${ITEMS[WEAPONS[w.id].ammo].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
