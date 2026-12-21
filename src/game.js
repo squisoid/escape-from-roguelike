@@ -117,6 +117,7 @@ const SFX = {
     o.connect(g); this.out(g, pan); o.start(); o.stop(a.currentTime + dur);
   },
   shot(k, vol, pan = 0, muff) { this.noise([0.16, 0.22, 0.35][k], [2400, 1600, 900][k] * (muff ? 0.3 : 1), vol, 'lowpass', 1, pan); this.tone(130, 0.12, vol * 0.6, 'sine', 40, pan); },
+  radio() { this.noise(0.22, 2200, 0.05, 'bandpass', 1.5); this.tone(1400, 0.06, 0.02, 'square'); },
   step(vol, pan, muff) { this.noise(0.05, muff ? 260 : 650, vol, 'lowpass', 1, pan); },
   voice(vol, pan) { const f = 150 + Math.random() * 80; this.tone(f, 0.09, vol, 'sawtooth', f * 0.8, pan); setTimeout(() => this.tone(f * 1.15, 0.1, vol, 'sawtooth', f * 0.7, pan), 110); },
   hit() { this.noise(0.08, 500, 0.3); },
@@ -735,7 +736,7 @@ function finishPrologue() {
   arriveBase();
   showScreen(`<div class="box"><h1 class="ok">ТЫ ДОМА</h1>
     <p>Дверь бункера лязгает за спиной. Дед светит фонарём в лицо и хрипло смеётся:</p>
-    <p class="radio">«Живой, чертяка. Добро пожаловать на базу. Генератор у дальней стены — запускай, и начнём обживаться. Дальше будешь ходить в рейды: промзона, окраина. Что принесёшь — то и построим. Вот 500 рублей на первое время, у рации можно связаться с Барахольщиком.»</p>
+    ${radioCall('ded', 'Живой, чертяка. Добро пожаловать на базу. Генератор у дальней стены — запускай, и начнём обживаться. Дальше будешь ходить в рейды: промзона, окраина. Что принесёшь — то и построим. Вот 500 рублей на первое время, у рации можно связаться с Барахольщиком.', { live: true })}
     <button data-a="tobase">На базу</button></div>`);
 }
 
@@ -800,7 +801,7 @@ function dollHTML() {
 function bagHTML(act) { return `<h3>Рюкзак <small>${SAVE.backpack.length}/${bagSlots()} · <span class="${carryKg() > kgMax() ? 'bad' : ''}">вес ${kgTxt()}</span></small></h3>${grid(SAVE.backpack, act, 'bag')}`; }
 const DRAG_HINT = '<p class="dim">Перетаскивай вещи мышью между окнами и на слоты. ПКМ по предмету — меню. Наведи — описание.</p>';
 function showPanel(fn, wide) { panel = fn; $('panel').classList.remove('hidden'); $('panel').classList.toggle('wide', !!wide); refreshPanel(); $('panel').scrollTop = 0; }
-function refreshPanel() { if (panel) $('panel').innerHTML = panel(); }
+function refreshPanel() { if (panel) { $('panel').innerHTML = panel(); typeIn($('panel')); } }
 function closePanel() {
   closeMenu();
   const c = S && S.ui && S.ui.cont;
@@ -935,12 +936,34 @@ function takeItem(c, i) {
   SFX.pick(); log(`+ ${ITEMS[it.id].name} x${add}`);
   return true;
 }
-function openInv() {
-  S.ui = { kind: 'inv' };
-  showPanel(() => `<h2>Снаряжение</h2>${dollHTML()}${bagHTML('use:')}
+// рюкзак с вкладками: снаряжение, задания, навыки
+function openInv(tab) {
+  S.ui = { kind: 'inv', tab: tab || 'gear' };
+  showPanel(() => {
+    const t = S.ui.tab, qr = Object.keys(QUESTS).some(g => qState(g).active && questReady(g));
+    let h = `<div class="tabs">${[['gear', 'Снаряжение [Tab]'], ['quest', 'Задания [J]' + (qr ? ' !' : '')], ['skills', 'Навыки [K]' + (perkPts() > 0 ? ' !' : '')]].map(([k, n]) => `<button data-a="itab:${k}" class="${t === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    if (t === 'quest') h += questsHTML();
+    else if (t === 'skills') h += skillsHTML();
+    else h += `${dollHTML()}${bagHTML('use:')}
     ${S.kind === 'base' ? '' : '<div class="ground" data-drop="ground">Перетащи сюда, чтобы бросить на землю</div>'}
-    <p class="dim">Клик: медицина — лечиться, снаряжение — надеть. Shift+клик — бросить на землю.</p>${DRAG_HINT}
-    <div class="row"><button data-a="close">Закрыть [Tab]</button></div>`);
+    <p class="dim">Клик: медицина — лечиться, снаряжение — надеть. Shift+клик — бросить на землю.</p>${DRAG_HINT}`;
+    return h + '<div class="row"><button data-a="close">Закрыть [Tab]</button></div>';
+  });
+}
+// сводка заданий: только смотреть, брать и сдавать — у Деда и по рации на базе
+function questsHTML() {
+  const who = { ded: 'Дед', trader: 'Барахольщик' };
+  let h = Object.keys(QUESTS).map(g => {
+    const q = curQuest(g), st = qState(g);
+    if (!q) return `<h3>${who[g]}</h3><p class="ok">Все задания выполнены.</p>`;
+    const s = !st.active ? `<p class="dim">Не взято — поговори с ${g === 'ded' ? 'Дедом' : 'Барахольщиком по рации'} на базе.</p>` : questReady(g) ? `<p class="ok">Готово — сдай ${g === 'ded' ? 'Деду' : 'Барахольщику'} на базе.</p>` : '';
+    return `<h3>${who[g]} <small>${st.i + 1}/${QUESTS[g].length}</small></h3><div class="quest"><b>${q.name}</b><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p><p>Награда: ${rewardText(q)}</p>${s}</div>`;
+  }).join('');
+  const k = SAVE.story || 0, s = STORY[k];
+  h += '<h3>Сюжет</h3>' + (!s ? '<p class="ok">Все главы пройдены.</p>' : storyOpen(k) ? `<div class="quest"><b>${s.name}</b> · ${LOCATIONS[s.loc].name}<p>Найти «${ITEMS[s.item].name}» и эвакуироваться с ним. Выбери сюжетную метку на карте рейда.</p></div>`
+    : `<p class="dim">Следующая глава откроется после заданий Деда: ${Math.min(qState('ded').i, s.need)}/${s.need}.</p>`);
+  if (typeof daily === 'function') h += '<h3>Ежедневные <small>у Барахольщика</small></h3>' + daily().list.map(d => `<div class="rec"><b>${d.text}</b> — ${Math.min(d.prog, d.n)}/${d.n} · ${d.pay} ₽ ${d.got ? '<span class="dim">получено</span>' : d.prog >= d.n ? '<span class="ok">готово</span>' : ''}</div>`).join('');
+  return h;
 }
 function stashHTML() {
   return `<div class="two"><div data-drop="bag"><h3>Снаряжение</h3>${dollHTML()}${bagHTML('tostash:')}<div class="row"><button data-a="allstash">Всё из рюкзака в схрон</button></div></div>
@@ -993,18 +1016,18 @@ function perkHTML() {
       return `<div class="perk ${has ? 'has' : can ? 'can' : 'lock'}" ${can ? `data-a="perk:${P.id}"` : ''} data-t="${esc(`<b>${P.name}</b><p>${P.desc}</p>` + (has ? '<p class="ok">Взят</p>' : P.prev && !perk(P.prev) ? `<p class="bad">Сначала «${PERKS[P.prev].name}»</p>` : !pts ? '<p class="bad">Нет очков: опыт даётся за убийства, обыск, эвакуации и задания</p>' : '<p>Клик — взять</p>'))}"><span>${P.name}</span><small>${P.desc}</small></div>`;
     }).join('')}</div>`).join('')}</div>`;
 }
-function openSkills() {
-  S.ui = { kind: 'skills' };
-  showPanel(() => `<h2>Журнал</h2>` + perkHTML() + '<h3>Навыки <small>растут от действий</small></h3>' + Object.entries(SKILLS).map(([k, s]) => {
+function openSkills() { S.ui = { kind: 'skills' }; showPanel(() => `<h2>Журнал</h2>` + skillsHTML() + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`); }
+function skillsHTML() {
+  return perkHTML() + '<h3>Навыки <small>растут от действий</small></h3>' + Object.entries(SKILLS).map(([k, s]) => {
     const L = lvl(k), x = SAVE.skills[k], a = 25 * L * L, b = 25 * (L + 1) * (L + 1);
     return `<div class="skill"><b>${s.name}</b> ур. ${L} <small class="dim">${s.desc}</small><div class="bar"><i style="width:${L >= 10 ? 100 : (x - a) / (b - a) * 100}%"></i></div></div>`;
-  }).join('') + `<p class="dim">Рейдов: ${SAVE.raids} · Эвакуаций: ${SAVE.extracts} · Убито: ${SAVE.kills}</p><div class="row"><button data-a="close">Закрыть [E]</button></div>`);
+  }).join('') + `<p class="dim">Рейдов: ${SAVE.raids} · Эвакуаций: ${SAVE.extracts} · Убито: ${SAVE.kills}</p>`;
 }
 function openTrader(tab) {
   S.ui = { kind: 'trader', tab: tab || (S.ui && S.ui.tab) || 'shop' };
   showPanel(() => {
     const t = S.ui.tab, m = SAVE.money || 0;
-    let h = `<h2>Барахольщик <small>связь по рации, доставка в схрон</small></h2><div class="npc"><img src="${PORTRAITS.trader}"><div><p class="radio">«${TRADER_LINES[SAVE.raids % TRADER_LINES.length]}»</p><p class="dim">Торгует всем, что можно унести. Лицо видно только по рации.</p></div></div><div class="tabs"><button data-a="ttab:shop" class="${t === 'shop' ? 'on' : ''}">Торговля</button><button data-a="ttab:quest" class="${t === 'quest' ? 'on' : ''}">Задания${questMark('trader') ? ' !' : ''}</button><button data-a="ttab:daily" class="${t === 'daily' ? 'on' : ''}">Ежедневные${daily().list.some(d => !d.got && d.prog >= d.n) ? ' !' : ''}</button></div>`;
+    let h = `<h2>Барахольщик <small>связь по рации, доставка в схрон</small></h2>${radioCall('trader', TRADER_LINES[SAVE.raids % TRADER_LINES.length])}<div class="tabs"><button data-a="ttab:shop" class="${t === 'shop' ? 'on' : ''}">Торговля</button><button data-a="ttab:quest" class="${t === 'quest' ? 'on' : ''}">Задания${questMark('trader') ? ' !' : ''}</button><button data-a="ttab:daily" class="${t === 'daily' ? 'on' : ''}">Ежедневные${daily().list.some(d => !d.got && d.prog >= d.n) ? ' !' : ''}</button></div>`;
     if (t === 'daily') return h + `<p class="dim">Обновляются каждый день. Сегодня: ${daily().day}</p>` + daily().list.map((d, k) => `<div class="quest"><b>${d.text}</b><p>${Math.min(d.prog, d.n)}/${d.n} · награда ${d.pay} ₽</p>${d.got ? '<p class="dim">Выполнено</p>' : `<button data-a="dclaim:${k}" ${d.prog >= d.n ? '' : 'disabled'}>Получить</button>`}</div>`).join('') + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
     if (t === 'quest') return h + questHTML('trader') + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
     return h + `<p class="money">Деньги: <b>${m} ₽</b></p>
@@ -1017,7 +1040,7 @@ const DED_LINES = ['Садись, чай остывает. Рассказыва�
 const TRADER_LINES = ['Приём. Барахольщик на связи. Что берём, что сдаём?', 'Деньги вперёд, товар в схрон. Всё по-честному.', 'Есть глушитель, почти новый. Почти.', 'Слышал, на промзоне опять стреляют. Мне же лучше.'];
 function openDed() {
   S.ui = { kind: 'ded' };
-  showPanel(() => `<h2>Дед</h2><div class="npc"><img src="${PORTRAITS.ded}"><div><p class="radio">«${DED_LINES[SAVE.raids % DED_LINES.length]}»</p><p class="dim">Старый сапёр. Держит бункер и знает каждую дыру в округе.</p></div></div>${questHTML('ded')}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
+  showPanel(() => `<h2>Дед</h2>${radioCall('ded', DED_LINES[SAVE.raids % DED_LINES.length], { live: true })}${questHTML('ded')}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
 }
 function dangerHTML(d) { return `<span class="danger" title="Опасность">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= d ? 'on' : ''}"></i>`).join('')}</span> <small class="dim">Опасность: ${DANGER[d].name}</small>`; }
 // сюжет открыт: предыдущая глава пройдена, нужное число заданий Деда сделано
@@ -1026,7 +1049,7 @@ function storyHTML(k) {
   const s = STORY[k], L = LOCATIONS[s.loc], done = (SAVE.story || 0) > k;
   if (done) return `<div class="loc sel story"><b>${s.name}</b><p class="ok">Пройдено.</p><p>${s.outro}</p></div>`;
   if (!storyOpen(k)) return `<div class="loc sel story"><b>Сюжет: ???</b><p class="bad">Закрыто.</p><p class="dim">${(SAVE.story || 0) < k ? 'Сначала пройди предыдущую главу. ' : ''}Нужно выполнить заданий Деда: ${Math.min(qState('ded').i, s.need)}/${s.need} (до «${QUESTS.ded[s.need - 1].name}» включительно).</p></div>`;
-  return `<div class="loc sel story"><b>Сюжет: ${s.name}</b> · ${L.name}${dangerHTML(L.danger)}<p class="radio">${s.intro}</p><p class="dim">Цель: найти «${ITEMS[s.item].name}» (синяя стрелка) и эвакуироваться с ним. Награда: ${s.reward.money} ₽${(s.reward.items || []).map(([id]) => ', ' + ITEMS[id].name).join('')}.</p></div>`;
+  return `<div class="loc sel story"><b>Сюжет: ${s.name}</b> · ${L.name}${dangerHTML(L.danger)}${radioCall(parseRadio(s.intro).who, parseRadio(s.intro).text)}<p class="dim">Цель: найти «${ITEMS[s.item].name}» (синяя стрелка) и эвакуироваться с ним. Награда: ${s.reward.money} ₽${(s.reward.items || []).map(([id]) => ', ' + ITEMS[id].name).join('')}.</p></div>`;
 }
 function openRaid() {
   S.ui = { kind: 'raid', loc: S.ui && S.ui.loc || 'zone' };
@@ -1143,6 +1166,7 @@ function act(a, ev) {
       break;
     }
     case 'ttab': openTrader(v); return;
+    case 'itab': openInv(v); return;
     case 'perk': { const P = PERKS[v]; if (P && !perk(v) && perkPts() > 0 && (!P.prev || perk(P.prev))) { SAVE.perks[v] = 1; writeSave(); SFX.pick(); log(`Перк «${P.name}» взят`, 'acc'); } break; }
     case 'qtake': qState(v).active = true; qState(v).prog = 0; writeSave(); log(`Взято задание «${curQuest(v).name}»`, 'acc'); break;
     case 'qdone': questDone(v); break;
@@ -1195,6 +1219,7 @@ function act(a, ev) {
   }
   refreshPanel();
 }
+addEventListener('click', e => { if (e.target.closest && e.target.closest('.rcall')) typeSkip(); }, true);
 $('panel').addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (a && !a.disabled) act(a.dataset.a, e); });
 $('screen').addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (a) act(a.dataset.a, e); });
 // всплывающее описание предмета
@@ -1207,10 +1232,45 @@ addEventListener('mousemove', e => {
   tip.style.top = Math.min(e.clientY + 16, innerHeight - tip.offsetHeight - 8) + 'px';
 });
 
+// ---------- Вызов по рации ----------
+// говорящая голова в экранчике рации: помехи, частота, текст печатается
+const CALLERS = { ded: { name: 'ДЕД', f: '146.500' }, trader: { name: 'БАРАХОЛЬЩИК', f: '151.825' } };
+(function () { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), im = g.createImageData(96, 96);
+  for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255 | 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); document.documentElement.style.setProperty('--noise', `url(${c.toDataURL()})`); })();
+// «Дед: «текст»» → кто и что
+function parseRadio(t) { const m = /^(Дед|Барахольщик|Рация):\s*«?([\s\S]*?)»?$/.exec(t); return m ? { who: { 'Дед': 'ded', 'Барахольщик': 'trader' }[m[1]] || null, text: m[2] } : { who: null, text: t }; }
+// live — разговор лицом к лицу: та же рамка, но без помех
+function radioCall(who, text, o = {}) {
+  const C = CALLERS[who] || { name: 'ЭФИР', f: '---.---' };
+  return `<div class="rcall ${o.live ? 'live' : ''} ${o.mini ? 'mini' : ''}"><div class="rscr">${who ? `<img src="${PORTRAITS[who]}">` : '<b class="nosig">НЕТ<br>ИЗОБР.</b>'}<i class="nz"></i></div>
+    <div class="rbody"><div class="rhead"><b>${C.name}</b>${o.live ? '<span>рядом</span>' : `<span><i class="rdot"></i>ПРИЁМ · ${C.f} МГц</span><span class="sig">▂▄▆█</span>`}</div><p class="rtext">${text}</p></div></div>`;
+}
+// текст печатается один раз: при перерисовке панели уже показанный текст выводится целиком
+const TYPED = new Set(); let typing = [];
+function typeIn(root) {
+  for (const el of root.querySelectorAll('.rtext')) {
+    const full = el.textContent; if (TYPED.has(full)) continue; TYPED.add(full);
+    const job = { el, full, n: 0 }; el.textContent = ''; typing.push(job);
+    if (!el.closest('.live')) SFX.radio();
+  }
+}
+function typeSkip() { for (const j of typing) j.el.textContent = j.full; typing = []; }
+setInterval(() => { typing = typing.filter(j => { j.n = Math.min(j.full.length, j.n + 2); j.el.textContent = j.full.slice(0, j.n); return j.n < j.full.length; }); }, 30);
+// всплывающий вызов в HUD, сообщения идут очередью
+const radioQ = []; let radioT = 0;
+function radioPop(t) { radioQ.push(t); if (!radioT) radioNext(); }
+function radioNext() {
+  const el = $('rpop'), t = radioQ.shift();
+  if (t == null) { el.classList.add('off'); radioT = 0; return; }
+  const r = parseRadio(t); TYPED.delete(r.text); el.innerHTML = radioCall(r.who, r.text, { mini: true }); el.classList.remove('off'); typeIn(el);
+  radioT = setTimeout(radioNext, 3500 + r.text.length * 45);
+}
+
 // ---------- Экраны ----------
-function showScreen(html) { screenOn = true; $('screen').innerHTML = html; $('screen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
+function showScreen(html) { screenOn = true; $('screen').innerHTML = html; typeIn($('screen')); $('screen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
 function hideScreen() { screenOn = false; $('screen').classList.add('hidden'); $('hud').classList.remove('hidden'); }
-const CONTROLS = '<div class="ctrl">WASD — движение · Shift — бег · ЛКМ — огонь · ПКМ — прицелиться · R — перезарядка<br>E — обыск / действие · F — взять всё · H — лечение · G — граната · Tab — рюкзак<br>1 — основное оружие · 2 — пистолет · 3 — аптечка · Q — сменить оружие</div>';
+const CONTROLS = '<div class="ctrl">WASD — движение · Shift — бег · ЛКМ — огонь · ПКМ — прицелиться · R — перезарядка<br>E — обыск / действие · F — взять всё · H — лечение · G — граната · Tab — рюкзак · J — задания · K — навыки<br>1 — основное оружие · 2 — пистолет · 3 — аптечка · Q — сменить оружие</div>';
 function showTitle() {
   showScreen(`<div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p>
     <button data-a="new">${SAVE.prologue ? 'Новая игра (сброс)' : 'Начать пролог'}</button>${SAVE.prologue ? '<button data-a="cont">Продолжить на базе</button>' : ''}${CONTROLS}</div>`);
@@ -1220,7 +1280,7 @@ function showIntro() {
   showScreen(`<div class="box"><h1>ПРОЛОГ</h1><p class="sub">Дорога домой</p>
     <p>Северогорск, промзона. Колонна ЧВК попала в засаду: фугас, потом автоматы из-за контейнеров. Ты очнулся в кювете у перевёрнутого УАЗа. Из группы, похоже, живых нет.</p>
     <p>В кармане ПМ и один бинт. Идёт дождь. Где-то на складах перекрикиваются бандиты.</p>
-    <p class="radio">Рация: «Сокол, это Дед. Если живой — иди к старому бункеру на северо-востоке. Там теперь наша база.»</p>
+    ${radioCall('ded', 'Сокол, это Дед. Если живой — иди к старому бункеру на северо-востоке. Там теперь наша база. Приём.')}
     <button data-a="start">Начать</button>${CONTROLS}</div>`);
 }
 function showDeath(reason) {
@@ -1231,7 +1291,7 @@ function showDeath(reason) {
   const report = raidReport(false, reason);
   SAVE.backpack = []; SAVE.weapon = SAVE.pistol = SAVE.armor = SAVE.pack = null; SAVE.hp = Math.round(maxHP() * 0.6);
   let gift = '';
-  if (!SAVE.stash.some(it => ITEMS[it.id].type === 'weapon')) { invAdd(SAVE.stash, 'pm', 1, 999, { mag: 8 }); invAdd(SAVE.stash, 'a9', 16, 999); gift = '<p class="radio">Дед: «Держи старый ПМ. Не теряй.»</p>'; }
+  if (!SAVE.stash.some(it => ITEMS[it.id].type === 'weapon')) { invAdd(SAVE.stash, 'pm', 1, 999, { mag: 8 }); invAdd(SAVE.stash, 'a9', 16, 999); gift = radioCall('ded', 'Держи старый ПМ. Не теряй.'); }
   writeSave();
   showScreen(report.replace('<!--gift-->', gift));
 }
@@ -1512,6 +1572,7 @@ function drawCrosshair() {
 
 // ---------- HUD ----------
 function log(text, cls = '') {
+  if (cls === 'radio') { radioPop(text); return; }
   const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text; $('log').prepend(d);
   while ($('log').children.length > 6) $('log').lastChild.remove();
   setTimeout(() => d.classList.add('fade'), 6000); setTimeout(() => d.remove(), 7000);
@@ -1593,6 +1654,7 @@ addEventListener('keydown', e => {
     case 'KeyG': throwGrenade(); break;
     case 'KeyF': if (S.ui && S.ui.kind === 'loot') act('takeall'); break;
     case 'Tab': S.ui && S.ui.kind === 'inv' ? closePanel() : openInv(); break;
+    case 'KeyJ': case 'KeyK': { const t = e.code === 'KeyJ' ? 'quest' : 'skills'; S.ui && S.ui.kind === 'inv' && S.ui.tab === t ? closePanel() : openInv(t); break; }
     case 'Escape': closeMenu(); closePanel(); break;
   }
 });

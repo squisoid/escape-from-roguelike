@@ -163,6 +163,27 @@
   .s-weapon img, .s-pistol img { width: 100%; max-width: 120px; height: 44px; }
   img.hd { image-rendering: auto; }
   .hk.w { width: 72px; } .hk.w img { width: 64px; height: 28px; }
+  /* вызов по рации: экранчик с говорящей головой, помехи, частота */
+  .rcall { display: flex; gap: 12px; align-items: stretch; margin: 8px 0 10px; padding: 8px; background: linear-gradient(#1a1d17, #11130f); border: 2px solid #4a4632; box-shadow: 0 0 0 2px #000, inset 0 0 0 1px #2a281c; text-align: left; }
+  .rscr { position: relative; flex: none; width: 116px; height: 116px; background: #050805; border: 3px solid #2a2b22; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px #000; }
+  .rscr img { width: 100%; height: 100%; image-rendering: pixelated; display: block; filter: grayscale(1) sepia(1) hue-rotate(55deg) saturate(1.6) brightness(.9) contrast(1.15); animation: rjit 3.2s steps(1) infinite; }
+  .rscr::before { content: ''; position: absolute; inset: 0; z-index: 2; background: repeating-linear-gradient(0deg, rgba(0,0,0,.38) 0 1px, transparent 1px 3px); }
+  .rscr::after { content: ''; position: absolute; inset: 0; z-index: 3; background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.7)); }
+  .rscr .nz { position: absolute; inset: -40px; z-index: 1; background: var(--noise); image-rendering: pixelated; opacity: .16; mix-blend-mode: screen; animation: rnz .3s steps(3) infinite; }
+  .rscr .nosig { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: #6a9a6a; font: 9px/1.6 'Press Start 2P', monospace; }
+  .rscr:has(.nosig) .nz { opacity: .5; }
+  .rbody { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .rhead { display: flex; gap: 10px; align-items: center; padding-bottom: 4px; margin-bottom: 6px; border-bottom: 1px solid #3a3a2a; font-size: 11px; color: #7aa07a; }
+  .rhead b { font: 10px 'Press Start 2P', monospace; color: #b8e0a8; letter-spacing: 1px; margin-right: auto; }
+  .rhead .rdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #d0453a; margin-right: 5px; animation: pulse 1s steps(2) infinite; vertical-align: middle; }
+  .rhead .sig { color: #8cc063; letter-spacing: -1px; }
+  .rtext { margin: 0; color: #b8dcb0; font-size: 14px; line-height: 1.45; white-space: pre-line; }
+  .rtext::after { content: '▌'; color: #8cc063; animation: pulse .8s steps(2) infinite; margin-left: 2px; }
+  .rcall.live { border-color: #5a4a30; } .rcall.live .rscr img { filter: none; animation: none; } .rcall.live .nz { display: none; } .rcall.live .rhead { color: var(--dim); } .rcall.live .rhead b { color: var(--acc); } .rcall.live .rtext { color: var(--ink); }
+  .rcall.mini { margin: 0; padding: 6px; } .rcall.mini .rscr { width: 64px; height: 64px; border-width: 2px; border-radius: 5px; } .rcall.mini .rtext { font-size: 13px; }
+  #rpop { position: absolute; right: 16px; top: 28px; width: 400px; transition: opacity .4s, transform .4s; } #rpop.off { opacity: 0; transform: translateY(-8px); }
+  @keyframes rnz { 33% { transform: translate(17px, -23px); } 66% { transform: translate(-29px, 11px); } }
+  @keyframes rjit { 0%, 91%, 95% { transform: none; } 92% { transform: translateX(3px) skewX(-4deg); } 94% { transform: translateX(-2px); opacity: .8; } }
   @media (max-width: 1180px) { #topr { bottom: 68px; } } /* узкое окно: плашка выхода над слотами */
   #musicBtn { position: fixed; right: 10px; top: 10px; z-index: 40; width: 34px; height: 34px; padding: 0; margin: 0; font: 18px 'PT Mono', monospace; color: var(--acc); background: rgba(9,12,15,.86); border: 1px solid #3a4852; box-shadow: 0 0 0 1px #000; cursor: pointer; }
   #musicBtn.off { color: #666; text-decoration: line-through; } #musicBtn:hover { border-color: var(--acc); filter: none; }
@@ -174,6 +195,7 @@
 <div id="hud" class="hidden">
   <div id="obj"><b>ЗАДАЧА</b><div id="objText"></div></div>
   <div id="log"></div>
+  <div id="rpop" class="off"></div>
   <div id="tags"><span id="bleed" class="tag hidden">КРОВОТЕЧЕНИЕ</span><span id="leg" class="tag hidden">ПЕРЕЛОМ НОГИ</span><span id="arm" class="tag hidden">РАНЕНА РУКА</span></div>
   <div id="stat"><div class="row"><b class="ic hp">✚</b><div class="bar"><i id="hpB"></i></div><span id="hpN"></span></div><div class="row"><b class="ic">»</b><div class="bar thin"><i id="stB"></i></div></div><div id="needs" class="lbl"></div></div>
   <div id="gun"><img id="gunI" alt=""><div><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div></div>
@@ -181,16 +203,16 @@
   <div id="prompt" class="hidden"></div>
   <div id="prog" class="hidden"><i></i><span></span></div>
   <div id="hotbar"></div>
-  <div id="help">WASD · Shift бег · ЛКМ огонь · ПКМ прицел · R перезарядка · T патроны · E обыск · H лечение · G граната · 1/2 оружие · 3 аптечка · Tab рюкзак · M музыка</div>
+  <div id="help">WASD · Shift бег · ЛКМ огонь · ПКМ прицел · R перезарядка · T патроны · E обыск · H лечение · G граната · 1/2 оружие · 3 аптечка · Tab рюкзак · M музыка · J задания · K навыки</div>
 </div>
 <div id="panel" class="hidden"></div>
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=54"></script>
-<script src="src/art.js?v=54"></script>
-<script src="src/world.js?v=54"></script>
-<script src="src/music.js?v=54"></script>
-<script src="src/game.js?v=54"></script>
+<script src="src/data.js?v=55"></script>
+<script src="src/art.js?v=55"></script>
+<script src="src/world.js?v=55"></script>
+<script src="src/music.js?v=55"></script>
+<script src="src/game.js?v=55"></script>
 </body>
 </html>
