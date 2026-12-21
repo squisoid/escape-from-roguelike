@@ -186,12 +186,13 @@
   @keyframes rnz { 33% { transform: translate(17px, -23px); } 66% { transform: translate(-29px, 11px); } }
   @keyframes rjit { 0%, 91%, 95% { transform: none; } 92% { transform: translateX(3px) skewX(-4deg); } 94% { transform: translateX(-2px); opacity: .8; } }
   /* отсчёт эвакуации: по центру, чуть выше героя, чтобы не закрывать его и врагов рядом */
-  #ext { position: absolute; left: 50%; top: 29%; transform: translate(-50%, -50%); width: min(420px, 90vw); padding: 14px 18px 12px; text-align: center; background: rgba(10,16,10,.8); border: 2px solid var(--grn); box-shadow: 0 0 0 2px #000, 0 0 32px rgba(140,192,99,.35); animation: extin .3s ease-out; }
-  #ext b, #ext strong { display: block; font-family: 'Press Start 2P', monospace; font-weight: 400; color: var(--grn); text-shadow: 2px 2px 0 #000; }
-  #ext b { font-size: 24px; } #ext strong { margin: 12px 0 10px; font-size: 34px; color: #fff; }
-  #ext .ebar { height: 10px; background: #1b1d1a; border: 1px solid #000; } #ext .ebar i { display: block; height: 100%; width: 0; background: var(--grn); }
+  #ext { position: absolute; left: 50%; top: 29%; transform: translate(-50%, -50%); width: min(420px, 90vw); text-align: center; animation: extin .3s ease-out; }
+  #ext b, #ext strong { display: block; font-family: 'Press Start 2P', monospace; font-weight: 400; color: var(--grn); }
+  #ext b, #ext strong, #ext small { text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 2px 4px #000; } /* обводка вместо подложки */
+  #ext b { font-size: 18px; } #ext strong { margin: 10px 0 8px; font-size: 24px; color: #fff; }
+  #ext .ebar { width: 200px; height: 6px; margin: 0 auto; background: #1b1d1a; border: 1px solid #000; } #ext .ebar i { display: block; height: 100%; width: 0; background: var(--grn); }
   #ext small { display: block; margin-top: 8px; font-size: 14px; color: var(--ink); }
-  @keyframes extin { from { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } }
+  @keyframes extin { from { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
   @media (max-width: 1180px) { #topr { bottom: 68px; } } /* узкое окно: плашка выхода над слотами */
   #stations { position: absolute; right: 10px; top: 142px; bottom: 88px; display: flex; flex-flow: column wrap-reverse; align-content: flex-start; gap: 4px; pointer-events: none; } #stations:empty { display: none; }
   .st { pointer-events: auto; position: relative; width: 62px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 0 3px; box-sizing: border-box; cursor: pointer; background: rgba(12,13,11,.86); border: 1px solid #3a3b31; box-shadow: 0 0 0 1px #000; }
