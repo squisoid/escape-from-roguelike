@@ -56,6 +56,12 @@ const ITEMS = {
   battery: { name: 'Аккумулятор',   type: 'part',  stack: 3 },
   gpu:     { name: 'Видеокарта',    type: 'valuable', stack: 3 },
   chain:   { name: 'Золотая цепь',  type: 'valuable', stack: 5 },
+  // шлем гасит урон только от попаданий в голову (HEAD); cone — множитель луча фонаря, как у модулей
+  helm0:   { name: 'Строительная каска', type: 'helmet', stack: 1, prot: 0.2, dur: 20 },
+  helm1:   { name: 'Каска СШ-68',     type: 'helmet', stack: 1, prot: 0.35, dur: 40 },
+  helm2:   { name: 'Шлем 6Б47',       type: 'helmet', stack: 1, prot: 0.5,  dur: 70 },
+  helm3:   { name: 'Шлем оператора',  type: 'helmet', stack: 1, prot: 0.55, dur: 90, cone: 1.35 },
+  helm4:   { name: 'Шлем «Алтын»',    type: 'helmet', stack: 1, prot: 0.75, dur: 140 },
   vest1:   { name: 'Бронежилет 6Б2',  type: 'armor', stack: 1, prot: 0.25, dur: 40 },
   vest2:   { name: 'Бронежилет 6Б13', type: 'armor', stack: 1, prot: 0.4,  dur: 80 },
   vest3:   { name: 'Штурмовой 6Б43',  type: 'armor', stack: 1, prot: 0.5,  dur: 120 },
@@ -84,6 +90,7 @@ const DESC = {
   bolts: 'Метизы. Нужны для построек и патронов.', wires: 'Медный провод. Электрика базы.', tape: 'Изолента. Чинит всё.', powder: 'Сырьё для патронов.',
   alcohol: 'Медицинский спирт. Сырьё для бинтов и аптечек.', fuel: 'Топливо для генератора.', battery: 'Автомобильный аккумулятор.',
   gpu: 'Ценная электроника для высоких уровней модулей.', chain: 'Золото. Нужна для поздних построек.',
+  helm0: 'Оранжевый пластик со стройки. От осколка спасёт, от пули вряд ли.', helm1: 'Старая стальная каска. Лучше, чем ничего.', helm2: 'Армейский шлем в чехле, с очками. Держит автоматную пулю.', helm3: 'Лёгкий тактический шлем с ночником. Луч фонаря достаёт дальше.', helm4: 'Титановый шлем с забралом. Тяжёлый, зато голову почти не пробить. В продаже не бывает.',
   vest1: 'Лёгкий бронежилет. Гасит часть урона, пока цел.', vest2: 'Тяжёлая броня. Держит автоматную пулю.',
   pack1: 'Простой мешок с лямками.', pack2: 'Вместительный армейский рюкзак.', pack3: 'Большой тактический рюкзак с подсумками.', vest3: 'Тяжёлый штурмовой бронежилет. Держит почти всё.',
   aps: 'Автоматический пистолет Стечкина. Очередь из пистолетного слота.', mp133: 'Помповый дробовик. Шесть патронов, страшен вблизи.',
@@ -103,12 +110,12 @@ for (const k in DESC) ITEMS[k].desc = DESC[k];
 for (const k in KEYS) ITEMS['key_' + k].desc = `Открывает двери ${KEYS[k][0]} ${KEYS[k][1]}. Внутри — сейфы. Не тратится.`;
 // цена у торговца за штуку; продажа — 40% (броня — с учётом прочности)
 const VALUE = { grenade: 450, kedr: 1600, sks: 2200, akm: 3400, a762: 14, sup: 1400, reddot: 900, pso: 1800, grip: 600, tlight: 500, pm: 300, ak74: 2600, toz: 900, a9: 4, a545: 9, a12: 12, bandage: 60, medkit: 260, stew: 50, bolts: 30, wires: 60, tape: 50, powder: 70,
-  alcohol: 80, fuel: 320, battery: 420, gpu: 2600, chain: 900, vest1: 700, vest2: 2200, pack1: 300, pack2: 1300, water: 40, splint: 180, tablet: 0, cipher: 0, falcon: 0, aps: 1400, mp133: 1500, rpk: 4200, svd: 6500, comp: 800, cobra: 1100, laser: 700, extmag: 1000, sup_p: 1100, sup_smg: 1200, sup_r: 1700, comp_p: 600, comp_smg: 700, comp_mg: 900, comp_r: 900, tlight_p: 450, laser_p: 650, mag_p: 600, mag_smg: 800, mag_mg: 2200, mag_r: 1400, vest3: 5000, pack3: 3200,
+  alcohol: 80, fuel: 320, battery: 420, gpu: 2600, chain: 900, helm0: 150, helm1: 450, helm2: 1500, helm3: 3600, helm4: 6500, vest1: 700, vest2: 2200, pack1: 300, pack2: 1300, water: 40, splint: 180, tablet: 0, cipher: 0, falcon: 0, aps: 1400, mp133: 1500, rpk: 4200, svd: 6500, comp: 800, cobra: 1100, laser: 700, extmag: 1000, sup_p: 1100, sup_smg: 1200, sup_r: 1700, comp_p: 600, comp_smg: 700, comp_mg: 900, comp_r: 900, tlight_p: 450, laser_p: 650, mag_p: 600, mag_smg: 800, mag_mg: 2200, mag_r: 1400, vest3: 5000, pack3: 3200,
   key_zone: 2500, key_forest: 2000, key_city: 3000, key_port: 3500, key_military: 6000, key_rail: 3000, key_mall: 4500 };
 for (const k in VALUE) ITEMS[k].value = VALUE[k];
 // ассортимент Барахольщика: [id, сколько за покупку]
 const TRADER = [['a9', 30], ['a545', 30], ['a762', 20], ['a12', 10], ['bandage', 1], ['medkit', 1], ['splint', 1], ['stew', 1], ['water', 1], ['bolts', 1], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
-  ['pm', 1], ['toz', 1], ['kedr', 1], ['sks', 1], ['ak74', 1], ['akm', 1], ['grenade', 1], ['aps', 1], ['mp133', 1], ['rpk', 1], ['svd', 1], ['grip', 1], ['tlight', 1], ['laser', 1], ['tlight_p', 1], ['laser_p', 1], ['comp', 1], ['comp_p', 1], ['comp_smg', 1], ['comp_mg', 1], ['comp_r', 1], ['extmag', 1], ['mag_p', 1], ['mag_smg', 1], ['mag_mg', 1], ['mag_r', 1], ['reddot', 1], ['cobra', 1], ['sup', 1], ['sup_p', 1], ['sup_smg', 1], ['sup_r', 1], ['pso', 1], ['vest1', 1], ['vest2', 1], ['vest3', 1], ['pack1', 1], ['pack2', 1], ['pack3', 1], ...Object.keys(KEYS).map(k => ['key_' + k, 1])];
+  ['pm', 1], ['toz', 1], ['kedr', 1], ['sks', 1], ['ak74', 1], ['akm', 1], ['grenade', 1], ['aps', 1], ['mp133', 1], ['rpk', 1], ['svd', 1], ['grip', 1], ['tlight', 1], ['laser', 1], ['tlight_p', 1], ['laser_p', 1], ['comp', 1], ['comp_p', 1], ['comp_smg', 1], ['comp_mg', 1], ['comp_r', 1], ['extmag', 1], ['mag_p', 1], ['mag_smg', 1], ['mag_mg', 1], ['mag_r', 1], ['reddot', 1], ['cobra', 1], ['sup', 1], ['sup_p', 1], ['sup_smg', 1], ['sup_r', 1], ['pso', 1], ['helm0', 1], ['helm1', 1], ['helm2', 1], ['helm3', 1], ['vest1', 1], ['vest2', 1], ['vest3', 1], ['pack1', 1], ['pack2', 1], ['pack3', 1], ...Object.keys(KEYS).map(k => ['key_' + k, 1])];
 
 // rate: пауза между выстрелами, life: дальность в секундах полёта пули
 // классы оружия: от класса зависит, какие модули встают (ITEMS[].fits)
@@ -133,16 +140,16 @@ const modAlt = (w, m) => Object.keys(ITEMS).find(k => ITEMS[k].fam && ITEMS[k].f
 
 // [id, мин, макс, вес]
 const LOOT = {
-  crate:   [['a9', 8, 16, 3], ['a545', 10, 30, 2], ['a12', 4, 8, 2], ['powder', 1, 2, 2], ['bandage', 1, 2, 2], ['stew', 1, 1, 2], ['tape', 1, 1, 1], ['vest1', 1, 1, 0.4], ['pack1', 1, 1, 0.5], ['a762', 10, 20, 1.5], ['grenade', 1, 2, 0.8], ['reddot', 1, 1, 0.3], ['grip', 1, 1, 0.3], ['tlight', 1, 1, 0.3], ['comp', 1, 1, 0.3], ['cobra', 1, 1, 0.2], ['laser', 1, 1, 0.3], ['extmag', 1, 1, 0.2], ['mag_p', 1, 1, 0.25], ['mag_smg', 1, 1, 0.2], ['comp_p', 1, 1, 0.2], ['comp_smg', 1, 1, 0.15], ['tlight_p', 1, 1, 0.2], ['laser_p', 1, 1, 0.15], ['mp133', 1, 1, 0.15], ['aps', 1, 1, 0.15]],
-  toolbox: [['bolts', 2, 5, 4], ['wires', 1, 2, 3], ['tape', 1, 2, 3], ['battery', 1, 1, 1], ['powder', 1, 1, 1]],
+  crate:   [['a9', 8, 16, 3], ['a545', 10, 30, 2], ['a12', 4, 8, 2], ['powder', 1, 2, 2], ['bandage', 1, 2, 2], ['stew', 1, 1, 2], ['tape', 1, 1, 1], ['vest1', 1, 1, 0.4], ['helm1', 1, 1, 0.4], ['pack1', 1, 1, 0.5], ['a762', 10, 20, 1.5], ['grenade', 1, 2, 0.8], ['reddot', 1, 1, 0.3], ['grip', 1, 1, 0.3], ['tlight', 1, 1, 0.3], ['comp', 1, 1, 0.3], ['cobra', 1, 1, 0.2], ['laser', 1, 1, 0.3], ['extmag', 1, 1, 0.2], ['mag_p', 1, 1, 0.25], ['mag_smg', 1, 1, 0.2], ['comp_p', 1, 1, 0.2], ['comp_smg', 1, 1, 0.15], ['tlight_p', 1, 1, 0.2], ['laser_p', 1, 1, 0.15], ['mp133', 1, 1, 0.15], ['aps', 1, 1, 0.15]],
+  toolbox: [['bolts', 2, 5, 4], ['wires', 1, 2, 3], ['tape', 1, 2, 3], ['battery', 1, 1, 1], ['powder', 1, 1, 1], ['helm0', 1, 1, 0.5]],
   medbag:  [['bandage', 1, 3, 4], ['medkit', 1, 1, 2], ['alcohol', 1, 2, 3], ['stew', 1, 2, 2], ['splint', 1, 1, 2], ['water', 1, 1, 2]],
   jacket:  [['a9', 4, 10, 2], ['chain', 1, 1, 1], ['alcohol', 1, 1, 1], ['stew', 1, 1, 2], ['water', 1, 1, 2], ['wires', 1, 1, 1], ['tape', 1, 1, 1]],
-  safe:    [['gpu', 1, 1, 2], ['chain', 1, 2, 3], ['battery', 1, 1, 1], ['vest2', 1, 1, 0.6], ['pack2', 1, 1, 0.6], ['sup', 1, 1, 0.5], ['sup_r', 1, 1, 0.3], ['sup_p', 1, 1, 0.3], ['mag_r', 1, 1, 0.3], ['mag_mg', 1, 1, 0.2], ['pso', 1, 1, 0.4], ['vest3', 1, 1, 0.2], ['pack3', 1, 1, 0.2], ['svd', 1, 1, 0.1], ...Object.keys(KEYS).map(k => ['key_' + k, 1, 1, 0.12])],
-  airdrop: [['akm', 1, 1, 1], ['vest2', 1, 1, 1], ['pso', 1, 1, 1], ['sup', 1, 1, 1], ['sup_smg', 1, 1, 0.6], ['comp_mg', 1, 1, 0.6], ['comp_r', 1, 1, 0.6], ['mag_mg', 1, 1, 0.5], ['mag_r', 1, 1, 0.5], ['gpu', 1, 2, 1.5], ['medkit', 1, 2, 2], ['a762', 30, 40, 2], ['grenade', 2, 3, 1.5], ['pack2', 1, 1, 0.7], ['svd', 1, 1, 0.6], ['rpk', 1, 1, 0.6], ['vest3', 1, 1, 0.5], ['pack3', 1, 1, 0.5]],
+  safe:    [['gpu', 1, 1, 2], ['chain', 1, 2, 3], ['battery', 1, 1, 1], ['vest2', 1, 1, 0.6], ['helm2', 1, 1, 0.4], ['helm4', 1, 1, 0.12], ['pack2', 1, 1, 0.6], ['sup', 1, 1, 0.5], ['sup_r', 1, 1, 0.3], ['sup_p', 1, 1, 0.3], ['mag_r', 1, 1, 0.3], ['mag_mg', 1, 1, 0.2], ['pso', 1, 1, 0.4], ['vest3', 1, 1, 0.2], ['pack3', 1, 1, 0.2], ['svd', 1, 1, 0.1], ...Object.keys(KEYS).map(k => ['key_' + k, 1, 1, 0.12])],
+  airdrop: [['akm', 1, 1, 1], ['vest2', 1, 1, 1], ['helm3', 1, 1, 0.6], ['helm4', 1, 1, 0.35], ['pso', 1, 1, 1], ['sup', 1, 1, 1], ['sup_smg', 1, 1, 0.6], ['comp_mg', 1, 1, 0.6], ['comp_r', 1, 1, 0.6], ['mag_mg', 1, 1, 0.5], ['mag_r', 1, 1, 0.5], ['gpu', 1, 2, 1.5], ['medkit', 1, 2, 2], ['a762', 30, 40, 2], ['grenade', 2, 3, 1.5], ['pack2', 1, 1, 0.7], ['svd', 1, 1, 0.6], ['rpk', 1, 1, 0.6], ['vest3', 1, 1, 0.5], ['pack3', 1, 1, 0.5]],
   bandit:  [['bandage', 1, 1, 2], ['stew', 1, 1, 2], ['chain', 1, 1, 0.5], ['alcohol', 1, 1, 1], ['bolts', 1, 2, 1], ['powder', 1, 1, 1], ['tlight', 1, 1, 0.2], ['comp', 1, 1, 0.1], ['comp_p', 1, 1, 0.1], ['mag_p', 1, 1, 0.15], ['laser', 1, 1, 0.1], ['grip', 1, 1, 0.15], ['grenade', 1, 1, 0.4]],
 };
 
-const CONT_NAMES = { airdrop: 'Груз с самолёта', crate: 'Военный ящик', toolbox: 'Ящик с инструментами', medbag: 'Медсумка', jacket: 'Куртка', safe: 'Сейф', cabinet: 'Шкаф', uaz: 'Разбитый УАЗ', body: 'Тело' };
+const CONT_NAMES = { airdrop: 'Груз с самолёта', crate: 'Военный ящик', toolbox: 'Ящик с инструментами', medbag: 'Медсумка', jacket: 'Куртка', safe: 'Сейф', cabinet: 'Шкаф', fridge: 'Холодильник', dresser: 'Комод', pc: 'Компьютер', uaz: 'Разбитый УАЗ', body: 'Тело' };
 
 // cost[i] / req[i]: переход с уровня i на i+1
 const MODULES = {
@@ -202,13 +209,14 @@ const SKILLS = {
 
 // опасность 1–5: от неё зависит оружие бандитов и шанс модулей на их стволах
 // боссы локаций: hp, оружие с модулями, скорость/меткость/зрение, гранаты, особый лут
+// helm — шлем босса или охраны (нет — без шлема)
 // crew — охрана босса: своё имя, форма (LOOKS.guards), оружие, hp, броня (0 — без брони), реплики, лут [id, n, шанс]
 const BOSSES = {
   zone:     { name: 'Бригадир', say: 'Кто пустил чужого? Валите его!', desc: 'Главный у бандитов. Рядом всегда двое из братвы в кожанках.', hp: 240, w: 'akm', mods: {}, loot: [['chain', 1], ['a762', 30], ['medkit', 1], ['vest2', 1, 60]], crew: { name: 'Братва', n: 2, w: ['ak74', 'toz', 'pm'], hp: 80, say: ['Бригадир сказал — никого!', 'Слышь, ты попутал?', 'Братва, к бою!'], loot: [['chain', 1, 0.25], ['a545', 20, 0.5]] } },
   forest:   { name: 'Лесник', say: 'Тише... Я тебя вижу.', desc: 'Одиночка-снайпер. Видит издалека и стреляет точно.', hp: 190, w: 'sks', mods: { sight: 'pso' }, sight: 330, acc: 0.35, loot: [['pso', 1], ['a762', 40], ['medkit', 1], ['stew', 2]] },
   city:     { name: 'Валет', say: 'Ну что, сыграем?', desc: 'Быстрый и тихий: Кедр с глушителем. Двое «мастей» в чёрном с красным.', hp: 190, w: 'kedr', mods: { muzzle: 'sup_smg', sight: 'reddot' }, spd: 1.6, loot: [['sup', 1], ['gpu', 1], ['a9', 40], ['medkit', 1]], crew: { name: 'Масть', n: 2, w: ['kedr', 'aps'], hp: 70, spd: 1.3, mods: { muzzle: 'sup_smg' }, say: ['Карта не твоя.', 'Валет занят, иди к нам.', 'Тихо работаем...'], loot: [['a9', 30, 0.6], ['sup_p', 1, 0.15]] } },
   port:     { name: 'Боцман', say: 'Сейчас я тебя на дно отправлю!', desc: 'Здоровяк с дробовиком, выдерживает очень много. С ним трое морячков в тельняшках.', hp: 360, w: 'toz', mods: { light: 'tlight' }, spd: 0.8, loot: [['chain', 2], ['a12', 16], ['vest2', 1, 80], ['alcohol', 2]], crew: { name: 'Морячок', n: 3, w: ['toz', 'mp133'], hp: 95, spd: 0.9, armor: 0, say: ['Полундра!', 'Свистать всех наверх!', 'За Боцмана!'], loot: [['alcohol', 1, 0.6], ['a12', 10, 0.6], ['stew', 1, 0.4]] } },
-  military: { name: 'Полковник', say: 'Нарушитель на объекте! Огонь!', desc: 'Лучшее снаряжение, бросает гранаты. Охрана — трое солдат в камуфляже и брониках.', hp: 320, w: 'akm', mods: { sight: 'pso', grip: 'grip', light: 'tlight' }, acc: 0.7, nades: 3, loot: [['vest2', 1, 100], ['pack2', 1], ['grenade', 2], ['a762', 60], ['gpu', 1]], crew: { name: 'Солдат', n: 3, w: ['ak74', 'akm'], hp: 90, acc: 0.8, armor: 'vest1', nades: 1, mods: { grip: 'grip' }, say: ['Стой, стрелять буду!', 'Контакт, сектор два!', 'Прикрываю!'], loot: [['grenade', 1, 0.35], ['a545', 30, 0.6], ['a762', 20, 0.4]] } },
+  military: { name: 'Полковник', helm: 'helm4', say: 'Нарушитель на объекте! Огонь!', desc: 'Лучшее снаряжение, бросает гранаты. Охрана — трое солдат в камуфляже и брониках.', hp: 320, w: 'akm', mods: { sight: 'pso', grip: 'grip', light: 'tlight' }, acc: 0.7, nades: 3, loot: [['vest2', 1, 100], ['pack2', 1], ['grenade', 2], ['a762', 60], ['gpu', 1]], crew: { name: 'Солдат', n: 3, w: ['ak74', 'akm'], hp: 90, acc: 0.8, armor: 'vest1', helm: 'helm2', nades: 1, mods: { grip: 'grip' }, say: ['Стой, стрелять буду!', 'Контакт, сектор два!', 'Прикрываю!'], loot: [['grenade', 1, 0.35], ['a545', 30, 0.6], ['a762', 20, 0.4]] } },
   rail:     { name: 'Машинист', say: 'Поезд дальше не идёт!', desc: 'Засел у вокзала, закидывает гранатами. С ним двое путейцев в сигнальных жилетах.', hp: 260, w: 'ak74', mods: { grip: 'grip' }, nades: 3, loot: [['grenade', 2], ['battery', 1], ['a545', 40], ['medkit', 1]], crew: { name: 'Путеец', n: 2, w: ['sks', 'ak74', 'toz'], hp: 80, armor: 0, nades: 1, say: ['Посторонним вход воспрещён!', 'Перрон закрыт!', 'Отойди от путей!'], loot: [['battery', 1, 0.2], ['wires', 1, 0.5], ['bolts', 2, 0.5]] } },
   mall:     { name: 'Хозяин', say: 'Магазин закрыт. Навсегда.', desc: 'Держит торговый центр. Охрана — трое из ЧОПа в чёрной форме.', hp: 280, w: 'akm', mods: { sight: 'reddot', muzzle: 'sup' }, loot: [['chain', 3], ['gpu', 1], ['reddot', 1], ['medkit', 1]], crew: { name: 'Охранник', n: 3, w: ['mp133', 'kedr', 'aps'], hp: 100, armor: 0, mods: { light: 'tlight' }, say: ['Покиньте помещение!', 'Охрана! Стоять!', 'Пост три, нарушитель!'], loot: [['battery', 1, 0.15], ['tape', 1, 0.5], ['medkit', 1, 0.2]] } },
 };
@@ -299,6 +307,69 @@ LOOT.crate.push(['a9p', 8, 16, 0.3], ['a545bp', 10, 20, 0.25], ['a12s', 3, 6, 0.
 LOOT.safe.push(['a545bp', 20, 30, 0.6], ['a762bp', 10, 20, 0.5]);
 LOOT.airdrop.push(['a545bp', 30, 50, 1], ['a762bp', 20, 30, 1]);
 
+// ---------- Шлемы ----------
+// попадание в голову: шанс (base — навскидку, ads — игрок целится через ПКМ) и множитель урона. Голову закрывает шлем, остальное — броня
+const HEAD = { base: 0.15, ads: 0.25, dmg: 1.5 };
+// что надето на голову у обычных бандитов: [шлем, с какой опасности, вес]
+const HELM_POOL = [['helm0', 1, 2], ['helm1', 1, 4], ['helm2', 3, 3], ['helm3', 4, 1], ['helm4', 5, 0.4]];
+
+// ---------- Больше лута ----------
+// tn — подпись типа в подсказке; boost — секунд бега без усталости; numb — секунд, пока не мешают переломы; repair — прочность, которую вернёт ремкомплект
+ITEMS.stew.tn = 'Еда'; ITEMS.water.tn = 'Напиток';
+Object.assign(ITEMS, {
+  energy:  { name: 'Энергетик',        type: 'med', tn: 'Напиток', stack: 3, heal: 0, drink: 25, boost: 20, time: 1.2, value: 90, desc: 'Банка кислотного цвета. Бодрит: 20 секунд бежишь быстрее и не устаёшь.' },
+  choco:   { name: 'Шоколад',          type: 'med', tn: 'Еда', stack: 5, heal: 3, food: 20, time: 0.8, value: 35, desc: 'Плитка горького. Перекус на ходу.' },
+  galety:  { name: 'Армейские галеты', type: 'med', tn: 'Еда', stack: 5, heal: 0, food: 30, drink: -8, time: 1.5, value: 30, desc: 'Сухие и вечные. Сытно, но потом хочется пить.' },
+  milk:    { name: 'Сгущёнка',         type: 'med', tn: 'Еда', stack: 3, heal: 10, food: 35, time: 1.8, value: 70, desc: 'Синяя банка из детства. Сытно и немного лечит.' },
+  tourniquet: { name: 'Жгут',          type: 'med', stack: 3, heal: 0, stopBleed: true, time: 0.6, value: 80, desc: 'Останавливает кровь почти мгновенно, но не лечит.' },
+  analgin: { name: 'Анальгин',         type: 'med', stack: 4, heal: 0, numb: 90, time: 0.8, value: 110, desc: 'Полторы минуты переломы не мешают бегать и целиться.' },
+  stim:    { name: 'Боевой стимулятор', type: 'med', stack: 2, heal: 40, stopBleed: true, boost: 15, numb: 40, time: 0.7, value: 900, desc: 'Шприц-тюбик из армейской аптечки. Ставит на ноги за секунду.' },
+  repkit:  { name: 'Ремкомплект брони', type: 'med', tn: 'Инструмент', stack: 1, heal: 0, repair: 50, time: 4, value: 650, desc: 'Чинит надетый шлем или бронежилет: сначала то, что изношено сильнее.' },
+  cloth:   { name: 'Ткань',            type: 'part', stack: 10, value: 25, desc: 'Плотная ткань. На бинты, жгуты и подкладку для касок.' },
+  chip:    { name: 'Микросхема',       type: 'part', stack: 10, value: 180, desc: 'Плата из старой электроники. Нужна для прицелов и лазеров.' },
+  cigs:    { name: 'Сигареты',         type: 'valuable', stack: 10, value: 60, desc: 'Местная валюта. Барахольщик всегда берёт.' },
+  lighter: { name: 'Зажигалка',        type: 'valuable', stack: 5, value: 110, desc: 'Бензиновая, с гравировкой.' },
+  coins:   { name: 'Старые монеты',    type: 'valuable', stack: 20, value: 130, desc: 'Царские рубли. Мелочь, а копится быстро.' },
+  ring:    { name: 'Золотое кольцо',   type: 'valuable', stack: 5, value: 1000, desc: 'Обручальное. Кому-то оно больше не нужно.' },
+  watch:   { name: 'Командирские часы', type: 'valuable', stack: 3, value: 650, desc: 'Ещё ходят. Звезда на циферблате светится.' },
+  phone:   { name: 'Смартфон',         type: 'valuable', stack: 3, value: 850, desc: 'Экран треснул, но включается. Сети нет.' },
+  hdd:     { name: 'Жёсткий диск',     type: 'valuable', stack: 3, value: 1200, desc: 'Чужие данные. Барахольщик найдёт, кому продать.' },
+  camera:  { name: 'Фотоаппарат ФЭД',  type: 'valuable', stack: 1, value: 1100, desc: 'Плёночный, в кожаном чехле. Мечта коллекционера.' },
+  laptop:  { name: 'Ноутбук',          type: 'valuable', stack: 1, value: 3000, desc: 'Дорогой, но занимает много места.' },
+  medal:   { name: 'Орден',            type: 'valuable', stack: 5, value: 1700, desc: 'Боевая награда. Продавать стыдно, но дорого.' },
+  icon:    { name: 'Старинная икона',  type: 'valuable', stack: 1, value: 5200, desc: 'Потемневшее дерево и сусальное золото. Редкая находка.' },
+  samovar: { name: 'Самовар',          type: 'valuable', stack: 1, value: 3600, desc: 'Тульский, медный. Тяжёлый и громоздкий, но за него дают хорошие деньги.' },
+});
+TRADER.push(['repkit', 1], ['tourniquet', 1], ['analgin', 1], ['energy', 1], ['choco', 1], ['galety', 1], ['milk', 1], ['cloth', 2], ['chip', 1]);
+LOOT.crate.push(['galety', 1, 2, 1], ['tourniquet', 1, 1, 0.8], ['cloth', 1, 3, 0.8], ['repkit', 1, 1, 0.35], ['stim', 1, 1, 0.12], ['helm2', 1, 1, 0.15]);
+LOOT.toolbox.push(['cloth', 1, 2, 1], ['chip', 1, 1, 0.8], ['repkit', 1, 1, 0.4], ['lighter', 1, 1, 0.4]);
+LOOT.medbag.push(['tourniquet', 1, 2, 2], ['analgin', 1, 2, 2], ['stim', 1, 1, 0.35], ['cloth', 1, 2, 1]);
+LOOT.jacket.push(['cigs', 1, 4, 2], ['lighter', 1, 1, 1], ['coins', 1, 4, 1], ['choco', 1, 1, 1.2], ['analgin', 1, 1, 0.6], ['phone', 1, 1, 0.5], ['watch', 1, 1, 0.4], ['ring', 1, 1, 0.25], ['medal', 1, 1, 0.12]);
+LOOT.safe.push(['ring', 1, 2, 1.2], ['coins', 3, 10, 1.5], ['watch', 1, 1, 1], ['medal', 1, 2, 0.8], ['hdd', 1, 1, 0.8], ['icon', 1, 1, 0.35], ['stim', 1, 1, 0.3]);
+LOOT.airdrop.push(['stim', 1, 2, 1.2], ['repkit', 1, 1, 1], ['galety', 2, 3, 1]);
+LOOT.bandit.push(['cigs', 1, 3, 1.5], ['lighter', 1, 1, 0.5], ['coins', 1, 3, 0.4], ['galety', 1, 1, 0.6], ['tourniquet', 1, 1, 0.5], ['analgin', 1, 1, 0.4], ['energy', 1, 1, 0.4], ['watch', 1, 1, 0.12], ['phone', 1, 1, 0.15]);
+// мебель в домах: еда, вещи хозяев, электроника
+Object.assign(LOOT, {
+  fridge:  [['stew', 1, 2, 2], ['water', 1, 2, 3], ['milk', 1, 1, 2], ['energy', 1, 2, 2], ['choco', 1, 2, 2], ['galety', 1, 1, 1], ['alcohol', 1, 1, 0.8]],
+  dresser: [['cloth', 1, 3, 3], ['cigs', 1, 3, 1.5], ['coins', 1, 5, 1.2], ['watch', 1, 1, 0.8], ['ring', 1, 1, 0.6], ['camera', 1, 1, 0.6], ['medal', 1, 1, 0.3], ['samovar', 1, 1, 0.3], ['icon', 1, 1, 0.12], ['chain', 1, 1, 0.5], ['pack1', 1, 1, 0.4], ['a12', 2, 6, 0.8]],
+  pc:      [['chip', 1, 3, 3], ['wires', 1, 2, 2], ['hdd', 1, 1, 1.2], ['phone', 1, 1, 0.8], ['gpu', 1, 1, 0.5], ['laptop', 1, 1, 0.5], ['battery', 1, 1, 0.4], ['cigs', 1, 2, 0.8]],
+});
+const FURNITURE = ['fridge', 'dresser', 'pc']; // стоит только в зданиях
+RECIPES.push(
+  { m: 'medstation', l: 1, out: ['tourniquet', 1], in: { cloth: 2 } },
+  { m: 'medstation', l: 1, out: ['bandage', 1],    in: { cloth: 2 } },
+  { m: 'workbench',  l: 2, out: ['repkit', 1],     in: { bolts: 4, cloth: 2, tape: 1 } },
+  { m: 'workbench',  l: 2, out: ['helm1', 1],      in: { bolts: 6, cloth: 2, tape: 1 } },
+  { m: 'workbench',  l: 3, out: ['helm2', 1],      in: { bolts: 8, cloth: 4, tape: 3 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['laser', 1],      in: { chip: 2, wires: 1, tape: 1 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['reddot', 1],     in: { chip: 3, bolts: 2, battery: 1 }, bp: true },
+  { m: 'medstation', l: 3, out: ['stim', 1],       in: { alcohol: 2, medkit: 1 }, bp: true },
+);
+QUESTS.trader.push(
+  { name: 'Чужие секреты', text: 'Есть покупатель на информацию. Пара жёстких дисков и смартфон — и я не спрашиваю, чьи они.', goal: { type: 'fetch', items: { hdd: 2, phone: 1 } }, reward: { money: 5500, items: [['stim', 1]] } },
+  { name: 'Антиквариат', text: 'Один коллекционер сходит с ума по старине. Икона и самовар — и он не торгуется.', goal: { type: 'fetch', items: { icon: 1, samovar: 1 } }, reward: { money: 14000, items: [['helm4', 1]] } },
+);
+
 // ---------- Чертежи ----------
 // рецепт с bp: true открывается только изученным чертежом (предмет bp_<выход>, находится в рейдах)
 RECIPES.push(
@@ -328,6 +399,8 @@ for (const id of BLUEPRINTS) { LOOT.safe.push([id, 1, 1, 0.25]); LOOT.airdrop.pu
 // [ширина, высота] в ячейках; чего нет в списке — одна ячейка. BAG_CELLS — карманы без рюкзака, рюкзак добавляет ITEMS[].slots
 const SIZE = {
   pm: [2, 1], aps: [2, 1], kedr: [3, 2], ak74: [4, 2], akm: [4, 2], rpk: [5, 2], svd: [5, 2], sks: [5, 1], mp133: [5, 1], toz: [5, 1],
+  helm0: [2, 2], helm1: [2, 2], helm2: [2, 2], helm3: [2, 2], helm4: [2, 2],
+  laptop: [2, 2], samovar: [2, 2], icon: [1, 2], repkit: [2, 1],
   vest1: [2, 2], vest2: [2, 3], vest3: [3, 3], pack1: [2, 2], pack2: [2, 3], pack3: [3, 3],
 };
 for (const k in ITEMS) ITEMS[k].size = SIZE[k] || [1, 1];
@@ -342,6 +415,9 @@ const WEIGHT = {
   sup_p: 0.25, sup_smg: 0.35, sup_r: 0.6, comp_p: 0.1, comp_smg: 0.15, comp_mg: 0.3, comp_r: 0.25, tlight_p: 0.12, laser_p: 0.1, mag_p: 0.15, mag_smg: 0.3, mag_mg: 1.6, mag_r: 0.6,
   bandage: 0.05, medkit: 0.4, stew: 0.35, water: 0.55, splint: 0.2,
   bolts: 0.1, wires: 0.2, tape: 0.1, powder: 0.3, alcohol: 0.5, fuel: 5, battery: 6, gpu: 0.5, chain: 0.1,
+  helm0: 0.4, helm1: 1.5, helm2: 1.2, helm3: 1, helm4: 3.5,
+  energy: 0.35, choco: 0.1, galety: 0.25, milk: 0.4, tourniquet: 0.08, analgin: 0.02, stim: 0.05, repkit: 1.5, cloth: 0.1, chip: 0.05,
+  cigs: 0.03, lighter: 0.05, coins: 0.02, ring: 0.01, watch: 0.1, phone: 0.2, hdd: 0.4, camera: 0.7, laptop: 2.2, medal: 0.05, icon: 1.2, samovar: 4,
   vest1: 4, vest2: 8, vest3: 10, pack1: 0.6, pack2: 1.2, pack3: 1.8, tablet: 0.6, cipher: 0.3, falcon: 2,
 };
 for (const k in ITEMS) ITEMS[k].kg = WEIGHT[k] ?? (ITEMS[k].type === 'key' || ITEMS[k].type === 'bp' ? 0.02 : 0.2);
