@@ -417,6 +417,15 @@ function swapWeapon() {
 }
 
 // ---------- Стрельба ----------
+// голова на спрайте: x-5..x+4, от y-21 до y-12 (со шлемом)
+function onHead(e, x, y) { return Math.abs(x - e.x + 0.5) <= 5 && y >= e.y - 22 && y <= e.y - 12; }
+// враг, чья голова под точкой; стоящий ближе к камере перекрывает остальных
+function headUnder(x, y) { let r = null; for (const e of S.enemies) if (!e.dead && onHead(e, x, y) && (!r || e.y > r.y)) r = e; return r; }
+// крит: курсор был на голове в момент выстрела (или голова сама пришла в эту точку) и разброс не увёл пулю мимо
+function headshot(c, b) {
+  if (!b.aim || c !== b.mark && !onHead(c, b.aim.x, b.aim.y)) return false;
+  return Math.abs((c.x - b.x) * b.vy - (c.y - 17 - b.y) * b.vx) / Math.hypot(b.vx, b.vy) <= 5;
+}
 function fire(c, ang, wd, spread) {
   const ox = c.x + Math.cos(ang) * 11, oy = c.y - GUN_Y + Math.sin(ang) * 11;
   const mul = c.team === 0 ? (SAVE.modules.workbench >= 3 ? 1.15 : 1) : c.dmgMul, rng = c.team === 0 ? modStat(c.weapon, 'range') : 1, quiet = modStat(c.weapon, 'quiet');
@@ -424,9 +433,11 @@ function fire(c, ang, wd, spread) {
   // тип патронов: бронебойные режут броню, пуля 12к — один тяжёлый снаряд вместо дроби
   const A = ITEMS[c.weapon ? ammoOf(c.weapon) : wd.ammo], slug = A.slug && wd.pellets > 1, n = slug ? 1 : wd.pellets;
   const dmg = (slug ? wd.dmg * wd.pellets * 0.6 : wd.dmg * (A.dmg || 1)) * mul, pen = (A.pen || 0) + (c.team === 0 && perk('pierce') ? 0.15 : 0);
+  const aim = c.team === 0 && S.kind !== 'base' ? { x: mouse.x + S.cx, y: mouse.y + S.cy } : null, mark = aim && headUnder(aim.x, aim.y);
+  const far = mark ? Math.max(1, Math.hypot(aim.x - ox, aim.y - oy)) : 0, lift = mark ? mark.y - aim.y - 8 : 0; // пуля в голову поднимается к ней: иначе врага у стены спасала бы стена
   for (let i = 0; i < n; i++) {
     const a = ang + (Math.random() - 0.5) * 2 * spread * (slug ? 0.4 : 1), v = 430 * (0.9 + Math.random() * 0.2);
-    S.bullets.push({ up: ps.up, x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
+    S.bullets.push({ aim, mark, far, lift, fly: 0, up: ps.up, x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
   }
   if (c.team === 0) { S.st.shots++; S.st.pellets += n; gunSt(c.weapon.id).shots++; }
   if (quiet === 1) S.parts.push({ k: 'flash', x: c.x + Math.cos(ang) * gl, y: c.y - GUN_Y - ps.up + Math.sin(ang) * gl, t: 0.05, a: ang, z: 0 });
@@ -488,20 +499,21 @@ function updateBullets(dt) {
     const steps = Math.ceil(Math.hypot(b.vx, b.vy) * dt / 4); let dead = b.life <= 0;
     for (let s = 0; s < steps && !dead; s++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
+      const h = b.far ? 8 + b.lift * Math.min(1, (b.fly += Math.hypot(b.vx, b.vy) * dt / steps) / b.far) : 8; // высота пули над землёй
       if (b.shot && rangeHit(b, b.y - b.vy * dt / steps)) { dead = true; break; }
-      if (bulletSolid(S.m, Math.floor(b.x / T), Math.floor((b.y + 8) / T))) {
-        for (let k = 0; k < 4; k++) S.parts.push({ k: 'spark', x: b.x, y: b.y + 8, z: 8, vx: -b.vx * .1 + (Math.random() - .5) * 60, vy: -b.vy * .1 + (Math.random() - .5) * 60, vz: 30 + Math.random() * 40, t: 0.25 });
+      if (bulletSolid(S.m, Math.floor(b.x / T), Math.floor((b.y + h) / T))) {
+        for (let k = 0; k < 4; k++) S.parts.push({ k: 'spark', x: b.x, y: b.y + h, z: h, vx: -b.vx * .1 + (Math.random() - .5) * 60, vy: -b.vy * .1 + (Math.random() - .5) * 60, vz: 30 + Math.random() * 40, t: 0.25 });
         dead = true; break;
       }
-      for (const c of targets) if (c.team !== b.team && !c.dead && Math.abs(b.x - c.x) < 5 && b.y > c.y - 17 && b.y < c.y - 1) { damage(c, b.dmg, b); dead = true; break; }
+      for (const c of targets) if (c.team !== b.team && !c.dead && Math.abs(b.x - c.x) < 5 && b.y > c.y - (c === b.mark ? 22 : 17) && b.y < c.y - 1) { damage(c, b.dmg, b); dead = true; break; }
     }
     if (dead) { S.bullets.splice(i, 1); if (b.shot) rangeDone(b.shot); }
   }
 }
 function damage(c, dmg, b) {
   // попадание в голову — только пулей; взрыв бьёт по корпусу
-  const head = b.gun !== 'grenade' && Math.random() < (c.team !== 0 && S.player.ads ? HEAD.ads : HEAD.base), part = head ? 'helmet' : 'armor';
-  const arm = c.team === 0 ? SAVE[part] : c[part]; if (head) dmg *= HEAD.dmg;
+  const head = b.gun !== 'grenade' && (c.team === 0 ? Math.random() < HEAD.foe : headshot(c, b)), part = head ? 'helmet' : 'armor';
+  const arm = c.team === 0 ? SAVE[part] : c[part]; if (head) dmg *= c.team === 0 ? HEAD.foeDmg : HEAD.crit;
   if (arm && arm.dur > 0) {
     const full = dmg * ITEMS[arm.id].prot, ab = full * (1 - Math.min(1, b.pen || 0)); arm.dur = Math.max(0, arm.dur - full); dmg -= ab;
     if (c.team === 0) { S.st.absorbed += ab; if (!arm.dur) log(WORN[part], 'red'); }
@@ -521,7 +533,7 @@ function damage(c, dmg, b) {
     if (c.hp <= 0 && S.kind === 'raid' && perk('second') && !S.second) { S.second = true; c.hp = 25; c.bleed = false; log('Второе дыхание! Последний шанс — уходи.', 'acc'); }
     if (c.hp <= 0) die('Убит в перестрелке.');
   } else {
-    const mine = b.team === 0; if (mine) { S.hitT = head ? 0.3 : 0.15; S.hitHead = head; if (head) S.st.heads++; xp('shooting', 1.5); }
+    const mine = b.team === 0; if (mine) { S.hitT = head ? 0.3 : 0.15; S.hitHead = head; if (head) { S.st.heads++; S.parts.push({ k: 'crit', x: c.x, y: c.y, z: 30, t: 0.7 }); if (!arm) SFX.tone(1100, 0.1, 0.07, 'triangle', 1700); } xp('shooting', 1.5); }
     if (!c.pmc && c.hp > 0 && c.hp < c.max * 0.4 && !c.hurt) { c.hurt = 1; bark(c, 'hurt'); }
     if (c.state !== 'combat') { c.state = 'combat'; c.react = 0.2; }
     c.last = { x: S.player.x, y: S.player.y };
@@ -1571,7 +1583,7 @@ function hideScreen() { screenOn = false; $('screen').classList.add('hidden'); $
 // все действия с клавишами: пункт «Управление» в меню, перед прологом, в игре по F1
 const CONTROLS = [
   ['Движение и бой', [
-    ['W A S D', 'идти'], ['Shift', 'бежать, тратит выносливость'], ['Мышь', 'целиться'], ['ЛКМ', 'стрелять'], ['ПКМ', 'держать: точный прицел'],
+    ['W A S D', 'идти'], ['Shift', 'бежать, тратит выносливость'], ['Мышь', 'целиться; курсор на голове врага — крит'], ['ЛКМ', 'стрелять'], ['ПКМ', 'держать: точный прицел'],
     ['R', 'перезарядить'], ['T', 'сменить тип патронов'], ['G', 'бросить гранату в прицел']]],
   ['Оружие и лечение', [
     ['1', 'основное оружие'], ['2', 'пистолет'], ['Q', 'переключить оружие'], ['3', 'аптечка'], ['H', 'лечиться тем, что нужнее: бинт, аптечка, шина']]],
@@ -1645,6 +1657,8 @@ function camera(dt, snap) {
 }
 
 // ---------- Отрисовка ----------
+// видит ли игрок врага
+function seen(e) { const p = S.player, d = dist(e, p); return S.kind === 'base' || e.shotT > S.t || d < 60 || (d < (S.fogEv ? 150 : 300) && los(S.m, p.x, p.y - 4, e.x, e.y - 4)); }
 function render(dt) {
   const m = S.m, sx = Math.round(S.cam.x + (Math.random() - .5) * S.shake), sy = Math.round(S.cam.y + (Math.random() - .5) * S.shake);
   S.cx = sx; S.cy = sy;
@@ -1663,8 +1677,7 @@ function render(dt) {
     L.push([flat ? e.y - 40 : e.y - 8, () => ctx.drawImage(img, Math.round(e.x - sx - img.width / 2), Math.round(e.y - sy - img.height + (flat ? img.height / 2 + 2 : -4)))]); }
   const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
-  const VR = S.fogEv ? 150 : 300, seeIt = e => S.kind === 'base' || e.shotT > S.t || dist(e, S.player) < 60 || (dist(e, S.player) < VR && los(m, S.player.x, S.player.y - 4, e.x, e.y - 4));
-  for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seeIt(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
+  for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
   const p = S.player; if (!p.dead) p.spr = heroSpr();
   L.push([p.y, () => p.dead ? ctx.drawImage(p.spr.dead, p.x - sx - 11, p.y - sy - 14) : drawChar(p, sx, sy)]);
   L.sort((a, b) => a[0] - b[0]);
@@ -1694,6 +1707,7 @@ function render(dt) {
   }
   if (S.rain.length) for (let i = 0; i < 14; i++) { const x = Math.random() * VW | 0, y = Math.random() * VH | 0; P(ctx, 'rgba(180,200,220,.35)', x - 1, y, 3, 1); P(ctx, 'rgba(180,200,220,.25)', x, y - 1, 1, 1); } // брызги
   grade();
+  for (const q of S.parts) if (q.k === 'crit') critText(Math.round(q.x - sx), Math.round(q.y - q.z - sy - (0.7 - q.t) * 14));
   drawMarkers(sx, sy);
   if (!panel && !screenOn) drawCrosshair();
   updateHUD(it);
@@ -1909,6 +1923,12 @@ function pxText(t, cx, y, col) {
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x0 - 1, y - 1, ch.length * 4 + 1, 7);
   ctx.fillStyle = col; ch.forEach((k, n) => drawGlyph(k, x0 + n * 4, y));
 }
+// «КРИТ»: буквам нужно больше трёх пикселей, иначе И не читается
+const CRIT = ['#..#.###..#...#.#####', '#.#..#..#.#..##...#..', '##...###..#.#.#...#..', '#.#..#....##..#...#..', '#..#.#....#...#...#..'];
+function critText(cx, y) {
+  const x0 = cx - 10; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x0 - 1, y - 1, 23, 7);
+  ctx.fillStyle = '#ffd23a'; CRIT.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === '#') ctx.fillRect(x0 + c, y + r, 1, 1); });
+}
 function drawGlyph(k, x, y) { const g = GLYPH[k]; for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (g[r] >> (2 - c) & 1) ctx.fillRect(x + c, y + r, 1, 1); }
 const GLYPH = { 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 2: [7, 1, 7, 4, 7], 3: [7, 1, 3, 1, 7], 4: [5, 5, 7, 1, 1], 5: [7, 4, 7, 1, 7], 6: [7, 4, 7, 5, 7], 7: [7, 1, 2, 2, 2], 8: [7, 5, 7, 5, 7], 9: [7, 5, 7, 1, 7], 'м': [0, 5, 7, 5, 5] };
 function drawMarkers(sx, sy) {
@@ -1921,7 +1941,8 @@ function drawMarkers(sx, sy) {
 }
 function drawCrosshair() {
   const p = S.player, w = p.weapon && WEAPONS[p.weapon.id], g = 3 + (w ? playerSpread(w) * 60 : 2) | 0, x = mouse.x | 0, y = mouse.y | 0;
-  ctx.fillStyle = S.kind === 'base' && !inRange() ? '#8f876c' : '#efe6c4';
+  const hd = w && S.kind !== 'base' && !p.dead && headUnder(mouse.x + S.cx, mouse.y + S.cy);
+  ctx.fillStyle = hd && seen(hd) ? '#ffd23a' : S.kind === 'base' && !inRange() ? '#8f876c' : '#efe6c4';
   ctx.fillRect(x - g - 3, y, 3, 1); ctx.fillRect(x + g + 1, y, 3, 1); ctx.fillRect(x, y - g - 3, 1, 3); ctx.fillRect(x, y + g + 1, 1, 3); ctx.fillRect(x, y, 1, 1);
   if (S.hitT > 0) { ctx.fillStyle = S.hitHead ? '#ffd23a' : '#ff5a4a'; for (let i = 2; i < (S.hitHead ? 7 : 5); i++) { ctx.fillRect(x - i, y - i, 1, 1); ctx.fillRect(x + i, y - i, 1, 1); ctx.fillRect(x - i, y + i, 1, 1); ctx.fillRect(x + i, y + i, 1, 1); } }
 }
