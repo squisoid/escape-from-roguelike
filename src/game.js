@@ -1256,8 +1256,9 @@ function act(a, ev) {
       return;
     }
     // экраны
-    case 'new': SAVE = newSave(); showIntro(); return;
-    case 'cont': hideScreen(); startScene('base'); return;
+    case 'new': SAVE = newSave(); showControls(showIntro); return;
+    case 'cont': showControls(() => { hideScreen(); startScene('base'); }); return;
+    case 'ctrlok': closeControls(); return;
     case 'start': hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
     case 'retry': SAVE = newSave(); startScene('prologue'); hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
     case 'tobase': hideScreen(); startScene('base'); if (!SAVE.modules.generator) log('Дед: «Генератор у левой стены. Канистра и провода у тебя в схроне.»', 'radio'); return;
@@ -1315,10 +1316,30 @@ function radioNext() {
 // ---------- Экраны ----------
 function showScreen(html) { screenOn = true; $('screen').innerHTML = html; typeIn($('screen')); $('screen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
 function hideScreen() { screenOn = false; $('screen').classList.add('hidden'); $('hud').classList.remove('hidden'); }
-const CONTROLS = '<div class="ctrl">WASD — движение · Shift — бег · ЛКМ — огонь · ПКМ — прицелиться · R — перезарядка<br>E — обыск / действие · F — взять всё · H — лечение · G — граната · Tab — рюкзак · J — задания · K — навыки<br>1 — основное оружие · 2 — пистолет · 3 — аптечка · Q — сменить оружие</div>';
+// все действия с клавишами: экран после стартового, в игре открывается по F1
+const CONTROLS = [
+  ['Движение и бой', [
+    ['W A S D', 'идти'], ['Shift', 'бежать, тратит выносливость'], ['Мышь', 'целиться'], ['ЛКМ', 'стрелять'], ['ПКМ', 'держать: точный прицел'],
+    ['R', 'перезарядить'], ['T', 'сменить тип патронов'], ['G', 'бросить гранату в прицел']]],
+  ['Оружие и лечение', [
+    ['1', 'основное оружие'], ['2', 'пистолет'], ['Q', 'переключить оружие'], ['3', 'аптечка'], ['H', 'лечиться тем, что нужнее: бинт, аптечка, шина']]],
+  ['Мир и меню', [
+    ['E', 'обыскать, открыть, поговорить'], ['F', 'забрать весь лут'], ['Tab', 'рюкзак и снаряжение'], ['J', 'задания'], ['K', 'навыки и перки'],
+    ['M', 'музыка вкл/выкл'], ['Esc', 'закрыть окно'], ['F1', 'этот экран']]],
+  ['Вещи в рюкзаке', [
+    ['ЛКМ', 'надеть или использовать'], ['Shift ЛКМ', 'в рейде выкинуть, на базе убрать в схрон'], ['ПКМ', 'меню: осмотреть, разрядить, выкинуть'], ['Тянуть', 'переложить или надеть на слот']]],
+];
+let ctrlNext = null; // что открыть после экрана управления
+function showControls(next, btn = 'Дальше') {
+  ctrlNext = next;
+  showScreen(`<div class="box ctrls"><h1>УПРАВЛЕНИЕ</h1><div class="cgrid">${CONTROLS.map(([t, L]) => `<section><h3>${t}</h3>${L.map(([k, d]) =>
+    `<div class="ck"><span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</span><p>${d}</p></div>`).join('')}</section>`).join('')}</div>
+    <button data-a="ctrlok">${btn}</button></div>`);
+}
+function closeControls() { const f = ctrlNext; ctrlNext = null; if (f) f(); }
 function showTitle() {
   showScreen(`<div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p>
-    <button data-a="new">${SAVE.prologue ? 'Новая игра (сброс)' : 'Начать пролог'}</button>${SAVE.prologue ? '<button data-a="cont">Продолжить на базе</button>' : ''}${CONTROLS}</div>`);
+    <button data-a="new">${SAVE.prologue ? 'Новая игра (сброс)' : 'Начать пролог'}</button>${SAVE.prologue ? '<button data-a="cont">Продолжить на базе</button>' : ''}</div>`);
 }
 function showIntro() {
   startScene('prologue');
@@ -1326,7 +1347,7 @@ function showIntro() {
     <p>Северогорск, промзона. Колонна ЧВК попала в засаду: фугас, потом автоматы из-за контейнеров. Ты очнулся в кювете у перевёрнутого УАЗа. Из группы, похоже, живых нет.</p>
     <p>В кармане ПМ и один бинт. Идёт дождь. Где-то на складах перекрикиваются бандиты.</p>
     ${radioCall('ded', 'Сокол, это Дед. Если живой — иди к старому бункеру на северо-востоке. Там теперь наша база. Приём.')}
-    <button data-a="start">Начать</button>${CONTROLS}</div>`);
+    <button data-a="start">Начать</button></div>`);
 }
 function showDeath(reason) {
   if (S.kind === 'prologue') {
@@ -1683,11 +1704,13 @@ addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = mouse.aim = false; });
 addEventListener('keydown', e => {
-  if (e.code === 'Tab') e.preventDefault();
+  if (e.code === 'Tab' || e.code === 'F1') e.preventDefault();
+  if (ctrlNext && !e.repeat && ['Enter', 'Space', 'Escape', 'F1'].includes(e.code)) { e.preventDefault(); closeControls(); return; }
   keys[e.code] = true;
   if (e.repeat || screenOn || !S) return;
   SFX.init();
   switch (e.code) {
+    case 'F1': closePanel(); showControls(hideScreen, 'Вернуться в игру'); break;
     case 'KeyE': interact(); break;
     case 'KeyR': startReload(S.player); break;
     case 'KeyT': switchAmmo(); break;
