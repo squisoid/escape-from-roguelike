@@ -30,7 +30,8 @@ function whiteOf(c) { const w = cnv(c.width, c.height), g = w.getContext('2d'); 
 
 // ---------- Персонажи ----------
 const LOOKS = {
-  player: { helmet: '#55633f', skin: '#c4956c', top: '#5d6647', camo: '#434b33', pants: '#4a5038', boots: '#252320', goggles: '#2a3138' },
+  // оператор: балаклава и активные наушники
+  player: { side: true, mask: '#3c403c', ears: '#23262a', skin: '#c4956c', top: '#8f7d58', camo: '#6b5f40', camo2: '#a8966c', strap: '#4a4630', glove: '#2a2c2c', pants: '#85744f', knee: '#3a3a30', boots: '#4a3a28' },
   bandits: [
     { mask: '#1d1d1f', skin: '#c4956c', top: '#25335c', stripe: '#d8d8d8', pants: '#25335c', boots: '#1c1c1c' },
     { mask: '#1d1d1f', skin: '#b88a64', top: '#1e1e22', stripe: '#c83a3a', pants: '#1e1e22', boots: '#1c1c1c' },
@@ -89,13 +90,14 @@ function humanFrame(L, back, frame, seed, noArms) {
   P(g, L.top, 4, 8, 8, 7);
   const aL = frame === 2 ? 1 : 0, aR = frame === 1 ? 1 : 0;
   P(g, L.top, 2, 9 - aL, 2, 5); P(g, L.top, 12, 9 - aR, 2, 5);
-  P(g, L.skin, 2, 14 - aL, 2, 1); P(g, L.skin, 12, 14 - aR, 2, 1);
+  P(g, L.glove || L.skin, 2, 14 - aL, 2, 1); P(g, L.glove || L.skin, 12, 14 - aR, 2, 1);
   if (L.camo) for (let i = 0; i < 7; i++) P(g, L.camo, 4 + (r() * 7 | 0), 8 + (r() * 6 | 0), 2, 1);
   if (L.camo2) { // пятнистый камуфляж: второй цвет на торсе, руках и штанах
     for (let i = 0; i < 6; i++) P(g, L.camo2, 4 + (r() * 7 | 0), 8 + (r() * 6 | 0), 2, 1);
     P(g, L.camo2, 2, 10 - aL, 2, 1); P(g, L.camo2, 12, 12 - aR, 2, 1); P(g, L.camo, 2, 12 - aL, 1, 1); P(g, L.camo, 13, 10 - aR, 1, 1);
     P(g, L.camo2, 5, 15, 2, 1); P(g, L.camo, 6, 17 - lL, 2, 1); P(g, L.camo, 8, 15, 2, 1); P(g, L.camo2, 9, 17 - rL, 2, 1);
   }
+  if (L.knee) { P(g, L.knee, 5, 16 - lL, 2, 1); P(g, L.knee, 9, 16 - rL, 2, 1); }
   if (L.tel) { // тельняшка: поперечные полосы через грудь и рукава
     for (let y = 9; y < 14; y += 2) P(g, L.tel, 4, y, 8, 1);
     for (let y = 9; y < 13; y += 2) { P(g, L.tel, 2, y - aL, 2, 1); P(g, L.tel, 12, y - aR, 2, 1); }
@@ -103,6 +105,10 @@ function humanFrame(L, back, frame, seed, noArms) {
   if (L.badge && !back) P(g, L.badge, 9, 9, 2, 1), P(g, sh(L.badge, 0.7), 9, 10, 2, 1);
   if (L.stripe) { P(g, L.stripe, 2, 9 - aL, 1, 5); P(g, L.stripe, 13, 9 - aR, 1, 5); P(g, L.stripe, 5, 14, 1, 4 - lL); P(g, L.stripe, 10, 14, 1, 4 - rL); if (!back) P(g, sh(L.top, 1.5), 7, 8, 1, 7); }
   if (L.vest) { P(g, L.vest, 4, 9, 8, 5); P(g, sh(L.vest, 1.2), 4, 9, 8, 1); if (!back) { P(g, L.vest2, 5, 11, 2, 2); P(g, L.vest2, 9, 11, 2, 2); P(g, L.vest2, 7, 11, 2, 2); } else P(g, L.vest2, 5, 10, 6, 3); }
+  if (L.strap) { // разгрузка: лямки и подсумки
+    if (back) { P(g, L.strap, 5, 8, 1, 5); P(g, L.strap, 10, 8, 1, 5); P(g, L.strap, 6, 10, 4, 1); }
+    else { P(g, L.strap, 5, 8, 1, 3); P(g, L.strap, 10, 8, 1, 3); P(g, L.strap, 4, 11, 8, 3); for (const x of [5, 7, 9]) P(g, sh(L.strap, 1.5), x, 11, 1, 2); }
+  }
   P(g, '#26231e', 4, 14, 8, 1);
   P(g, L.skin, 5, 2, 6, 6); P(g, sh(L.skin, 0.8), 5, 7, 6, 1);
   if (back) P(g, L.mask || L.hair || L.helmet || L.skin, 5, 2, 6, 6);
@@ -111,6 +117,14 @@ function humanFrame(L, back, frame, seed, noArms) {
   if (L.goggles && !back) P(g, L.goggles, 5, 4, 6, 1), P(g, '#6c8aa0', 6, 4, 1, 1);
   if (L.helmet) { P(g, L.helmet, 4, 1, 8, 3); P(g, L.helmet, 5, 0, 6, 1); P(g, sh(L.helmet, 1.3), 5, 1, 3, 1); P(g, sh(L.helmet, 0.7), 4, 3, 8, 1); }
   if (L.cap) { P(g, L.cap, 4, 1, 8, 2); P(g, L.cap, 5, 0, 6, 1); if (!back) P(g, sh(L.cap, 0.7), 4, 3, 8, 1); }
+  if (L.side && L.mask) { // балаклава: взгляд в сторону прицела, а не в камеру
+    P(g, L.mask, 6, 1, 4, 1); P(g, sh(L.mask, 1.35), 6, 1, 3, 1); P(g, sh(L.mask, 0.75), 5, 7, 6, 1);
+    if (!back) { P(g, L.mask, 5, 2, 6, 3); P(g, L.skin, 6, 4, 5, 1); P(g, '#151515', 7, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1); P(g, sh(L.mask, 1.25), 8, 5, 2, 1); }
+  }
+  if (L.ears) { // наушники: дуга через темя и чашки
+    P(g, L.ears, 5, 1, 1, 2); P(g, L.ears, 6, 0, 4, 1); P(g, L.ears, 10, 1, 1, 2);
+    P(g, L.ears, 4, 3, 2, 3); P(g, '#8a7a54', 4, 4, 1, 1); if (back) { P(g, L.ears, 10, 3, 2, 3); P(g, '#8a7a54', 11, 4, 1, 1); }
+  }
   if (L.chain && !back) { P(g, '#e0b84a', 6, 8, 4, 1); P(g, '#e0b84a', 7, 9, 2, 1); }
   if (noArms) { g.clearRect(0, 11, 4, 5); g.clearRect(12, 11, 4, 5); } // остаются только плечи
   return outline(rim(c));
