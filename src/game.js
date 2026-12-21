@@ -7,7 +7,7 @@ ctx.imageSmoothingEnabled = false; // поворот оружия без мыл�
 const $ = id => document.getElementById(id);
 const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, pressed: false };
 const SPR = { pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), guards: Object.fromEntries(Object.entries(LOOKS.guards).map(([k, ls], i) => [k, ls.map((l, j) => makeCharSprites(l, 70 + i * 5 + j))])), ded: makeCharSprites({ hair: '#c8c8c0', cap: '#4a4a3a', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
-let SAVE = loadSave(), S = null, scale = 2, panel = null, screenOn = true;
+let SAVE = loadSave(), S = null, scale = 2, DN = 1, panel = null, screenOn = true;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -395,7 +395,8 @@ function fire(c, ang, wd, spread) {
     S.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
   }
   if (c.team === 0) { S.st.shots++; S.st.pellets += n; gunSt(c.weapon.id).shots++; }
-  if (quiet === 1) S.parts.push({ k: 'flash', x: ox, y: oy, t: 0.05, a: ang, z: 0 });
+  const gl = c.weapon ? gunLen(c.weapon) : 11, gx = c.weapon ? (Math.cos(ang) >= 0 ? 2 : -2) : 0; // вспышка — у дула нарисованного ствола
+  if (quiet === 1) S.parts.push({ k: 'flash', x: c.x + gx + Math.cos(ang) * gl, y: c.y - GUN_Y + Math.sin(ang) * gl, t: 0.05, a: ang, z: 0 });
   S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2 });
   if (c.team === 0) SFX.shot(wd.snd, 0.45 * quiet); else { c.shotT = S.t + 1.5; const h = hear(c.x, c.y, 900); SFX.shot(wd.snd, 0.4 * h.v * quiet, h.pan, h.muff); }
   if (c.team === 0) { const kick = wd.kick * modStat(c.weapon, 'kick') * (perk('steady') ? 0.8 : 1); S.shake = Math.min(4, S.shake + kick * (c.ads ? 0.6 : 1)); c.recoil = Math.min(0.07, c.recoil + kick * 0.006 * (wd.auto ? 1.7 : 1) * (c.ads ? 0.5 : 1)); /* очередь раскачивает сильнее одиночных */ alertEnemies(c.x, c.y, 300 * quiet); }
@@ -1477,25 +1478,8 @@ function drawPack(id, x, y, mode) { // back — вид со спины; behind �
 const GUN_Y = 10; // высота рук над ногами
 function drawGun(c, x, y) {
   if (!c.weapon) return;
-  const r = Math.cos(c.aim) >= 0, spr = gunSprite(c.weapon, c.aim, r), R = spr.width >> 1;
-  ctx.drawImage(spr, x + (r ? 2 : -2) - R, y - GUN_Y - R);
-}
-// повёрнутое оружие: поворот считается попиксельно (ближайший пиксель, без сглаживания краёв), 64 направления, кэш
-const _gr = {};
-function gunSprite(w, aim, r) {
-  const step = Math.round(aim / (Math.PI * 2) * 64) & 63, key = w.id + JSON.stringify(w.mods || {}) + r + step;
-  if (_gr[key]) return _gr[key];
-  const G = GUNS[w.id], L = G.width - 2, bw = G.width + 6, bh = G.height + 7, b = cnv(bw, bh), g = b.getContext('2d'), px = 2, py = 4, m = w.mods || {};
-  g.drawImage(G, 0, 3); drawMods(g, m, px, py, L, G.height, w.id); // точка вращения (2,4) — там, где ладонь
-  const src = g.getImageData(0, 0, bw, bh).data, R = Math.ceil(Math.hypot(bw, bh)) + 1, D = R * 2, out = cnv(D, D), o = out.getContext('2d'), img = o.createImageData(D, D), d = img.data;
-  const a = step / 64 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-  for (let j = 0; j < D; j++) for (let i = 0; i < D; i++) {
-    const vx = i + 0.5 - R, vy = j + 0.5 - R, ux = vx * ca + vy * sa, uy = (-vx * sa + vy * ca) * (r ? 1 : -1);
-    const sx = Math.floor(px + ux), sy = Math.floor(py + uy); if (sx < 0 || sy < 0 || sx >= bw || sy >= bh) continue;
-    const si = (sy * bw + sx) * 4, di = (j * D + i) * 4; if (!src[si + 3]) continue;
-    d[di] = src[si]; d[di + 1] = src[si + 1]; d[di + 2] = src[si + 2]; d[di + 3] = 255;
-  }
-  o.putImageData(img, 0, 0); return _gr[key] = out;
+  const r = Math.cos(c.aim) >= 0, spr = gunSprite(c.weapon, c.aim, r, DN); if (!spr) return;
+  const w = spr.width / DN; ctx.drawImage(spr, x + (r ? 2 : -2) - w / 2, y - GUN_Y - w / 2, w, w);
 }
 // область, куда достаёт свет фонаря: лучи по кругу до первой стены (карта статична — считаем один раз)
 function lightPoly(l) {
@@ -1672,7 +1656,10 @@ function resize() {
   // кадр на весь экран: масштаб — по меньшей стороне относительно 480x270, лишнее окно показывает больше карты
   const dpr = devicePixelRatio || 1, W = innerWidth * dpr, H = innerHeight * dpr, k = Math.max(1, Math.floor(Math.min(W / 480, H / 270)));
   VW = Math.ceil(W / k); VH = Math.ceil(H / k); scale = k / dpr;
-  for (const c of [cv, lcv, fcv]) { c.width = VW; c.height = VH; }
+  // DN — точек холста на пиксель мира: наименьший делитель масштаба, чтобы оружие в руках было чётче, а пиксели оставались ровными
+  DN = 1; for (let d = 2; d <= k; d++) if (k % d === 0) { DN = d; break; }
+  for (const c of [lcv, fcv]) { c.width = VW; c.height = VH; }
+  cv.width = VW * DN; cv.height = VH * DN; ctx.setTransform(DN, 0, 0, DN, 0, 0);
   ctx.imageSmoothingEnabled = false;
   cv.style.width = VW * k / dpr + 'px'; cv.style.height = VH * k / dpr + 'px'; cv.style.left = cv.style.top = '0px';
 }
