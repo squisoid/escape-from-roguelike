@@ -1365,7 +1365,7 @@ function showTitle(ask) {
       <button data-a="new"${has ? ' class="alt"' : ''}>Новая игра</button>
       ${has ? '' : '<button disabled>Продолжить<small>сохранения пока нет</small></button>'}
       <button data-a="ctrl" class="alt">Управление</button>`;
-  showScreen(`<div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p><nav class="tmenu">${menu}</nav></div>`);
+  showScreen(`<div class="tbg"></div><div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p><nav class="tmenu">${menu}</nav></div>`);
   $('screen').querySelector('.tmenu button:not(:disabled)').focus({ preventScroll: true });
 }
 // завязка пролога: три картинки с подписями, листаются кликом, Enter или пробелом, Esc пропускает

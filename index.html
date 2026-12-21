@@ -143,6 +143,8 @@
   .mk.base { cursor: default; } .mk.base i { background: #5ad15a; width: 10px; height: 10px; }
   @keyframes pulse { 50% { outline-color: transparent; } }
   /* стартовое меню */
+  .tbg { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,8,10,.45), transparent 50%), url(img/story/menu.webp) 75% 50% / cover #06090c; image-rendering: pixelated; animation: cfade .8s ease-out; }
+  .tbg ~ .title { position: relative; margin-right: auto; margin-left: clamp(10px, 8vw, 170px); }
   .title .tmenu { width: 320px; margin: 34px auto 0; } .title .tmenu button { width: 100%; padding: 14px 12px; }
   .tmenu small { display: block; margin-top: 7px; font: 12px 'PT Mono', monospace; opacity: .75; }
   .tmenu button:focus-visible, .tmenu button:hover:not(:disabled) { outline: 2px solid var(--ink); outline-offset: 2px; } .tnote { line-height: 1.4; }
@@ -235,11 +237,11 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=70"></script>
-<script src="src/art.js?v=70"></script>
-<script src="src/world.js?v=70"></script>
-<script src="src/base.js?v=70"></script>
-<script src="src/music.js?v=70"></script>
-<script src="src/game.js?v=70"></script>
+<script src="src/data.js?v=71"></script>
+<script src="src/art.js?v=71"></script>
+<script src="src/world.js?v=71"></script>
+<script src="src/base.js?v=71"></script>
+<script src="src/music.js?v=71"></script>
+<script src="src/game.js?v=71"></script>
 </body>
 </html>
