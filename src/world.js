@@ -118,6 +118,7 @@ function buildBase(save) {
   const mod = (id, tx, ty, w) => { for (let i = 0; i < w; i++) m.block[ty * m.w + tx + i] = 'o'; return obj(m, 'module', tx, ty, { solid: false, id, interact: 'module', x: tx * T + w * 8, w }); };
   mod('generator', 2, 3, 2); mod('workbench', 8, 3, 2); mod('medstation', 14, 3, 2); mod('range', 20, 3, 2); mod('stash', 2, 11, 2);
   obj(m, 'decor', 22, 11, { spr: 'journal', interact: 'journal' }); obj(m, 'decor', 11, 11, { spr: 'bed' }); obj(m, 'decor', 16, 11, { spr: 'radio', interact: 'trader' }); obj(m, 'decor', 19, 11, { spr: 'ded', sit: true }); obj(m, 'decor', 19, 11, { spr: 'table', interact: 'ded' }).y += 3;
+  obj(m, 'decor', 5, 2, { spr: 'board', interact: 'wanted', solid: false });
   m.door = obj(m, 'door', 13, 14, { solid: false, interact: 'exit' });
   m.start = { x: 13 * T + 8, y: 13 * T + 8 };
   if (g) for (const x of [5, 13, 20]) m.lights.push({ x: x * T, y: 7 * T, r: 110, c: '255,225,170' });

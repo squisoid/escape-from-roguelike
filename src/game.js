@@ -436,6 +436,7 @@ function killEnemy(e, mine = true) {
   const items = [Object.assign({ id: e.weapon.id, n: 1 }, ex(e.weapon)), { id: wd.ammo, n: e.weapon.id === 'toz' ? 4 + Math.random() * 5 | 0 : 8 + Math.random() * 16 | 0 }, ...rollLoot('bandit')];
   if (e.boss) for (const [id, n, dur] of BOSSES[e.bk].loot) items.push(dur ? { id, n, dur } : { id, n });
   if (e.boss && S.kind === 'raid' && Math.random() < 0.5) items.push({ id: 'key_' + e.bk, n: 1 });
+  if (e.boss && S.kind === 'raid' && mine) { SAVE.wanted = SAVE.wanted || {}; if (!SAVE.wanted[e.bk]) { SAVE.wanted[e.bk] = 1; log('Цель ликвидирована — награда ждёт на доске в базе', 'acc'); } }
   if (e.armor) items.push({ id: e.armor.id, n: 1, dur: e.armor.dur }); if (e.pack) items.push({ id: e.pack, n: 1 });
   if (e.pmc) items.push(...e.bag, { id: 'medkit', n: 1 }, { id: 'water', n: 1 });
   S.conts.push({ type: 'body', x: e.x, y: e.y, items, searched: false, name: e.bname || 'Бандит', body: e });
@@ -556,6 +557,7 @@ function promptText(it) {
   if (it.kind === 'lock') return invCount(SAVE.backpack, it.o.key) ? `[E] Открыть: ${ITEMS[it.o.key].name}` : `Заперто. Нужен «${ITEMS[it.o.key].name}»`;
   if (it.kind === 'exit') return '[E] Выход в рейд';
   if (it.kind === 'journal') return '[E] Журнал навыков';
+  if (it.kind === 'wanted') return '[E] Доска розыска';
   if (it.kind === 'trader') return '[E] Рация: Барахольщик' + (questMark('trader') ? ' (!)' : '');
   if (it.kind === 'ded') return '[E] Поговорить с Дедом' + (questMark('ded') ? ' (!)' : '');
   if (it.kind === 'module') return '[E] ' + MODULES[it.o.id].name + ' (ур. ' + SAVE.modules[it.o.id] + ')';
@@ -577,6 +579,7 @@ function interact() {
   else if (it.kind === 'exit') openRaid();
   else if (it.kind === 'module') openModule(it.o.id);
   else if (it.kind === 'journal') openSkills();
+  else if (it.kind === 'wanted') openWanted();
   else if (it.kind === 'trader') openTrader();
   else if (it.kind === 'ded') openDed();
 }
@@ -901,6 +904,17 @@ function canBuild(id) {
   const M = MODULES[id], l = SAVE.modules[id]; if (l >= M.max) return false;
   return Object.entries(M.req[l]).every(([k, v]) => SAVE.modules[k] >= v) && Object.entries(M.cost[l]).every(([k, v]) => invCount(SAVE.stash, k) >= v);
 }
+// доска розыска: фоторобот босса, награда по опасности локации; SAVE.wanted[loc]: 1 — убит, 2 — награда получена
+const bounty = loc => LOCATIONS[loc].danger * 2500 + BOSSES[loc].hp * 10;
+const _foto = {}, foto = loc => _foto[loc] || (_foto[loc] = (SPR.bosses[loc] || SPR.boss).front[0].toDataURL());
+function openWanted() {
+  S.ui = { kind: 'wanted' }; const W = SAVE.wanted || {};
+  showPanel(() => `<h2>Разыскиваются <small>награда — за подтверждённую ликвидацию</small></h2><div class="wanted">` + Object.keys(BOSSES).map(k => {
+    const B = BOSSES[k], L = LOCATIONS[k], st = W[k] || 0;
+    return `<div class="wcard ${st ? 'dead' : ''}"><div class="foto"><img src="${foto(k)}">${st ? '<i>ЛИКВИДИРОВАН</i>' : ''}</div><b>${B.name}</b><small>${L.name} · ${'★'.repeat(L.danger)}</small><p>${B.desc}</p>
+      <p class="pay">${bounty(k)} ₽</p>${st === 1 ? `<button data-a="bounty:${k}">Получить награду</button>` : st === 2 ? '<p class="dim">Награда получена</p>' : ''}</div>`;
+  }).join('') + `</div><div class="row"><button data-a="close">Закрыть [E]</button></div>`);
+}
 function openSkills() {
   S.ui = { kind: 'skills' };
   showPanel(() => `<h2>Журнал</h2>` + Object.entries(SKILLS).map(([k, s]) => {
@@ -1043,6 +1057,7 @@ function act(a, ev) {
     case 'ttab': openTrader(v); return;
     case 'qtake': qState(v).active = true; qState(v).prog = 0; writeSave(); log(`Взято задание «${curQuest(v).name}»`, 'acc'); break;
     case 'qdone': questDone(v); break;
+    case 'bounty': { const W = SAVE.wanted || {}; if (W[v] === 1) { W[v] = 2; SAVE.money = (SAVE.money || 0) + bounty(v); writeSave(); SFX.pick(); log(`Награда за ${BOSSES[v].name}: ${bounty(v)} ₽`, 'acc'); } break; }
     case 'dclaim': { const d = daily().list[i]; if (d && !d.got && d.prog >= d.n) { d.got = true; SAVE.money = (SAVE.money || 0) + d.pay; writeSave(); SFX.pick(); log(`Получено ${d.pay} ₽`, 'acc'); } break; }
     case 'build': {
       if (!canBuild(v)) break;
