@@ -14,16 +14,31 @@ const ITEMS = {
   svd:     { name: 'СВД',           type: 'weapon', stack: 1 },
   a762:    { name: 'Патроны 7.62',  type: 'ammo',  stack: 40 },
   grenade: { name: 'Граната РГД-5', type: 'throw', stack: 3 },
-  // модули оружия: slot — куда ставится; spread/move/range/cone/look — множители, quiet — тише выстрел
-  sup:     { name: 'Глушитель',            type: 'mod', stack: 1, slot: 'muzzle', quiet: 0.35 },
-  reddot:  { name: 'Коллиматор',           type: 'mod', stack: 1, slot: 'sight', spread: 0.8 },
-  pso:     { name: 'Прицел ПСО',           type: 'mod', stack: 1, slot: 'sight', spread: 0.6, range: 1.2, look: 1.7 },
-  grip:    { name: 'Тактическая рукоятка', type: 'mod', stack: 1, slot: 'grip', move: 0.5 },
-  tlight:  { name: 'Тактический фонарь',   type: 'mod', stack: 1, slot: 'light', cone: 1.45 },
-  comp:    { name: 'Компенсатор',          type: 'mod', stack: 1, slot: 'muzzle', kick: 0.55 },
-  cobra:   { name: 'Прицел «Кобра»',       type: 'mod', stack: 1, slot: 'sight', spread: 0.72, look: 1.2 },
-  laser:   { name: 'ЛЦУ',                  type: 'mod', stack: 1, slot: 'light', spread: 0.85 },
-  extmag:  { name: 'Магазин увеличенный',  type: 'mod', stack: 1, slot: 'mag', magx: 1.5 },
+  // модули оружия: slot — куда ставится; fits — классы оружия (WEAPONS[].cls), на которые встаёт; fam — семейство (одна роль в разных классах)
+  // spread/move/range/cone/look — множители, quiet — тише выстрел, magx — ёмкость магазина
+  // прицелы, рукоятка, фонарь и ЛЦУ для длинного ствола ставятся на планку — общие; магазины и дульные — у каждого класса свои
+  sup:     { name: 'Глушитель ПБС (автомат)',       type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['ar'], quiet: 0.35 },
+  sup_p:   { name: 'Глушитель пистолетный',         type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['pistol'], quiet: 0.35 },
+  sup_smg: { name: 'Глушитель для ПП',              type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['smg'], quiet: 0.35 },
+  sup_r:   { name: 'Глушитель винтовочный',         type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['rifle'], quiet: 0.35 },
+  comp:    { name: 'ДТК (автомат)',                 type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['ar'], kick: 0.55 },
+  comp_p:  { name: 'Компенсатор пистолетный',       type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['pistol'], kick: 0.55 },
+  comp_smg: { name: 'Компенсатор для ПП',           type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['smg'], kick: 0.55 },
+  comp_mg: { name: 'ДТК пулемётный',                type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['mg'], kick: 0.55 },
+  comp_r:  { name: 'Пламегаситель винтовочный',     type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['rifle'], kick: 0.55 },
+  reddot:  { name: 'Коллиматор',           type: 'mod', stack: 1, slot: 'sight', fam: 'reddot', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], spread: 0.8 },
+  pso:     { name: 'Прицел ПСО',           type: 'mod', stack: 1, slot: 'sight', fam: 'pso', fits: ['ar', 'mg', 'rifle'], spread: 0.6, range: 1.2, look: 1.7 },
+  grip:    { name: 'Тактическая рукоятка', type: 'mod', stack: 1, slot: 'grip', fam: 'grip', fits: ['ar'], move: 0.5 },
+  tlight:  { name: 'Тактический фонарь',   type: 'mod', stack: 1, slot: 'light', fam: 'tlight', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], cone: 1.45 },
+  tlight_p: { name: 'Пистолетный фонарь',  type: 'mod', stack: 1, slot: 'light', fam: 'tlight', fits: ['pistol'], cone: 1.45 },
+  cobra:   { name: 'Прицел «Кобра»',       type: 'mod', stack: 1, slot: 'sight', fam: 'cobra', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], spread: 0.72, look: 1.2 },
+  laser:   { name: 'ЛЦУ',                  type: 'mod', stack: 1, slot: 'light', fam: 'laser', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], spread: 0.85 },
+  laser_p: { name: 'ЛЦУ пистолетный',      type: 'mod', stack: 1, slot: 'light', fam: 'laser', fits: ['pistol'], spread: 0.85 },
+  extmag:  { name: 'Магазин АК на 45',     type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['ar'], magx: 1.5 },
+  mag_p:   { name: 'Удлинённый пистолетный магазин', type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['pistol'], magx: 1.5 },
+  mag_smg: { name: 'Магазин ПП на 30',     type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['smg'], magx: 1.5 },
+  mag_mg:  { name: 'Барабан РПК на 75',    type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['mg'], magx: 75 / 45 },
+  mag_r:   { name: 'Магазин СВД на 20',    type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['rifle'], magx: 2 },
   a9:      { name: 'Патроны 9x18',  type: 'ammo',  stack: 50 },
   a545:    { name: 'Патроны 5.45',  type: 'ammo',  stack: 60 },
   a12:     { name: 'Дробь 12к',     type: 'ammo',  stack: 20 },
@@ -74,43 +89,57 @@ const DESC = {
   aps: 'Автоматический пистолет Стечкина. Очередь из пистолетного слота.', mp133: 'Помповый дробовик. Шесть патронов, страшен вблизи.',
   rpk: 'Ручной пулемёт. Большой магазин, долго перезаряжать.', svd: 'Снайперская винтовка Драгунова. Огромный урон и дальность.',
   comp: 'Дульный компенсатор. Отдача почти вдвое меньше.', cobra: 'Коллиматор «Кобра». Разброс −28%, обзор чуть дальше.',
-  laser: 'Лазерный целеуказатель. Разброс −15%.', extmag: 'Магазин на 50% больше патронов.',
+  laser: 'Лазерный целеуказатель. Разброс −15%.', extmag: 'Удлинённый магазин для АК-74 и АКМ: 45 патронов вместо 30.',
+  sup_p: 'Глушитель на ствол ПМ или АПС. Враги слышат выстрел гораздо ближе.', sup_smg: 'Глушитель для «Кедра». Враги слышат выстрел гораздо ближе.',
+  sup_r: 'Глушитель для СКС и СВД. Враги слышат выстрел гораздо ближе.',
+  comp_p: 'Компенсатор с окнами на пистолет. Отдача почти вдвое меньше.', comp_smg: 'Компенсатор для «Кедра». Отдача почти вдвое меньше.',
+  comp_mg: 'Дульный тормоз-компенсатор для РПК. Отдача почти вдвое меньше.', comp_r: 'Щелевой пламегаситель для СКС и СВД. Отдача почти вдвое меньше.',
+  tlight_p: 'Компактный фонарь под ствол пистолета. Луч длиннее и шире.', laser_p: 'Компактный лазер под ствол пистолета. Разброс −15%.',
+  mag_p: 'Магазин с удлинителем, торчит из рукояти. ПМ: 12 патронов вместо 8, АПС: 30 вместо 20.', mag_smg: 'Длинный магазин для «Кедра»: 30 патронов вместо 20.',
+  mag_mg: 'Барабанный магазин для РПК: 75 патронов вместо 45.', mag_r: 'Сдвоенный магазин для СВД: 20 патронов вместо 10.',
   stew: 'Сытная тушёнка. Утоляет голод, чуть лечит.', water: 'Чистая вода. Утоляет жажду.', splint: 'Фиксирует перелом руки или ноги.',
 };
 for (const k in DESC) ITEMS[k].desc = DESC[k];
 for (const k in KEYS) ITEMS['key_' + k].desc = `Открывает двери ${KEYS[k][0]} ${KEYS[k][1]}. Внутри — сейфы. Не тратится.`;
 // цена у торговца за штуку; продажа — 40% (броня — с учётом прочности)
 const VALUE = { grenade: 450, kedr: 1600, sks: 2200, akm: 3400, a762: 14, sup: 1400, reddot: 900, pso: 1800, grip: 600, tlight: 500, pm: 300, ak74: 2600, toz: 900, a9: 4, a545: 9, a12: 12, bandage: 60, medkit: 260, stew: 50, bolts: 30, wires: 60, tape: 50, powder: 70,
-  alcohol: 80, fuel: 320, battery: 420, gpu: 2600, chain: 900, vest1: 700, vest2: 2200, pack1: 300, pack2: 1300, water: 40, splint: 180, tablet: 0, cipher: 0, falcon: 0, aps: 1400, mp133: 1500, rpk: 4200, svd: 6500, comp: 800, cobra: 1100, laser: 700, extmag: 1000, vest3: 5000, pack3: 3200,
+  alcohol: 80, fuel: 320, battery: 420, gpu: 2600, chain: 900, vest1: 700, vest2: 2200, pack1: 300, pack2: 1300, water: 40, splint: 180, tablet: 0, cipher: 0, falcon: 0, aps: 1400, mp133: 1500, rpk: 4200, svd: 6500, comp: 800, cobra: 1100, laser: 700, extmag: 1000, sup_p: 1100, sup_smg: 1200, sup_r: 1700, comp_p: 600, comp_smg: 700, comp_mg: 900, comp_r: 900, tlight_p: 450, laser_p: 650, mag_p: 600, mag_smg: 800, mag_mg: 2200, mag_r: 1400, vest3: 5000, pack3: 3200,
   key_zone: 2500, key_forest: 2000, key_city: 3000, key_port: 3500, key_military: 6000, key_rail: 3000, key_mall: 4500 };
 for (const k in VALUE) ITEMS[k].value = VALUE[k];
 // ассортимент Барахольщика: [id, сколько за покупку]
 const TRADER = [['a9', 30], ['a545', 30], ['a762', 20], ['a12', 10], ['bandage', 1], ['medkit', 1], ['splint', 1], ['stew', 1], ['water', 1], ['bolts', 1], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
-  ['pm', 1], ['toz', 1], ['kedr', 1], ['sks', 1], ['ak74', 1], ['akm', 1], ['grenade', 1], ['aps', 1], ['mp133', 1], ['rpk', 1], ['svd', 1], ['grip', 1], ['tlight', 1], ['laser', 1], ['comp', 1], ['extmag', 1], ['reddot', 1], ['cobra', 1], ['sup', 1], ['pso', 1], ['vest1', 1], ['vest2', 1], ['vest3', 1], ['pack1', 1], ['pack2', 1], ['pack3', 1], ...Object.keys(KEYS).map(k => ['key_' + k, 1])];
+  ['pm', 1], ['toz', 1], ['kedr', 1], ['sks', 1], ['ak74', 1], ['akm', 1], ['grenade', 1], ['aps', 1], ['mp133', 1], ['rpk', 1], ['svd', 1], ['grip', 1], ['tlight', 1], ['laser', 1], ['tlight_p', 1], ['laser_p', 1], ['comp', 1], ['comp_p', 1], ['comp_smg', 1], ['comp_mg', 1], ['comp_r', 1], ['extmag', 1], ['mag_p', 1], ['mag_smg', 1], ['mag_mg', 1], ['mag_r', 1], ['reddot', 1], ['cobra', 1], ['sup', 1], ['sup_p', 1], ['sup_smg', 1], ['sup_r', 1], ['pso', 1], ['vest1', 1], ['vest2', 1], ['vest3', 1], ['pack1', 1], ['pack2', 1], ['pack3', 1], ...Object.keys(KEYS).map(k => ['key_' + k, 1])];
 
 // rate: пауза между выстрелами, life: дальность в секундах полёта пули
+// классы оружия: от класса зависит, какие модули встают (ITEMS[].fits)
+const CLASS_N = { pistol: 'Пистолет', smg: 'Пистолет-пулемёт', ar: 'Автомат', mg: 'Пулемёт', rifle: 'Винтовка', shotgun: 'Дробовик' };
 const WEAPONS = {
-  pm:   { kick: 1, ammo: 'a9',   mag: 8,  dmg: 21, rate: 0.2,  spread: 0.05,  pellets: 1, auto: false, reload: 1.3, life: 0.55, snd: 0, slots: ['muzzle', 'light'], pistol: true },
-  aps:  { kick: 0.9, ammo: 'a9', mag: 20, dmg: 17, rate: 0.09, spread: 0.075, pellets: 1, auto: true,  reload: 1.5, life: 0.55, snd: 0, slots: ['muzzle', 'light', 'mag'], pistol: true },
-  mp133: { kick: 3, ammo: 'a12', mag: 6,  dmg: 14, rate: 0.6,  spread: 0.17,  pellets: 7, auto: false, reload: 2.6, life: 0.42, snd: 2, slots: ['sight', 'light'] },
-  rpk:  { kick: 1.2, ammo: 'a545', mag: 45, dmg: 25, rate: 0.095, spread: 0.065, pellets: 1, auto: true, reload: 3.4, life: 0.9, snd: 1, slots: ['muzzle', 'sight', 'light', 'mag'] },
-  svd:  { kick: 3, ammo: 'a762', mag: 10, dmg: 70, rate: 0.5,  spread: 0.012, pellets: 1, auto: false, reload: 2.8, life: 1.25, snd: 1, slots: ['muzzle', 'sight', 'mag'] },
-  kedr: { kick: 0.9, ammo: 'a9',   mag: 20, dmg: 12, rate: 0.085, spread: 0.1,  pellets: 1, auto: true,  reload: 1.6, life: 0.5,  snd: 0, slots: ['muzzle', 'sight', 'light', 'mag'] },
-  ak74: { kick: 1, ammo: 'a545', mag: 30, dmg: 24, rate: 0.1,  spread: 0.06,  pellets: 1, auto: true,  reload: 2.2, life: 0.8,  snd: 1, slots: ['muzzle', 'sight', 'grip', 'light', 'mag'] },
-  akm:  { kick: 1.6, ammo: 'a762', mag: 30, dmg: 32, rate: 0.12, spread: 0.075, pellets: 1, auto: true,  reload: 2.4, life: 0.85, snd: 1, slots: ['muzzle', 'sight', 'grip', 'light', 'mag'] },
-  sks:  { kick: 2.2, ammo: 'a762', mag: 10, dmg: 44, rate: 0.32, spread: 0.025, pellets: 1, auto: false, reload: 2.6, life: 1.0,  snd: 1, slots: ['muzzle', 'sight', 'light'] },
-  toz:  { kick: 3, ammo: 'a12',  mag: 2,  dmg: 13, rate: 0.3,  spread: 0.2,   pellets: 6, auto: false, reload: 2.0, life: 0.38, snd: 2, slots: ['light'] },
+  pm:   { cls: 'pistol', kick: 1, ammo: 'a9',   mag: 8,  dmg: 21, rate: 0.2,  spread: 0.05,  pellets: 1, auto: false, reload: 1.3, life: 0.55, snd: 0, slots: ['muzzle', 'light', 'mag'], pistol: true },
+  aps:  { cls: 'pistol', kick: 0.9, ammo: 'a9', mag: 20, dmg: 17, rate: 0.09, spread: 0.075, pellets: 1, auto: true,  reload: 1.5, life: 0.55, snd: 0, slots: ['muzzle', 'light', 'mag'], pistol: true },
+  mp133: { cls: 'shotgun', kick: 3, ammo: 'a12', mag: 6,  dmg: 14, rate: 0.6,  spread: 0.17,  pellets: 7, auto: false, reload: 2.6, life: 0.42, snd: 2, slots: ['sight', 'light'] },
+  rpk:  { cls: 'mg', kick: 1.2, ammo: 'a545', mag: 45, dmg: 25, rate: 0.095, spread: 0.065, pellets: 1, auto: true, reload: 3.4, life: 0.9, snd: 1, slots: ['muzzle', 'sight', 'light', 'mag'] },
+  svd:  { cls: 'rifle', kick: 3, ammo: 'a762', mag: 10, dmg: 70, rate: 0.5,  spread: 0.012, pellets: 1, auto: false, reload: 2.8, life: 1.25, snd: 1, slots: ['muzzle', 'sight', 'mag'] },
+  kedr: { cls: 'smg', kick: 0.9, ammo: 'a9',   mag: 20, dmg: 12, rate: 0.085, spread: 0.1,  pellets: 1, auto: true,  reload: 1.6, life: 0.5,  snd: 0, slots: ['muzzle', 'sight', 'light', 'mag'] },
+  ak74: { cls: 'ar', kick: 1, ammo: 'a545', mag: 30, dmg: 24, rate: 0.1,  spread: 0.06,  pellets: 1, auto: true,  reload: 2.2, life: 0.8,  snd: 1, slots: ['muzzle', 'sight', 'grip', 'light', 'mag'] },
+  akm:  { cls: 'ar', kick: 1.6, ammo: 'a762', mag: 30, dmg: 32, rate: 0.12, spread: 0.075, pellets: 1, auto: true,  reload: 2.4, life: 0.85, snd: 1, slots: ['muzzle', 'sight', 'grip', 'light', 'mag'] },
+  sks:  { cls: 'rifle', kick: 2.2, ammo: 'a762', mag: 10, dmg: 44, rate: 0.32, spread: 0.025, pellets: 1, auto: false, reload: 2.6, life: 1.0,  snd: 1, slots: ['muzzle', 'sight', 'light'] },
+  toz:  { cls: 'shotgun', kick: 3, ammo: 'a12',  mag: 2,  dmg: 13, rate: 0.3,  spread: 0.2,   pellets: 6, auto: false, reload: 2.0, life: 0.38, snd: 2, slots: ['light'] },
 };
+
+// модуль m встаёт на оружие w: есть такой слот и класс оружия в списке fits модуля
+const modFits = (w, m) => WEAPONS[w].slots.includes(ITEMS[m].slot) && ITEMS[m].fits.includes(WEAPONS[w].cls);
+// модуль той же роли (fam), но для класса оружия w — или undefined
+const modAlt = (w, m) => Object.keys(ITEMS).find(k => ITEMS[k].fam && ITEMS[k].fam === ITEMS[m].fam && modFits(w, k));
 
 // [id, мин, макс, вес]
 const LOOT = {
-  crate:   [['a9', 8, 16, 3], ['a545', 10, 30, 2], ['a12', 4, 8, 2], ['powder', 1, 2, 2], ['bandage', 1, 2, 2], ['stew', 1, 1, 2], ['tape', 1, 1, 1], ['vest1', 1, 1, 0.4], ['pack1', 1, 1, 0.5], ['a762', 10, 20, 1.5], ['grenade', 1, 2, 0.8], ['reddot', 1, 1, 0.3], ['grip', 1, 1, 0.3], ['tlight', 1, 1, 0.3], ['comp', 1, 1, 0.3], ['cobra', 1, 1, 0.2], ['laser', 1, 1, 0.3], ['extmag', 1, 1, 0.2], ['mp133', 1, 1, 0.15], ['aps', 1, 1, 0.15]],
+  crate:   [['a9', 8, 16, 3], ['a545', 10, 30, 2], ['a12', 4, 8, 2], ['powder', 1, 2, 2], ['bandage', 1, 2, 2], ['stew', 1, 1, 2], ['tape', 1, 1, 1], ['vest1', 1, 1, 0.4], ['pack1', 1, 1, 0.5], ['a762', 10, 20, 1.5], ['grenade', 1, 2, 0.8], ['reddot', 1, 1, 0.3], ['grip', 1, 1, 0.3], ['tlight', 1, 1, 0.3], ['comp', 1, 1, 0.3], ['cobra', 1, 1, 0.2], ['laser', 1, 1, 0.3], ['extmag', 1, 1, 0.2], ['mag_p', 1, 1, 0.25], ['mag_smg', 1, 1, 0.2], ['comp_p', 1, 1, 0.2], ['comp_smg', 1, 1, 0.15], ['tlight_p', 1, 1, 0.2], ['laser_p', 1, 1, 0.15], ['mp133', 1, 1, 0.15], ['aps', 1, 1, 0.15]],
   toolbox: [['bolts', 2, 5, 4], ['wires', 1, 2, 3], ['tape', 1, 2, 3], ['battery', 1, 1, 1], ['powder', 1, 1, 1]],
   medbag:  [['bandage', 1, 3, 4], ['medkit', 1, 1, 2], ['alcohol', 1, 2, 3], ['stew', 1, 2, 2], ['splint', 1, 1, 2], ['water', 1, 1, 2]],
   jacket:  [['a9', 4, 10, 2], ['chain', 1, 1, 1], ['alcohol', 1, 1, 1], ['stew', 1, 1, 2], ['water', 1, 1, 2], ['wires', 1, 1, 1], ['tape', 1, 1, 1]],
-  safe:    [['gpu', 1, 1, 2], ['chain', 1, 2, 3], ['battery', 1, 1, 1], ['vest2', 1, 1, 0.6], ['pack2', 1, 1, 0.6], ['sup', 1, 1, 0.5], ['pso', 1, 1, 0.4], ['vest3', 1, 1, 0.2], ['pack3', 1, 1, 0.2], ['svd', 1, 1, 0.1], ...Object.keys(KEYS).map(k => ['key_' + k, 1, 1, 0.12])],
-  airdrop: [['akm', 1, 1, 1], ['vest2', 1, 1, 1], ['pso', 1, 1, 1], ['sup', 1, 1, 1], ['gpu', 1, 2, 1.5], ['medkit', 1, 2, 2], ['a762', 30, 40, 2], ['grenade', 2, 3, 1.5], ['pack2', 1, 1, 0.7], ['svd', 1, 1, 0.6], ['rpk', 1, 1, 0.6], ['vest3', 1, 1, 0.5], ['pack3', 1, 1, 0.5]],
-  bandit:  [['bandage', 1, 1, 2], ['stew', 1, 1, 2], ['chain', 1, 1, 0.5], ['alcohol', 1, 1, 1], ['bolts', 1, 2, 1], ['powder', 1, 1, 1], ['tlight', 1, 1, 0.2], ['comp', 1, 1, 0.1], ['laser', 1, 1, 0.1], ['grip', 1, 1, 0.15], ['grenade', 1, 1, 0.4]],
+  safe:    [['gpu', 1, 1, 2], ['chain', 1, 2, 3], ['battery', 1, 1, 1], ['vest2', 1, 1, 0.6], ['pack2', 1, 1, 0.6], ['sup', 1, 1, 0.5], ['sup_r', 1, 1, 0.3], ['sup_p', 1, 1, 0.3], ['mag_r', 1, 1, 0.3], ['mag_mg', 1, 1, 0.2], ['pso', 1, 1, 0.4], ['vest3', 1, 1, 0.2], ['pack3', 1, 1, 0.2], ['svd', 1, 1, 0.1], ...Object.keys(KEYS).map(k => ['key_' + k, 1, 1, 0.12])],
+  airdrop: [['akm', 1, 1, 1], ['vest2', 1, 1, 1], ['pso', 1, 1, 1], ['sup', 1, 1, 1], ['sup_smg', 1, 1, 0.6], ['comp_mg', 1, 1, 0.6], ['comp_r', 1, 1, 0.6], ['mag_mg', 1, 1, 0.5], ['mag_r', 1, 1, 0.5], ['gpu', 1, 2, 1.5], ['medkit', 1, 2, 2], ['a762', 30, 40, 2], ['grenade', 2, 3, 1.5], ['pack2', 1, 1, 0.7], ['svd', 1, 1, 0.6], ['rpk', 1, 1, 0.6], ['vest3', 1, 1, 0.5], ['pack3', 1, 1, 0.5]],
+  bandit:  [['bandage', 1, 1, 2], ['stew', 1, 1, 2], ['chain', 1, 1, 0.5], ['alcohol', 1, 1, 1], ['bolts', 1, 2, 1], ['powder', 1, 1, 1], ['tlight', 1, 1, 0.2], ['comp', 1, 1, 0.1], ['comp_p', 1, 1, 0.1], ['mag_p', 1, 1, 0.15], ['laser', 1, 1, 0.1], ['grip', 1, 1, 0.15], ['grenade', 1, 1, 0.4]],
 };
 
 const CONT_NAMES = { airdrop: 'Груз с самолёта', crate: 'Военный ящик', toolbox: 'Ящик с инструментами', medbag: 'Медсумка', jacket: 'Куртка', safe: 'Сейф', cabinet: 'Шкаф', uaz: 'Разбитый УАЗ', body: 'Тело' };
@@ -176,7 +205,7 @@ const SKILLS = {
 const BOSSES = {
   zone:     { name: 'Бригадир', say: 'Кто пустил чужого? Валите его!', desc: 'Главный у бандитов. Держит при себе двух бойцов.', hp: 240, w: 'akm', mods: {}, guards: 2, loot: [['chain', 1], ['a762', 30], ['medkit', 1], ['vest2', 1, 60]] },
   forest:   { name: 'Лесник', say: 'Тише... Я тебя вижу.', desc: 'Одиночка-снайпер. Видит издалека и стреляет точно.', hp: 190, w: 'sks', mods: { sight: 'pso' }, sight: 330, acc: 0.35, loot: [['pso', 1], ['a762', 40], ['medkit', 1], ['stew', 2]] },
-  city:     { name: 'Валет', say: 'Ну что, сыграем?', desc: 'Быстрый и тихий: Кедр с глушителем, двое подручных.', hp: 190, w: 'kedr', mods: { muzzle: 'sup', sight: 'reddot' }, guards: 2, spd: 1.6, loot: [['sup', 1], ['gpu', 1], ['a9', 40], ['medkit', 1]] },
+  city:     { name: 'Валет', say: 'Ну что, сыграем?', desc: 'Быстрый и тихий: Кедр с глушителем, двое подручных.', hp: 190, w: 'kedr', mods: { muzzle: 'sup_smg', sight: 'reddot' }, guards: 2, spd: 1.6, loot: [['sup', 1], ['gpu', 1], ['a9', 40], ['medkit', 1]] },
   port:     { name: 'Боцман', say: 'Сейчас я тебя на дно отправлю!', desc: 'Здоровяк с дробовиком. Выдерживает очень много.', hp: 360, w: 'toz', mods: { light: 'tlight' }, guards: 2, spd: 0.8, loot: [['chain', 2], ['a12', 16], ['vest2', 1, 80], ['alcohol', 2]] },
   military: { name: 'Полковник', say: 'Нарушитель на объекте! Огонь!', desc: 'Лучшее снаряжение, трое охранников, бросает гранаты.', hp: 320, w: 'akm', mods: { sight: 'pso', grip: 'grip', light: 'tlight' }, guards: 3, acc: 0.7, nades: 3, loot: [['vest2', 1, 100], ['pack2', 1], ['grenade', 2], ['a762', 60], ['gpu', 1]] },
   rail:     { name: 'Машинист', say: 'Поезд дальше не идёт!', desc: 'Засел у вокзала. Закидывает гранатами, кто подходит.', hp: 260, w: 'ak74', mods: { grip: 'grip' }, guards: 1, nades: 3, loot: [['grenade', 2], ['battery', 1], ['a545', 40], ['medkit', 1]] },
@@ -278,6 +307,8 @@ RECIPES.push(
   { m: 'workbench',  l: 2, out: ['a545bp', 30],  in: { powder: 3, bolts: 2, tape: 1 }, bp: true },
   { m: 'workbench',  l: 2, out: ['comp', 1],     in: { bolts: 5, tape: 1 }, bp: true },
   { m: 'workbench',  l: 2, out: ['extmag', 1],   in: { bolts: 5, wires: 1, tape: 1 }, bp: true },
+  { m: 'workbench',  l: 1, out: ['mag_p', 1],    in: { bolts: 3, tape: 1 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['mag_smg', 1],  in: { bolts: 4, wires: 1, tape: 1 }, bp: true },
   { m: 'workbench',  l: 3, out: ['a762bp', 20],  in: { powder: 3, bolts: 3, battery: 1 }, bp: true },
   { m: 'workbench',  l: 3, out: ['sup', 1],      in: { bolts: 6, tape: 3, alcohol: 1 }, bp: true },
   { m: 'workbench',  l: 3, out: ['vest2', 1],    in: { bolts: 10, tape: 4, chain: 1 }, bp: true },
@@ -298,6 +329,7 @@ const WEIGHT = {
   pm: 0.8, aps: 1.2, kedr: 1.6, mp133: 3.4, toz: 3.2, sks: 3.9, ak74: 3.3, akm: 3.6, rpk: 5, svd: 4.3,
   a9: 0.01, a9p: 0.01, a545: 0.012, a545bp: 0.012, a762: 0.016, a762bp: 0.016, a12: 0.045, a12s: 0.045, grenade: 0.3,
   sup: 0.5, reddot: 0.25, pso: 0.6, grip: 0.2, tlight: 0.2, comp: 0.3, cobra: 0.3, laser: 0.15, extmag: 0.5,
+  sup_p: 0.25, sup_smg: 0.35, sup_r: 0.6, comp_p: 0.1, comp_smg: 0.15, comp_mg: 0.3, comp_r: 0.25, tlight_p: 0.12, laser_p: 0.1, mag_p: 0.15, mag_smg: 0.3, mag_mg: 1.6, mag_r: 0.6,
   bandage: 0.05, medkit: 0.4, stew: 0.35, water: 0.55, splint: 0.2,
   bolts: 0.1, wires: 0.2, tape: 0.1, powder: 0.3, alcohol: 0.5, fuel: 5, battery: 6, gpu: 0.5, chain: 0.1,
   vest1: 4, vest2: 8, vest3: 10, pack1: 0.6, pack2: 1.2, pack3: 1.8, tablet: 0.6, cipher: 0.3, falcon: 2,
