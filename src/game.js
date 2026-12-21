@@ -723,7 +723,7 @@ function objectiveTarget() {
 }
 function objectiveText() {
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
-  const q = questLines() ? '\n' + questLines() : '';
+  const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';
   if (S.kind === 'base') return (SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') : 'Почини генератор: канистра + 2 провода (в рюкзаке или схроне).') + q;
   return 'Найди лут и выберись: ' + S.m.extracts.map(e => e.name).join(' / ') + q;
 }
@@ -1242,17 +1242,19 @@ function openInv(tab) {
 }
 // сводка заданий: только смотреть, брать и сдавать — у Деда и по рации на базе
 function questsHTML() {
-  const who = { ded: 'Дед', trader: 'Барахольщик' };
+  const who = { ded: 'Дед', trader: 'Барахольщик' }, loc = S.kind === 'raid' ? S.loc : null;
   let h = Object.keys(QUESTS).map(g => {
     const q = curQuest(g), st = qState(g);
+    if (loc && !(q && st.active && questHere(q, loc))) return '';
     if (!q) return `<h3>${who[g]}</h3><p class="ok">Все задания выполнены.</p>`;
     const s = !st.active ? `<p class="dim">Не взято — поговори с ${g === 'ded' ? 'Дедом' : 'Барахольщиком по рации'} на базе.</p>` : questReady(g) ? `<p class="ok">Готово — сдай ${g === 'ded' ? 'Деду' : 'Барахольщику'} на базе.</p>` : '';
     return `<h3>${who[g]} <small>${st.i + 1}/${QUESTS[g].length}</small></h3><div class="quest"><b>${q.name}</b><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p><p>Награда: ${rewardText(q)}</p>${s}</div>`;
   }).join('');
+  if (loc && !h) h = '<p class="dim">Для этой локации заданий нет.</p>';
   const k = SAVE.story || 0, s = STORY[k];
-  h += '<h3>Сюжет</h3>' + (!s ? '<p class="ok">Все главы пройдены.</p>' : storyOpen(k) ? `<div class="quest"><b>${s.name}</b> · ${LOCATIONS[s.loc].name}<p>Найти «${ITEMS[s.item].name}» и эвакуироваться с ним. Выбери сюжетную метку на карте рейда.</p></div>`
+  if (!loc || S.story != null) h += '<h3>Сюжет</h3>' + (!s ? '<p class="ok">Все главы пройдены.</p>' : storyOpen(k) ? `<div class="quest"><b>${s.name}</b> · ${LOCATIONS[s.loc].name}<p>Найти «${ITEMS[s.item].name}» и эвакуироваться с ним. Выбери сюжетную метку на карте рейда.</p></div>`
     : `<p class="dim">Следующая глава откроется после заданий Деда: ${Math.min(qState('ded').i, s.need)}/${s.need}.</p>`);
-  if (typeof daily === 'function') h += '<h3>Ежедневные <small>у Барахольщика</small></h3>' + daily().list.map(d => `<div class="rec"><b>${d.text}</b> — ${Math.min(d.prog, d.n)}/${d.n} · ${d.pay} ₽ ${d.got ? '<span class="dim">получено</span>' : d.prog >= d.n ? '<span class="ok">готово</span>' : ''}</div>`).join('');
+  if (typeof daily === 'function') h += '<h3>Ежедневные <small>у Барахольщика</small></h3>' + daily().list.filter(d => !loc || !d.loc || d.loc === loc).map(d => `<div class="rec"><b>${d.text}</b> — ${Math.min(d.prog, d.n)}/${d.n} · ${d.pay} ₽ ${d.got ? '<span class="dim">получено</span>' : d.prog >= d.n ? '<span class="ok">готово</span>' : ''}</div>`).join('');
   return h;
 }
 // up — блок улучшения схрона, стоит под персонажем
@@ -1350,13 +1352,13 @@ function openRaid() {
   showPanel(() => {
     const w = SAVE.weapon || SAVE.pistol, ammo = [SAVE.weapon, SAVE.pistol].filter(Boolean).reduce((a, x) => a + ammoTypes(x).reduce((b, k) => b + invCount(SAVE.backpack, k), 0), 0);
     const Ls = LOCATIONS[S.ui.loc];
-    return `<div class="ph"><h2>Выход в рейд</h2>${xBtn('E')}</div><div class="cols trade prep"><div><h3>Карта района <small>клик по метке — выбрать локацию</small></h3>
+    return `<div class="ph"><h2>Выход в рейд</h2>${xBtn('E')}</div><div class="cols trade prep"><div><h3>Карта района <small>клик по метке — выбрать, «!» — есть задания</small></h3>
       <div class="rmap"><img src="${REGION_MAP}">
         <span class="mk base" style="left:${32 / 1.92}%;top:${87 / 1.08}%"><i></i><b>База</b></span>
-        ${Object.entries(LOCATIONS).map(([k, L]) => `<span class="mk d${L.danger} ${S.ui.story == null && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i></i><b>${L.name}</b></span>`).join('')}
+        ${Object.entries(LOCATIONS).map(([k, L]) => `<span class="mk d${L.danger} ${S.ui.story == null && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i>${locTasks(k).length ? '<u>!</u>' : ''}</i><b>${L.name}</b></span>`).join('')}
         ${STORY.map((s, k) => `<span class="mk story ${storyOpen(k) ? '' : 'lock'} ${(SAVE.story || 0) > k ? 'done' : ''} ${S.ui.story === k ? 'sel' : ''}" data-a="story:${k}" style="left:${s.map.x / 1.92}%;top:${s.map.y / 1.08}%"><i></i><b>${storyOpen(k) || (SAVE.story || 0) > k ? s.name : '???'}</b></span>`).join('')}
       </div>
-      ${S.ui.story != null ? storyHTML(S.ui.story) : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies} · босс: <b>${BOSSES[S.ui.loc].name}</b> (${ITEMS[BOSSES[S.ui.loc].w].name}) — ${BOSSES[S.ui.loc].desc}</p></div>`}`
+      ${S.ui.story != null ? storyHTML(S.ui.story) + (storyOpen(S.ui.story) ? locQuestsHTML(STORY[S.ui.story].loc) : '') : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies} · босс: <b>${BOSSES[S.ui.loc].name}</b> (${ITEMS[BOSSES[S.ui.loc].w].name}) — ${BOSSES[S.ui.loc].desc}</p></div>` + locQuestsHTML(S.ui.loc)}`
       + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
       + (SAVE.hp < maxHP() ? `<p class="bad">Здоровье: ${Math.ceil(SAVE.hp)}/${maxHP()}</p>` : '')
       + `<p class="dim">Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.</p>
@@ -1427,8 +1429,29 @@ function questEvent(type, info = {}) {
     st.prog++; log(`Задание «${q.name}»: ${goalText(q, st).split(': ').pop()}`, 'acc');
   }
 }
-function questLines() {
-  return Object.keys(QUESTS).map(g => { const q = curQuest(g), st = qState(g); return q && st.active ? `• ${q.name}: ${goalText(q, st).split(': ').pop()}` : ''; }).filter(Boolean).join('\n');
+// в рейде (loc) видны только задания на подбор и задания этой локации; без loc — все
+const questHere = (q, loc) => !loc || q.goal.type === 'fetch' || q.goal.loc === loc;
+const dailyOpen = d => !d.got && d.prog < d.n;
+function questLines(loc) {
+  const L = Object.keys(QUESTS).map(g => { const q = curQuest(g), st = qState(g); return q && st.active && questHere(q, loc) ? `• ${q.name}: ${goalText(q, st).split(': ').pop()}` : ''; });
+  if (loc) L.push(...daily().list.filter(d => d.loc === loc && dailyOpen(d)).map(d => `• ${dailyShort(d)}: ${d.prog}/${d.n}`));
+  return L.filter(Boolean).join('\n');
+}
+const dailyShort = d => d.text.replace(/ на локации «.*»| с локации «.*»/, '');
+// невыполненные задания, привязанные к локации: взятые, ещё не взятые и ежедневные
+function locTasks(loc) {
+  const T = [];
+  for (const g in QUESTS) {
+    const q = curQuest(g), st = qState(g);
+    if (q && q.goal.loc === loc && !questReady(g)) T.push({ name: q.name, goal: goalText(q, st.active ? st : null).replace(` (${LOCATIONS[loc].name})`, ''), who: g, off: !st.active });
+  }
+  for (const d of daily().list) if (d.loc === loc && dailyOpen(d)) T.push({ name: 'Ежедневное', goal: `${dailyShort(d)}: ${d.prog}/${d.n}` });
+  return T;
+}
+function locQuestsHTML(loc) {
+  const T = locTasks(loc), F = Object.keys(QUESTS).filter(g => curQuest(g) && qState(g).active && curQuest(g).goal.type === 'fetch' && !questReady(g));
+  return `<div class="lq"><h3>Задания на локации</h3>${T.map(t => `<p class="${t.off ? 'dim' : ''}"><b>${t.name}</b> · ${t.goal}${t.off ? ` <small>не взято, поговори с ${t.who === 'ded' ? 'Дедом' : 'Барахольщиком'}</small>` : ''}</p>`).join('') || '<p class="dim">Заданий здесь нет.</p>'}
+    ${F.length ? `<h3>На подбор <small>на любой локации</small></h3>${F.map(g => `<p><b>${curQuest(g).name}</b> · ${goalText(curQuest(g), qState(g)).replace('Принести в схрон: ', '')}</p>`).join('')}` : ''}</div>`;
 }
 
 function act(a, ev) {
