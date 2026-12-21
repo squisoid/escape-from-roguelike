@@ -157,6 +157,8 @@
   img.hd { image-rendering: auto; }
   .hk.w { width: 72px; } .hk.w img { width: 64px; height: 28px; }
   @media (max-width: 1180px) { #topr { bottom: 68px; } } /* узкое окно: плашка выхода над слотами */
+  #musicBtn { position: fixed; right: 10px; top: 10px; z-index: 40; width: 34px; height: 34px; padding: 0; margin: 0; font: 18px 'PT Mono', monospace; color: var(--acc); background: rgba(9,12,15,.86); border: 1px solid #3a4852; box-shadow: 0 0 0 1px #000; cursor: pointer; }
+  #musicBtn.off { color: #666; text-decoration: line-through; } #musicBtn:hover { border-color: var(--acc); filter: none; }
 </style>
 </head>
 <body>
