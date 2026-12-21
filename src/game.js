@@ -6,7 +6,7 @@ const lcv = cnv(VW, VH), lctx = lcv.getContext('2d'), fcv = cnv(VW, VH), fctx = 
 ctx.imageSmoothingEnabled = false; // поворот оружия без мыла: ближайший пиксель
 const $ = id => document.getElementById(id);
 const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, pressed: false };
-const SPR = { pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), ded: makeCharSprites({ hair: '#c8c8c0', cap: '#4a4a3a', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
+const SPR = { pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), guards: Object.fromEntries(Object.entries(LOOKS.guards).map(([k, ls], i) => [k, ls.map((l, j) => makeCharSprites(l, 70 + i * 5 + j))])), ded: makeCharSprites({ hair: '#c8c8c0', cap: '#4a4a3a', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
 let SAVE = loadSave(), S = null, scale = 2, panel = null, screenOn = true;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -132,26 +132,28 @@ function hear(x, y, R) { const p = S.player, d = Math.hypot(x - p.x, y - p.y); r
 // реплика над головой
 function bark(e, kind, text) {
   if ((e.barkT || 0) > S.t || e.dead) return; e.barkT = S.t + 5;
-  S.bubbles.push({ c: e, t: 2.4, text: text || BARKS[kind][Math.random() * BARKS[kind].length | 0], boss: !!text });
+  S.bubbles.push({ c: e, t: 2.4, text: text || BARKS[kind][Math.random() * BARKS[kind].length | 0], boss: !!e.boss });
   const h = hear(e.x, e.y, 340); SFX.voice(0.07 * h.v, h.pan);
 }
 
 // ---------- Сцены ----------
 function mkChar(x, y, spr, team) { return { x, y, spr, team, hp: 100, max: 100, aim: 0, moving: false, anim: 0, flash: 0, cool: 0, reload: 0, dead: false }; }
 function mkEnemy(e, kind) {
-  const pro = kind === 'prologue', bk = e.boss === true ? 'zone' : e.boss, B = bk && BOSSES[bk];
-  const c = mkChar(e.tx * T + 8, e.ty * T + 12, B ? SPR.bosses[bk] || SPR.boss : SPR.bandits[Math.random() * SPR.bandits.length | 0], 1);
-  c.max = c.hp = B ? (pro ? 140 : B.hp) : (pro ? 50 : 60);
-  const w = e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : {};
+  const pro = kind === 'prologue', bk = e.boss === true ? 'zone' : e.boss, B = bk && BOSSES[bk], C = e.guard && BOSSES[e.guard] && BOSSES[e.guard].crew;
+  const gs = C && SPR.guards[e.guard], c = mkChar(e.tx * T + 8, e.ty * T + 12, B ? SPR.bosses[bk] || SPR.boss : gs ? gs[Math.random() * gs.length | 0] : SPR.bandits[Math.random() * SPR.bandits.length | 0], 1);
+  c.max = c.hp = B ? (pro ? 140 : B.hp) : C ? C.hp : (pro ? 50 : 60);
+  const w = e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : C ? Object.assign({}, C.mods) : {};
   if (B) Object.assign(c, { bk, bname: B.name, spd: B.spd || 1, acc: B.acc || 1, nades: pro ? 0 : B.nades || 0 });
+  if (C) Object.assign(c, { crew: C, bname: C.name, spd: C.spd || 1, acc: C.acc || 1, nades: C.nades || 0 });
   if (e.pmc) { Object.assign(c, { spr: SPR.pmc, pmc: true, bname: 'ЧВК', bag: [], looted: 0, spd: 1.1, acc: 0.6, pathN: 6000 }); c.max = c.hp = 150; mods.sight = 'reddot'; mods.grip = 'grip'; }
   for (const sl in mods) if (!modFits(w, mods[sl])) { const alt = modAlt(w, mods[sl]); if (alt) mods[sl] = alt; else delete mods[sl]; } // только то, что встаёт на этот ствол
   if (kind === 'raid' && !B) for (const sl of WEAPONS[w].slots) if (Math.random() < DANGER[S.m.danger].mods) { const ok = Object.keys(ITEMS).filter(k => ITEMS[k].slot === sl && modFits(w, k)); if (!ok.length) continue; mods[sl] = ok[Math.random() * ok.length | 0]; }
   if (kind === 'raid') { // снаряжение по опасности; роль по оружию
     const d = S.m.danger, r = Math.random();
-    if (B || e.pmc || r < 0.08 * d) c.armor = { id: B || e.pmc || r < 0.025 * d ? (d >= 4 ? 'vest3' : 'vest2') : 'vest1' }, c.armor.dur = ITEMS[c.armor.id].dur;
+    if (C && C.armor !== undefined) { if (C.armor) c.armor = { id: C.armor, dur: ITEMS[C.armor].dur }; }
+    else if (B || e.pmc || r < 0.08 * d) c.armor = { id: B || e.pmc || r < 0.025 * d ? (d >= 4 ? 'vest3' : 'vest2') : 'vest1' }, c.armor.dur = ITEMS[c.armor.id].dur;
     if (e.pmc || Math.random() < 0.1 * d) c.pack = d >= 4 && Math.random() < .4 ? 'pack3' : Math.random() < .5 ? 'pack2' : 'pack1';
-    if (!B && !e.pmc) { if (w === 'svd' || w === 'sks') Object.assign(c, { sight: 300, acc: 0.7 }); else if (w === 'toz' || w === 'mp133') c.spd = 1.25; else if (w === 'rpk') { c.max = c.hp = 100; c.spd = 0.85; } }
+    if (!B && !e.pmc && !C) { if (w === 'svd' || w === 'sks') Object.assign(c, { sight: 300, acc: 0.7 }); else if (w === 'toz' || w === 'mp133') c.spd = 1.25; else if (w === 'rpk') { c.max = c.hp = 100; c.spd = 0.85; } }
   }
   const ap = kind === 'raid' && (e.pmc || (B && S.m.danger >= 3) || Math.random() < Math.max(0, S.m.danger - 3) * 0.12) && AP_OF[WEAPONS[w].ammo];
   return Object.assign(c, { weapon: Object.assign({ id: w, mag: magOf({ id: w, mods }), mods }, ap ? { ammo: ap } : {}), boss: !!e.boss, home: { x: c.x, y: c.y }, state: 'idle', path: null, repath: 0, react: 0,
@@ -189,7 +191,7 @@ function raidEvent() {
   if (ev === 'paid') { const e = S.m.extracts[Math.random() * S.m.extracts.length | 0]; e.cost = 2000 + (Math.random() * 5 | 0) * 500; log(`Выход «${e.name}» платный: ${e.cost} ₽`, 'radio'); }
   if (ev === 'drop') S.dropT = 60 + Math.random() * 150;
   if (ev === 'fight') {
-    const far = S.enemies.filter(e => !e.boss && !e.pmc && dist(e, p) > 320); if (!far.length) return;
+    const far = S.enemies.filter(e => !e.boss && !e.crew && !e.pmc && dist(e, p) > 320); if (!far.length) return;
     const c = far[Math.random() * far.length | 0]; S.fight = { x: c.x, y: c.y, t: 18 };
     for (let k = 0; k < 3; k++) { const x = c.x + (Math.random() - .5) * 60, y = c.y + (Math.random() - .5) * 40; if (solidPx(S.m, x, y)) continue; const w = ['pm', 'toz'][k % 2];
       S.conts.push({ type: 'body', x, y, searched: false, name: 'Тело', body: { spr: SPR.bandits[k] }, items: [{ id: w, n: 1, mag: 0 }, ...rollLoot('bandit')] }); bloodDecal(S.ground, x, y - 3, true); }
@@ -492,6 +494,7 @@ function killEnemy(e, mine = true) {
   const wd = WEAPONS[e.weapon.id];
   const items = [Object.assign({ id: e.weapon.id, n: 1 }, ex(e.weapon)), { id: ammoOf(e.weapon), n: e.weapon.id === 'toz' ? 4 + Math.random() * 5 | 0 : 8 + Math.random() * 16 | 0 }, ...rollLoot('bandit')];
   if (e.boss) for (const [id, n, dur] of BOSSES[e.bk].loot) items.push(dur ? { id, n, dur } : { id, n });
+  if (e.crew) for (const [id, n, ch] of e.crew.loot) if (Math.random() < ch) items.push({ id, n });
   if (e.boss && S.kind === 'raid' && Math.random() < 0.5) items.push({ id: 'key_' + e.bk, n: 1 });
   if (e.boss && S.kind === 'raid' && Math.random() < 0.4) items.push({ id: BLUEPRINTS[Math.random() * BLUEPRINTS.length | 0], n: 1 });
   if (e.boss && S.kind === 'raid' && mine) { SAVE.wanted = SAVE.wanted || {}; if (!SAVE.wanted[e.bk]) { SAVE.wanted[e.bk] = 1; log('Цель ликвидирована — награда ждёт на доске в базе', 'acc'); } }
@@ -528,7 +531,7 @@ function updateEnemy(e, dt) {
   const sight = e.sight * (1 - S.ambient * 0.3) * (S.fogEv ? 0.55 : 1);
   const sees = !p.dead && d < sight && (d < 50 || fov || e.state === 'combat') && los(m, e.x, e.y - 2, p.x, p.y - 2);
   if (sees) {
-    if (e.state !== 'combat') { e.state = 'combat'; e.react = 0.45 + Math.random() * 0.4; alertEnemies(e.x, e.y, 160); if (e.boss) bark(e, null, BOSSES[e.bk].say); else if (!e.pmc && Math.random() < .6) bark(e, 'spot'); }
+    if (e.state !== 'combat') { e.state = 'combat'; e.react = 0.45 + Math.random() * 0.4; alertEnemies(e.x, e.y, 160); if (e.boss) bark(e, null, BOSSES[e.bk].say); else if (e.crew) bark(e, 'spot', e.crew.say[Math.random() * e.crew.say.length | 0]); else if (!e.pmc && Math.random() < .6) bark(e, 'spot'); }
     e.last = { x: p.x, y: p.y }; e.lost = 0;
   }
   if (e.state === 'idle' && e.pmc) pmcRoam(e, dt);
