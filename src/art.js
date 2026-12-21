@@ -45,10 +45,38 @@ const LOOKS = {
   bosses: {
     forest:   { hair: '#5a4020', cap: '#3a4a2a', skin: '#b88a64', top: '#4a5a30', camo: '#33401f', pants: '#3a4228', boots: '#24221e' },
     city:     { hair: '#141414', cap: '#141414', skin: '#c4956c', top: '#8a2420', stripe: '#1a1a1a', pants: '#1e1e22', boots: '#111', chain: true },
-    port:     { hair: '#3a2a1a', cap: '#1e2a44', skin: '#c88f68', top: '#d8d8d8', stripe: '#25335c', pants: '#25335c', boots: '#1a1a1a' },
+    port:     { hair: '#3a2a1a', cap: '#1e2a44', skin: '#c88f68', top: '#d8d8d8', tel: '#25335c', stripe: '#25335c', pants: '#25335c', boots: '#1a1a1a' },
     military: { helmet: '#4a5a3a', skin: '#c4956c', top: '#56603f', camo: '#3c4430', vest: '#2e3426', vest2: '#40482f', pants: '#4a5038', boots: '#1c1a16', goggles: '#1a1d20' },
     rail:     { hair: '#2a2018', cap: '#2a2a2e', skin: '#c4956c', top: '#2c3440', vest: '#d0702a', vest2: '#e0a040', pants: '#2c3440', boots: '#1a1a1a' },
     mall:     { hair: '#0e0e0e', skin: '#d0a07a', top: '#2a2a30', stripe: '#c8c8cc', pants: '#2a2a30', boots: '#0c0c0c', chain: true },
+  },
+  // охрана боссов: у каждой банды своя форма
+  guards: {
+    zone: [ // братва Бригадира: кожанки, цепи, коротко стриженные
+      { hair: '#1a1410', skin: '#c4956c', top: '#2a1e18', stripe: '#3a2a20', pants: '#1e1e22', boots: '#111', chain: true },
+      { hair: '#2a2018', skin: '#b88a64', top: '#1c1612', pants: '#25335c', stripe: '#d8d8d8', boots: '#111', chain: true },
+    ],
+    city: [ // «масти» Валета: чёрное с красным, балаклавы
+      { mask: '#141414', skin: '#c4956c', top: '#141416', stripe: '#a8261f', pants: '#141416', boots: '#0c0c0c' },
+      { hair: '#141414', cap: '#8a2420', skin: '#b88a64', top: '#1a1a1e', stripe: '#8a2420', pants: '#1a1a1e', boots: '#0c0c0c' },
+    ],
+    port: [ // морячки Боцмана: тельняшки, вязаные шапки, бушлатные штаны
+      { cap: '#1e2a44', hair: '#3a2a1a', skin: '#c88f68', top: '#e4e4e0', tel: '#25335c', pants: '#1e2a44', boots: '#141414' },
+      { hair: '#6a4a2a', skin: '#c4956c', top: '#e4e4e0', tel: '#25335c', pants: '#2a2a30', boots: '#141414' },
+      { cap: '#141418', hair: '#1a1410', skin: '#b88a64', top: '#e4e4e0', tel: '#25335c', pants: '#1e2a44', boots: '#141414' },
+    ],
+    military: [ // солдаты Полковника: камуфляж, каски, очки
+      { helmet: '#4a5a3a', skin: '#c4956c', top: '#5a6440', camo: '#3a4228', camo2: '#7a7450', pants: '#5a6440', boots: '#1c1a16', goggles: '#1a1d20' },
+      { cap: '#4a5236', skin: '#b88a64', top: '#5a6440', camo: '#3a4228', camo2: '#7a7450', pants: '#5a6440', boots: '#1c1a16' },
+    ],
+    rail: [ // путейцы Машиниста: оранжевые сигнальные жилеты
+      { hair: '#2a2018', cap: '#e07a2a', skin: '#c4956c', top: '#2c3440', vest: '#d0702a', vest2: '#e0c040', pants: '#2c3440', boots: '#1a1a1a' },
+      { hair: '#5a4020', skin: '#b88a64', top: '#2c3440', vest: '#d0702a', vest2: '#e0c040', pants: '#2c3440', boots: '#1a1a1a' },
+    ],
+    mall: [ // ЧОП Хозяина: чёрная форма с жёлтой нашивкой
+      { hair: '#0e0e0e', cap: '#16161a', skin: '#c4956c', top: '#1e1e24', badge: '#e0b84a', pants: '#1e1e24', boots: '#0c0c0c' },
+      { hair: '#3a2a1a', skin: '#d0a07a', top: '#1e1e24', badge: '#e0b84a', pants: '#1e1e24', boots: '#0c0c0c', goggles: '#141414' },
+    ],
   },
 };
 
@@ -63,6 +91,16 @@ function humanFrame(L, back, frame, seed) {
   P(g, L.top, 2, 9 - aL, 2, 5); P(g, L.top, 12, 9 - aR, 2, 5);
   P(g, L.skin, 2, 14 - aL, 2, 1); P(g, L.skin, 12, 14 - aR, 2, 1);
   if (L.camo) for (let i = 0; i < 7; i++) P(g, L.camo, 4 + (r() * 7 | 0), 8 + (r() * 6 | 0), 2, 1);
+  if (L.camo2) { // пятнистый камуфляж: второй цвет на торсе, руках и штанах
+    for (let i = 0; i < 6; i++) P(g, L.camo2, 4 + (r() * 7 | 0), 8 + (r() * 6 | 0), 2, 1);
+    P(g, L.camo2, 2, 10 - aL, 2, 1); P(g, L.camo2, 12, 12 - aR, 2, 1); P(g, L.camo, 2, 12 - aL, 1, 1); P(g, L.camo, 13, 10 - aR, 1, 1);
+    P(g, L.camo2, 5, 15, 2, 1); P(g, L.camo, 6, 17 - lL, 2, 1); P(g, L.camo, 8, 15, 2, 1); P(g, L.camo2, 9, 17 - rL, 2, 1);
+  }
+  if (L.tel) { // тельняшка: поперечные полосы через грудь и рукава
+    for (let y = 9; y < 14; y += 2) P(g, L.tel, 4, y, 8, 1);
+    for (let y = 9; y < 13; y += 2) { P(g, L.tel, 2, y - aL, 2, 1); P(g, L.tel, 12, y - aR, 2, 1); }
+  }
+  if (L.badge && !back) P(g, L.badge, 9, 9, 2, 1), P(g, sh(L.badge, 0.7), 9, 10, 2, 1);
   if (L.stripe) { P(g, L.stripe, 2, 9 - aL, 1, 5); P(g, L.stripe, 13, 9 - aR, 1, 5); P(g, L.stripe, 5, 14, 1, 4 - lL); P(g, L.stripe, 10, 14, 1, 4 - rL); if (!back) P(g, sh(L.top, 1.5), 7, 8, 1, 7); }
   if (L.vest) { P(g, L.vest, 4, 9, 8, 5); P(g, sh(L.vest, 1.2), 4, 9, 8, 1); if (!back) { P(g, L.vest2, 5, 11, 2, 2); P(g, L.vest2, 9, 11, 2, 2); P(g, L.vest2, 7, 11, 2, 2); } else P(g, L.vest2, 5, 10, 6, 3); }
   P(g, '#26231e', 4, 14, 8, 1);
