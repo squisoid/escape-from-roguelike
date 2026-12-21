@@ -413,9 +413,9 @@ const ICON = {};
 const _gi = {};
 // рисованные иконки стволов и модулей (img/guns, img/mods — нарезка листов Gemini)
 // GANCH — точки крепления модулей на иконке ствола: дуло, верх ствольной коробки, низ цевья, низ магазина
-const GANCH = {"pm":{"muzzle":[27,2],"sight":[13,1],"light":[22,6],"grip":[17,6],"mag":[8,21]},"aps":{"muzzle":[31,2],"sight":[15,1],"light":[25,6],"grip":[19,7],"mag":[9,16]},"mp133":{"muzzle":[55,1],"sight":[26,0],"light":[44,4],"grip":[34,4],"mag":[19,5]},"rpk":{"muzzle":[55,2],"sight":[26,0],"light":[44,5],"grip":[34,4],"mag":[27,15]},"svd":{"muzzle":[55,6],"sight":[26,1],"light":[44,6],"grip":[34,7],"mag":[21,13]},"kedr":{"muzzle":[46,4],"sight":[22,0],"light":[37,6],"grip":[29,10],"mag":[31,21]},"ak74":{"muzzle":[150,8],"sight":[70,0],"light":[120,11],"grip":[93,13],"mag":[73,41]},"akm":{"muzzle":[54,2],"sight":[26,0],"light":[44,4],"grip":[34,5],"mag":[30,16]},"sks":{"muzzle":[55,2],"sight":[26,0],"light":[44,5],"grip":[34,4],"mag":[25,7]},"toz":{"muzzle":[55,1],"sight":[26,0],"light":[44,3],"grip":[34,4],"mag":[18,6]}};
+const GANCH = {"pm":{"muzzle":[63,6],"sight":[30,1],"light":[51,14],"grip":[39,27],"mag":[19,50]},"aps":{"muzzle":[71,5],"sight":[33,1],"light":[57,13],"grip":[44,15],"mag":[21,49]},"mp133":{"muzzle":[168,3],"sight":[79,1],"light":[135,14],"grip":[104,14],"mag":[57,20]},"rpk":{"muzzle":[176,9],"sight":[83,0],"light":[141,18],"grip":[109,15],"mag":[86,47]},"svd":{"muzzle":[206,10],"sight":[97,0],"light":[165,11],"grip":[128,14],"mag":[76,35]},"kedr":{"muzzle":[79,12],"sight":[37,2],"light":[64,21],"grip":[49,20],"mag":[39,49]},"ak74":{"muzzle":[150,8],"sight":[70,0],"light":[120,11],"grip":[93,13],"mag":[73,41]},"akm":{"muzzle":[149,10],"sight":[70,0],"light":[120,14],"grip":[93,15],"mag":[78,44]},"sks":{"muzzle":[172,5],"sight":[81,0],"light":[138,11],"grip":[107,13],"mag":[53,23]},"toz":{"muzzle":[194,6],"sight":[91,1],"light":[156,13],"grip":[120,16],"mag":[67,23]}};
 const GIMG = {};
-const isHD = id => GIMG[id] && GIMG[id].naturalWidth > 100; // крупная иконка: уменьшать сглаженно, а не по пикселю
+const isHD = id => id in GANCH; // крупная иконка: уменьшать сглаженно, а не по пикселю
 for (const id in GANCH) { ICON[id] = 'img/guns/' + id + '.png'; (GIMG[id] = new Image()).src = ICON[id]; }
 for (const id of ['sup', 'comp', 'reddot', 'pso', 'cobra', 'grip', 'tlight', 'laser', 'extmag']) { ICON[id] = 'img/mods/' + id + '.png'; (GIMG[id] = new Image()).src = 'img/mods/' + id + '_s.png'; }
 // иконка ствола с навешенными модулями; пока картинки грузятся — голый ствол (без кэша)
@@ -423,13 +423,13 @@ function iconOf(it) {
   const m = it.mods; if (!m || !GANCH[it.id] || !Object.keys(m).length) return ICON[it.id];
   if ([it.id, ...Object.values(m)].some(k => !GIMG[k] || !GIMG[k].complete)) return ICON[it.id];
   const key = it.id + JSON.stringify(m); if (_gi[key]) return _gi[key];
-  // крупные (вырезанные по сетке) стволы: модули масштабируются от базовой ширины 56
-  const G = GIMG[it.id], A = GANCH[it.id], k = G.width > 100 ? Math.round(G.width / 56) : 1, pd = 16 * k, c = cnv(G.width + pd * 2, G.height + pd * 2), g = c.getContext('2d');
+  // стволы и модули нарезаны в одном масштабе (~1.7 px/см), модули рисуются 1:1
+  const G = GIMG[it.id], A = GANCH[it.id], pd = 48, c = cnv(G.width + pd * 2, G.height + pd * 2), g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
   g.drawImage(G, pd, pd);
   for (const sl in m) {
-    const im = GIMG[m[sl]], [x, y] = A[sl], w = im.width * k, h = im.height * k;
-    const [dx, dy] = sl === 'muzzle' ? [x, y - (h >> 1)] : sl === 'sight' ? [x - (w >> 1), y - h + 1] : sl === 'mag' ? [x - (w >> 1), y - h + 4] : [x - (w >> 1), y];
+    const im = GIMG[m[sl]], [x, y] = A[sl], w = im.width, h = im.height;
+    const [dx, dy] = sl === 'muzzle' ? [x, y - (h >> 1)] : sl === 'sight' ? [x - (w >> 1), y - h + 1] : sl === 'mag' ? [x - w + 4, y - 25] : [x - (w >> 1), y];
     g.drawImage(im, pd + dx, pd + dy, w, h);
   }
   // обрезать пустые поля
