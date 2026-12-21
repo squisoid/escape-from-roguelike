@@ -281,7 +281,7 @@ function updatePlayer(p, dt) {
   if (S.heal) { S.heal.t += dt; if (S.heal.t >= S.heal.dur) finishHeal(); }
   if (S.search) { S.search.t += dt; if (S.search.t >= S.search.dur) { const c = S.search.c; S.search = null; c.searched = true; xp('search', 4); if (S.kind === 'raid') { dailyEvent('search', {}); gainExp(EXP.search); } openLoot(c); } }
   const wd = p.weapon && WEAPONS[p.weapon.id];
-  if (S.kind === 'base') updateRange(p, wd);
+  if (S.kind === 'base') { updateRange(p, wd); updateBag(p, dt); }
   if (wd && mouse.down && !S.ui && S.kind !== 'base' && p.cool <= 0 && p.reload <= 0 && !S.heal && (wd.auto || mouse.pressed)) {
     if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
     else { SFX.click(); p.cool = 0.3; startReload(p); }
@@ -628,6 +628,7 @@ function promptText(it) {
   if (it.kind === 'exit') return '[E] Выход в рейд';
   if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkPts() > 0 ? ' (!)' : '');
   if (it.kind === 'cat') return '[E] Погладить кота';
+  if (it.kind === 'bag') return '[E] / ЛКМ — стукнуть грушу';
   if (it.kind === 'trophy') return `Трофеи с боссов: ${Object.keys(TROPHY).filter(k => (SAVE.wanted || {})[k]).length}/${Object.keys(TROPHY).length}`; // просто полка, без окна
   if (it.kind === 'wanted') return '[E] Доска розыска';
   if (it.kind === 'trader') return '[E] Рация: Барахольщик' + (questMark('trader') ? ' (!)' : '');
@@ -652,6 +653,7 @@ function interact() {
   else if (it.kind === 'module') openModule(it.o.id);
   else if (it.kind === 'journal') openSkills();
   else if (it.kind === 'cat') petCat();
+  else if (it.kind === 'bag') punchBag(it.o);
   else if (it.kind === 'wanted') openWanted();
   else if (it.kind === 'trader') openTrader();
   else if (it.kind === 'ded') openDed();
@@ -1403,7 +1405,7 @@ function render(dt) {
   // выход: свой спрайт за спиной у точки эвакуации (плоские — люк, вертолётка — под ногами)
   for (const e of m.extracts) if (inView(e.x, e.y)) { const img = OBJ['ex_' + e.kind] || OBJ.extract, flat = e.kind === 'heli' || e.kind === 'sewer';
     L.push([flat ? e.y - 40 : e.y - 8, () => ctx.drawImage(img, Math.round(e.x - sx - img.width / 2), Math.round(e.y - sy - img.height + (flat ? img.height / 2 + 2 : -4)))]); }
-  const it = !S.player.dead && !screenOn && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
+  const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   const VR = S.fogEv ? 150 : 300, seeIt = e => S.kind === 'base' || e.shotT > S.t || dist(e, S.player) < 60 || (dist(e, S.player) < VR && los(m, S.player.x, S.player.y - 4, e.x, e.y - 4));
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seeIt(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
@@ -1457,6 +1459,7 @@ function drawObj(o, sx, sy) {
   else if (o.type === 'decor') img = OBJ[o.fx === 'cat' ? 'b_cat' + ((S.t * 1.5 | 0) % 2) : o.spr];
   else if (o.type === 'door') return;
   else img = OBJ[o.type];
+  if (o.fx === 'bag') { drawBag(o, x, y, img); return; }
   if (img) {
     const sw = o.type === 'tree' ? 14 : img.width - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
     ctx.drawImage(img, x - (img.width >> 1), y - img.height + 1);
@@ -1482,6 +1485,7 @@ function bracket(x, y) {
   for (const dx of [-1, 1]) for (const dy of [-1, 1]) { const cx = x + dx * k, cy = y + dy * k; ctx.fillRect(dx < 0 ? cx : cx - 2, cy, 3, 1); ctx.fillRect(cx, dy < 0 ? cy : cy - 2, 1, 3); }
 }
 function drawChar(c, sx, sy) {
+  if (c.punch > S.t) { drawPunch(c, sx, sy); return; } // бьёт грушу
   const back = Math.sin(c.aim) < -0.35, flip = Math.cos(c.aim) < 0;
   const f = c.moving ? 1 + (Math.floor(c.anim) % 2) : 0;
   const body = c.weapon ? c.spr.armed : c.spr, img = c.flash > 0 ? (back ? body.whiteB : body.whiteF) : (back ? body.back : body.front)[f];

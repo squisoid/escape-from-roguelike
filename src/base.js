@@ -185,7 +185,7 @@ function buildBase(save) {
   wall('b_shelfwall', 15, 9, 3, 17, { fx: 'trophy', interact: 'trophy' }); put('board', 28, 9, 2, { interact: 'wanted' });
   put('b_kitchen', 22, 9, 3);
   put('ded', 13, 13, 1, { sit: true }); put('b_table', 12, 13, 3, { interact: 'ded' }).y += 3; put('b_stool', 11, 14, 1, { solid: false }); put('b_stool', 15, 14, 1, { solid: false });
-  put('b_stove', 19, 17, 1, { fx: 'stove' }); put('b_tv', 25, 12, 2, { fx: 'tv' }); put('b_sofa', 24, 17, 3); put('b_fridge', 21, 9); put('b_bag', 15, 18);
+  put('b_stove', 19, 17, 1, { fx: 'stove' }); put('b_tv', 25, 12, 2, { fx: 'tv' }); put('b_sofa', 24, 17, 3); put('b_fridge', 21, 9); put('b_bag', 15, 18, 1, { fx: 'bag', interact: 'bag', ang: 0, av: 0 });
   put('b_cat0', 27, 14, 1, { solid: false, fx: 'cat', interact: 'cat' });
   // вывески
   wall('b_sign_work', 10, 9, 3, 26); wall('b_sign_med', 22, 9, 3, 26); wall('b_sign_sleep', 5, 15, 3, 27).x += 12; wall('b_sign_stash', 7, 9, 2, 26);
@@ -235,6 +235,39 @@ function baseFx(o, x, y, img) { // x — центр, y — низ спрайта
   if (o.fx === 'cat' && S.purr > q) { P(ctx, '#ff7a8a', l + 7, t - 4 - ((S.purr - q) * -3 | 0) % 4, 2, 1); P(ctx, '#ff7a8a', l + 10, t - 4 - ((S.purr - q) * -3 | 0) % 4, 2, 1); P(ctx, '#ff7a8a', l + 7, t - 3 - ((S.purr - q) * -3 | 0) % 4, 5, 1); P(ctx, '#ff7a8a', l + 8, t - 2 - ((S.purr - q) * -3 | 0) % 4, 3, 1); }
 }
 function petCat() { S.purr = S.t + 2.5; SFX.tone(520, 0.28, 0.05, 'triangle', 760); setTimeout(() => SFX.tone(60, 1.4, 0.05, 'sawtooth', 52), 320); log('Кот мурчит. Стало спокойнее.'); }
+// груша: висит на цепи, от удара качается (пружина с затуханием); серия — удары без паузы
+function punchBag(o) {
+  const p = S.player; if ((p.punchCd || 0) > S.t) return;
+  const dx = o.x - p.x, side = Math.abs(dx) > 5 ? Math.sign(dx) : (S.bagN || 0) % 2 ? 1 : -1; // стоишь спереди — бьёшь двойками слева-справа
+  S.bagN = S.t < (S.bagT || 0) ? S.bagN + 1 : 1; S.bagT = S.t + 1.2;
+  const big = S.bagN % 4 === 0; // каждый четвёртый — с размаху
+  p.punch = S.t + 0.16; p.punchCd = S.t + (big ? 0.34 : 0.22); p.punchO = o; p.reload = 0;
+  o.av += side * (big ? 5.5 : 3.2); S.shake = Math.min(2, S.shake + (big ? 1.4 : 0.5));
+  SFX.noise(big ? 0.14 : 0.09, big ? 320 : 460, big ? 0.4 : 0.28); SFX.tone(big ? 85 : 120, 0.1, big ? 0.2 : 0.12, 'sine', 45);
+  for (let i = 0; i < (big ? 7 : 3); i++) S.parts.push({ k: 'smoke', x: o.x + (Math.random() - .5) * 10, y: o.y, z: 8 + Math.random() * 14, vx: side * (10 + Math.random() * 20), vy: 0, t: 0.35 + Math.random() * 0.3, c: '#a89a80' });
+}
+function updateBag(p, dt) {
+  const o = S.bag || (S.bag = S.m.objs.find(o => o.fx === 'bag'));
+  o.av += (-46 * o.ang - 1.7 * o.av) * dt; o.ang = clamp(o.ang + o.av * dt, -0.5, 0.5);
+  if (mouse.pressed && !S.ui && !S.heal) { const it = nearestInteract(); if (it && it.o === o) punchBag(o); }
+}
+function drawBag(o, x, y, img) { // построчный сдвиг вместо поворота — пиксели остаются ровными
+  const w = img.width, h = img.height, l = x - (w >> 1), t = y - h + 1, off = j => Math.round(Math.sin(o.ang) * j);
+  P(ctx, 'rgba(0,0,0,.3)', l + 1 + off(h), y - 1, w - 2, 3);
+  for (let j = 0; j < h; j++) ctx.drawImage(img, 0, j, w, 1, l + off(j), t + j, w, 1);
+  if (S.bagN > 1 && S.bagT > S.t) pxText(S.bagN, x, t - 9, S.bagN % 4 ? '#efe6c4' : '#ffcf4a');
+}
+function drawPunch(c, sx, sy) { // оружие за спиной, выпад к груше и кулак
+  const o = c.punchO, a = Math.atan2(o.y - 4 - c.y, o.x - c.x), k = Math.sin(Math.min(1, (c.punch - S.t) / 0.16) * Math.PI), ca = Math.cos(a), sa = Math.sin(a), sv = [c.weapon, c.aim, c.punch];
+  const lx = sx - Math.round(ca * 3 * k), ly = sy - Math.round(sa * 2 * k), hand = () => {
+    const x = Math.round(c.x - lx) + (S.bagN % 2 ? 3 : -3) * (Math.abs(ca) < 0.7 ? 1 : 0), y = Math.round(c.y - ly) - 11, n = Math.round(4 + 6 * k);
+    for (let i = 2; i < n; i++) P(ctx, '#434b33', x + Math.round(ca * i) - 1, y + Math.round(sa * i * 0.7), 3, 3);
+    P(ctx, '#14120c', x + Math.round(ca * n) - 2, y + Math.round(sa * n * 0.7) - 1, 5, 5); P(ctx, '#c4956c', x + Math.round(ca * n) - 1, y + Math.round(sa * n * 0.7), 3, 3);
+  };
+  c.weapon = null; c.aim = a; c.punch = 0; const back = sa < -0.35;
+  if (back) hand(); drawChar(c, lx, ly); if (!back) hand();
+  [c.weapon, c.aim, c.punch] = sv;
+}
 // значки: «!» — есть задание, стрелка — хватает деталей на улучшение
 function baseMarks(sx, sy) {
   const b = Math.sin(S.t * 4) > 0 ? 1 : 0;
