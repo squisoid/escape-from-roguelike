@@ -198,6 +198,24 @@ const HERO = (() => {
   // слои одного кадра спереди или сзади, снизу вверх; ими же собирается портрет в инвентаре
   const layers = (back, fr, armed, dn, helm, vst, pk) => [pk && !back && [gear(pk, false, dn)], [body(back, fr, armed, dn, null, 'body')], vst && [gear(vst, back, dn)], pk && !back && [gear('straps', false, dn)], [body(back, 0, armed, dn, helm, 'head'), 1], pk && back && [gear(pk, true, dn)]].filter(Boolean);
   const url = (helm, vst, pk) => memo(['u', helm, vst, pk].join(), () => { const c = cnv(W * 6, (H + 2) * 6), g = c.getContext('2d'); for (const [im] of layers(false, -1, false, 6, helm, vst, pk)) g.drawImage(im, 0, 0); return c.toDataURL(); });
+  // Дед за столом: ушанка, седые брови, усы и борода, ватник — как на портрете в рации (PORTRAITS.ded). Виден только верх
+  const ded = dn => memo('ded' + dn, () => { const [c, g] = layer(W, H + 2); g.translate(0, 1); const V = '#5e5140', F = '#94846a', U = '#5f4f3c', B = '#c4c3ba';
+    for (const [x, s] of [[2.2, 1], [11.7, -1]]) part(g, q => { poly(q, V, s > 0 ? [[x + .8, 8.2], [x + 2.4, 8], [x + 2.2, 14.4], [x, 14.4], [x - .1, 10]] : [[x - .3, 8], [x + 1.3, 8.2], [x + 2.2, 10], [x + 2.1, 14.4], [x - .1, 14.4]]); for (let i = 0; i < 3; i++) ln(q, 'rgba(20,14,8,.45)', .18, [x, 10 + i * 1.4], [x + 2, 10.1 + i * 1.4]); }, { box: [x, 8, 2.2, 6.4] });
+    part(g, q => { poly(q, V, [[5, 7.4], [11, 7.4], [12.1, 8.3], [12, 14.4], [4, 14.4], [3.9, 8.3]]); for (const x of [5.2, 6.6, 9.4, 10.8]) ln(q, 'rgba(20,14,8,.4)', .2, [x, 8.2], [x, 14.4]); ln(q, '#2a2218', .26, [8, 8.6], [8, 14.4]); }, { box: [3.9, 7.4, 8.2, 7] }); // стёганый ватник
+    part(g, q => rr(q, '#7a4030', 5.6, 7, 4.8, 1.3, .5), { box: [5.6, 7, 4.8, 1.3], seam: .18 }); // шарф
+    part(g, q => { rr(q, '#b88a64', 5.1, 2.4, 5.8, 5, 1.6); el(q, '#ab7152', 6.3, 4.85, .5, .35); el(q, '#ab7152', 9.7, 4.85, .5, .35); }, { box: [5, 2.2, 6, 5.2] });
+    for (const x of [6.85, 9.15]) { rr(g, '#1a1613', x - .32, 4, .64, .52, .16); rr(g, '#e8e4d8', x - .28, 4.02, .22, .2, 0); }
+    part(g, q => { q.fillStyle = B; q.beginPath(); q.moveTo(4.9, 4.8); q.quadraticCurveTo(5.7, 5.7, 6.6, 5.5); q.quadraticCurveTo(8, 5, 9.4, 5.5); q.quadraticCurveTo(10.3, 5.7, 11.1, 4.8); q.bezierCurveTo(11.2, 7.2, 10.6, 9.2, 8, 9.3); q.bezierCurveTo(5.4, 9.2, 4.8, 7.2, 4.9, 4.8); q.fill();
+      for (const [x, y] of [[5.9, 8.1], [6.8, 8.7], [7.6, 8.9], [8.4, 8.9], [9.2, 8.7], [10.1, 8.1]]) ln(q, 'rgba(96,94,86,.6)', .17, [8 + (x - 8) * .75, 6.9], [x, y]); }, { box: [4.9, 4.8, 6.2, 4.5], seam: .2, k: .8 }); // борода
+    ln(g, '#6a4030', .3, [7.4, 6.5], [8.6, 6.5]);
+    part(g, q => { poly(q, '#dddcd4', [[8, 5.35], [9.2, 5.45], [10.3, 6.35], [9, 6.3], [8, 6], [7, 6.3], [5.7, 6.35], [6.8, 5.45]]); }, { box: [5.7, 5.3, 4.6, 1.1], seam: .12, k: .6 }); // усы
+    part(g, q => rr(q, '#c4906a', 7.5, 4.1, 1, 1.45, .45), { box: [7.5, 4.1, 1, 1.4], seam: .1 });
+    for (const s of [-1, 1]) ln(g, '#dddcd4', .42, [8 + s * .6, 3.62], [8 + s * 1.9, 3.5]);
+    for (const x of [3.5, 10.9]) part(g, q => { rr(q, U, x, 2.4, 1.7, 4.4, .7); rr(q, F, x + .25, 3.6, 1.2, 3, .55); }, { box: [x, 2.4, 1.7, 4.4], seam: .2 }); // уши шапки
+    part(g, q => { q.fillStyle = U; q.beginPath(); q.moveTo(3.8, 2.6); q.bezierCurveTo(3.7, -.2, 5.6, -.7, 8, -.7); q.bezierCurveTo(10.4, -.7, 12.3, -.2, 12.2, 2.6); q.fill(); }, { box: [3.7, -.7, 8.6, 3.4], k: 1.1 });
+    part(g, q => { rr(q, F, 3.7, 1.3, 8.6, 1.75, .7); const r = R(9); for (let i = 0; i < 26; i++) { const x = 4 + r() * 8, y = 1.5 + r() * 1.1; ln(q, i % 2 ? 'rgba(255,240,210,.28)' : 'rgba(30,20,10,.3)', .14, [x, y], [x + .15, y + .4]); } }, { box: [3.7, 1.3, 8.6, 1.75], seam: .2 });
+    poly(g, '#c8a24a', [[8, .1], [8.55, .7], [8, 1.35], [7.45, .7]]); // кокарда
+    return bake(c, dn); });
   // кадры шага готовятся заранее в свободное время, чтобы первый шаг не подтормаживал
   let _warm = 0;
   function warm(dn) {
@@ -205,5 +223,5 @@ const HERO = (() => {
     for (const armed of [true, false]) for (const back of [false, true]) for (let fr = -1; fr < FR; fr++) q.push(() => body(back, fr, armed, dn, null, 'body'));
     const next = () => { if (_warm !== dn || !q.length) return; q.shift()(); idle(next); }; idle(next);
   }
-  return { face: f => { HERO_FACE = f; for (const k in _c) delete _c[k]; }, warm, W, H: H + 2, FR, AR, layers, arm, hand, white, url };
+  return { ded, face: f => { HERO_FACE = f; for (const k in _c) delete _c[k]; }, warm, W, H: H + 2, FR, AR, layers, arm, hand, white, url };
 })();
