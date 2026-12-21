@@ -8,10 +8,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
   :root { --ink:#d8cfae; --dim:#8f876c; --bg:rgba(14,16,14,.93); --line:#4c4a3a; --acc:#e3b341; --red:#d0503f; --grn:#8cc063; }
-  /* стиль A: холодный военный интерфейс */
-  :root { --ink:#c9d3d8; --dim:#94a1aa; --bg:rgba(12,16,20,.92); --line:#34414a; --acc:#d9b24a; --red:#c8503f; --grn:#7fae6a; }
-  .bar { height: 6px; background: #10161b; border: 1px solid #2c3840; } .bar.thin { height: 4px; }
-  .hk { background: rgba(10,14,18,.78); border: 1px solid #2c3840; } #hud { text-shadow: 0 1px 0 #000; }
+  /* стиль A: прежние тёплые цвета, светлее --dim для контраста */
+  :root { --dim:#a39a7f; }
+  .bar { height: 6px; background: #1b1d1a; border: 1px solid #33342b; } .bar.thin { height: 4px; }
+  .hk { background: rgba(12,13,11,.82); border: 1px solid #3a3b31; } #hud { text-shadow: 0 1px 0 #000; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #070808; overflow: hidden; font: 15px 'PT Mono', monospace; color: var(--ink); user-select: none; }
   #c { position: absolute; image-rendering: pixelated; cursor: none; }
@@ -132,7 +132,7 @@
   @keyframes pulse { 50% { outline-color: transparent; } }
   .ctrl { margin-top: 18px; color: var(--dim); font-size: 13px; line-height: 1.6; text-align: center; }
   /* стиль A: нижняя панель — здоровье слева, слоты рядом, выход по центру, оружие справа */
-  #stat, #gun, #topr, .hk { background: rgba(9,12,15,.86); border: 1px solid #3a4852; box-shadow: 0 0 0 1px #000; }
+  #stat, #gun, #topr, .hk { background: rgba(12,13,11,.86); border: 1px solid #3a3b31; box-shadow: 0 0 0 1px #000; }
   #stat { left: 10px; bottom: 10px; width: 210px; padding: 6px 8px 5px; }
   #stat .row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
   #stat .bar { flex: 1; margin: 0; height: 8px; } #stat .bar.thin { height: 5px; } #stat .bar i { background: #b8473a; } #stat .bar.thin i { background: #6fa45e; }
@@ -144,9 +144,9 @@
   .hk img { width: 28px; height: 28px; } .hk b { position: static; order: 3; color: var(--dim); font-size: 10px; } .hk span { position: absolute; right: 2px; top: 0; font-size: 10px; color: var(--ink); }
   .hk.on { border-color: var(--acc); box-shadow: 0 0 0 1px #000; } .hk.on b { color: var(--acc); }
   #topr { left: 50%; right: auto; top: auto; bottom: 10px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 5px 12px 9px; font-size: 12px; white-space: nowrap; }
-  #topr #loc { color: #8fbf8a; text-transform: uppercase; } #topr #tmr { font-size: 12px; border-left: 1px solid #3a4852; padding-left: 10px; } #topr #tmr:empty { display: none; } #topr #ext { font-size: 12px; }
-  #topr .cmp { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 3px; background: repeating-linear-gradient(90deg, #5a6a74 0 1px, transparent 1px 8px); }
-  #gun { right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-right: 1px solid #3a4852; }
+  #topr #loc { color: #8fbf8a; text-transform: uppercase; } #topr #tmr { font-size: 12px; border-left: 1px solid #3a3b31; padding-left: 10px; } #topr #tmr:empty { display: none; } #topr #ext { font-size: 12px; }
+  #topr .cmp { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 3px; background: repeating-linear-gradient(90deg, #6a6754 0 1px, transparent 1px 8px); }
+  #gun { right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-right: 1px solid #3a3b31; }
   #gunI { height: auto; image-rendering: pixelated; } #gunI:not([src]), #gunI[src=""] { display: none; }
   #gunN { font-size: 12px; color: var(--ink); text-transform: uppercase; } #ammo b { font-size: 18px; }
   #help { top: 4px; bottom: auto; font-size: 12px; }
@@ -178,9 +178,9 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=51"></script>
-<script src="src/art.js?v=51"></script>
-<script src="src/world.js?v=51"></script>
-<script src="src/game.js?v=51"></script>
+<script src="src/data.js?v=52"></script>
+<script src="src/art.js?v=52"></script>
+<script src="src/world.js?v=52"></script>
+<script src="src/game.js?v=52"></script>
 </body>
 </html>
