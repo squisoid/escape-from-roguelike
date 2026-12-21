@@ -9,7 +9,7 @@
 <style>
   :root { --ink:#d8cfae; --dim:#8f876c; --bg:rgba(14,16,14,.93); --line:#4c4a3a; --acc:#e3b341; --red:#d0503f; --grn:#8cc063; }
   /* стиль A: холодный военный интерфейс */
-  :root { --ink:#c9d3d8; --dim:#7d8a92; --bg:rgba(12,16,20,.92); --line:#34414a; --acc:#d9b24a; --red:#c8503f; --grn:#7fae6a; }
+  :root { --ink:#c9d3d8; --dim:#94a1aa; --bg:rgba(12,16,20,.92); --line:#34414a; --acc:#d9b24a; --red:#c8503f; --grn:#7fae6a; }
   .bar { height: 6px; background: #10161b; border: 1px solid #2c3840; } .bar.thin { height: 4px; }
   .hk { background: rgba(10,14,18,.78); border: 1px solid #2c3840; } #hud { text-shadow: 0 1px 0 #000; }
   * { box-sizing: border-box; }
@@ -31,7 +31,7 @@
   .bar i { display: block; height: 100%; width: 100%; background: var(--grn); }
   .bar i.low { background: var(--red); }
   .bar.thin { height: 6px; } .bar.thin i { background: #c8b070; }
-  .tag { background: var(--red); color: #fff; padding: 0 5px; font-size: 11px; margin-left: 6px; }
+  .tag { background: #a3372a; color: #fff; padding: 0 5px; font-size: 11px; margin-left: 6px; }
   #gun { position: absolute; right: 16px; bottom: 26px; text-align: right; background: rgba(10,12,10,.6); padding: 6px 12px; border-right: 3px solid var(--acc); }
   #gunN { font-size: 13px; color: var(--dim); } #ammo { font-size: 18px; } #ammo b { font-size: 30px; color: var(--ink); } #gunS { font-size: 11px; color: var(--dim); }
   #topr { position: absolute; right: 16px; top: 14px; text-align: right; }
@@ -40,7 +40,7 @@
   #prog { position: fixed; transform: translate(-50%, -100%); width: 110px; height: 16px; background: rgba(10,12,10,.85); border: 1px solid var(--line); }
   #prog i { display: block; height: 100%; background: rgba(227,179,65,.55); }
   #prog span { position: absolute; inset: 0; text-align: center; font-size: 12px; line-height: 15px; }
-  #help { position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--dim); opacity: .7; white-space: nowrap; }
+  #help { position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--dim); white-space: nowrap; }
   #panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 94vw); max-height: 88vh; overflow: auto; background: var(--bg); border: 2px solid var(--line); box-shadow: 0 0 0 2px #000, 0 10px 40px #000; padding: 14px 18px; }
   #panel h2 { margin: 0 0 8px; color: var(--acc); font-weight: 600; } #panel h2 small, h3 small { color: var(--dim); font-size: 13px; font-weight: 400; }
   #panel h3 { margin: 14px 0 6px; font-size: 15px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
