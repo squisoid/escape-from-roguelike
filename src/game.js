@@ -77,6 +77,7 @@ const SFX = {
       const s = a.createBufferSource(), f = a.createBiquadFilter(); this.ambG = a.createGain();
       s.buffer = this.nb; s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; this.ambG.gain.value = 0.03;
       s.connect(f).connect(this.ambG).connect(a.destination); s.start();
+      MUSIC.boot(a);
     } catch (e) { this.ac = null; }
   },
   noise(dur, freq, vol, type = 'lowpass', q = 1, pan = 0) {
@@ -149,6 +150,7 @@ function startScene(kind, opt = {}) {
   for (const l of S.lights) l.poly = lightPoly(l);
   S.rain = m.rain ? Array.from({ length: 260 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
   SFX.amb(m.rain);
+  MUSIC.scene(kind);
   if (kind === 'raid') raidEvent();
   if (opt.story != null) { // сюжет: предмет в самом дальнем от старта контейнере
     const st = STORY[S.story = opt.story], c = S.conts.filter(c => c.type !== 'body').sort((a, b) => Math.hypot(b.x - m.start.x, b.y - m.start.y) - Math.hypot(a.x - m.start.x, a.y - m.start.y))[0];
