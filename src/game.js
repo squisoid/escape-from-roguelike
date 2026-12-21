@@ -549,6 +549,7 @@ function killEnemy(e, mine = true) {
   if (e.boss && S.kind === 'raid' && mine) { SAVE.wanted = SAVE.wanted || {}; if (!SAVE.wanted[e.bk]) { SAVE.wanted[e.bk] = 1; log('Цель ликвидирована — награда ждёт на доске в базе', 'acc'); } }
   if (e.armor) items.push({ id: e.armor.id, n: 1, dur: e.armor.dur }); if (e.pack) items.push({ id: e.pack, n: 1 });
   if (e.helmet) items.push({ id: e.helmet.id, n: 1, dur: e.helmet.dur });
+  if (S.kind === 'raid' && (e.boss || e.pmc)) items.push({ id: 'cash', n: Math.round((e.boss ? 500 : 300) * S.m.danger * (0.7 + Math.random() * 0.6)) }); // у главарей и ЧВК деньги всегда при себе
   if (e.pmc) items.push(...e.bag, { id: 'medkit', n: 1 }, { id: 'water', n: 1 });
   S.conts.push({ type: 'body', x: e.x, y: e.y, items, searched: false, name: e.bname || 'Бандит', body: e });
   log(((e.bname || 'Бандит') + ' убит') + (mine ? '!' : ' своей же гранатой'), e.boss ? 'acc' : '');
@@ -730,11 +731,16 @@ function objectiveText() {
 
 // ---------- Рейд: эвакуация ----------
 const EXTRACT_T = 5;
+// деньги при себе (в ячейках рюкзака) и на счету; платный выход берёт сначала те, что при себе
+const cashOn = () => invCount(SAVE.backpack, 'cash');
+function payOut(n) { SAVE.money = (SAVE.money || 0) - (n - invTake(SAVE.backpack, 'cash', n)); }
+// вернулся на базу — вынесенные деньги ложатся на счёт
+function bankCash() { const n = invTake(SAVE.backpack, 'cash', cashOn()); if (n) { SAVE.money = (SAVE.money || 0) + n; log(`Вынесено денег: ${n} ₽, теперь они на счету`, 'acc'); } }
 function updateExtract(dt) {
   const p = S.player; let near = null;
   for (const e of S.m.extracts) if (Math.hypot(e.x - p.x, e.y - p.y) < 26) near = e;
-  if (near && near.cost && (SAVE.money || 0) < near.cost) { if (!S.paidMsg) { S.paidMsg = 1; log(`Выход платный: нужно ${near.cost} ₽, у тебя ${SAVE.money || 0} ₽`, 'red'); } S.extractT = 0; return; }
-  if (near) { S.extractT += dt; S.extractAt = near; if (S.extractT >= EXTRACT_T) { if (near.cost) { SAVE.money -= near.cost; log(`Заплачено за выход: ${near.cost} ₽`); } extractDone(near); } } else S.extractT = 0;
+  if (near && near.cost && (SAVE.money || 0) + cashOn() < near.cost) { if (!S.paidMsg) { S.paidMsg = 1; log(`Выход платный: нужно ${near.cost} ₽, у тебя ${(SAVE.money || 0) + cashOn()} ₽`, 'red'); } S.extractT = 0; return; }
+  if (near) { S.extractT += dt; S.extractAt = near; if (S.extractT >= EXTRACT_T) { if (near.cost) { payOut(near.cost); log(`Заплачено за выход: ${near.cost} ₽`); } extractDone(near); } } else S.extractT = 0;
 }
 function extractDone(e) {
   let report = raidReport(true, e.name);
@@ -745,7 +751,7 @@ function extractDone(e) {
   } else if (st) report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name}</b><p>${ITEMS[st.item].name} не вынесен — сюжетный рейд можно повторить.</p></div>`);
   SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
   SAVE.hp = Math.max(1, Math.round(S.player.hp));
-  arriveBase();
+  bankCash(); arriveBase();
   showScreen(report);
 }
 function gunSt(id) { return S.st.gun[id] = S.st.gun[id] || { shots: 0, hits: 0, dmg: 0, kills: 0 }; }
@@ -790,7 +796,7 @@ function arriveBase() {
 function finishPrologue() {
   if (S.kind !== 'prologue') return;
   SAVE.prologue = true; SAVE.hp = Math.max(1, Math.round(S.player.hp)); SAVE.money = (SAVE.money || 0) + 500;
-  arriveBase();
+  bankCash(); arriveBase();
   showScreen(`<div class="box"><h1 class="ok">ТЫ ДОМА</h1>
     <p>Дверь бункера лязгает за спиной. Дед светит фонарём в лицо и хрипло смеётся:</p>
     ${radioCall('ded', 'Живой, чертяка. Добро пожаловать на базу. Генератор за мастерской — запускай, и начнём обживаться. Дальше будешь ходить в рейды: промзона, окраина. Что принесёшь — то и построим. Вот 500 рублей на первое время, у рации можно связаться с Барахольщиком.', { live: true })}
@@ -798,7 +804,7 @@ function finishPrologue() {
 }
 
 // ---------- Интерфейс: панели ----------
-const TYPE_N = { mod: 'Модуль оружия', weapon: 'Оружие', ammo: 'Патроны', med: 'Медицина', part: 'Материал', valuable: 'Ценность', armor: 'Броня', helmet: 'Шлем', pack: 'Рюкзак', bp: 'Чертёж', key: 'Ключ', quest: 'Сюжетный предмет', throw: 'Граната' };
+const TYPE_N = { mod: 'Модуль оружия', weapon: 'Оружие', ammo: 'Патроны', med: 'Медицина', part: 'Материал', valuable: 'Ценность', armor: 'Броня', helmet: 'Шлем', pack: 'Рюкзак', bp: 'Чертёж', key: 'Ключ', quest: 'Сюжетный предмет', throw: 'Граната', money: 'Наличные' };
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 // текст подсказки: описание, характеристики и где предмет нужен
 function tipHTML(it) {
@@ -818,8 +824,9 @@ function tipHTML(it) {
   const use = [...Object.keys(MODULES).filter(k => MODULES[k].cost.some(c => c[it.id])).map(k => MODULES[k].name), ...RECIPES.filter(r => r.in[it.id]).map(r => 'крафт ' + ITEMS[r.out[0]].name)];
   if (use.length) st.push('Нужно: ' + [...new Set(use)].join(', '));
   if (area(it) > 1) st.push(`Размер ${I.size.join('×')} ячеек`);
-  st.push(`Вес ${kgOf(Object.assign({}, it, { n: 1 })).toFixed(ITEMS[it.id].kg < 0.1 ? 3 : 1)} кг/шт${it.n > 1 ? ` · всего ${kgOf(it).toFixed(1)} кг` : ''}`);
-  st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
+  if (I.type === 'money') st.push(`${it.n} ₽`, `В ячейке до ${I.stack} ₽`);
+  else st.push(`Вес ${kgOf(Object.assign({}, it, { n: 1 })).toFixed(ITEMS[it.id].kg < 0.1 ? 3 : 1)} кг/шт${it.n > 1 ? ` · всего ${kgOf(it).toFixed(1)} кг` : ''}`);
+  if (I.type !== 'money') st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
   return `<b>${I.name}</b><i>${I.tn || TYPE_N[I.type]}</i><p>${I.desc}</p><ul>${st.map(x => `<li>${x}</li>`).join('')}</ul>`;
 }
 // карточка предмета с названием: итоги рейда
