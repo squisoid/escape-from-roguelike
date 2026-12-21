@@ -1,7 +1,8 @@
 'use strict';
 // Ядро: цикл, игрок, бандиты, стрельба, лут, база, интерфейс.
 let VW = 480, VH = 270; // логический размер кадра; подстраивается под окно в resize()
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const cv = document.getElementById('c'), ctx0 = cv.getContext('2d');
+let ctx = ctx0; // куда рисуем; на время отрисовки силуэта игрока — отдельный холст (ghost)
 const lcv = cnv(VW, VH), lctx = lcv.getContext('2d'), fcv = cnv(VW, VH), fctx = fcv.getContext('2d');
 ctx.imageSmoothingEnabled = false; // поворот оружия без мыла: ближайший пиксель
 const $ = id => document.getElementById(id);
@@ -1410,7 +1411,7 @@ function render(dt) {
   L.push([p.y, () => p.dead ? ctx.drawImage(SPR.player.dead, p.x - sx - 11, p.y - sy - 14) : drawChar(p, sx, sy)]);
   L.sort((a, b) => a[0] - b[0]);
   for (const [, f] of L) f();
-  if (!p.dead) { ctx.globalAlpha = 0.28; drawChar(p, sx, sy); ctx.globalAlpha = 1; }
+  if (!p.dead) ghost(p, sx, sy);
   if (it && it.kind !== 'cont') bracket(it.x - sx, it.y - sy - 10 - (it.o && it.o.z || 0));
   // пули и частицы
   ctx.strokeStyle = 'rgba(255,225,140,.95)'; ctx.lineWidth = 1; ctx.beginPath();
@@ -1480,6 +1481,15 @@ function bracket(x, y) {
   const k = 9 + (Math.sin(S.t * 6) > 0 ? 1 : 0); ctx.fillStyle = '#f0e0a0';
   for (const dx of [-1, 1]) for (const dy of [-1, 1]) { const cx = x + dx * k, cy = y + dy * k; ctx.fillRect(dx < 0 ? cx : cx - 2, cy, 3, 1); ctx.fillRect(cx, dy < 0 ? cy : cy - 2, 1, 3); }
 }
+// игрок просвечивает сквозь стены и деревья: сначала собирается целиком на своём холсте, иначе сквозь тело видно оружие за спиной
+const GH = 120, gcv = cnv(GH, GH);
+function ghost(p, sx, sy) {
+  const ox = Math.round(p.x - sx) - GH / 2, oy = Math.round(p.y - sy) - GH / 2;
+  if (gcv.width !== GH * DN) gcv.width = gcv.height = GH * DN;
+  ctx = gcv.getContext('2d'); ctx.setTransform(DN, 0, 0, DN, 0, 0); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, GH, GH);
+  drawChar(p, sx + ox, sy + oy);
+  ctx = ctx0; ctx.globalAlpha = 0.28; ctx.drawImage(gcv, ox, oy, GH, GH); ctx.globalAlpha = 1;
+}
 function drawChar(c, sx, sy) {
   const back = Math.sin(c.aim) < -0.35, flip = Math.cos(c.aim) < 0;
   const f = c.moving ? 1 + (Math.floor(c.anim) % 2) : 0;
@@ -1520,19 +1530,22 @@ function drawGun(c, x, y) {
   if (!c.weapon) return;
   const r = Math.cos(c.aim) >= 0, ca = Math.cos(c.aim), sa = Math.sin(c.aim), s = r ? 1 : -1, p = gunPose(c.weapon, c.aim, c.raise), cy = y - GUN_Y - p.up;
   const at = (u, v) => [x + ca * u - sa * v * s, cy + sa * u + ca * v * s]; // точка в осях ствола → экран
-  const L = c.spr.look, white = c.flash > 0, sh1 = [x - 5 * s, y - 11], sh2 = [x + 5 * s, y - 11], g = at(p.hold, p.gy);
+  const L = c.spr.look, white = c.flash > 0, tw = 1.5 * c.raise * Math.abs(ca), sh1 = [x + (tw - 4.5) * s, y - 11], sh2 = [x + (4.5 - tw / 2) * s, y - 11], /* целится — корпус доворачивается */ g = at(p.hold, p.gy);
   // вторая рука не длиннее ARM: на длинном стволе сдвигается по цевью к себе
   let u = p.f[0], f = at(u, p.f[1]); while (u > p.hold + 1 && Math.hypot(f[0] - sh2[0], f[1] - sh2[1]) > ARM) f = at(--u, p.f[1]);
-  drawArm(L, white, sh1, g); drawArm(L, white, sh2, f);
+  drawArm(L, white, sh1, g, x); drawArm(L, white, sh2, f, x);
   const spr = gunSprite(c.weapon, c.aim, r, DN);
   if (spr) { const w = spr.width / DN, k = v => Math.round(v * DN) / DN; ctx.drawImage(spr, k(x + ca * p.hold) - w / 2, k(cy + sa * p.hold) - w / 2, w, w); }
   for (const [hx, hy] of [g, f]) P(ctx, white ? '#ffffff' : L.skin, Math.round(hx) - 1, Math.round(hy) - 1, 2, 2);
 }
-const ARM = 9; // длина руки
-function drawArm(L, white, a, b) {
-  const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])))), pt = i => [Math.round(a[0] + (b[0] - a[0]) * i / n) - 1, Math.round(a[1] + (b[1] - a[1]) * i / n) - 1];
-  for (let i = 0; i <= n; i++) { const [px, py] = pt(i); P(ctx, '#0f1011', px - 1, py, 4, 2); P(ctx, '#0f1011', px, py - 1, 2, 4); }
-  for (let i = 0; i <= n; i++) P(ctx, white ? '#ffffff' : L.tel && i % 3 === 1 ? L.tel : L.stripe && !L.tel && i === n - 2 ? L.stripe : L.top, ...pt(i), 2, 2);
+const ARM = 7; // длина руки
+// рука чуть согнута в локте; на фоне тела контур — тень цвета рукава, чёрный только снаружи
+function drawArm(L, white, a, b, x) {
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])))), sag = Math.min(1.5, n / 5);
+  const pts = []; for (let i = 0; i <= n; i++) pts.push([Math.round(a[0] + (b[0] - a[0]) * i / n) - 1, Math.round(a[1] + (b[1] - a[1]) * i / n + Math.sin(i / n * Math.PI) * sag) - 1]);
+  const soft = white ? '#ffffff' : sh(L.top, 0.68), edge = (px, py) => P(ctx, px >= x - 5 && px < x + 5 ? soft : '#0f1011', px, py);
+  for (const [px, py] of pts) for (let k = 0; k < 2; k++) { edge(px - 1, py + k); edge(px + 2, py + k); edge(px + k, py - 1); edge(px + k, py + 2); }
+  pts.forEach(([px, py], i) => P(ctx, white ? '#ffffff' : L.tel && i % 3 === 1 ? L.tel : L.stripe && !L.tel && i === n - 2 ? L.stripe : L.top, px, py, 2, 2));
 }
 // область, куда достаёт свет фонаря: лучи по кругу до первой стены (карта статична — считаем один раз)
 function lightPoly(l) {
