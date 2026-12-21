@@ -131,19 +131,19 @@ const DECOR = {
   port: [['d_bollard', 1], ['d_pallets', 1], ['d_container', 2]], military: [['d_sandbags', 1], ['d_wreck', 2], ['d_hedgehog', 1]], rail: [['d_signal', 1], ['d_sleepers', 1], ['d_cistern', 2]], mall: [['d_cart', 1], ['d_billboard', 2], ['d_vending', 1]],
 };
 const GEN = {
-  zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket'], safe: .08,
+  zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket', 'pc'], safe: .08,
     conts: 40, barriers: 26, barrels: 22, trees: 60, exits: ['Ж/Д мост', 'Блокпост', 'Дыра в заборе', 'Канализация'] },
-  forest: { ground: '"', patches: [','], roadsH: 1, roadsV: 1, bld: [6, 8, 14, 6, 10], mats: ['brick', 'wood'], floor: '_', tables: ['crate', 'toolbox', 'medbag', 'medbag', 'jacket', 'jacket'], safe: .06,
+  forest: { ground: '"', patches: [','], roadsH: 1, roadsV: 1, bld: [6, 8, 14, 6, 10], mats: ['brick', 'wood'], floor: '_', tables: ['crate', 'toolbox', 'medbag', 'medbag', 'jacket', 'jacket', 'fridge', 'dresser', 'dresser'], safe: .06,
     conts: 10, barriers: 10, barrels: 14, trees: 260, exits: ['Лодочная станция', 'Лесная тропа', 'Старая трасса', 'Вышка'] },
-  city: { ground: '.', patches: ['"', ','], roadsH: 2, roadsV: 2, bld: [14, 7, 12, 6, 9], mats: ['brick', 'brick', 'wall'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'medbag', 'crate', 'toolbox'], safe: .12,
+  city: { ground: '.', patches: ['"', ','], roadsH: 2, roadsV: 2, bld: [14, 7, 12, 6, 9], mats: ['brick', 'brick', 'wall'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'medbag', 'crate', 'toolbox', 'fridge', 'fridge', 'dresser', 'dresser', 'pc'], safe: .12,
     conts: 4, barriers: 30, barrels: 12, trees: 40, cars: 14, exits: ['Переулок', 'Метро', 'Автобусная остановка', 'Мост через реку'] },
-  port: { ground: ',', patches: ['.'], roadsH: 1, roadsV: 2, bld: [4, 14, 20, 8, 11], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'jacket'], safe: .1,
+  port: { ground: ',', patches: ['.'], roadsH: 1, roadsV: 2, bld: [4, 14, 20, 8, 11], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'jacket', 'pc'], safe: .1,
     conts: 70, barriers: 16, barrels: 30, trees: 10, sea: true, exits: ['Причал', 'Таможня', 'Портовые ворота', 'Лодка контрабандиста'] },
-  military: { ground: '"', patches: [',', '.'], roadsH: 1, roadsV: 1, bld: [6, 12, 16, 6, 8], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'crate', 'medbag', 'toolbox'], safe: .15,
+  military: { ground: '"', patches: [',', '.'], roadsH: 1, roadsV: 1, bld: [6, 12, 16, 6, 8], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'crate', 'medbag', 'toolbox', 'pc'], safe: .15,
     conts: 16, contCols: ['cg'], barriers: 40, barrels: 10, trees: 90, fence: true, exits: ['КПП', 'Вертолётная площадка', 'Пролом в стене', 'Овраг'] },
-  rail: { ground: ',', patches: ['"'], roadsH: 0, roadsV: 1, bld: [4, 8, 12, 6, 9], mats: ['brick', 'wood'], floor: '_', tables: ['crate', 'toolbox', 'toolbox', 'jacket', 'medbag'], safe: .08,
+  rail: { ground: ',', patches: ['"'], roadsH: 0, roadsV: 1, bld: [4, 8, 12, 6, 9], mats: ['brick', 'wood'], floor: '_', tables: ['crate', 'toolbox', 'toolbox', 'jacket', 'medbag', 'fridge', 'pc'], safe: .08,
     conts: 6, barriers: 14, barrels: 18, trees: 80, rails: true, exits: ['Депо', 'Сортировочная', 'Пешеходный мост', 'Водокачка'] },
-  mall: { ground: '.', patches: ['"'], roadsH: 1, roadsV: 1, bld: [3, 8, 12, 6, 9], mats: ['brick'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'toolbox', 'crate'], safe: .14,
+  mall: { ground: '.', patches: ['"'], roadsH: 1, roadsV: 1, bld: [3, 8, 12, 6, 9], mats: ['brick'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'toolbox', 'crate', 'fridge', 'dresser', 'pc', 'pc'], safe: .14,
     conts: 6, barriers: 20, barrels: 8, trees: 30, cars: 22, mall: true, exits: ['Парковка', 'Погрузочная рампа', 'Служебный выход', 'Остановка'] },
 };
 function tryRaid(loc, seed) {
@@ -153,13 +153,13 @@ function tryRaid(loc, seed) {
   for (let i = 0; i < 60; i++) fill(m, r() * W | 0, r() * H | 0, 2 + r() * 6 | 0, 2 + r() * 5 | 0, G.patches[r() * G.patches.length | 0]);
   const occ = new Uint8Array(W * H), mark = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(m, i, j)) occ[j * W + i] = 1; };
   const free = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (!inb(m, i, j) || occ[j * W + i] || m.block[j * W + i]) return false; return true; };
-  const tables = G.tables, loot = (x, y) => cont(m, r() < G.safe ? 'safe' : tables[r() * tables.length | 0], x, y);
+  const tables = G.tables, loot = (x, y, out) => { const t = r() < G.safe ? 'safe' : tables[r() * tables.length | 0]; cont(m, out && FURNITURE.includes(t) ? 'jacket' : t, x, y); }; // out — под открытым небом мебели нет
   const noSide = [], rooms = [];
   // море у порта: нижние ряды — вода с причалами
   if (G.sea) {
     const sy = H - 11; noSide.push(2);
     for (let y = sy; y < H; y++) for (let x = 0; x < W; x++) { m.ground[y * W + x] = 'w'; m.block[y * W + x] = 'water'; }
-    for (let x = 6; x < W - 8; x += 14 + (r() * 6 | 0)) { const len = 4 + r() * 5 | 0; gap(m, x, sy, 3, len, '_'); blocks(m, x, sy, 3, len, 0); mark(x, sy, 3, len); if (r() < .7) loot(x + 1, sy + len - 1); }
+    for (let x = 6; x < W - 8; x += 14 + (r() * 6 | 0)) { const len = 4 + r() * 5 | 0; gap(m, x, sy, 3, len, '_'); blocks(m, x, sy, 3, len, 0); mark(x, sy, 3, len); if (r() < .7) loot(x + 1, sy + len - 1, true); }
     mark(0, sy, W, H - sy);
     for (let x = 2; x < W - 2; x += 5) if (r() < .5) { obj(m, 'barrel', x, sy - 1, { v: r() * 3 | 0 }); mark(x, sy - 1, 1, 1); }
   }
@@ -175,7 +175,7 @@ function tryRaid(loc, seed) {
     m.rails = [];
     for (let k = 0; k < 4; k++) {
       const y = 10 + k * 9 + (r() * 3 | 0); fill(m, 0, y, W, 1, '='); m.rails.push({ y }); mark(0, y - 1, W, 3);
-      for (let x = 2 + (r() * 8 | 0); x < W - 9; x += 10 + (r() * 10 | 0)) if (r() < .6) { const len = 6 + (r() * 3 | 0); blocks(m, x, y, len, 1, ['cr', 'cg', 'cu'][r() * 3 | 0]); if (r() < .4) loot(x + len, y); x += len; }
+      for (let x = 2 + (r() * 8 | 0); x < W - 9; x += 10 + (r() * 10 | 0)) if (r() < .6) { const len = 6 + (r() * 3 | 0); blocks(m, x, y, len, 1, ['cr', 'cg', 'cu'][r() * 3 | 0]); if (r() < .4) loot(x + len, y, true); x += len; }
     }
     const py = 10 + 4 * 9 + 2; fill(m, 4, py, W - 8, 2, '_'); mark(4, py, W - 8, 2);
     const bx = 20 + (r() * 30 | 0); box(m, bx, py + 3, 20, 8, 'brick'); gap(m, bx + 9, py + 3, 2, 1); gap(m, bx + 9, py + 10, 2, 1); gap(m, bx, py + 6, 1, 2);
@@ -235,7 +235,7 @@ function tryRaid(loc, seed) {
     if (free(x - 1, y - 1, w + 2, h + 2)) { blocks(m, x, y, w, h, cols[r() * cols.length | 0]); mark(x - 1, y - 1, w + 2, h + 2); }
   }
   // брошенные машины
-  for (let i = 0; i < (G.cars || 0); i++) { const x = 3 + r() * (W - 6) | 0, y = 3 + r() * (H - 6) | 0; if (free(x - 1, y - 1, 4, 3)) { obj(m, 'uaz', x + 1, y, {}); blocks(m, x, y, 3, 1, 'o'); mark(x - 1, y - 1, 4, 3); if (r() < .3) loot(x + 3, y); } }
+  for (let i = 0; i < (G.cars || 0); i++) { const x = 3 + r() * (W - 6) | 0, y = 3 + r() * (H - 6) | 0; if (free(x - 1, y - 1, 4, 3)) { obj(m, 'uaz', x + 1, y, {}); blocks(m, x, y, 3, 1, 'o'); mark(x - 1, y - 1, 4, 3); if (r() < .3) loot(x + 3, y, true); } }
   // барьеры, бочки, фонари
   for (let i = 0; i < G.barriers; i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0, w = r() < .5 ? 2 : 1; if (free(x - 1, y - 1, w + 2, 3)) { blocks(m, x, y, w, 1, 'barrier'); mark(x - 1, y - 1, w + 2, 3); } }
   for (let i = 0; i < G.barrels; i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0; if (free(x - 1, y - 1, 3, 3)) { obj(m, 'barrel', x, y, { v: r() * 3 | 0 }); mark(x, y, 1, 1); } }
@@ -246,7 +246,7 @@ function tryRaid(loc, seed) {
     if (free(x - 1, y - 1, w + 2, 3)) { obj(m, 'decor', x, y, { spr }); if (w > 1) blocks(m, x, y, w, 1, 'o'); if (w > 1) m.objs[m.objs.length - 1].x += (w - 1) * T / 2; mark(x - 1, y - 1, w + 2, 3); n++; }
   }
   // лут снаружи
-  for (let i = 0; i < 10; i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0; if (free(x, y, 1, 1)) { loot(x, y); mark(x, y, 1, 1); } }
+  for (let i = 0; i < 10; i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0; if (free(x, y, 1, 1)) { loot(x, y, true); mark(x, y, 1, 1); } }
   // лагеря бандитов
   let need = L.enemies - m.enemies.length;
   for (let i = 0; i < 80 && need > 0; i++) {

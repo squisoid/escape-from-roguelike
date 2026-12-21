@@ -57,7 +57,7 @@ function fitAll(items, W, cap) {
   items.forEach((it, i) => setPos(it, cl[i])); return true;
 }
 // сортировка: слить стопки, упорядочить по типу и уложить плотно
-const SORT_T = ['weapon', 'armor', 'pack', 'mod', 'ammo', 'throw', 'med', 'key', 'quest', 'valuable', 'bp', 'part'];
+const SORT_T = ['weapon', 'armor', 'helmet', 'pack', 'mod', 'ammo', 'throw', 'med', 'key', 'quest', 'valuable', 'bp', 'part'];
 function sortInv(inv, cap) {
   for (let i = inv.length - 1; i > 0; i--) { const it = inv[i], st = ITEMS[it.id].stack;
     if (st > 1) for (const o of inv) { if (o === it || !it.n) break; if (o.id === it.id && o.n < st) { const k = Math.min(st - o.n, it.n); o.n += k; it.n -= k; } }
