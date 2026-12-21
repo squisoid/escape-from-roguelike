@@ -69,7 +69,8 @@ function sortInv(inv, cap) {
     if (st > 1) for (const o of inv) { if (o === it || !it.n) break; if (o.id === it.id && o.n < st) { const k = Math.min(st - o.n, it.n); o.n += k; it.n -= k; } }
     if (!it.n) inv.splice(i, 1); }
   inv.sort((a, b) => catIdx(a) - catIdx(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : b.n - a.n));
-  return repack(inv, gridW(inv), cap, catIdx) || repack(inv, gridW(inv), cap);
+  const W = gridW(inv); if (repack(inv, W, cap, catIdx) || repack(inv, W, cap)) return true;
+  repack(inv, W, NO_CAP, catIdx); return false; // вещей больше, чем места: лишнее — в самом низу
 }
 for (const [id, n] of TRADER) SHOP.push(Object.assign({ id, n }, ITEMS[id].type === 'weapon' ? { mag: 0 } : ITEMS[id].dur ? { dur: ITEMS[id].dur } : null));
 sortInv(SHOP, NO_CAP);

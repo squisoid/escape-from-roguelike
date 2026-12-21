@@ -254,7 +254,7 @@ const LOCATIONS = {
   military: { name: 'Военная база', desc: 'Бетонный периметр, казармы и склады. Хорошо вооружённые бандиты, лучшие ящики.', ground: '"', enemies: 20, danger: 5, map: { x: 20, y: 16 } },
 };
 
-// задания: goal.type = fetch (принести в схрон) / kill / boss / extract / build
+// задания: goal.type = fetch (принести на базу) / kill / boss / extract / build
 // сюжетные рейды: открываются по заданиям Деда (need — сколько его заданий выполнено) и по порядку
 const STORY = [
   { name: 'Место засады', loc: 'forest', seed: 4101, need: 2, map: { x: 34, y: 52 }, item: 'tablet', reward: { money: 2000, items: [['medkit', 1]] },
@@ -269,7 +269,7 @@ const STORY = [
 ];
 const QUESTS = {
   ded: [
-    { name: 'Свет в конце', text: 'Без света мы тут как кроты. Запусти генератор — канистра и провода у тебя в схроне.', goal: { type: 'build', m: 'generator', l: 1 }, reward: { money: 300, items: [['bandage', 3]] } },
+    { name: 'Свет в конце', text: 'Без света мы тут как кроты. Запусти генератор — канистра и провода у тебя в рюкзаке.', goal: { type: 'build', m: 'generator', l: 1 }, reward: { money: 300, items: [['bandage', 3]] } },
     { name: 'Разведка боем', text: 'Сходи на Окраину, глянь, что там творится, и вернись живым. Мне нужен глаз.', goal: { type: 'extract', loc: 'forest' }, reward: { money: 500, items: [['a9', 40]] } },
     { name: 'Верстак', text: 'Руки без инструмента — пустые. Собери верстак, будем мастерить.', goal: { type: 'build', m: 'workbench', l: 1 }, reward: { money: 400, items: [['tape', 2]] } },
     { name: 'Аптечка на чёрный день', text: 'Принеси спирт и пару бинтов. Медпункт сам себя не соберёт.', goal: { type: 'fetch', items: { alcohol: 2, bandage: 3 } }, reward: { money: 600, items: [['medkit', 1]] } },
