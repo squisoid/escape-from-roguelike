@@ -1,4 +1,4 @@
-// Карты: пролог (ручная сборка), база, процедурные рейды. Коллизии, прямая видимость, поиск пути.
+// Карты: пролог (ручная сборка), процедурные рейды (база — в base.js). Коллизии, прямая видимость, поиск пути.
 
 function newMap(w, h, g) { return { w, h, ground: new Array(w * h).fill(g), block: new Array(w * h).fill(0), objs: [], enemies: [], conts: [], extracts: [], lights: [], roads: [] }; }
 function inb(m, x, y) { return x >= 0 && y >= 0 && x < m.w && y < m.h; }
@@ -18,7 +18,7 @@ function cont(m, type, tx, ty, items) { m.conts.push({ type, tx, ty, x: tx * T +
 function enemy(m, tx, ty, o = {}) { m.enemies.push(Object.assign({ tx, ty }, o)); }
 
 function solidAt(m, tx, ty) { return !inb(m, tx, ty) || !!m.block[ty * m.w + tx]; }
-function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water'; }
+function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water' && b !== 'low'; }
 function solidPx(m, x, y) { return solidAt(m, Math.floor(x / T), Math.floor(y / T)); }
 // прямая видимость: шаги по 4px, забор и барьеры не мешают
 function los(m, x0, y0, x1, y1) {
@@ -107,23 +107,6 @@ function scatterTrees(m, r, n, ok) {
     let free = true; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) if (m.block[(y + j) * m.w + x + k] || m.ground[(y + j) * m.w + x + k] === '.' || m.ground[(y + j) * m.w + x + k] === '_') free = false;
     if (free && !m.conts.some(c => Math.abs(c.tx - x) < 2 && Math.abs(c.ty - y) < 2)) obj(m, 'tree', x, y, { v: r() * 5 | 0 });
   }
-}
-
-// ================= БАЗА =================
-function buildBase(save) {
-  const m = newMap(26, 16, '_'), g = save.modules.generator;
-  m.name = 'База'; m.ambient = g ? 0.3 : 0.72; m.rain = false; m.seed = 3;
-  blocks(m, 0, 0, 26, 1, 'wall'); blocks(m, 0, 1, 26, 1, 'wall'); blocks(m, 0, 15, 26, 1, 'wall'); blocks(m, 0, 0, 1, 16, 'wall'); blocks(m, 25, 0, 1, 16, 'wall');
-  m.block[15 * m.w + 13] = 'door';
-  const mod = (id, tx, ty, w) => { for (let i = 0; i < w; i++) m.block[ty * m.w + tx + i] = 'o'; return obj(m, 'module', tx, ty, { solid: false, id, interact: 'module', x: tx * T + w * 8, w }); };
-  mod('generator', 2, 3, 2); mod('workbench', 8, 3, 2); mod('medstation', 14, 3, 2); mod('range', 20, 3, 2); mod('stash', 2, 11, 2);
-  obj(m, 'decor', 22, 11, { spr: 'journal', interact: 'journal' }); obj(m, 'decor', 11, 11, { spr: 'bed' }); obj(m, 'decor', 16, 11, { spr: 'radio', interact: 'trader' }); obj(m, 'decor', 19, 11, { spr: 'ded', sit: true }); obj(m, 'decor', 19, 11, { spr: 'table', interact: 'ded' }).y += 3;
-  obj(m, 'decor', 5, 2, { spr: 'board', interact: 'wanted', solid: false });
-  m.door = obj(m, 'door', 13, 14, { solid: false, interact: 'exit' });
-  m.start = { x: 13 * T + 8, y: 13 * T + 8 };
-  if (g) for (const x of [5, 13, 20]) m.lights.push({ x: x * T, y: 7 * T, r: 110, c: '255,225,170' });
-  else m.lights.push({ x: 13 * T, y: 13 * T, r: 60, c: '255,170,80' }, { x: 3 * T + 8, y: 3 * T, r: 56, c: '255,90,50' });
-  return m;
 }
 
 // ================= РЕЙД (процедурный) =================
