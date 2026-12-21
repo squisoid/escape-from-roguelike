@@ -17,7 +17,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function newSave() {
   return { v: 1, prologue: false, stash: [], backpack: [{ id: 'bandage', n: 1 }], weapon: null, pistol: { id: 'pm', mag: 8 }, hand: 'pistol', armor: null, pack: null, money: 0, hp: 100,
     modules: { generator: 0, workbench: 0, medstation: 0, stash: 0, range: 0 },
-    skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 }, raids: 0, kills: 0, extracts: 0, exp: 0, perks: {}, bp: {} };
+    skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 }, raids: 0, kills: 0, extracts: 0, deaths: 0, exp: 0, perks: {}, bp: {} };
 }
 // старые сохранения: модуль, который не встаёт на класс оружия, меняется на модуль того же семейства для этого класса, а если такого нет — снимается в схрон
 function fixMods(s) {
@@ -29,7 +29,7 @@ function fixMods(s) {
   walk(s); if (loose.length && s.stash) s.stash.push(...loose);
 }
 function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.exp = s.exp || 0; s.perks = s.perks || {}; s.bp = s.bp || {}; fixMods(s); return s; } } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.exp = s.exp || 0; s.perks = s.perks || {}; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; fixMods(s); return s; } } catch (e) { }
   return newSave();
 }
 function writeSave() { localStorage.setItem('efr-save', JSON.stringify(SAVE)); }
@@ -697,7 +697,7 @@ function extractDone(e) {
     SAVE.story = S.story + 1; SAVE.money = (SAVE.money || 0) + st.reward.money; for (const [id, n] of st.reward.items || []) invAdd(SAVE.stash, id, n, 999, ITEMS[id].dur ? { dur: ITEMS[id].dur } : WEAPONS[id] ? { mag: 0 } : null);
     report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name} — пройдено</b><p>${st.outro}</p><p class="ok">Награда: ${st.reward.money} ₽${(st.reward.items || []).map(([id]) => ', ' + ITEMS[id].name).join('')}</p></div>`);
   } else if (st) report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name}</b><p>${ITEMS[st.item].name} не вынесен — сюжетный рейд можно повторить.</p></div>`);
-  SAVE.extracts++; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
+  SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
   SAVE.hp = Math.max(1, Math.round(S.player.hp));
   arriveBase();
   showScreen(report);
@@ -1367,8 +1367,11 @@ function showDeath(reason) {
   }
   const report = raidReport(false, reason);
   SAVE.backpack = []; SAVE.weapon = SAVE.pistol = SAVE.armor = SAVE.pack = null; SAVE.hp = Math.round(maxHP() * 0.6);
-  let gift = '';
-  if (!SAVE.stash.some(it => ITEMS[it.id].type === 'weapon')) { invAdd(SAVE.stash, 'pm', 1, 999, { mag: 8 }); invAdd(SAVE.stash, 'a9', 16, 999); gift = radioCall('ded', 'Держи старый ПМ. Не теряй.'); }
+  // deaths — смерти подряд без эвакуации: со второй Дед даёт «Кедр», если в схроне нет ничего лучше ПМ
+  let gift = ''; SAVE.deaths++;
+  if (SAVE.deaths >= 2 && !SAVE.stash.some(it => ITEMS[it.id].type === 'weapon' && it.id !== 'pm')) {
+    invAdd(SAVE.stash, 'kedr', 1, 999, { mag: WEAPONS.kedr.mag }); invAdd(SAVE.stash, 'a9', 60, 999); gift = radioCall('ded', 'Опять еле живой. С ПМ ты там не жилец. Держи «Кедр» и патроны, лежат в схроне. Бей короткими.');
+  } else if (!SAVE.stash.some(it => ITEMS[it.id].type === 'weapon')) { invAdd(SAVE.stash, 'pm', 1, 999, { mag: 8 }); invAdd(SAVE.stash, 'a9', 16, 999); gift = radioCall('ded', 'Держи старый ПМ. Не теряй.'); }
   writeSave();
   showScreen(report.replace('<!--gift-->', gift));
 }
