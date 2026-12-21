@@ -1271,8 +1271,13 @@ function act(a, ev) {
       return;
     }
     // экраны
-    case 'new': SAVE = newSave(); showControls(showIntro); return;
-    case 'cont': showControls(() => { hideScreen(); startScene('base'); }); return;
+    case 'new': if (SAVE.prologue) showTitle(true); else newGame(); return;
+    case 'newok': newGame(); return;
+    case 'title': showTitle(); return;
+    case 'cont': hideScreen(); startScene('base'); return;
+    case 'ctrl': showControls(showTitle, 'Назад'); return;
+    case 'comic': showComic(comicI + 1); return;
+    case 'comicskip': showComic(COMIC.length); return;
     case 'ctrlok': closeControls(); return;
     case 'start': hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
     case 'retry': SAVE = newSave(); startScene('prologue'); hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
@@ -1331,7 +1336,7 @@ function radioNext() {
 // ---------- Экраны ----------
 function showScreen(html) { screenOn = true; $('screen').innerHTML = html; typeIn($('screen')); $('screen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
 function hideScreen() { screenOn = false; $('screen').classList.add('hidden'); $('hud').classList.remove('hidden'); }
-// все действия с клавишами: экран после стартового, в игре открывается по F1
+// все действия с клавишами: пункт «Управление» в меню, перед прологом, в игре по F1
 const CONTROLS = [
   ['Движение и бой', [
     ['W A S D', 'идти'], ['Shift', 'бежать, тратит выносливость'], ['Мышь', 'целиться'], ['ЛКМ', 'стрелять'], ['ПКМ', 'держать: точный прицел'],
@@ -1352,17 +1357,31 @@ function showControls(next, btn = 'Дальше') {
     <button data-a="ctrlok">${btn}</button></div>`);
 }
 function closeControls() { const f = ctrlNext; ctrlNext = null; if (f) f(); }
-function showTitle() {
-  showScreen(`<div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p>
-    <button data-a="new">${SAVE.prologue ? 'Новая игра (сброс)' : 'Начать пролог'}</button>${SAVE.prologue ? '<button data-a="cont">Продолжить на базе</button>' : ''}</div>`);
+// стартовый экран; ask — переспросить, прежде чем новая игра затрёт сохранение
+function showTitle(ask) {
+  const has = SAVE.prologue, menu = ask === true
+    ? `<p class="tnote">Начать заново? База, схрон, деньги и навыки пропадут.</p><button data-a="title">Назад</button><button data-a="newok" class="dngr">Стереть и начать</button>`
+    : `${has ? `<button data-a="cont">Продолжить<small>уровень ${charLvl()} · ${SAVE.money} ₽ · рейдов: ${SAVE.raids}</small></button>` : ''}
+      <button data-a="new"${has ? ' class="alt"' : ''}>Новая игра</button>
+      ${has ? '' : '<button disabled>Продолжить<small>сохранения пока нет</small></button>'}
+      <button data-a="ctrl" class="alt">Управление</button>`;
+  showScreen(`<div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p><nav class="tmenu">${menu}</nav></div>`);
+  $('screen').querySelector('.tmenu button:not(:disabled)').focus({ preventScroll: true });
 }
-function showIntro() {
-  startScene('prologue');
-  showScreen(`<div class="box"><h1>ПРОЛОГ</h1><p class="sub">Дорога домой</p>
-    <p>Северогорск, промзона. Колонна ЧВК попала в засаду: фугас, потом автоматы из-за контейнеров. Ты очнулся в кювете у перевёрнутого УАЗа. Из группы, похоже, живых нет.</p>
-    <p>В кармане ПМ и один бинт. Идёт дождь. Где-то на складах перекрикиваются бандиты.</p>
-    ${radioCall('ded', 'Сокол, это Дед. Если живой — иди к старому бункеру на северо-востоке. Там теперь наша база. Приём.')}
-    <button data-a="start">Начать</button></div>`);
+// завязка пролога: три картинки с подписями, листаются кликом, Enter или пробелом, Esc пропускает
+const COMIC = [
+  { text: 'Северогорск, промзона. Колонна ЧВК возвращалась на базу, когда под головной машиной рванул фугас. Следом из-за контейнеров ударили автоматы.' },
+  { text: 'Ты очнулся в кювете у перевёрнутого УАЗа. Из группы, похоже, живых нет. В кармане ПМ и один бинт, а между контейнерами уже шарят фонари: бандиты добивают выживших.' },
+  { text: 'Рация на груди вдруг зашипела знакомым голосом.', ded: 'Сокол, это Дед. Если живой, иди к старому бункеру на северо-востоке. Там теперь наша база. Приём.' },
+];
+let comicI = -1; // номер картинки на экране, −1 — комикс закрыт
+function newGame() { SAVE = newSave(); COMIC.forEach((c, i) => { new Image().src = comicSrc(i); if (c.ded) TYPED.delete(c.ded); }); showComic(0); }
+const comicSrc = i => `img/story/${i + 1}.webp`;
+function showComic(i) {
+  if (i >= COMIC.length) { comicI = -1; typeSkip(); startScene('prologue'); showControls(() => act('start'), 'Начать'); return; }
+  const c = COMIC[comicI = i];
+  showScreen(`<div class="comic" data-a="comic"><img src="${comicSrc(i)}" alt=""><div class="ccap"><p>${c.text}</p>${c.ded ? radioCall('ded', c.ded, { mini: true }) : ''}
+    <div class="cnav"><button data-a="comicskip" class="alt">Пропустить [Esc]</button><span>${COMIC.map((_, j) => `<i${j === i ? ' class="on"' : ''}></i>`).join('')}</span><button data-a="comic">Дальше [Пробел]</button></div></div></div>`);
 }
 function showDeath(reason) {
   if (S.kind === 'prologue') {
@@ -1748,6 +1767,16 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.do
 addEventListener('keydown', e => {
   if (e.code === 'Tab' || e.code === 'F1') e.preventDefault();
   if (ctrlNext && !e.repeat && ['Enter', 'Space', 'Escape', 'F1'].includes(e.code)) { e.preventDefault(); closeControls(); return; }
+  if (comicI >= 0) {
+    if (['Enter', 'NumpadEnter', 'Space', 'ArrowRight', 'Escape'].includes(e.code)) { e.preventDefault(); if (!e.repeat) { if (e.code === 'Escape') act('comicskip'); else if (typing.length) typeSkip(); else act('comic'); } }
+    return;
+  }
+  const menu = screenOn && document.querySelector('.tmenu');
+  if (menu) {
+    const d = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code], B = [...menu.querySelectorAll('button:not(:disabled)')];
+    if (d) { e.preventDefault(); B[(B.indexOf(document.activeElement) + d + B.length) % B.length].focus(); } else if (e.code === 'Escape') showTitle();
+    return;
+  }
   keys[e.code] = true;
   if (e.repeat || screenOn || !S) return;
   SFX.init();

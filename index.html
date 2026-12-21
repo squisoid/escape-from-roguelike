@@ -142,6 +142,18 @@
   .mk:hover i, .mk.sel i { outline: 2px solid #fff; animation: pulse 1s steps(2) infinite; } .mk.sel b { color: var(--acc); }
   .mk.base { cursor: default; } .mk.base i { background: #5ad15a; width: 10px; height: 10px; }
   @keyframes pulse { 50% { outline-color: transparent; } }
+  /* стартовое меню */
+  .title .tmenu { width: 320px; margin: 34px auto 0; } .title .tmenu button { width: 100%; padding: 14px 12px; }
+  .tmenu small { display: block; margin-top: 7px; font: 12px 'PT Mono', monospace; opacity: .75; }
+  .tmenu button:focus-visible, .tmenu button:hover:not(:disabled) { outline: 2px solid var(--ink); outline-offset: 2px; } .tnote { line-height: 1.4; }
+  #screen button.alt { background: #26281f; color: var(--ink); border-color: #55533f; } #screen button.dngr { background: #7a2a22; color: #f4dcd0; border-color: #a8483a; }
+  /* комикс-завязка */
+  .comic { position: absolute; inset: 0; background: #06090c; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .comic img:not(.rscr img) { width: min(100vw, calc((100vh - 210px) * 2.16)); aspect-ratio: 1344 / 622; animation: cfade .7s ease-out; }
+  @media (min-width: 1500px) { .comic > img { image-rendering: pixelated; } }
+  .ccap { width: min(860px, 94vw); min-height: 190px; padding: 14px 0 12px; display: flex; flex-direction: column; } .ccap p { margin: 0; font-size: 16px; line-height: 1.45; } .ccap .rcall { margin: 8px 0; } .ccap .rtext { font-size: 14px; }
+  .cnav { display: flex; align-items: center; justify-content: space-between; margin-top: auto; } .cnav button { margin: 0; } .cnav i { display: inline-block; width: 8px; height: 8px; margin: 0 4px; background: #3a3b31; } .cnav i.on { background: var(--acc); }
+  @keyframes cfade { from { opacity: 0; } }
   /* экран управления */
   .ctrls { width: min(860px, 94vw); max-width: none; max-height: 96vh; overflow: auto; } .ctrls h1 { margin: 4px 0 6px; }
   .cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 32px; } @media (max-width: 700px) { .cgrid { grid-template-columns: 1fr; } }
@@ -223,11 +235,11 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=65"></script>
-<script src="src/art.js?v=65"></script>
-<script src="src/world.js?v=65"></script>
-<script src="src/base.js?v=65"></script>
-<script src="src/music.js?v=65"></script>
-<script src="src/game.js?v=65"></script>
+<script src="src/data.js?v=70"></script>
+<script src="src/art.js?v=70"></script>
+<script src="src/world.js?v=70"></script>
+<script src="src/base.js?v=70"></script>
+<script src="src/music.js?v=70"></script>
+<script src="src/game.js?v=70"></script>
 </body>
 </html>
