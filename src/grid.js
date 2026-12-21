@@ -3,7 +3,8 @@
 const BAG_W = 6, STASH_W = 10, CONT_W = 6, NO_CAP = 999; // NO_CAP — без предела: контейнеры в рейде, награды в схрон
 const sizeOf = (it, r = it.r) => { const [w, h] = ITEMS[it.id].size; return r ? [h, w] : [w, h]; };
 const area = it => ITEMS[it.id].size[0] * ITEMS[it.id].size[1];
-const gridW = inv => inv === SAVE.backpack ? BAG_W : inv === SAVE.stash ? STASH_W : CONT_W;
+const SHOP = []; // витрина Барахольщика: предметы из TRADER, уложенные в сетку (заполняется ниже)
+const gridW = inv => inv === SHOP ? STASH_W : inv === SAVE.backpack ? BAG_W : inv === SAVE.stash ? STASH_W : CONT_W;
 const gridRows = (W, cap) => cap >= NO_CAP ? 200 : Math.ceil(cap / W);
 const usedCells = inv => inv.reduce((s, it) => s + area(it), 0);
 
@@ -65,3 +66,5 @@ function sortInv(inv, cap) {
   inv.sort((a, b) => SORT_T.indexOf(ITEMS[a.id].type) - SORT_T.indexOf(ITEMS[b.id].type) || (a.id < b.id ? -1 : a.id > b.id ? 1 : b.n - a.n));
   return repack(inv, gridW(inv), cap);
 }
+for (const [id, n] of TRADER) SHOP.push(Object.assign({ id, n }, ITEMS[id].type === 'weapon' ? { mag: 0 } : ITEMS[id].dur ? { dur: ITEMS[id].dur } : null));
+sortInv(SHOP, NO_CAP);

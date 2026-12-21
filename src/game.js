@@ -742,7 +742,7 @@ function raidReport(ok, sub) {
     </div>
     ${xpGain || SAVE.exp > st.exp0 ? `<p class="dim">Опыт: ${[SAVE.exp > st.exp0 ? `персонаж +${SAVE.exp - st.exp0} (ур. ${charLvl()})` : '', xpGain].filter(Boolean).join(' · ')}</p>` : ''}
     <h3>${ok ? 'Добыча' : 'Потеряно'} <small>${items.length} шт.</small></h3>
-    <div class="grid">${items.map(it => itemCell(it, '')).join('') || '<p class="dim">Ничего</p>'}</div>
+    <div class="grid">${items.map(it => itemCell(it)).join('') || '<p class="dim">Ничего</p>'}</div>
     <p class="dim">${ok ? 'Добыча перенесена в схрон.' : 'Снаряжение и рюкзак потеряны. Опыт навыков сохранён.'}</p><!--gift-->
     <button data-a="tobase">На базу</button></div>`;
 }
@@ -789,26 +789,27 @@ function tipHTML(it) {
   st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
   return `<b>${I.name}</b><i>${TYPE_N[I.type]}</i><p>${I.desc}</p><ul>${st.map(x => `<li>${x}</li>`).join('')}</ul>`;
 }
-// карточка предмета с названием: торговец, итоги рейда
-function itemCell(it, act, extra = '') {
+// карточка предмета с названием: итоги рейда
+function itemCell(it) {
   const I = ITEMS[it.id], gun = I.type === 'weapon', wear = I.dur && it.dur != null ? clamp(it.dur / I.dur * 100, 0, 100) : null;
   const cnt = gun ? `<span class="n mg">${it.mag || 0}/${magOf(it)}</span>` : it.n > 1 ? `<span class="n">${it.n}</span>` : '';
-  return `<div class="cell t-${I.type}" ${act ? `data-a="${act}"` : ''} data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false"${gun ? ` class="w${isHD(it.id) ? ' hd' : ''}"` : ''}>${cnt}<span class="nm">${I.name}</span>${wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`}${extra}</div>`;
+  return `<div class="cell t-${I.type}" data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false"${gun ? ` class="w${isHD(it.id) ? ' hd' : ''}"` : ''}>${cnt}<span class="nm">${I.name}</span>${wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`}</div>`;
 }
 // картинка предмета в сетке; повёрнутая — на бок
 function itemImg(it, r = it.r) { return `<span class="im${r ? ' rot' : ''}"><img src="${iconOf(it)}" draggable="false"${isHD(it.id) ? ' class="hd"' : ''}></span>`; }
 const CAL_N = { a9: '9x18', a545: '5.45', a762: '7.62', a12: '12к' };
 // сетка-место: loc = bag / stash / cont (пусто — только смотреть), клик выполняет act + индекс, cap — вместимость в ячейках
-function grid(inv, act, loc, cap) {
+// tag(it, i) — ценник: { html, cls, tip }; с ним количество стоит сверху, патроны в магазине не показываются
+function grid(inv, act, loc, cap, tag) {
   const W = gridW(inv); tidy(inv, cap, W);
   const low = inv.reduce((m, it) => Math.max(m, it.y + sizeOf(it)[1]), 0), rows = cap >= NO_CAP ? Math.max(5, low) : gridRows(W, cap), H = Math.max(rows, low), rest = cap < NO_CAP && cap % W;
   const cells = inv.map((it, i) => {
-    const I = ITEMS[it.id], gun = I.type === 'weapon', [w, h] = sizeOf(it), one = area(it) === 1, wear = I.dur && it.dur != null ? clamp(it.dur / I.dur * 100, 0, 100) : null;
+    const I = ITEMS[it.id], gun = I.type === 'weapon', [w, h] = sizeOf(it), one = area(it) === 1, P = tag && tag(it, i), wear = I.dur && it.dur != null ? clamp(it.dur / I.dur * 100, 0, 100) : null;
     const cap1 = one ? (I.type === 'ammo' ? `<span class="nm">${CAL_N[calOf(it.id)]}${I.pen ? '<b>+</b>' : ''}</span>` : '') : `<span class="nm">${I.name}</span>`;
-    return `<div class="ti t-${I.type}${one ? '' : ' big'}${it.y >= rows ? ' out' : ''}" style="--x:${it.x};--y:${it.y};--w:${w};--h:${h}" ${act ? `data-a="${act}${i}"` : ''} ${loc ? `data-src="${loc}|${i}"` : ''} data-t="${esc(tipHTML(it))}">${itemImg(it)}${cap1}`
-      + (gun ? `<span class="n mg">${it.mag || 0}/${magOf(it)}</span>` : it.n > 1 ? `<span class="n">${it.n}</span>` : '') + (wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`) + '</div>';
+    return `<div class="ti t-${I.type}${one ? '' : h === 1 ? ' big flat' : ' big'}${it.y >= rows ? ' out' : ''}${P ? ' tagged ' + P.cls : ''}" style="--x:${it.x};--y:${it.y};--w:${w};--h:${h}" ${act ? `data-a="${act}${i}"` : ''} ${loc ? `data-src="${loc}|${i}"` : ''} data-t="${esc(tipHTML(it) + (P ? P.tip : ''))}">${itemImg(it)}${cap1}${P ? `<span class="pr">${P.html}</span>` : ''}`
+      + (gun && !P ? `<span class="n mg">${it.mag || 0}/${magOf(it)}</span>` : it.n > 1 ? `<span class="n">${P ? '×' : ''}${it.n}</span>` : '') + (wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`) + '</div>';
   }).join('');
-  return `<div class="tg" data-w="${W}" ${loc ? `data-drop="${loc}"` : ''} style="--w:${W};--h:${H}">${rest ? `<i class="tb" style="--x:${rest};--y:${rows - 1};--w:${W - rest};--h:1"></i>` : ''}${H > rows ? `<i class="tb" style="--x:0;--y:${rows};--w:${W};--h:${H - rows}"></i>` : ''}${cells}</div>`
+  return `<div class="tg" data-w="${W}" ${loc && loc !== 'shop' ? `data-drop="${loc}"` : ''} style="--w:${W};--h:${H}">${rest ? `<i class="tb" style="--x:${rest};--y:${rows - 1};--w:${W - rest};--h:1"></i>` : ''}${H > rows ? `<i class="tb" style="--x:0;--y:${rows};--w:${W};--h:${H - rows}"></i>` : ''}${cells}</div>`
     + (H > rows ? `<p class="bad">Не помещается: ${inv.filter(it => it.y >= rows).length}. Нажми «Сортировать» или убери лишнее.</p>` : '');
 }
 const sortBtn = loc => `<button class="x" data-a="sort:${loc}" data-t="${esc('<b>Сортировать</b><p>Сложить стопки и уложить вещи плотно.</p>')}">Сортировать</button>`;
@@ -868,7 +869,7 @@ function closePanel() {
 }
 
 // ---------- Перемещение предметов ----------
-function invOf(loc) { return loc === 'bag' ? SAVE.backpack : loc === 'stash' ? SAVE.stash : loc === 'cont' ? S.ui && S.ui.cont && S.ui.cont.items : null; }
+function invOf(loc) { return loc === 'bag' ? SAVE.backpack : loc === 'stash' ? SAVE.stash : loc === 'shop' ? SHOP : loc === 'cont' ? S.ui && S.ui.cont && S.ui.cont.items : null; }
 const capFor = inv => inv === SAVE.backpack ? bagSlots() : inv === SAVE.stash ? stashSlots() : NO_CAP;
 function capOf(loc) { return loc === 'bag' ? bagSlots() : loc === 'stash' ? stashSlots() : NO_CAP; }
 // выброшенное ложится кучей у ног — её можно залутать снова
@@ -908,12 +909,36 @@ function detachMod(v, sl2) {
   delete w.mods[sl]; log(`Снят модуль «${ITEMS[id].name}»`);
   const extra = (w.mag || 0) - magOf(w); if (extra > 0) { w.mag -= extra; invAdd(inv, ammoOf(w), extra, capOf(dst)); }
 }
+// ---------- Торговля ----------
+const soldOut = id => PARTS.has(id) && !!(SAVE.sold && SAVE.sold[id]);
+const buyCost = it => buyPrice(it.id) * it.n;
+// почему товар нельзя купить; пусто — можно
+const buyBlock = it => soldOut(it.id) ? 'Нет в наличии — завезут после следующего рейда' : (SAVE.money || 0) < buyCost(it) ? 'Не хватает денег' : '';
+function buy(it, at) {
+  const why = buyBlock(it), I = ITEMS[it.id], cost = buyCost(it), cap = stashSlots(); if (why) { log(why, 'red'); return; }
+  if (at) { if (!putItem(SAVE.stash, Object.assign({ id: it.id, n: it.n }, ex(it)), cap, at)) { noRoom(it, 'stash'); return; } }
+  else {
+    const was = SAVE.stash.map(o => Object.assign({}, o)); // влезла только часть — вернуть как было
+    if (invAdd(SAVE.stash, it.id, it.n, cap, ex(it)) < it.n) { SAVE.stash.splice(0, SAVE.stash.length, ...was); noRoom(it, 'stash'); return; }
+  }
+  SAVE.money -= cost; if (PARTS.has(it.id)) { SAVE.sold = SAVE.sold || {}; SAVE.sold[it.id] = 1; }
+  writeSave(); SFX.pick(); log(`Куплено: ${I.name} x${it.n}`);
+}
+function sell(i) {
+  const it = SAVE.stash[i]; if (!it) return;
+  const got = sellPrice(it); SAVE.stash.splice(i, 1); SAVE.money = (SAVE.money || 0) + got;
+  writeSave(); SFX.pick(); log(`Продано: ${ITEMS[it.id].name} x${it.n} за ${got} ₽`);
+}
 function noRoom(it, loc) { const [w, h] = sizeOf(it, 0); log(`${loc === 'stash' ? 'В схроне' : 'В рюкзаке'} нет места${w * h > 1 ? ` ${w}×${h}` : ''}: ${ITEMS[it.id].name}`, 'red'); }
 // предмет, на который указывает ячейка сетки
 const itemAt = (inv, x, y) => inv.findIndex(o => { const [w, h] = sizeOf(o); return x >= o.x && x < o.x + w && y >= o.y && y < o.y + h; });
 // что будет, если отпустить предмет it из src над сеткой loc: at — левый верхний угол и поворот, cx/cy — ячейка под курсором
 function dropPlan(it, src, loc, at, cx, cy) {
   const inv = invOf(loc), W = gridW(inv), T = ITEMS[it.id], k = itemAt(inv, cx, cy), o = inv[k];
+  if (src === 'shop') { // покупка: на свободное место или в неполную стопку
+    if (buyBlock(it)) return { ok: false };
+    if (o) return o.id === it.id && o.n + it.n <= T.stack ? { ok: true, merge: o } : { ok: false };
+  }
   if (o && o !== it) {
     if (WEAPONS[o.id] && (T.type === 'mod' ? modFits(o.id, it.id) : T.type === 'ammo' && calOf(it.id) === WEAPONS[o.id].ammo)) return { ok: true, load: k };
     if (o.id === it.id && T.stack > 1 && o.n < T.stack) return { ok: true, merge: o };
@@ -922,6 +947,7 @@ function dropPlan(it, src, loc, at, cx, cy) {
 }
 function dropAt(it, src, i, loc, at, cx, cy) {
   const p = dropPlan(it, src, loc, at, cx, cy), inv = invOf(loc), from = invOf(src);
+  if (src === 'shop') { if (p.ok || buyBlock(it)) buy(it, p.merge ? null : at); return; }
   if (!p.ok) return;
   if (p.load != null && from) { moveItem(src, i, `load:${loc}|${p.load}`); return; }
   if (!from) { unequip(src.slice(5), inv, capOf(loc), at); return; }
@@ -930,6 +956,8 @@ function dropAt(it, src, i, loc, at, cx, cy) {
   setPos(it, at);
 }
 function moveItem(src, i, dst) {
+  if (src === 'shop') { if (dst === 'stash') buy(SHOP[i]); return; }
+  if (dst === 'shop') { sell(i); return; }
   if (dst.startsWith('load:')) {
     const [tl, ti] = dst.slice(5).split('|'), it = src.startsWith('slot:') ? null : invOf(src) && invOf(src)[i];
     if (it && (ITEMS[it.id].type === 'ammo' || ITEMS[it.id].type === 'mod')) { const w = invOf(tl)[+ti]; if (w) (ITEMS[it.id].type === 'mod' ? attachMod : loadAmmo)(invOf(src), i, w); return; }
@@ -1012,7 +1040,9 @@ function unload(src, i) {
 // ПКМ по предмету — контекстное меню
 function itemMenu(src, i) {
   const slot = src.startsWith('slot:'), inv = invOf(src), it = slot ? SAVE[src.slice(5)] : inv && inv[i]; if (!it) return [];
+  if (src === 'shop') return [[`Купить за ${buyCost(it)} ₽`, () => buy(it)]];
   const T = ITEMS[it.id].type, raid = S.kind !== 'base', home = raid ? 'bag' : 'stash', m = [];
+  if (src === 'stash' && S.ui && S.ui.kind === 'trader') m.push([`Продать за ${sellPrice(it)} ₽`, () => sell(i)]);
   if (WEAPONS[it.id]) m.push(['Осмотреть', () => inspect(it)]);
   if (T === 'med' && raid && !slot) m.push(['Использовать', () => { closePanel(); startHeal(it.id, inv); }]);
   if (!slot && EQUIP.includes(slotOf(it))) m.push(['Надеть', () => equipAt(inv, i)]);
@@ -1182,15 +1212,17 @@ function skillsHTML() {
 function openTrader(tab) {
   S.ui = { kind: 'trader', tab: tab || (S.ui && S.ui.tab) || 'shop' };
   showPanel(() => {
-    const t = S.ui.tab, m = SAVE.money || 0;
-    let h = `<h2>Барахольщик <small>связь по рации, доставка в схрон</small></h2>${radioCall('trader', TRADER_LINES[SAVE.raids % TRADER_LINES.length])}<div class="tabs"><button data-a="ttab:shop" class="${t === 'shop' ? 'on' : ''}">Торговля</button><button data-a="ttab:quest" class="${t === 'quest' ? 'on' : ''}">Задания${questMark('trader') ? ' !' : ''}</button><button data-a="ttab:daily" class="${t === 'daily' ? 'on' : ''}">Ежедневные${daily().list.some(d => !d.got && d.prog >= d.n) ? ' !' : ''}</button></div>`;
-    if (t === 'daily') return h + `<p class="dim">Обновляются каждый день. Сегодня: ${daily().day}</p>` + daily().list.map((d, k) => `<div class="quest"><b>${d.text}</b><p>${Math.min(d.prog, d.n)}/${d.n} · награда ${d.pay} ₽</p>${d.got ? '<p class="dim">Выполнено</p>' : `<button data-a="dclaim:${k}" ${d.prog >= d.n ? '' : 'disabled'}>Получить</button>`}</div>`).join('') + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
-    if (t === 'quest') return h + questHTML('trader') + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
-    return h + `<p class="money">Деньги: <b>${m} ₽</b></p>
-      <h3>Купить</h3><div class="shop">${TRADER.map(([id, n], i) => { const c = buyPrice(id) * n, out = PARTS.has(id) && SAVE.sold && SAVE.sold[id]; return `<div class="cell t-${ITEMS[id].type} ${out ? 'out' : ''}" data-a="buy:${i}" data-t="${esc(tipHTML({ id, n }))}"><img src="${ICON[id]}"${isHD(id) ? ' class="w hd"' : ''}><span class="n">${n > 1 ? n : ''}</span><span class="nm">${ITEMS[id].name}</span><span class="pr ${m >= c && !out ? '' : 'bad'}">${out ? 'нет в наличии' : c + ' ₽' + trend(id)}</span></div>`; }).join('')}</div><p class="dim">Детали для построек — по одной штуке, новый завоз после каждого рейда.</p>
-      <h3>Продать из схрона <small>клик — продать стопку</small></h3><div class="grid">${SAVE.stash.map((it, i) => itemCell(it, 'sell:' + i, `<span class="pr">${sellPrice(it)} ₽${trend(it.id)}</span>`)).join('') || '<p class="dim">Схрон пуст</p>'}</div>
-      <div class="row"><button data-a="close">Закрыть [E]</button></div>`;
-  });
+    const t = S.ui.tab, tabs = [['shop', 'Торговля'], ['quest', 'Задания', questMark('trader')], ['daily', 'Ежедневные', daily().list.some(d => !d.got && d.prog >= d.n)]];
+    const h = `<div class="ph"><div class="itabs">${tabs.map(([k, n, mark]) => `<button data-a="ttab:${k}" class="${t === k ? 'on' : ''}">${n}${mark ? '<i>!</i>' : ''}</button>`).join('')}</div><span class="money"><b>${SAVE.money || 0} ₽</b></span>${xBtn('E')}</div>`
+      + radioCall('trader', TRADER_LINES[SAVE.raids % TRADER_LINES.length], { mini: t === 'shop' });
+    if (t === 'daily') return h + `<p class="dim">Обновляются каждый день. Сегодня: ${daily().day}</p>` + daily().list.map((d, k) => `<div class="quest"><b>${d.text}</b><p>${Math.min(d.prog, d.n)}/${d.n} · награда ${d.pay} ₽</p>${d.got ? '<p class="dim">Выполнено</p>' : `<button data-a="dclaim:${k}" ${d.prog >= d.n ? '' : 'disabled'}>Получить</button>`}</div>`).join('');
+    if (t === 'quest') return h + questHTML('trader');
+    const buyTag = it => { const out = soldOut(it.id), c = buyCost(it); return { html: out ? 'нет' : c + trend(it.id), cls: out ? 'sold' : buyBlock(it) ? 'poor' : '', tip: out ? '<p class="bad">Нет в наличии — завоз после рейда</p>' : `<p>Купить${it.n > 1 ? ' ' + it.n + ' шт.' : ''}: ${c} ₽</p>` }; };
+    const sellTag = it => ({ html: sellPrice(it) + trend(it.id), cls: '', tip: `<p>Продать${it.n > 1 ? ' всё' : ''}: ${sellPrice(it)} ₽</p>` });
+    return h + `<div class="cols trade"><div data-drop="shop"><h3 class="hd2">Товары <small>клик — купить</small></h3><div class="sc" data-sc="shop">${grid(SHOP, 'buy:', 'shop', NO_CAP, buyTag)}</div></div>
+      <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()} · клик — продать</small>${sortBtn('stash')}</h3><div class="sc" data-sc="stash">${grid(SAVE.stash, 'sell:', 'stash', stashSlots(), sellTag)}</div></div></div>
+      <p class="dim">Можно тянуть мышью между сетками, R — повернуть. Детали для построек — по одной штуке, завоз после каждого рейда.</p>`;
+  }, S.ui.tab === 'shop' ? 3 : true);
 }
 const DED_LINES = ['Садись, чай остывает. Рассказывай, где был.', 'Карту видишь? Красным — где бандиты. Не лезь туда без брони.', 'Я в твои годы по три рейда за ночь делал. Врал, конечно.', 'Ствол почисти. И голову не подставляй.'];
 const TRADER_LINES = ['Приём. Барахольщик на связи. Что берём, что сдаём?', 'Деньги вперёд, товар в схрон. Всё по-честному.', 'Есть глушитель, почти новый. Почти.', 'Слышал, на промзоне опять стреляют. Мне же лучше.'];
@@ -1306,21 +1338,8 @@ function act(a, ev) {
       if (EQUIP.includes(ITEMS[it.id].type)) equipAt(SAVE.backpack, i);
       break;
     }
-    case 'buy': {
-      const [id, n] = TRADER[i], cost = buyPrice(id) * n; SAVE.sold = SAVE.sold || {};
-      if (PARTS.has(id) && SAVE.sold[id]) { log('Нет в наличии — завезут после следующего рейда', 'red'); break; }
-      if ((SAVE.money || 0) < cost) { log('Не хватает денег', 'red'); break; }
-      const I = ITEMS[id], extra = I.type === 'weapon' ? { mag: 0 } : I.dur ? { dur: I.dur } : null;
-      if (invAdd(SAVE.stash, id, n, stashSlots(), extra) < n) { log('Схрон полон', 'red'); break; }
-      SAVE.money -= cost; if (PARTS.has(id)) SAVE.sold[id] = 1; writeSave(); SFX.pick(); log(`Куплено: ${I.name} x${n}`);
-      break;
-    }
-    case 'sell': {
-      const it = SAVE.stash[i]; if (!it) break;
-      const got = sellPrice(it); SAVE.stash.splice(i, 1); SAVE.money = (SAVE.money || 0) + got;
-      writeSave(); SFX.pick(); log(`Продано: ${ITEMS[it.id].name} x${it.n} за ${got} ₽`);
-      break;
-    }
+    case 'buy': if (SHOP[i]) buy(SHOP[i]); break;
+    case 'sell': sell(i); break;
     case 'ttab': openTrader(v); return;
     case 'itab': openInv(v); return;
     case 'perk': { const P = PERKS[v]; if (P && !perk(v) && perkPts() > 0 && (!P.prev || perk(P.prev))) { SAVE.perks[v] = 1; writeSave(); SFX.pick(); log(`Перк «${P.name}» взят`, 'acc'); } break; }
