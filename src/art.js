@@ -558,17 +558,19 @@ function iconOf(it) {
 }
 
 // ---------- Оружие в руках: та же картинка, что в инвентаре, уменьшенная и повёрнутая ----------
-const GUN_K = 7; // пикселей картинки на один пиксель мира
+// пикселей картинки на один пиксель мира. Картинки в разном масштабе: длинные стволы ~1.7 px/см, «Кедр» 2.6, АПС 3.2, ПМ 4, поэтому у коротких свой k в GHOLD.
+// Длинные все в одном масштабе (АКМ чуть короче роста персонажа), короткие крупнее реального примерно в полтора раза, иначе их не разглядеть
+const GUN_K = 8, gunK = id => GHOLD[id].k || GUN_K;
 // GHOLD — где на картинке ствола руки: g — ладонь на рукояти или шейке приклада, f — вторая рука на цевье (у «Кедра» — на магазине)
 // out — ствол без приклада: держат на вытянутых руках, число — вынос ладони от груди; остальные упираются прикладом в плечо
-const GHOLD = { pm: { g: [12, 30], f: [17, 36], out: 6.5 }, aps: { g: [12, 30], f: [17, 36], out: 6.5 }, kedr: { g: [16, 36], f: [43, 36], out: 4 },
+const GHOLD = { pm: { k: 11.5, g: [12, 30], f: [17, 36], out: 6.5 }, aps: { k: 10.5, g: [12, 30], f: [17, 36], out: 6.5 }, kedr: { k: 9, g: [16, 36], f: [43, 36], out: 4 },
   ak74: { g: [43, 26], f: [100, 16] }, akm: { g: [44, 27], f: [98, 18] }, rpk: { g: [47, 27], f: [104, 19] }, svd: { g: [52, 24], f: [120, 16] },
   sks: { g: [38, 17], f: [104, 15] }, mp133: { g: [42, 15], f: [118, 14] }, toz: { g: [50, 19], f: [122, 15] } };
 // хват: ось ствола всегда идёт через (0,0) — точку на груди, откуда летят пули; hold — ладонь вдоль оси, up — насколько ось поднята над этой точкой, muz — дуло, gy и f — руки в осях ствола (вдоль, вниз)
 // raise 0…1: от «у груди» до вскинутого к глазу
 function gunPose(it, aim, raise = 0) {
-  const H = GHOLD[it.id], M = GANCH[it.id].muzzle, mz = it.mods && it.mods.muzzle, hold = H.out ? (H.out - 1.5 + raise) * (1 - 0.35 * Math.abs(Math.sin(aim))) : H.g[0] / GUN_K - 4 * Math.abs(Math.cos(aim)); // боком приклад заходит за плечо, вниз и вверх — от груди
-  return { hold, up: -1 + raise * (H.out ? 5.5 : 4.5), muz: hold + (M[0] - H.g[0] + (mz && gunReady(it) ? GIMG[mz].width : 0)) / GUN_K, gy: (H.g[1] - M[1]) / GUN_K, f: [hold + (H.f[0] - H.g[0]) / GUN_K, (H.f[1] - M[1]) / GUN_K] };
+  const H = GHOLD[it.id], K = gunK(it.id), M = GANCH[it.id].muzzle, mz = it.mods && it.mods.muzzle, hold = H.out ? (H.out - 1.5 + raise) * (1 - 0.35 * Math.abs(Math.sin(aim))) : H.g[0] / K - 4 * Math.abs(Math.cos(aim)); // боком приклад заходит за плечо, вниз и вверх — от груди
+  return { hold, up: -1 + raise * (H.out ? 5.5 : 4.5), muz: hold + (M[0] - H.g[0] + (mz && gunReady(it) ? GIMG[mz].width : 0)) / K, gy: (H.g[1] - M[1]) / K, f: [hold + (H.f[0] - H.g[0]) / K, (H.f[1] - M[1]) / K] };
 }
 function gunPix(it) {
   const G = gunCanvas(it); let src = null;
@@ -581,7 +583,7 @@ function gunSprite(it, aim, r, dn) {
   const step = Math.round(aim / (Math.PI * 2) * 64) & 63, id = it.id + JSON.stringify(it.mods || {}), key = id + r + step + '/' + dn;
   if (_gr[key]) return _gr[key];
   if (!gunReady(it)) return null;
-  const { G, src } = _gc[id] = _gc[id] || gunPix(it), px = GPAD + GHOLD[it.id].g[0], py = GPAD + GANCH[it.id].muzzle[1], q = GUN_K / dn;
+  const { G, src } = _gc[id] = _gc[id] || gunPix(it), px = GPAD + GHOLD[it.id].g[0], py = GPAD + GANCH[it.id].muzzle[1], q = gunK(it.id) / dn;
   const R = Math.ceil(Math.hypot(Math.max(px, G.width - px), Math.max(py, G.height - py)) / q) + 1, D = R * 2, out = cnv(D, D), o = out.getContext('2d');
   const a = step / 64 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
   if (!src) { o.translate(R, R); o.rotate(a); o.scale(1 / q, (r ? 1 : -1) / q); o.imageSmoothingQuality = 'high'; o.drawImage(G, -px, -py); return _gr[key] = out; }
