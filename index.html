@@ -62,6 +62,13 @@
   .loc { border: 1px solid #3a3b31; padding: 6px 10px; margin: 6px 0; cursor: pointer; background: #1d1f1b; } .loc p { margin: 2px 0 0; font-size: 13px; color: var(--dim); }
   .loc.sel { border-color: var(--acc); background: #2a2a1e; }
   .skill { margin: 6px 0; } .skill .bar { height: 6px; }
+  .perks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
+  .branch > b { display: block; margin-bottom: 4px; }
+  .perk { border: 1px solid #2c3840; padding: 4px 6px; margin-bottom: 4px; font-size: 12px; }
+  .perk span { display: block; font-weight: bold; } .perk small { color: var(--dim); }
+  .perk.has { border-color: var(--grn); background: rgba(90,160,80,.12); }
+  .perk.can { border-color: #c8b070; cursor: pointer; } .perk.can:hover { background: rgba(200,176,112,.12); }
+  .perk.lock { opacity: .45; }
   #screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5,6,6,.72); }
   .title, .box { text-align: center; max-width: 640px; padding: 20px; }
   .box { background: var(--bg); border: 2px solid var(--line); text-align: left; }
@@ -172,15 +179,15 @@
   <div id="prompt" class="hidden"></div>
   <div id="prog" class="hidden"><i></i><span></span></div>
   <div id="hotbar"></div>
-  <div id="help">WASD · Shift бег · ЛКМ огонь · ПКМ прицел · R перезарядка · E обыск · H лечение · G граната · 1/2 оружие · 3 аптечка · Tab рюкзак</div>
+  <div id="help">WASD · Shift бег · ЛКМ огонь · ПКМ прицел · R перезарядка · T патроны · E обыск · H лечение · G граната · 1/2 оружие · 3 аптечка · Tab рюкзак</div>
 </div>
 <div id="panel" class="hidden"></div>
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=51"></script>
-<script src="src/art.js?v=51"></script>
-<script src="src/world.js?v=51"></script>
-<script src="src/game.js?v=51"></script>
+<script src="src/data.js?v=52"></script>
+<script src="src/art.js?v=52"></script>
+<script src="src/world.js?v=52"></script>
+<script src="src/game.js?v=52"></script>
 </body>
 </html>
