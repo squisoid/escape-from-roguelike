@@ -777,12 +777,15 @@ function tipHTML(it) {
 }
 // клетка предмета; src = "место|индекс" для перетаскивания
 function itemCell(it, act, extra = '', src = '') {
-  const I = ITEMS[it.id], info = it.mag != null ? ` (${it.mag})` : it.dur != null ? ` ${Math.ceil(it.dur)}/${I.dur}` : '';
-  return `<div class="cell" ${act ? `data-a="${act}"` : ''} ${src ? `draggable="true" data-src="${src}"` : ''} ${src && I.type === 'weapon' ? `data-drop="load:${src}"` : ''} data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false"${I.type === 'weapon' ? ` class="w${isHD(it.id) ? ' hd' : ''}"` : ''}>${it.mods ? `<span class="mm">${Object.values(it.mods).map(m => `<img src="${ICON[m]}">`).join('')}</span>` : ''}<span class="n">${it.n > 1 ? it.n : ''}</span><span class="nm">${I.name}${info}</span>${extra}</div>`;
+  const I = ITEMS[it.id], gun = I.type === 'weapon', wear = I.dur && it.dur != null ? clamp(it.dur / I.dur * 100, 0, 100) : null;
+  const cnt = gun ? `<span class="n mg">${it.mag || 0}/${magOf(it)}</span>` : it.n > 1 ? `<span class="n">${it.n}</span>` : '';
+  return `<div class="cell t-${I.type}" ${act ? `data-a="${act}"` : ''} ${src ? `draggable="true" data-src="${src}"` : ''} ${src && gun ? `data-drop="load:${src}"` : ''} data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false"${gun ? ` class="w${isHD(it.id) ? ' hd' : ''}"` : ''}>${cnt}<span class="nm">${I.name}</span>${wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`}${extra}</div>`;
 }
 // сетка-место: loc = bag / stash / cont / ground; клик выполняет act + индекс
-function grid(inv, act, loc) {
-  return `<div class="grid" ${loc ? `data-drop="${loc}"` : ''}>${inv.map((it, i) => itemCell(it, act ? act + i : '', '', loc ? loc + '|' + i : '')).join('') || '<p class="dim">Пусто</p>'}</div>`;
+// cap — вместимость: свободные места рисуются пустыми ячейками
+function grid(inv, act, loc, cap = 0) {
+  const free = Math.max(0, cap - inv.length);
+  return `<div class="grid" ${loc ? `data-drop="${loc}"` : ''}>${inv.map((it, i) => itemCell(it, act ? act + i : '', '', loc ? loc + '|' + i : '')).join('') + '<div class="cell void"></div>'.repeat(free) || '<p class="dim">Пусто</p>'}</div>`;
 }
 const price = id => Math.round(ITEMS[id].value * ((SAVE.mkt || {})[id] || 1));
 // рынок: после каждого рейда цены на расходники и ценности чуть плывут
@@ -798,25 +801,40 @@ const worth = it => price(it.id) + Object.values(it.mods || {}).reduce((s, m) =>
 const buyPrice = id => Math.round(price(id) * (perk('haggle') ? 0.9 : 1));
 function sellPrice(it) { const I = ITEMS[it.id]; return Math.max(1, Math.floor(worth(it) * 0.4 * (perk('haggle') ? 1.2 : 1) * it.n * (I.dur && it.dur != null ? 0.3 + 0.7 * it.dur / I.dur : 1))); }
 const PORTRAIT = (() => { const c = cnv(18, 22); c.getContext('2d').drawImage(SPR.player.front[0], 0, 0); return c.toDataURL(); })();
+// состояние персонажа; в открытом окне обновляется вместе с HUD
+function vitHTML() {
+  const p = S.player, raid = S.kind === 'raid', hp = Math.max(0, Math.ceil(S.kind === 'base' ? SAVE.hp : p.hp)), a = SAVE.armor;
+  const row = (n, v, max, c, low) => `<div class="vt ${c}${low ? ' low' : ''}"><span>${n}</span><b>${v}</b><u><i style="width:${clamp(v / max * 100, 0, 100)}%"></i></u></div>`;
+  const bad = [p.bleed && 'Кровотечение', p.leg && 'Перелом ноги', p.arm && 'Ранена рука'].filter(Boolean);
+  return row('Здоровье', hp, maxHP(), 'hp', hp < maxHP() * 0.3) + (raid ? row('Еда', Math.ceil(p.food), 100, 'food', p.food < 20) + row('Вода', Math.ceil(p.water), 100, 'water', p.water < 20) : '')
+    + `<div class="vt"><span>Защита</span><b>${a && a.dur > 0 ? Math.round(ITEMS[a.id].prot * 100) : 0}%</b></div>` + bad.map(t => `<em>${t}</em>`).join('');
+}
 // схема персонажа: слоты принимают перетаскивание, клик по слоту — снять
 function dollHTML() {
-  const slot = (s, label) => {
-    const o = SAVE[s], I = o && ITEMS[o.id];
-    const info = !o ? '' : WEAPONS[o.id] ? `${o.mag}/${magOf(o)}${SAVE.hand === s ? ' · в руках' : ''}` : s === 'armor' ? `${Math.ceil(o.dur)}/${I.dur}` : `+${I.slots} слотов`;
-    return `<div class="slot s-${s}" data-drop="slot:${s}" ${o ? `data-a="unequip:${s}" draggable="true" data-src="slot:${s}|0" data-t="${esc(tipHTML(Object.assign({ n: 1 }, o)))}"` : ''}><small>${label}</small>`
-      + (o ? `<img src="${iconOf(o)}" draggable="false"${isHD(o.id) ? ' class="hd"' : ''}><span>${I.name}</span><span class="dim">${info}</span>` : '<span class="dim">пусто</span>')
-      + ((s === 'weapon' || s === 'pistol') && o ? `<div class="mods">${WEAPONS[o.id].slots.map(sl => { const m = o.mods && o.mods[sl]; return m
+  const slot = (s, label, key) => {
+    const o = SAVE[s], I = o && ITEMS[o.id], gun = s === 'weapon' || s === 'pistol', wear = s === 'armor' && o ? clamp(o.dur / I.dur * 100, 0, 100) : null;
+    const info = !o ? '' : gun ? `${o.mag}/${magOf(o)}` : s === 'armor' ? `${Math.ceil(o.dur)}/${I.dur}` : `+${I.slots} мест`;
+    return `<div class="slot s-${s}${gun ? ' gun' : ''}${o ? '' : ' none'}${gun && o && SAVE.hand === s ? ' hand' : ''}" data-drop="slot:${s}" ${o ? `data-a="unequip:${s}" draggable="true" data-src="slot:${s}|0" data-t="${esc(tipHTML(Object.assign({ n: 1 }, o)))}"` : ''}><small>${label}${key ? ` <kbd>${key}</kbd>` : ''}${gun && o && SAVE.hand === s ? '<em>в руках</em>' : ''}</small>`
+      + (o ? `<img src="${iconOf(o)}" draggable="false"${isHD(o.id) ? ' class="hd"' : ''}><div class="si"><span>${I.name}</span><b>${info}</b></div>` : '<span class="dim">пусто</span>')
+      + (wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`)
+      + (gun && o ? `<div class="mods">${WEAPONS[o.id].slots.map(sl => { const m = o.mods && o.mods[sl]; return m
         ? `<i data-a="unmod:${s}-${sl}" data-t="${esc(tipHTML({ id: m, n: 1 }) + '<p>Клик — снять</p>')}"><img src="${ICON[m]}" draggable="false"></i>`
         : `<i data-a="noop" class="empty" data-t="${esc('<b>' + SLOT_N[sl] + '</b><p>Пустой слот. Перетащи сюда модуль.</p>')}">${SLOT_N[sl][0]}</i>`; }).join('')}</div>` : '') + '</div>';
   };
-  const a = SAVE.armor, prot = a && a.dur > 0 ? ITEMS[a.id].prot * 100 : 0;
-  return `<div class="doll">${slot('armor', 'БРОНЯ')}${slot('pack', 'РЮКЗАК')}<div class="fig"><img src="${PORTRAIT}">
-    <span>Здоровье ${Math.ceil(S.kind === 'base' ? SAVE.hp : S.player.hp)}/${maxHP()}<br>Защита ${prot}%</span></div>${slot('weapon', 'ОСНОВНОЕ [1]')}${slot('pistol', 'ПИСТОЛЕТ [2]')}</div>`;
+  return `<div class="doll"><div class="fig"><img src="${PORTRAIT}"><div class="vit">${vitHTML()}</div></div>${slot('weapon', 'Основное', 1)}${slot('pistol', 'Пистолет', 2)}${slot('armor', 'Броня')}${slot('pack', 'Рюкзак')}</div>`;
 }
-function bagHTML(act) { return `<h3>Рюкзак <small>${SAVE.backpack.length}/${bagSlots()} · <span class="${carryKg() > kgMax() ? 'bad' : ''}">вес ${kgTxt()}</span></small></h3>${grid(SAVE.backpack, act, 'bag')}`; }
-const DRAG_HINT = '<p class="dim">Перетаскивай вещи мышью между окнами и на слоты. ПКМ по предмету — меню. Наведи — описание.</p>';
-function showPanel(fn, wide) { panel = fn; $('panel').classList.remove('hidden'); $('panel').classList.toggle('wide', !!wide); refreshPanel(); $('panel').scrollTop = 0; }
-function refreshPanel() { if (panel) { $('panel').innerHTML = panel(); typeIn($('panel')); } }
+function bagHTML(act, loc = 'bag') {
+  const kg = carryKg(), max = kgMax(), over = kg > max;
+  return `<h3 class="hd2">Рюкзак <small>${SAVE.backpack.length}/${bagSlots()}</small><small class="kg ${over ? 'bad' : ''}">${over ? 'перегруз · ' : ''}${kgTxt()}</small></h3><div class="kgbar${over ? ' low' : ''}" data-t="${esc('<b>Вес</b><p>Считается всё: рюкзак, оружие, броня. Больше лимита — ходишь медленнее, выносливость тает.</p>')}"><i style="width:${Math.min(100, kg / max * 100)}%"></i></div><div class="sc" data-sc="bag">${grid(SAVE.backpack, act, loc, bagSlots())}</div>`;
+}
+const xBtn = key => `<button class="x" data-a="close">Закрыть <kbd>${key}</kbd></button>`;
+function showPanel(fn, wide) { panel = fn; $('panel').classList.remove('hidden'); $('panel').classList.toggle('wide', !!wide); $('panel').classList.toggle('w3', wide === 3); refreshPanel(); $('panel').scrollTop = 0; }
+function refreshPanel() {
+  if (!panel) return;
+  const P = $('panel'), at = {}; P.querySelectorAll('[data-sc]').forEach(e => at[e.dataset.sc] = e.scrollTop); // прокрутка сеток переживает перерисовку
+  P.innerHTML = panel(); P.querySelectorAll('[data-sc]').forEach(e => { if (at[e.dataset.sc]) e.scrollTop = at[e.dataset.sc]; });
+  typeIn(P);
+}
 function closePanel() {
   closeMenu();
   const c = S && S.ui && S.ui.cont;
@@ -977,10 +995,10 @@ function inspHTML() {
 // ---------- Окна ----------
 function openLoot(c) {
   S.ui = { kind: 'loot', cont: c };
-  showPanel(() => `<div class="two"><div data-drop="cont"><h2>${c.name}</h2>${grid(c.items, 'take:', 'cont')}
-      <div class="row"><button data-a="takeall">Взять всё [E]</button><button data-a="close">Закрыть [E / Esc]</button></div></div>
-    <div data-drop="bag"><h2>Снаряжение</h2>${dollHTML()}${bagHTML('put:')}</div></div>
-    <p class="dim">Клик: из контейнера — в рюкзак, из рюкзака — в контейнер. Можно перетаскивать.<br>ПКМ по предмету — меню: использовать, надеть, разрядить, выкинуть.</p>`, true);
+  showPanel(() => `<div class="ph"><h2>${c.name}</h2>${xBtn('Esc')}</div><div class="cols three"><div data-drop="bag">${dollHTML()}</div><div data-drop="bag">${bagHTML('put:')}</div>
+    <div class="other" data-drop="cont"><h3 class="hd2">${c.name} <small>${c.items.length ? c.items.length + ' шт.' : ''}</small></h3><div class="sc" data-sc="cont">${grid(c.items, 'take:', 'cont', Math.max(8, c.items.length))}</div>
+      <button data-a="takeall" ${c.items.length ? '' : 'disabled'}>Взять всё [E]</button></div></div>
+    <p class="dim">Клик — переложить: из контейнера в рюкзак и обратно. ПКМ — меню: использовать, надеть, разрядить, выкинуть.</p>`, 3);
 }
 function takeItem(c, i) {
   const it = c.items[i];
@@ -995,14 +1013,14 @@ function openInv(tab) {
   S.ui = { kind: 'inv', tab: tab || 'gear' };
   showPanel(() => {
     const t = S.ui.tab, qr = Object.keys(QUESTS).some(g => qState(g).active && questReady(g));
-    let h = `<div class="tabs">${[['gear', 'Снаряжение [Tab]'], ['quest', 'Задания [J]' + (qr ? ' !' : '')], ['skills', 'Навыки [K]' + (perkPts() > 0 ? ' !' : '')]].map(([k, n]) => `<button data-a="itab:${k}" class="${t === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    let h = `<div class="ph"><div class="itabs">${[['gear', 'Снаряжение', 'Tab'], ['quest', 'Задания', 'J', qr], ['skills', 'Навыки', 'K', perkPts() > 0]].map(([k, n, key, mark]) => `<button data-a="itab:${k}" class="${t === k ? 'on' : ''}">${n}${mark ? '<i>!</i>' : ''} <kbd>${key}</kbd></button>`).join('')}</div>${xBtn('Tab')}</div>`;
     if (t === 'quest') h += questsHTML();
     else if (t === 'skills') h += skillsHTML();
-    else h += `${dollHTML()}${bagHTML('use:')}
-    ${S.kind === 'base' ? '' : '<div class="ground" data-drop="ground">Перетащи сюда, чтобы бросить на землю</div>'}
-    <p class="dim">Клик: медицина — лечиться, снаряжение — надеть. Shift+клик — бросить на землю.</p>${DRAG_HINT}`;
-    return h + '<div class="row"><button data-a="close">Закрыть [Tab]</button></div>';
-  });
+    else h += `<div class="cols"><div>${dollHTML()}</div><div>${bagHTML('use:')}
+    ${S.kind === 'base' ? '' : '<div class="ground" data-drop="ground">Перетащи сюда, чтобы бросить на землю</div>'}</div></div>
+    <p class="dim">Клик: медицина — лечиться, снаряжение — надеть. Shift+клик — ${S.kind === 'base' ? 'в схрон' : 'бросить на землю'}. ПКМ — меню предмета, наведи — описание.</p>`;
+    return h;
+  }, true);
 }
 // сводка заданий: только смотреть, брать и сдавать — у Деда и по рации на базе
 function questsHTML() {
@@ -1019,16 +1037,18 @@ function questsHTML() {
   if (typeof daily === 'function') h += '<h3>Ежедневные <small>у Барахольщика</small></h3>' + daily().list.map(d => `<div class="rec"><b>${d.text}</b> — ${Math.min(d.prog, d.n)}/${d.n} · ${d.pay} ₽ ${d.got ? '<span class="dim">получено</span>' : d.prog >= d.n ? '<span class="ok">готово</span>' : ''}</div>`).join('');
   return h;
 }
-function stashHTML() {
-  return `<div class="two"><div data-drop="bag"><h3>Снаряжение</h3>${dollHTML()}${bagHTML('tostash:')}<div class="row"><button data-a="allstash">Всё из рюкзака в схрон</button></div></div>
-    <div data-drop="stash"><h3>Схрон <small>${SAVE.stash.length}/${stashSlots()}</small></h3>${grid(SAVE.stash, 'tobag:', 'stash')}</div></div>
-    <p class="dim">Клик: из схрона — в рюкзак (снаряжение надевается в пустой слот, Shift — заменить), из рюкзака — в схрон.</p>${DRAG_HINT}`;
+// up — блок улучшения схрона, стоит под персонажем
+function stashHTML(up) {
+  return `<div class="cols three"><div data-drop="bag">${dollHTML()}</div><div data-drop="bag">${bagHTML('tostash:')}<button data-a="allstash" ${SAVE.backpack.length ? '' : 'disabled'}>Всё в схрон</button></div>
+    <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${SAVE.stash.length}/${stashSlots()}</small></h3><div class="sc" data-sc="stash">${grid(SAVE.stash, 'tobag:', 'stash', stashSlots())}</div></div><div class="upg">${up}</div></div>
+    <p class="dim">Клик — переложить между схроном и рюкзаком. Снаряжение из схрона надевается в пустой слот, Shift+клик — заменить. ПКМ — меню предмета.</p>`;
 }
 function openModule(id) {
   S.ui = { kind: 'module', id };
   showPanel(() => {
     const M = MODULES[id], l = SAVE.modules[id];
-    let h = `<h2>${M.name} <small>ур. ${l}/${M.max}</small></h2><p>${M.desc[l]}</p>`;
+    const st = id === 'stash';
+    let h = st ? '' : `<h2>${M.name} <small>ур. ${l}/${M.max}</small></h2><p>${M.desc[l]}</p>`;
     if (l < M.max) {
       const cost = M.cost[l], req = M.req[l];
       h += `<h3>Улучшение до ур. ${l + 1}</h3><p class="dim">${M.desc[l + 1]}</p><div class="req">`
@@ -1043,9 +1063,8 @@ function openModule(id) {
         + Object.entries(r.in).map(([k, v]) => `<span class="${invCount(SAVE.stash, k) >= v ? 'ok' : 'bad'}">${ITEMS[k].name} ${invCount(SAVE.stash, k)}/${v}</span>`).join(', ')
         + (!known ? ' <small>нужен чертёж</small>' : l < r.l ? ` <small>нужен ур. ${r.l}</small>` : ` <button data-a="craft:${RECIPES.indexOf(r)}" ${ok ? '' : 'disabled'}>Создать</button>`) + '</div>';
     }).join('');
-    if (id === 'stash') h += stashHTML();
-    return h + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
-  }, id === 'stash');
+    return st ? `<div class="ph"><h2>${M.name} <small>ур. ${l}/${M.max}</small></h2>${xBtn('E')}</div>${stashHTML(h)}` : h + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
+  }, id === 'stash' && 3);
 }
 function canBuild(id) {
   const M = MODULES[id], l = SAVE.modules[id]; if (l >= M.max) return false;
@@ -1085,7 +1104,7 @@ function openTrader(tab) {
     if (t === 'daily') return h + `<p class="dim">Обновляются каждый день. Сегодня: ${daily().day}</p>` + daily().list.map((d, k) => `<div class="quest"><b>${d.text}</b><p>${Math.min(d.prog, d.n)}/${d.n} · награда ${d.pay} ₽</p>${d.got ? '<p class="dim">Выполнено</p>' : `<button data-a="dclaim:${k}" ${d.prog >= d.n ? '' : 'disabled'}>Получить</button>`}</div>`).join('') + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
     if (t === 'quest') return h + questHTML('trader') + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
     return h + `<p class="money">Деньги: <b>${m} ₽</b></p>
-      <h3>Купить</h3><div class="shop">${TRADER.map(([id, n], i) => { const c = buyPrice(id) * n, out = PARTS.has(id) && SAVE.sold && SAVE.sold[id]; return `<div class="cell ${out ? 'out' : ''}" data-a="buy:${i}" data-t="${esc(tipHTML({ id, n }))}"><img src="${ICON[id]}"><span class="n">${n > 1 ? n : ''}</span><span class="nm">${ITEMS[id].name}</span><span class="pr ${m >= c && !out ? '' : 'bad'}">${out ? 'нет в наличии' : c + ' ₽' + trend(id)}</span></div>`; }).join('')}</div><p class="dim">Детали для построек — по одной штуке, новый завоз после каждого рейда.</p>
+      <h3>Купить</h3><div class="shop">${TRADER.map(([id, n], i) => { const c = buyPrice(id) * n, out = PARTS.has(id) && SAVE.sold && SAVE.sold[id]; return `<div class="cell t-${ITEMS[id].type} ${out ? 'out' : ''}" data-a="buy:${i}" data-t="${esc(tipHTML({ id, n }))}"><img src="${ICON[id]}"${isHD(id) ? ' class="w hd"' : ''}><span class="n">${n > 1 ? n : ''}</span><span class="nm">${ITEMS[id].name}</span><span class="pr ${m >= c && !out ? '' : 'bad'}">${out ? 'нет в наличии' : c + ' ₽' + trend(id)}</span></div>`; }).join('')}</div><p class="dim">Детали для построек — по одной штуке, новый завоз после каждого рейда.</p>
       <h3>Продать из схрона <small>клик — продать стопку</small></h3><div class="grid">${SAVE.stash.map((it, i) => itemCell(it, 'sell:' + i, `<span class="pr">${sellPrice(it)} ₽${trend(it.id)}</span>`)).join('') || '<p class="dim">Схрон пуст</p>'}</div>
       <div class="row"><button data-a="close">Закрыть [E]</button></div>`;
   });
@@ -1110,19 +1129,19 @@ function openRaid() {
   showPanel(() => {
     const w = SAVE.weapon || SAVE.pistol, ammo = [SAVE.weapon, SAVE.pistol].filter(Boolean).reduce((a, x) => a + ammoTypes(x).reduce((b, k) => b + invCount(SAVE.backpack, k), 0), 0);
     const Ls = LOCATIONS[S.ui.loc];
-    return `<h2>Выход в рейд</h2><h3>Карта района <small>клик по метке — выбрать локацию</small></h3>
+    return `<div class="ph"><h2>Выход в рейд</h2>${xBtn('E')}</div><div class="cols prep"><div><h3>Карта района <small>клик по метке — выбрать локацию</small></h3>
       <div class="rmap"><img src="${REGION_MAP}">
         <span class="mk base" style="left:${32 / 1.92}%;top:${87 / 1.08}%"><i></i><b>База</b></span>
         ${Object.entries(LOCATIONS).map(([k, L]) => `<span class="mk d${L.danger} ${S.ui.story == null && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i></i><b>${L.name}</b></span>`).join('')}
         ${STORY.map((s, k) => `<span class="mk story ${storyOpen(k) ? '' : 'lock'} ${(SAVE.story || 0) > k ? 'done' : ''} ${S.ui.story === k ? 'sel' : ''}" data-a="story:${k}" style="left:${s.map.x / 1.92}%;top:${s.map.y / 1.08}%"><i></i><b>${storyOpen(k) || (SAVE.story || 0) > k ? s.name : '???'}</b></span>`).join('')}
       </div>
       ${S.ui.story != null ? storyHTML(S.ui.story) : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies} · босс: <b>${BOSSES[S.ui.loc].name}</b> (${ITEMS[BOSSES[S.ui.loc].w].name}) — ${BOSSES[S.ui.loc].desc}</p></div>`}`
-      + `<h3>Снаряжение</h3>${dollHTML()}`
       + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
-      + `<h3>Рюкзак <small class="${carryKg() > kgMax() ? 'bad' : ''}">вес ${kgTxt()}${carryKg() > kgMax() ? ' — перегруз: медленнее, выносливость тает' : ''}</small></h3>${grid(SAVE.backpack, '', '')}`
       + `<p class="dim">Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.</p>
-      <div class="row"><button data-a="raid" ${S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button><button data-a="module:stash">Схрон</button><button data-a="close">Назад</button></div>`;
-  });
+      <div class="row"><button data-a="raid" ${S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button><button data-a="module:stash">Схрон</button></div>`
+      + `</div><div>${dollHTML()}`
+      + bagHTML('', '') + '</div></div>';
+  }, true);
 }
 
 // ---------- Задания ----------
@@ -1687,6 +1706,7 @@ function updateHUD(it) {
   $('mag').textContent = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) : '-';
   $('res').textContent = w ? (inRange() ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
   stationBar();
+  const vt = panel && $('panel').querySelector('.vit'); if (vt) { const h = vitHTML(); if (vt.dataset.h !== h) { vt.innerHTML = h; vt.dataset.h = h; } }
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
   $('tmr').textContent = S.kind === 'raid' ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
