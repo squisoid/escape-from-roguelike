@@ -47,6 +47,9 @@ const ITEMS = {
   pack1:   { name: 'Сумка-мешок',     type: 'pack',  stack: 1, slots: 4 },
   pack2:   { name: 'Рейдовый рюкзак', type: 'pack',  stack: 1, slots: 8 },
   pack3:   { name: 'Тактический рюкзак', type: 'pack', stack: 1, slots: 12 },
+  tablet:  { name: 'Планшет командира', type: 'quest', stack: 1, desc: 'Сюжетный предмет. Вынеси из рейда.' },
+  cipher:  { name: 'Шифроблокнот',      type: 'quest', stack: 1, desc: 'Сюжетный предмет. Вынеси из рейда.' },
+  falcon:  { name: 'Кейс «Сокол»',      type: 'quest', stack: 1, desc: 'Сюжетный предмет. Вынеси из рейда.' },
 };
 // ключи от запертых комнат: по одному на локацию, не тратятся
 const KEYS = { // [от чего, где]
@@ -78,11 +81,11 @@ for (const k in DESC) ITEMS[k].desc = DESC[k];
 for (const k in KEYS) ITEMS['key_' + k].desc = `Открывает двери ${KEYS[k][0]} ${KEYS[k][1]}. Внутри — сейфы. Не тратится.`;
 // цена у торговца за штуку; продажа — 40% (броня — с учётом прочности)
 const VALUE = { grenade: 450, kedr: 1600, sks: 2200, akm: 3400, a762: 14, sup: 1400, reddot: 900, pso: 1800, grip: 600, tlight: 500, pm: 300, ak74: 2600, toz: 900, a9: 4, a545: 9, a12: 12, bandage: 60, medkit: 260, stew: 50, bolts: 30, wires: 60, tape: 50, powder: 70,
-  alcohol: 80, fuel: 320, battery: 420, gpu: 2600, chain: 900, vest1: 700, vest2: 2200, pack1: 300, pack2: 1300, water: 40, splint: 180, aps: 1400, mp133: 1500, rpk: 4200, svd: 6500, comp: 800, cobra: 1100, laser: 700, extmag: 1000, vest3: 5000, pack3: 3200,
+  alcohol: 80, fuel: 320, battery: 420, gpu: 2600, chain: 900, vest1: 700, vest2: 2200, pack1: 300, pack2: 1300, water: 40, splint: 180, tablet: 0, cipher: 0, falcon: 0, aps: 1400, mp133: 1500, rpk: 4200, svd: 6500, comp: 800, cobra: 1100, laser: 700, extmag: 1000, vest3: 5000, pack3: 3200,
   key_zone: 2500, key_forest: 2000, key_city: 3000, key_port: 3500, key_military: 6000, key_rail: 3000, key_mall: 4500 };
 for (const k in VALUE) ITEMS[k].value = VALUE[k];
 // ассортимент Барахольщика: [id, сколько за покупку]
-const TRADER = [['a9', 30], ['a545', 30], ['a762', 20], ['a12', 10], ['bandage', 1], ['medkit', 1], ['splint', 1], ['stew', 1], ['water', 1], ['bolts', 5], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
+const TRADER = [['a9', 30], ['a545', 30], ['a762', 20], ['a12', 10], ['bandage', 1], ['medkit', 1], ['splint', 1], ['stew', 1], ['water', 1], ['bolts', 1], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
   ['pm', 1], ['toz', 1], ['kedr', 1], ['sks', 1], ['ak74', 1], ['akm', 1], ['grenade', 1], ['aps', 1], ['mp133', 1], ['rpk', 1], ['svd', 1], ['grip', 1], ['tlight', 1], ['laser', 1], ['comp', 1], ['extmag', 1], ['reddot', 1], ['cobra', 1], ['sup', 1], ['pso', 1], ['vest1', 1], ['vest2', 1], ['vest3', 1], ['pack1', 1], ['pack2', 1], ['pack3', 1], ...Object.keys(KEYS).map(k => ['key_' + k, 1])];
 
 // rate: пауза между выстрелами, life: дальность в секундах полёта пули
@@ -145,6 +148,8 @@ const MODULES = {
     req: [{ generator: 1 }, { generator: 2 }],
   },
 };
+// детали для построек: у Барахольщика по 1 шт каждой, завоз — после каждого рейда
+const PARTS = new Set(Object.values(MODULES).flatMap(m => m.cost.flatMap(c => Object.keys(c))).filter(k => ['part', 'valuable'].includes(ITEMS[k].type)));
 const STASH_SLOTS = [20, 35, 60, 100];
 
 const RECIPES = [
@@ -212,6 +217,18 @@ const LOCATIONS = {
 };
 
 // задания: goal.type = fetch (принести в схрон) / kill / boss / extract / build
+// сюжетные рейды: открываются по заданиям Деда (need — сколько его заданий выполнено) и по порядку
+const STORY = [
+  { name: 'Место засады', loc: 'forest', seed: 4101, need: 2, map: { x: 34, y: 52 }, item: 'tablet', reward: { money: 2000, items: [['medkit', 1]] },
+    intro: 'Дед: «Колонна, в которой ты ехал, шла не просто так. У командира был планшет — я видел его по рации. Найди тайник у места засады на Окраине и вынеси его.»',
+    outro: 'На планшете маршрут до военной базы и пометка: «Груз „Сокол“. Не допустить потери любой ценой». Дед долго молчит: «Значит, засаду ждали. Кто-то знал маршрут.»' },
+  { name: 'Позывной «Сокол»', loc: 'rail', seed: 4202, need: 6, map: { x: 118, y: 90 }, item: 'cipher', reward: { money: 4000, items: [['pso', 1]] },
+    intro: 'Дед: «На станции застрял вагон связи. Если там остался шифроблокнот — прочтём, что было на планшете. Там Машинист шастает, осторожно.»',
+    outro: 'Дед расшифровал записи: колонну сдал свой — штаб ЧВК договорился с Полковником. «Сокол» — это кейс, и он сейчас на военной базе.' },
+  { name: 'Последний рейс', loc: 'military', seed: 4303, need: 8, map: { x: 44, y: 8 }, item: 'falcon', reward: { money: 10000, items: [['vest3', 1], ['svd', 1]] },
+    intro: 'Дед: «Полковника больше нет, но кейс ещё на базе. Это наш билет отсюда. Забери „Сокол“ и уходи живым.»',
+    outro: 'Кейс у вас. Внутри — документы, за которые штаб отдаст что угодно. Дед улыбается впервые: «Теперь торговаться будем мы.» Конец первой главы.' },
+];
 const QUESTS = {
   ded: [
     { name: 'Свет в конце', text: 'Без света мы тут как кроты. Запусти генератор — канистра и провода у тебя в схроне.', goal: { type: 'build', m: 'generator', l: 1 }, reward: { money: 300, items: [['bandage', 3]] } },
