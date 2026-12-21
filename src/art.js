@@ -115,15 +115,25 @@ const GUNS = {};
 })();
 // где рисовать оружие на иконке 16x16
 const GUN_OFS = { pm: [4, 6], ak74: [0, 5], toz: [-1, 6], kedr: [2, 6], sks: [-2, 6], akm: [0, 5], aps: [3, 6], mp133: [-2, 6], rpk: [-3, 5], svd: [-5, 6] };
-// модули поверх оружия: (x,y) — где у спрайта рукоять, L — длина до дула, H — высота спрайта
-function drawMods(g, m, x, y, L, H) {
-  if (m.muzzle === 'comp') { P(g, '#3a3d41', x + L, y - 1, 3, 2); P(g, '#151517', x + L + 1, y - 1, 1, 1); } else if (m.muzzle) P(g, '#151517', x + L, y - 1, 5, 2);
+// модули поверх оружия в руках: (x,y) — где у спрайта рукоять, L — длина до дула, H — высота спрайта, id — ствол
+// TINYMAG — где у маленького спрайта низ штатного магазина (у пистолетов — низ рукояти), в координатах спрайта GUNS
+const TINYMAG = { pm: [1, 4], aps: [1, 4], kedr: [6, 5], ak74: [8, 6], akm: [8, 6], rpk: [9, 7], svd: [9, 5] };
+function drawMods(g, m, x, y, L, H, id) {
+  const mz = m.muzzle, ml = { sup_p: 3, sup_smg: 4, sup: 5, sup_r: 6 }[mz];
+  if (ml) P(g, '#151517', x + L, y - 1, ml, 2);
+  else if (mz) { const w = mz === 'comp_p' ? 1 : mz === 'comp_r' ? 3 : 2; P(g, '#3a3d41', x + L, y - 1, w + 1, 2); P(g, '#151517', x + L + 1, y - 1, 1, 1); }
   const sx = x + (L * 0.45 | 0);
   if (m.sight === 'pso') P(g, '#1e1f22', sx, y - 3, 5, 2);
   else if (m.sight) { P(g, '#1e1f22', sx, y - 3, 3, 2); P(g, m.sight === 'cobra' ? '#5ad15a' : '#ff3a2a', sx + 2, y - 3); }
   if (m.grip) P(g, '#232528', x + (L * 0.7 | 0), y + H - 2, 1, 3);
-  if (m.light === 'laser') { P(g, '#2a2b2e', x + L - 4, y + H - 2, 3, 1); P(g, '#ff2a2a', x + L - 1, y + H - 2); } else if (m.light) P(g, '#e8e0a0', x + L - 4, y + H - 2, 3, 1);
-  if (m.mag) P(g, '#2a2b2e', x + (L * 0.4 | 0), y + H - 1, 2, 4);
+  const lx = WEAPONS[id] && WEAPONS[id].cls === 'pistol' ? x + L - 3 : x + L - 4, lw = WEAPONS[id] && WEAPONS[id].cls === 'pistol' ? 2 : 3;
+  if (m.light === 'laser' || m.light === 'laser_p') { P(g, '#2a2b2e', lx, y + H - 2, lw, 1); P(g, '#ff2a2a', lx + lw, y + H - 2); } else if (m.light) P(g, '#e8e0a0', lx, y + H - 2, lw, 1);
+  const t = TINYMAG[id]; if (!m.mag || !t) return;
+  const mx = t[0], my = t[1] + 3; // спрайт ствола нарисован со сдвигом (0,3)
+  if (m.mag === 'mag_mg') { disc(g, mx + 2, my + 1, 2, '#2a2b2e'); P(g, '#45484c', mx + 1, my, 1, 1); }
+  else if (m.mag === 'mag_p') P(g, '#2a2b2e', mx, my, 2, 1);
+  else if (m.mag === 'extmag') { P(g, '#1e1f22', mx, my, 2, 1); P(g, '#1e1f22', mx + 1, my + 1, 2, 1); P(g, '#1e1f22', mx + 2, my + 2, 2, 1); }
+  else P(g, '#2a2b2e', mx, my, 2, m.mag === 'mag_r' ? 2 : 3);
 }
 
 // ---------- Земля (попиксельно, с размытыми краями) ----------
@@ -417,12 +427,17 @@ const ICON = {};
 // иконка оружия с модулями: тот же рисунок, что в руках персонажа (кэш по набору модулей)
 const _gi = {};
 // рисованные иконки стволов и модулей (img/guns, img/mods — нарезка листов Gemini)
-// GANCH — точки крепления модулей на иконке ствола: дуло, верх ствольной коробки, низ цевья, низ магазина
-const GANCH = {"pm":{"muzzle":[63,6],"sight":[30,1],"light":[51,14],"grip":[39,27],"mag":[19,50]},"aps":{"muzzle":[71,5],"sight":[33,1],"light":[57,13],"grip":[44,15],"mag":[21,49]},"mp133":{"muzzle":[168,3],"sight":[79,1],"light":[135,14],"grip":[104,14],"mag":[57,20]},"rpk":{"muzzle":[176,9],"sight":[83,0],"light":[141,18],"grip":[109,15],"mag":[86,47]},"svd":{"muzzle":[206,10],"sight":[97,0],"light":[165,11],"grip":[128,14],"mag":[76,35]},"kedr":{"muzzle":[79,12],"sight":[37,2],"light":[64,21],"grip":[49,20],"mag":[39,49]},"ak74":{"muzzle":[150,8],"sight":[70,0],"light":[120,11],"grip":[93,13],"mag":[73,41]},"akm":{"muzzle":[149,10],"sight":[70,0],"light":[120,14],"grip":[93,15],"mag":[78,44]},"sks":{"muzzle":[172,5],"sight":[81,0],"light":[138,11],"grip":[107,13],"mag":[53,23]},"toz":{"muzzle":[194,6],"sight":[91,1],"light":[156,13],"grip":[120,16],"mag":[67,23]}};
+// GANCH — точки крепления модулей на иконке ствола: дуло, верх ствольной коробки, низ цевья; mag — задний верхний угол магазина (у пистолетов — задний край низа рукояти)
+const GANCH = {"pm":{"muzzle":[63,6],"sight":[30,1],"light":[51,14],"grip":[39,27],"mag":[2,49]},"aps":{"muzzle":[71,5],"sight":[33,1],"light":[57,13],"grip":[44,15],"mag":[2,48]},"mp133":{"muzzle":[168,3],"sight":[79,1],"light":[135,14],"grip":[104,14]},"rpk":{"muzzle":[176,9],"sight":[83,0],"light":[141,18],"grip":[109,15],"mag":[69,16]},"svd":{"muzzle":[206,10],"sight":[97,0],"light":[165,11],"grip":[128,14],"mag":[75,16]},"kedr":{"muzzle":[79,12],"sight":[37,2],"light":[64,21],"grip":[49,20],"mag":[39,25]},"ak74":{"muzzle":[150,8],"sight":[70,0],"light":[120,11],"grip":[93,13],"mag":[63,15]},"akm":{"muzzle":[149,10],"sight":[70,0],"light":[120,14],"grip":[93,15],"mag":[64,16]},"sks":{"muzzle":[172,5],"sight":[81,0],"light":[138,11],"grip":[107,13]},"toz":{"muzzle":[194,6],"sight":[91,1],"light":[156,13],"grip":[120,16]}};
+// MAGCUT — где на иконке ствола штатный магазин: его стирают, когда стоит другой магазин
+const MAGCUT = { ak74: [[62, 15], [75, 15], [86, 32], [84, 42], [70, 42], [62, 24]], akm: [[63, 16], [77, 16], [88, 34], [87, 46], [74, 46], [63, 26]],
+  rpk: [[68, 16], [82, 16], [96, 36], [95, 50], [82, 50], [68, 26]], svd: [[75, 16], [93, 16], [93, 30], [89, 37], [74, 37]], kedr: [[38, 25], [48, 25], [48, 51], [38, 51]] };
+// MODA — точка крепления на картинке модуля (tools/gen_mods.py); у модулей без неё — по старым правилам слота
+const MODA = {"extmag":[4,1],"mag_r":[1,1],"mag_smg":[1,1],"mag_p":[1,1],"mag_mg":[1,1],"sup_p":[1,3],"sup_smg":[1,4],"sup_r":[1,4],"comp_p":[1,3],"comp_smg":[1,3],"comp_mg":[1,3],"comp_r":[1,3],"tlight_p":[8,1],"laser_p":[7,1]};
 const GIMG = {};
 const isHD = id => id in GANCH; // крупная иконка: уменьшать сглаженно, а не по пикселю
 for (const id in GANCH) { ICON[id] = 'img/guns/' + id + '.png'; (GIMG[id] = new Image()).src = ICON[id]; }
-for (const id of ['sup', 'comp', 'reddot', 'pso', 'cobra', 'grip', 'tlight', 'laser', 'extmag']) { ICON[id] = 'img/mods/' + id + '.png'; (GIMG[id] = new Image()).src = 'img/mods/' + id + '_s.png'; }
+for (const id of Object.keys(ITEMS).filter(k => ITEMS[k].type === 'mod')) { ICON[id] = 'img/mods/' + id + '.png'; (GIMG[id] = new Image()).src = 'img/mods/' + id + '_s.png'; }
 // иконка ствола с навешенными модулями; пока картинки грузятся — голый ствол (без кэша)
 function iconOf(it) {
   const m = it.mods; if (!m || !GANCH[it.id] || !Object.keys(m).length) return ICON[it.id];
@@ -432,9 +447,12 @@ function iconOf(it) {
   const G = GIMG[it.id], A = GANCH[it.id], pd = 48, c = cnv(G.width + pd * 2, G.height + pd * 2), g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
   g.drawImage(G, pd, pd);
-  for (const sl in m) {
-    const im = GIMG[m[sl]], [x, y] = A[sl], w = im.width, h = im.height;
-    const [dx, dy] = sl === 'muzzle' ? [x, y - (h >> 1)] : sl === 'sight' ? [x - (w >> 1), y - h + 1] : sl === 'mag' ? [x - w + 4, y - 25] : [x - (w >> 1), y];
+  if (m.mag && MAGCUT[it.id]) { // стереть штатный магазин
+    g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); MAGCUT[it.id].forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](pd + x, pd + y)); g.fill(); g.restore();
+  }
+  for (const sl of ['mag', 'grip', 'light', 'muzzle', 'sight']) if (m[sl]) {
+    const im = GIMG[m[sl]], [x, y] = A[sl], w = im.width, h = im.height, a = MODA[m[sl]];
+    const [dx, dy] = a ? [x - a[0], y - a[1]] : sl === 'muzzle' ? [x, y - (h >> 1)] : sl === 'sight' ? [x - (w >> 1), y - h + 1] : [x - (w >> 1), y];
     g.drawImage(im, pd + dx, pd + dy, w, h);
   }
   // обрезать пустые поля

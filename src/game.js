@@ -17,8 +17,17 @@ function newSave() {
     modules: { generator: 0, workbench: 0, medstation: 0, stash: 0, range: 0 },
     skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 }, raids: 0, kills: 0, extracts: 0, exp: 0, perks: {}, bp: {} };
 }
+// старые сохранения: модуль, который не встаёт на класс оружия, меняется на модуль того же семейства для этого класса, а если такого нет — снимается в схрон
+function fixMods(s) {
+  const loose = [];
+  const walk = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) { o.forEach(walk); return; }
+    if (WEAPONS[o.id] && o.mods) for (const sl in o.mods) { const m = o.mods[sl]; if (!ITEMS[m]) { delete o.mods[sl]; continue; } if (modFits(o.id, m)) continue;
+      const alt = modAlt(o.id, m); if (alt) o.mods[sl] = alt; else { delete o.mods[sl]; loose.push({ id: m, n: 1 }); } }
+    for (const k in o) if (k !== 'mods') walk(o[k]); };
+  walk(s); if (loose.length && s.stash) s.stash.push(...loose);
+}
 function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.exp = s.exp || 0; s.perks = s.perks || {}; s.bp = s.bp || {}; return s; } } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.exp = s.exp || 0; s.perks = s.perks || {}; s.bp = s.bp || {}; fixMods(s); return s; } } catch (e) { }
   return newSave();
 }
 function writeSave() { localStorage.setItem('efr-save', JSON.stringify(SAVE)); }
@@ -134,7 +143,8 @@ function mkEnemy(e, kind) {
   const w = e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : {};
   if (B) Object.assign(c, { bk, bname: B.name, spd: B.spd || 1, acc: B.acc || 1, nades: pro ? 0 : B.nades || 0 });
   if (e.pmc) { Object.assign(c, { spr: SPR.pmc, pmc: true, bname: 'ЧВК', bag: [], looted: 0, spd: 1.1, acc: 0.6, pathN: 6000 }); c.max = c.hp = 150; mods.sight = 'reddot'; mods.grip = 'grip'; }
-  if (kind === 'raid' && !B) for (const sl of WEAPONS[w].slots) if (Math.random() < DANGER[S.m.danger].mods) { const ok = Object.keys(ITEMS).filter(k => ITEMS[k].slot === sl); mods[sl] = ok[Math.random() * ok.length | 0]; }
+  for (const sl in mods) if (!modFits(w, mods[sl])) { const alt = modAlt(w, mods[sl]); if (alt) mods[sl] = alt; else delete mods[sl]; } // только то, что встаёт на этот ствол
+  if (kind === 'raid' && !B) for (const sl of WEAPONS[w].slots) if (Math.random() < DANGER[S.m.danger].mods) { const ok = Object.keys(ITEMS).filter(k => ITEMS[k].slot === sl && modFits(w, k)); if (!ok.length) continue; mods[sl] = ok[Math.random() * ok.length | 0]; }
   if (kind === 'raid') { // снаряжение по опасности; роль по оружию
     const d = S.m.danger, r = Math.random();
     if (B || e.pmc || r < 0.08 * d) c.armor = { id: B || e.pmc || r < 0.025 * d ? (d >= 4 ? 'vest3' : 'vest2') : 'vest1' }, c.armor.dur = ITEMS[c.armor.id].dur;
@@ -734,7 +744,7 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 function tipHTML(it) {
   const I = ITEMS[it.id], st = [];
   if (I.type === 'weapon') { const w = WEAPONS[it.id]; st.push(`Урон ${w.dmg}${w.pellets > 1 ? '×' + w.pellets : ''} · ${w.auto ? 'авто' : 'одиночный'}`, `Магазин ${it.mag ?? 0}/${magOf(it)} · ${ITEMS[ammoOf(it)].name}`, 'Слоты: ' + w.slots.map(sl => SLOT_N[sl] + (it.mods && it.mods[sl] ? ': ' + ITEMS[it.mods[sl]].name : '')).join(', ')); }
-  if (I.type === 'mod') st.push(`Слот: ${SLOT_N[I.slot]}`, 'Подходит: ' + Object.keys(WEAPONS).filter(k => WEAPONS[k].slots.includes(I.slot)).map(k => ITEMS[k].name).join(', '), 'Перетащи на оружие, чтобы поставить');
+  if (I.type === 'mod') st.push(`Слот: ${SLOT_N[I.slot]}`, 'Класс: ' + I.fits.map(c => CLASS_N[c]).join(', '), 'Подходит: ' + Object.keys(WEAPONS).filter(k => modFits(k, it.id)).map(k => ITEMS[k].name).join(', '), 'Перетащи на оружие, чтобы поставить');
   if (I.heal) st.push(`Лечит +${I.heal}${I.stopBleed ? ', останавливает кровь' : ''}`);
   if (I.type === 'armor') st.push(`Поглощает ${I.prot * 100}% урона`, `Прочность ${Math.ceil(it.dur ?? I.dur)}/${I.dur}`);
   if (I.type === 'pack') st.push(`+${I.slots} слотов рюкзака`);
@@ -822,7 +832,7 @@ function loadAmmo(from, i, w) {
 // поставить модуль из стопки на оружие; старый модуль того же слота уходит на место нового
 function attachMod(from, i, w) {
   const it = from[i], sl = ITEMS[it.id].slot;
-  if (!WEAPONS[w.id].slots.includes(sl)) { log(`${ITEMS[it.id].name} не ставится на ${ITEMS[w.id].name}`, 'red'); return; }
+  if (!modFits(w.id, it.id)) { log(`${ITEMS[it.id].name} не ставится на ${ITEMS[w.id].name}`, 'red'); return; }
   w.mods = w.mods || {}; const old = w.mods[sl];
   from.splice(i, 1); w.mods[sl] = it.id; if (old) from.push({ id: old, n: 1 });
   SFX.pick(); log(`${ITEMS[w.id].name}: поставлен модуль «${ITEMS[it.id].name}»`);
@@ -1369,7 +1379,7 @@ function gunSprite(w, aim, r) {
   const step = Math.round(aim / (Math.PI * 2) * 64) & 63, key = w.id + JSON.stringify(w.mods || {}) + r + step;
   if (_gr[key]) return _gr[key];
   const G = GUNS[w.id], L = G.width - 2, bw = G.width + 6, bh = G.height + 7, b = cnv(bw, bh), g = b.getContext('2d'), px = 2, py = 4, m = w.mods || {};
-  g.drawImage(G, 0, 3); drawMods(g, m, px, py, L, G.height); // точка вращения (2,4) — там, где ладонь
+  g.drawImage(G, 0, 3); drawMods(g, m, px, py, L, G.height, w.id); // точка вращения (2,4) — там, где ладонь
   const src = g.getImageData(0, 0, bw, bh).data, R = Math.ceil(Math.hypot(bw, bh)) + 1, D = R * 2, out = cnv(D, D), o = out.getContext('2d'), img = o.createImageData(D, D), d = img.data;
   const a = step / 64 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
   for (let j = 0; j < D; j++) for (let i = 0; i < D; i++) {
