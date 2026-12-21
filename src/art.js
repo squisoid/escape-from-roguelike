@@ -411,12 +411,28 @@ const ICON = {};
 // ---------- Портреты для диалогов (64×64) ----------
 // иконка оружия с модулями: тот же рисунок, что в руках персонажа (кэш по набору модулей)
 const _gi = {};
+// рисованные иконки стволов и модулей (img/guns, img/mods — нарезка листов Gemini)
+// GANCH — точки крепления модулей на иконке ствола: дуло, верх ствольной коробки, низ цевья, низ магазина
+const GANCH = {"pm":{"muzzle":[27,2],"sight":[13,1],"light":[22,6],"grip":[17,6],"mag":[8,21]},"aps":{"muzzle":[31,2],"sight":[15,1],"light":[25,6],"grip":[19,7],"mag":[9,16]},"mp133":{"muzzle":[55,1],"sight":[26,0],"light":[44,4],"grip":[34,4],"mag":[19,5]},"rpk":{"muzzle":[55,2],"sight":[26,0],"light":[44,5],"grip":[34,4],"mag":[27,15]},"svd":{"muzzle":[55,6],"sight":[26,1],"light":[44,6],"grip":[34,7],"mag":[21,13]},"kedr":{"muzzle":[46,4],"sight":[22,0],"light":[37,6],"grip":[29,10],"mag":[31,21]},"ak74":{"muzzle":[55,3],"sight":[26,0],"light":[44,3],"grip":[34,4],"mag":[27,15]},"akm":{"muzzle":[54,2],"sight":[26,0],"light":[44,4],"grip":[34,5],"mag":[30,16]},"sks":{"muzzle":[55,2],"sight":[26,0],"light":[44,5],"grip":[34,4],"mag":[25,7]},"toz":{"muzzle":[55,1],"sight":[26,0],"light":[44,3],"grip":[34,4],"mag":[18,6]}};
+const GIMG = {};
+for (const id in GANCH) { ICON[id] = 'img/guns/' + id + '.png'; (GIMG[id] = new Image()).src = ICON[id]; }
+for (const id of ['sup', 'comp', 'reddot', 'pso', 'cobra', 'grip', 'tlight', 'laser', 'extmag']) { ICON[id] = 'img/mods/' + id + '.png'; (GIMG[id] = new Image()).src = 'img/mods/' + id + '_s.png'; }
+// иконка ствола с навешенными модулями; пока картинки грузятся — голый ствол (без кэша)
 function iconOf(it) {
-  const m = it.mods; if (!m || !GUN_OFS[it.id] || !Object.keys(m).length) return ICON[it.id];
+  const m = it.mods; if (!m || !GANCH[it.id] || !Object.keys(m).length) return ICON[it.id];
+  if ([it.id, ...Object.values(m)].some(k => !GIMG[k] || !GIMG[k].complete)) return ICON[it.id];
   const key = it.id + JSON.stringify(m); if (_gi[key]) return _gi[key];
-  const c = cnv(16, 16), g = c.getContext('2d'), [ox, oy] = GUN_OFS[it.id], G = GUNS[it.id];
-  g.drawImage(G, ox, oy); drawMods(g, m, ox + 2, oy + 1, G.width - 2, G.height);
-  outline(c, '#0a0a0a'); return _gi[key] = c.toDataURL();
+  const G = GIMG[it.id], A = GANCH[it.id], pd = 16, c = cnv(G.width + pd * 2, G.height + pd * 2), g = c.getContext('2d');
+  g.drawImage(G, pd, pd);
+  for (const sl in m) {
+    const im = GIMG[m[sl]], [x, y] = A[sl], w = im.width, h = im.height;
+    const [dx, dy] = sl === 'muzzle' ? [x, y - (h >> 1)] : sl === 'sight' ? [x - (w >> 1), y - h + 1] : sl === 'mag' ? [x - (w >> 1), y - h + 4] : [x - (w >> 1), y];
+    g.drawImage(im, pd + dx, pd + dy);
+  }
+  // обрезать пустые поля
+  const d = g.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const o = cnv(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0); return _gi[key] = o.toDataURL();
 }
 const PORTRAITS = (function () {
   const mk = f => { const c = cnv(64, 64), g = c.getContext('2d'); f(g); return c.toDataURL(); };

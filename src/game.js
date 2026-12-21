@@ -704,7 +704,7 @@ function tipHTML(it) {
 // клетка предмета; src = "место|индекс" для перетаскивания
 function itemCell(it, act, extra = '', src = '') {
   const I = ITEMS[it.id], info = it.mag != null ? ` (${it.mag})` : it.dur != null ? ` ${Math.ceil(it.dur)}/${I.dur}` : '';
-  return `<div class="cell" ${act ? `data-a="${act}"` : ''} ${src ? `draggable="true" data-src="${src}"` : ''} ${src && I.type === 'weapon' ? `data-drop="load:${src}"` : ''} data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false">${it.mods ? `<span class="mm">${Object.values(it.mods).map(m => `<img src="${ICON[m]}">`).join('')}</span>` : ''}<span class="n">${it.n > 1 ? it.n : ''}</span><span class="nm">${I.name}${info}</span>${extra}</div>`;
+  return `<div class="cell" ${act ? `data-a="${act}"` : ''} ${src ? `draggable="true" data-src="${src}"` : ''} ${src && I.type === 'weapon' ? `data-drop="load:${src}"` : ''} data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false"${I.type === 'weapon' ? ' class="w"' : ''}>${it.mods ? `<span class="mm">${Object.values(it.mods).map(m => `<img src="${ICON[m]}">`).join('')}</span>` : ''}<span class="n">${it.n > 1 ? it.n : ''}</span><span class="nm">${I.name}${info}</span>${extra}</div>`;
 }
 // сетка-место: loc = bag / stash / cont / ground; клик выполняет act + индекс
 function grid(inv, act, loc) {
@@ -1459,9 +1459,9 @@ function updateHUD(it) {
   $('leg').classList.toggle('hidden', !p.leg); $('arm').classList.toggle('hidden', !p.arm);
   $('needs').innerHTML = S.kind === 'raid' ? `<span class="${p.food < 20 ? 'bad' : ''}">Еда ${Math.ceil(p.food)}</span> · <span class="${p.water < 20 ? 'bad' : ''}">Вода ${Math.ceil(p.water)}</span>` : '';
   // панель быстрых клавиш
-  const slot = (k, id, txt, on) => `<div class="hk${on ? ' on' : ''}${id ? '' : ' off'}" title="${txt}">${id ? `<img src="${ICON[id]}">` : ''}<span>${id && /×/.test(txt) ? txt.replace(/.*×/, '×') : ''}</span><b>[${k}]</b></div>`;
+  const slot = (k, id, txt, on, src = ICON[id]) => `<div class="hk${on ? ' on' : ''}${id ? '' : ' off'}${WEAPONS[id] ? ' w' : ''}" title="${txt}">${id ? `<img src="${src}">` : ''}<span>${id && /×/.test(txt) ? txt.replace(/.*×/, '×') : ''}</span><b>[${k}]</b></div>`;
   const wp = SAVE.weapon, ps = SAVE.pistol, nMed = invCount(SAVE.backpack, 'medkit'), nNade = invCount(SAVE.backpack, 'grenade'), nBand = invCount(SAVE.backpack, 'bandage');
-  const hb = slot('1', wp && wp.id, wp ? ITEMS[wp.id].name : 'пусто', SAVE.hand === 'weapon' && wp) + slot('2', ps && ps.id, ps ? ITEMS[ps.id].name : 'пусто', SAVE.hand === 'pistol' && ps)
+  const hb = slot('1', wp && wp.id, wp ? ITEMS[wp.id].name : 'пусто', SAVE.hand === 'weapon' && wp, wp && iconOf(wp)) + slot('2', ps && ps.id, ps ? ITEMS[ps.id].name : 'пусто', SAVE.hand === 'pistol' && ps, ps && iconOf(ps))
     + slot('3', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + slot('G', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
   if ($('hotbar').dataset.h !== hb) { $('hotbar').innerHTML = hb; $('hotbar').dataset.h = hb; }
   for (const b of S.bubbles) {
@@ -1469,7 +1469,7 @@ function updateHUD(it) {
     const c = toCss(b.c.x, b.c.y - 28); b.el.style.left = c.x + 'px'; b.el.style.top = c.y + 'px'; b.el.style.opacity = Math.min(1, b.t * 2);
   }
   $('gunN').textContent = w ? ITEMS[w.id].name : 'Без оружия';
-  const gi = w ? (WEAPONS[w.id] ? `img/guns/${w.id}.png` : iconOf(w)) : ''; /* рисованная иконка из листа Gemini */ if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
+  const gi = w ? iconOf(w) : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
   $('mag').textContent = w ? (p.reload > 0 ? '··' : w.mag) : '-';
   $('res').textContent = w ? invCount(SAVE.backpack, WEAPONS[w.id].ammo) : '-';
   $('gunS').textContent = (w ? `${ITEMS[WEAPONS[w.id].ammo].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
