@@ -77,6 +77,14 @@ function invTake(inv, id, n) {
   for (let i = inv.length - 1; i >= 0 && t < n; i--) { const it = inv[i]; if (it.id !== id) continue; const k = Math.min(it.n, n - t); it.n -= k; t += k; if (!it.n) inv.splice(i, 1); }
   return t;
 }
+// на базе в дело идёт и схрон, и рюкзак; берётся сперва из схрона
+const homeCount = id => invCount(SAVE.stash, id) + (S && S.kind === 'base' ? invCount(SAVE.backpack, id) : 0);
+function homeTake(id, n) { const k = invTake(SAVE.stash, id, n); if (k < n) invTake(SAVE.backpack, id, n - k); }
+// награды: в схрон, что не влезло — в рюкзак, и только если и там нет места — в схрон сверх предела
+function giveHome(id, n, extra) {
+  n -= invAdd(SAVE.stash, id, n, stashSlots(), extra); if (n) n -= invAdd(SAVE.backpack, id, n, bagSlots(), extra);
+  if (n) invAdd(SAVE.stash, id, n, NO_CAP, extra);
+}
 function rollLoot(type) {
   const t = LOOT[type] || LOOT.crate, tot = t.reduce((s, e) => s + e[3], 0), out = [], n = 1 + Math.random() * 4 | 0;
   for (let i = 0; i < n; i++) {
@@ -553,6 +561,7 @@ function killEnemy(e, mine = true) {
   if (e.boss && S.kind === 'raid' && mine) { SAVE.wanted = SAVE.wanted || {}; if (!SAVE.wanted[e.bk]) { SAVE.wanted[e.bk] = 1; log('Цель ликвидирована — награда ждёт на доске в базе', 'acc'); } }
   if (e.armor) items.push({ id: e.armor.id, n: 1, dur: e.armor.dur }); if (e.pack) items.push({ id: e.pack, n: 1 });
   if (e.helmet) items.push({ id: e.helmet.id, n: 1, dur: e.helmet.dur });
+  if (S.kind === 'raid' && (e.boss || e.pmc)) items.push({ id: 'cash', n: Math.round((e.boss ? 500 : 300) * S.m.danger * (0.7 + Math.random() * 0.6)) }); // у главарей и ЧВК деньги всегда при себе
   if (e.pmc) items.push(...e.bag, { id: 'medkit', n: 1 }, { id: 'water', n: 1 });
   S.conts.push({ type: 'body', x: e.x, y: e.y, items, searched: false, name: e.bname || 'Бандит', body: e });
   log(((e.bname || 'Бандит') + ' убит') + (mine ? '!' : ' своей же гранатой'), e.boss ? 'acc' : '');
@@ -727,29 +736,34 @@ function objectiveTarget() {
 }
 function objectiveText() {
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
-  const q = questLines() ? '\n' + questLines() : '';
-  if (S.kind === 'base') return (SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') : 'Почини генератор: канистра + 2 провода (в схроне).') + q;
+  const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';
+  if (S.kind === 'base') return (SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') : 'Почини генератор: канистра + 2 провода (в рюкзаке или схроне).') + q;
   return 'Найди лут и выберись: ' + S.m.extracts.map(e => e.name).join(' / ') + q;
 }
 
 // ---------- Рейд: эвакуация ----------
 const EXTRACT_T = 5;
+// деньги при себе (в ячейках рюкзака) и на счету; платный выход берёт сначала те, что при себе
+const cashOn = () => invCount(SAVE.backpack, 'cash');
+function payOut(n) { SAVE.money = (SAVE.money || 0) - (n - invTake(SAVE.backpack, 'cash', n)); }
+// вернулся на базу — вынесенные деньги ложатся на счёт
+function bankCash() { const n = invTake(SAVE.backpack, 'cash', cashOn()); if (n) { SAVE.money = (SAVE.money || 0) + n; log(`Вынесено денег: ${n} ₽, теперь они на счету`, 'acc'); } }
 function updateExtract(dt) {
   const p = S.player; let near = null;
   for (const e of S.m.extracts) if (Math.hypot(e.x - p.x, e.y - p.y) < 26) near = e;
-  if (near && near.cost && (SAVE.money || 0) < near.cost) { if (!S.paidMsg) { S.paidMsg = 1; log(`Выход платный: нужно ${near.cost} ₽, у тебя ${SAVE.money || 0} ₽`, 'red'); } S.extractT = 0; return; }
-  if (near) { S.extractT += dt; S.extractAt = near; if (S.extractT >= EXTRACT_T) { if (near.cost) { SAVE.money -= near.cost; log(`Заплачено за выход: ${near.cost} ₽`); } extractDone(near); } } else S.extractT = 0;
+  if (near && near.cost && (SAVE.money || 0) + cashOn() < near.cost) { if (!S.paidMsg) { S.paidMsg = 1; log(`Выход платный: нужно ${near.cost} ₽, у тебя ${(SAVE.money || 0) + cashOn()} ₽`, 'red'); } S.extractT = 0; return; }
+  if (near) { S.extractT += dt; S.extractAt = near; if (S.extractT >= EXTRACT_T) { if (near.cost) { payOut(near.cost); log(`Заплачено за выход: ${near.cost} ₽`); } extractDone(near); } } else S.extractT = 0;
 }
 function extractDone(e) {
   let report = raidReport(true, e.name);
   const st = S.story != null && STORY[S.story];
   if (st && invTake(SAVE.backpack, st.item, 1)) {
-    SAVE.story = S.story + 1; SAVE.money = (SAVE.money || 0) + st.reward.money; for (const [id, n] of st.reward.items || []) invAdd(SAVE.stash, id, n, NO_CAP, ITEMS[id].dur ? { dur: ITEMS[id].dur } : WEAPONS[id] ? { mag: 0 } : null);
+    SAVE.story = S.story + 1; SAVE.money = (SAVE.money || 0) + st.reward.money; for (const [id, n] of st.reward.items || []) giveHome(id, n, ITEMS[id].dur ? { dur: ITEMS[id].dur } : WEAPONS[id] ? { mag: 0 } : null);
     report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name} — пройдено</b><p>${st.outro}</p><p class="ok">Награда: ${st.reward.money} ₽${(st.reward.items || []).map(([id]) => ', ' + ITEMS[id].name).join('')}</p></div>`);
   } else if (st) report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name}</b><p>${ITEMS[st.item].name} не вынесен — сюжетный рейд можно повторить.</p></div>`);
   SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
   SAVE.hp = Math.max(1, Math.round(S.player.hp));
-  arriveBase();
+  bankCash(); arriveBase();
   showScreen(report);
 }
 function gunSt(id) { return S.st.gun[id] = S.st.gun[id] || { shots: 0, hits: 0, dmg: 0, kills: 0 }; }
@@ -780,15 +794,11 @@ function raidReport(ok, sub) {
     ${xpGain || SAVE.exp > st.exp0 ? `<p class="dim">Опыт: ${[SAVE.exp > st.exp0 ? `персонаж +${SAVE.exp - st.exp0} (ур. ${charLvl()})` : '', xpGain].filter(Boolean).join(' · ')}</p>` : ''}
     <h3>${ok ? 'Добыча' : 'Потеряно'} <small>${items.length} шт.</small></h3>
     <div class="grid">${items.map(it => itemCell(it)).join('') || '<p class="dim">Ничего</p>'}</div>
-    <p class="dim">${ok ? 'Добыча перенесена в схрон.' : 'Снаряжение и рюкзак потеряны. Опыт навыков сохранён.'}</p><!--gift-->
+    <p class="dim">${ok ? 'Добыча осталась в рюкзаке.' : 'Снаряжение и рюкзак потеряны. Опыт навыков сохранён.'}</p><!--gift-->
     <button data-a="tobase">На базу</button></div>`;
 }
-// рюкзак в схрон, лечение по уровню медпункта
+// возвращение: добыча остаётся в рюкзаке, раскладывает игрок сам
 function arriveBase() {
-  const keep = [];
-  for (const it of SAVE.backpack) { const a = invAdd(SAVE.stash, it.id, it.n, stashSlots(), ex(it)); if (a < it.n) keep.push(Object.assign({}, it, { n: it.n - a })); }
-  SAVE.backpack = keep;
-  if (keep.length) log('Схрон полон, часть вещей осталась в рюкзаке', 'red');
   // новые чертежи изучаются сами; копии остаются — их можно продать
   for (const id of BLUEPRINTS) if (!SAVE.bp[id] && (invTake(SAVE.stash, id, 1) || invTake(SAVE.backpack, id, 1))) { SAVE.bp[id] = 1; log(`Изучен ${ITEMS[id].name}`, 'acc'); }
   SAVE.hp = Math.max(SAVE.hp, Math.round(maxHP() * 0.6)); // дальше медпункт лечит постепенно
@@ -798,7 +808,7 @@ function arriveBase() {
 function finishPrologue() {
   if (S.kind !== 'prologue') return;
   SAVE.prologue = true; SAVE.hp = Math.max(1, Math.round(S.player.hp)); SAVE.money = (SAVE.money || 0) + 500;
-  arriveBase();
+  bankCash(); arriveBase();
   showScreen(`<div class="box"><h1 class="ok">ТЫ ДОМА</h1>
     <p>Дверь бункера лязгает за спиной. Дед светит фонарём в лицо и хрипло смеётся:</p>
     ${radioCall('ded', 'Живой, чертяка. Добро пожаловать на базу. Генератор за мастерской — запускай, и начнём обживаться. Дальше будешь ходить в рейды: промзона, окраина. Что принесёшь — то и построим. Вот 500 рублей на первое время, у рации можно связаться с Барахольщиком.', { live: true })}
@@ -806,7 +816,7 @@ function finishPrologue() {
 }
 
 // ---------- Интерфейс: панели ----------
-const TYPE_N = { mod: 'Модуль оружия', weapon: 'Оружие', ammo: 'Патроны', med: 'Медицина', part: 'Материал', valuable: 'Ценность', armor: 'Броня', helmet: 'Шлем', pack: 'Рюкзак', bp: 'Чертёж', key: 'Ключ', quest: 'Сюжетный предмет', throw: 'Граната' };
+const TYPE_N = { mod: 'Модуль оружия', weapon: 'Оружие', ammo: 'Патроны', med: 'Медицина', part: 'Материал', valuable: 'Ценность', armor: 'Броня', helmet: 'Шлем', pack: 'Рюкзак', bp: 'Чертёж', key: 'Ключ', quest: 'Сюжетный предмет', throw: 'Граната', money: 'Наличные' };
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 // текст подсказки: описание, характеристики и где предмет нужен
 function tipHTML(it) {
@@ -826,8 +836,9 @@ function tipHTML(it) {
   const use = [...Object.keys(MODULES).filter(k => MODULES[k].cost.some(c => c[it.id])).map(k => MODULES[k].name), ...RECIPES.filter(r => r.in[it.id]).map(r => 'крафт ' + ITEMS[r.out[0]].name)];
   if (use.length) st.push('Нужно: ' + [...new Set(use)].join(', '));
   if (area(it) > 1) st.push(`Размер ${I.size.join('×')} ячеек`);
-  st.push(`Вес ${kgOf(Object.assign({}, it, { n: 1 })).toFixed(ITEMS[it.id].kg < 0.1 ? 3 : 1)} кг/шт${it.n > 1 ? ` · всего ${kgOf(it).toFixed(1)} кг` : ''}`);
-  st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
+  if (I.type === 'money') st.push(`${it.n} ₽`, `В ячейке до ${I.stack} ₽`);
+  else st.push(`Вес ${kgOf(Object.assign({}, it, { n: 1 })).toFixed(ITEMS[it.id].kg < 0.1 ? 3 : 1)} кг/шт${it.n > 1 ? ` · всего ${kgOf(it).toFixed(1)} кг` : ''}`);
+  if (I.type !== 'money') st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
   return `<b>${I.name}</b><i>${I.tn || TYPE_N[I.type]}</i><p>${I.desc}</p><ul>${st.map(x => `<li>${x}</li>`).join('')}</ul>`;
 }
 // карточка предмета с названием: итоги рейда
@@ -868,7 +879,8 @@ const catName = loc => FILT[loc] === 'all' ? '' : ' · ' + CATS.find(c => c[0] =
 // схрон: целиком — со своими местами, раздел — отдельной укладкой
 function stashGrid(act, tag) {
   const c = FILT.stash, only = c === 'all' ? null : catList(SAVE.stash, c);
-  return `${catBar('stash')}<div class="sc" data-sc="stash">${only && !only.length ? '<p class="dim">В этом разделе пусто</p>' : grid(SAVE.stash, act, 'stash', stashSlots(), tag, only)}</div>`;
+  const cap = gridRows(STASH_W, stashSlots()), rows = SAVE.stash.reduce((m, it) => Math.max(m, (it.y || 0) + sizeOf(it)[1]), cap);
+  return `${catBar('stash')}<div class="sc" data-sc="stash" style="--rows:${rows};--warn:${rows > cap ? 45 : 5}px">${only && !only.length ? '<p class="dim">В этом разделе пусто</p>' : grid(SAVE.stash, act, 'stash', stashSlots(), tag, only)}</div>`;
 }
 function shopGrid(tag) {
   return `${catBar('shop')}<div class="sc" data-sc="shop">${CATS.filter(c => FILT.shop === 'all' || FILT.shop === c[0]).map(([k, n]) => { const l = catList(SHOP, k); return l.length ? `<h4>${n}</h4>${grid(SHOP, 'buy:', 'shop', NO_CAP, tag, l)}` : ''; }).join('')}</div>`;
@@ -1249,17 +1261,19 @@ function openInv(tab) {
 }
 // сводка заданий: только смотреть, брать и сдавать — у Деда и по рации на базе
 function questsHTML() {
-  const who = { ded: 'Дед', trader: 'Барахольщик' };
+  const who = { ded: 'Дед', trader: 'Барахольщик' }, loc = S.kind === 'raid' ? S.loc : null;
   let h = Object.keys(QUESTS).map(g => {
     const q = curQuest(g), st = qState(g);
+    if (loc && !(q && st.active && questHere(q, loc))) return '';
     if (!q) return `<h3>${who[g]}</h3><p class="ok">Все задания выполнены.</p>`;
     const s = !st.active ? `<p class="dim">Не взято — поговори с ${g === 'ded' ? 'Дедом' : 'Барахольщиком по рации'} на базе.</p>` : questReady(g) ? `<p class="ok">Готово — сдай ${g === 'ded' ? 'Деду' : 'Барахольщику'} на базе.</p>` : '';
     return `<h3>${who[g]} <small>${st.i + 1}/${QUESTS[g].length}</small></h3><div class="quest"><b>${q.name}</b><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p><p>Награда: ${rewardText(q)}</p>${s}</div>`;
   }).join('');
+  if (loc && !h) h = '<p class="dim">Для этой локации заданий нет.</p>';
   const k = SAVE.story || 0, s = STORY[k];
-  h += '<h3>Сюжет</h3>' + (!s ? '<p class="ok">Все главы пройдены.</p>' : storyOpen(k) ? `<div class="quest"><b>${s.name}</b> · ${LOCATIONS[s.loc].name}<p>Найти «${ITEMS[s.item].name}» и эвакуироваться с ним. Выбери сюжетную метку на карте рейда.</p></div>`
+  if (!loc || S.story != null) h += '<h3>Сюжет</h3>' + (!s ? '<p class="ok">Все главы пройдены.</p>' : storyOpen(k) ? `<div class="quest"><b>${s.name}</b> · ${LOCATIONS[s.loc].name}<p>Найти «${ITEMS[s.item].name}» и эвакуироваться с ним. Выбери сюжетную метку на карте рейда.</p></div>`
     : `<p class="dim">Следующая глава откроется после заданий Деда: ${Math.min(qState('ded').i, s.need)}/${s.need}.</p>`);
-  if (typeof daily === 'function') h += '<h3>Ежедневные <small>у Барахольщика</small></h3>' + daily().list.map(d => `<div class="rec"><b>${d.text}</b> — ${Math.min(d.prog, d.n)}/${d.n} · ${d.pay} ₽ ${d.got ? '<span class="dim">получено</span>' : d.prog >= d.n ? '<span class="ok">готово</span>' : ''}</div>`).join('');
+  if (typeof daily === 'function') h += '<h3>Ежедневные <small>у Барахольщика</small></h3>' + daily().list.filter(d => !loc || !d.loc || d.loc === loc).map(d => `<div class="rec"><b>${d.text}</b> — ${Math.min(d.prog, d.n)}/${d.n} · ${d.pay} ₽ ${d.got ? '<span class="dim">получено</span>' : d.prog >= d.n ? '<span class="ok">готово</span>' : ''}</div>`).join('');
   return h;
 }
 // up — блок улучшения схрона, стоит под персонажем
@@ -1278,14 +1292,14 @@ function openModule(id) {
       const cost = M.cost[l], req = M.req[l];
       h += `<h3>Улучшение до ур. ${l + 1}</h3><p class="dim">${M.desc[l + 1]}</p><div class="req">`
         + Object.entries(req).map(([k, v]) => `<span class="${SAVE.modules[k] >= v ? 'ok' : 'bad'}">${MODULES[k].name} ур. ${v}</span>`).join('')
-        + Object.entries(cost).map(([k, v]) => { const have = invCount(SAVE.stash, k); return `<span class="${have >= v ? 'ok' : 'bad'}"><img src="${ICON[k]}">${ITEMS[k].name} ${have}/${v}</span>`; }).join('')
+        + Object.entries(cost).map(([k, v]) => { const have = homeCount(k); return `<span class="${have >= v ? 'ok' : 'bad'}"><img src="${ICON[k]}">${ITEMS[k].name} ${have}/${v}</span>`; }).join('')
         + `</div><button data-a="build:${id}" ${canBuild(id) ? '' : 'disabled'}>Построить</button>`;
     } else h += '<p class="ok">Максимальный уровень</p>';
     const rec = RECIPES.filter(r => r.m === id), nbp = rec.filter(r => r.bp).length, kbp = rec.filter(r => r.bp && SAVE.bp[r.bp]).length;
-    if (rec.length) h += `<h3>Крафт (из схрона)${nbp ? ` <small>чертежей изучено: ${kbp}/${nbp} — ищи в сейфах, грузах и у боссов</small>` : ''}</h3>` + rec.map(r => {
-      const known = !r.bp || SAVE.bp[r.bp], open = l >= r.l && known, ok = open && Object.entries(r.in).every(([k, v]) => invCount(SAVE.stash, k) >= v);
+    if (rec.length) h += `<h3>Крафт (из схрона и рюкзака)${nbp ? ` <small>чертежей изучено: ${kbp}/${nbp} — ищи в сейфах, грузах и у боссов</small>` : ''}</h3>` + rec.map(r => {
+      const known = !r.bp || SAVE.bp[r.bp], open = l >= r.l && known, ok = open && Object.entries(r.in).every(([k, v]) => homeCount(k) >= v);
       return `<div class="rec ${open ? '' : 'lock'}"><img src="${ICON[known ? r.out[0] : r.bp]}"><b>${ITEMS[r.out[0]].name} x${r.out[1]}</b> ← `
-        + Object.entries(r.in).map(([k, v]) => `<span class="${invCount(SAVE.stash, k) >= v ? 'ok' : 'bad'}">${ITEMS[k].name} ${invCount(SAVE.stash, k)}/${v}</span>`).join(', ')
+        + Object.entries(r.in).map(([k, v]) => `<span class="${homeCount(k) >= v ? 'ok' : 'bad'}">${ITEMS[k].name} ${homeCount(k)}/${v}</span>`).join(', ')
         + (!known ? ' <small>нужен чертёж</small>' : l < r.l ? ` <small>нужен ур. ${r.l}</small>` : ` <button data-a="craft:${RECIPES.indexOf(r)}" ${ok ? '' : 'disabled'}>Создать</button>`) + '</div>';
     }).join('');
     return st ? `<div class="ph"><h2>${M.name} <small>ур. ${l}/${M.max}</small></h2>${xBtn('E')}</div>${stashHTML(h)}` : h + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
@@ -1293,7 +1307,7 @@ function openModule(id) {
 }
 function canBuild(id) {
   const M = MODULES[id], l = SAVE.modules[id]; if (l >= M.max) return false;
-  return Object.entries(M.req[l]).every(([k, v]) => SAVE.modules[k] >= v) && Object.entries(M.cost[l]).every(([k, v]) => invCount(SAVE.stash, k) >= v);
+  return Object.entries(M.req[l]).every(([k, v]) => SAVE.modules[k] >= v) && Object.entries(M.cost[l]).every(([k, v]) => homeCount(k) >= v);
 }
 // доска розыска: фоторобот босса, награда по опасности локации; SAVE.wanted[loc]: 1 — убит, 2 — награда получена
 const bounty = loc => LOCATIONS[loc].danger * 2500 + BOSSES[loc].hp * 10;
@@ -1357,13 +1371,13 @@ function openRaid() {
   showPanel(() => {
     const w = SAVE.weapon || SAVE.pistol, ammo = [SAVE.weapon, SAVE.pistol].filter(Boolean).reduce((a, x) => a + ammoTypes(x).reduce((b, k) => b + invCount(SAVE.backpack, k), 0), 0);
     const Ls = LOCATIONS[S.ui.loc];
-    return `<div class="ph"><h2>Выход в рейд</h2>${xBtn('E')}</div><div class="cols trade prep"><div><h3>Карта района <small>клик по метке — выбрать локацию</small></h3>
+    return `<div class="ph"><h2>Выход в рейд</h2>${xBtn('E')}</div><div class="cols trade prep"><div><h3>Карта района <small>клик по метке — выбрать, «!» — есть задания</small></h3>
       <div class="rmap"><img src="${REGION_MAP}">
         <span class="mk base" style="left:${32 / 1.92}%;top:${87 / 1.08}%"><i></i><b>База</b></span>
-        ${Object.entries(LOCATIONS).map(([k, L]) => `<span class="mk d${L.danger} ${S.ui.story == null && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i></i><b>${L.name}</b></span>`).join('')}
+        ${Object.entries(LOCATIONS).map(([k, L]) => `<span class="mk d${L.danger} ${S.ui.story == null && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i>${locTasks(k).length ? '<u>!</u>' : ''}</i><b>${L.name}</b></span>`).join('')}
         ${STORY.map((s, k) => `<span class="mk story ${storyOpen(k) ? '' : 'lock'} ${(SAVE.story || 0) > k ? 'done' : ''} ${S.ui.story === k ? 'sel' : ''}" data-a="story:${k}" style="left:${s.map.x / 1.92}%;top:${s.map.y / 1.08}%"><i></i><b>${storyOpen(k) || (SAVE.story || 0) > k ? s.name : '???'}</b></span>`).join('')}
       </div>
-      ${S.ui.story != null ? storyHTML(S.ui.story) : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies} · босс: <b>${BOSSES[S.ui.loc].name}</b> (${ITEMS[BOSSES[S.ui.loc].w].name}) — ${BOSSES[S.ui.loc].desc}</p></div>`}`
+      ${S.ui.story != null ? storyHTML(S.ui.story) + (storyOpen(S.ui.story) ? locQuestsHTML(STORY[S.ui.story].loc) : '') : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies} · босс: <b>${BOSSES[S.ui.loc].name}</b> (${ITEMS[BOSSES[S.ui.loc].w].name}) — ${BOSSES[S.ui.loc].desc}</p></div>` + locQuestsHTML(S.ui.loc)}`
       + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
       + (SAVE.hp < maxHP() ? `<p class="bad">Здоровье: ${Math.ceil(SAVE.hp)}/${maxHP()}</p>` : '')
       + `<p class="dim">Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.</p>
@@ -1380,7 +1394,7 @@ function curQuest(g) { return QUESTS[g][qState(g).i]; }
 function questReady(g) {
   const q = curQuest(g), st = qState(g); if (!q || !st.active) return false;
   const G = q.goal;
-  if (G.type === 'fetch') return Object.entries(G.items).every(([k, v]) => invCount(SAVE.stash, k) >= v);
+  if (G.type === 'fetch') return Object.entries(G.items).every(([k, v]) => homeCount(k) >= v);
   if (G.type === 'build') return SAVE.modules[G.m] >= G.l;
   return st.prog >= (G.n || 1);
 }
@@ -1391,7 +1405,7 @@ function goalText(q, st) {
   if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${LOCATIONS[G.loc].name}): ${p}/${G.n}`;
   if (G.type === 'extract') return `Выбраться живым с локации ${LOCATIONS[G.loc].name}: ${p ? 'да' : 'нет'}`;
   if (G.type === 'build') return `Построить ${MODULES[G.m].name} ур. ${G.l}: ${SAVE.modules[G.m] >= G.l ? 'да' : 'нет'}`;
-  return 'Принести в схрон: ' + Object.entries(G.items).map(([k, v]) => `${ITEMS[k].name} ${Math.min(invCount(SAVE.stash, k), v)}/${v}`).join(', ');
+  return 'Принести на базу: ' + Object.entries(G.items).map(([k, v]) => `${ITEMS[k].name} ${Math.min(homeCount(k), v)}/${v}`).join(', ');
 }
 function rewardText(q) { return [q.reward.money ? q.reward.money + ' ₽' : '', ...(q.reward.items || []).map(([k, n]) => `${ITEMS[k].name}${n > 1 ? ' x' + n : ''}`)].filter(Boolean).join(', '); }
 function questHTML(g) {
@@ -1404,9 +1418,9 @@ function questHTML(g) {
 function questDone(g) {
   if (!questReady(g)) return;
   const q = curQuest(g), st = qState(g);
-  if (q.goal.type === 'fetch') for (const [k, v] of Object.entries(q.goal.items)) invTake(SAVE.stash, k, v);
+  if (q.goal.type === 'fetch') for (const [k, v] of Object.entries(q.goal.items)) homeTake(k, v);
   SAVE.money = (SAVE.money || 0) + (q.reward.money || 0);
-  for (const [k, n] of q.reward.items || []) { const I = ITEMS[k]; invAdd(SAVE.stash, k, n, NO_CAP, I.type === 'weapon' ? { mag: 0 } : I.dur ? { dur: I.dur } : null); }
+  for (const [k, n] of q.reward.items || []) { const I = ITEMS[k]; giveHome(k, n, I.type === 'weapon' ? { mag: 0 } : I.dur ? { dur: I.dur } : null); }
   st.i++; st.active = false; st.prog = 0; gainExp(EXP.quest); writeSave(); SFX.pick();
   log(`Задание «${q.name}» выполнено: ${rewardText(q)}`, 'acc');
 }
@@ -1434,8 +1448,29 @@ function questEvent(type, info = {}) {
     st.prog++; log(`Задание «${q.name}»: ${goalText(q, st).split(': ').pop()}`, 'acc');
   }
 }
-function questLines() {
-  return Object.keys(QUESTS).map(g => { const q = curQuest(g), st = qState(g); return q && st.active ? `• ${q.name}: ${goalText(q, st).split(': ').pop()}` : ''; }).filter(Boolean).join('\n');
+// в рейде (loc) видны только задания на подбор и задания этой локации; без loc — все
+const questHere = (q, loc) => !loc || q.goal.type === 'fetch' || q.goal.loc === loc;
+const dailyOpen = d => !d.got && d.prog < d.n;
+function questLines(loc) {
+  const L = Object.keys(QUESTS).map(g => { const q = curQuest(g), st = qState(g); return q && st.active && questHere(q, loc) ? `• ${q.name}: ${goalText(q, st).split(': ').pop()}` : ''; });
+  if (loc) L.push(...daily().list.filter(d => d.loc === loc && dailyOpen(d)).map(d => `• ${dailyShort(d)}: ${d.prog}/${d.n}`));
+  return L.filter(Boolean).join('\n');
+}
+const dailyShort = d => d.text.replace(/ на локации «.*»| с локации «.*»/, '');
+// невыполненные задания, привязанные к локации: взятые, ещё не взятые и ежедневные
+function locTasks(loc) {
+  const T = [];
+  for (const g in QUESTS) {
+    const q = curQuest(g), st = qState(g);
+    if (q && q.goal.loc === loc && !questReady(g)) T.push({ name: q.name, goal: goalText(q, st.active ? st : null).replace(` (${LOCATIONS[loc].name})`, ''), who: g, off: !st.active });
+  }
+  for (const d of daily().list) if (d.loc === loc && dailyOpen(d)) T.push({ name: 'Ежедневное', goal: `${dailyShort(d)}: ${d.prog}/${d.n}` });
+  return T;
+}
+function locQuestsHTML(loc) {
+  const T = locTasks(loc), F = Object.keys(QUESTS).filter(g => curQuest(g) && qState(g).active && curQuest(g).goal.type === 'fetch' && !questReady(g));
+  return `<div class="lq"><h3>Задания на локации</h3>${T.map(t => `<p class="${t.off ? 'dim' : ''}"><b>${t.name}</b> · ${t.goal}${t.off ? ` <small>не взято, поговори с ${t.who === 'ded' ? 'Дедом' : 'Барахольщиком'}</small>` : ''}</p>`).join('') || '<p class="dim">Заданий здесь нет.</p>'}
+    ${F.length ? `<h3>На подбор <small>на любой локации</small></h3>${F.map(g => `<p><b>${curQuest(g).name}</b> · ${goalText(curQuest(g), qState(g)).replace('Принести в схрон: ', '')}</p>`).join('')}` : ''}</div>`;
 }
 
 function act(a, ev) {
@@ -1466,7 +1501,7 @@ function act(a, ev) {
     case 'dclaim': { const d = daily().list[i]; if (d && !d.got && d.prog >= d.n) { d.got = true; SAVE.money = (SAVE.money || 0) + d.pay; writeSave(); SFX.pick(); log(`Получено ${d.pay} ₽`, 'acc'); } break; }
     case 'build': {
       if (!canBuild(v)) break;
-      for (const [id, n] of Object.entries(MODULES[v].cost[SAVE.modules[v]])) invTake(SAVE.stash, id, n);
+      for (const [id, n] of Object.entries(MODULES[v].cost[SAVE.modules[v]])) homeTake(id, n);
       SAVE.modules[v]++; S.player.max = maxHP(); writeSave(); SFX.pick();
       log(`${MODULES[v].name}: уровень ${SAVE.modules[v]}`, 'acc');
       rebuildBase(); if (v === 'generator') log('Свет есть! База ожила.', 'radio'); openModule(v); return;
@@ -1474,10 +1509,10 @@ function act(a, ev) {
     case 'craft': {
       const r = RECIPES[i];
       if (SAVE.modules[r.m] < r.l || (r.bp && !SAVE.bp[r.bp])) break;
-      if (!Object.entries(r.in).every(([id, n]) => invCount(SAVE.stash, id) >= n)) break;
+      if (!Object.entries(r.in).every(([id, n]) => homeCount(id) >= n)) break;
       const O = ITEMS[r.out[0]], extra = O.type === 'weapon' ? { mag: 0 } : O.dur ? { dur: O.dur } : null;
       if (!invAdd(SAVE.stash, r.out[0], r.out[1], stashSlots(), extra)) { log('Схрон полон', 'red'); break; }
-      for (const [id, n] of Object.entries(r.in)) invTake(SAVE.stash, id, n);
+      for (const [id, n] of Object.entries(r.in)) homeTake(id, n);
       writeSave(); SFX.pick(); log(`Создано: ${ITEMS[r.out[0]].name} x${r.out[1]}`);
       break;
     }
@@ -1486,7 +1521,7 @@ function act(a, ev) {
       if (EQUIP.includes(s) && (!SAVE[s] || (ev && ev.shiftKey))) equipAt(SAVE.stash, i); else moveItem('stash', i, 'bag');
       writeSave(); break;
     }
-    case 'sort': if (!sortInv(invOf(v), capOf(v))) log('Плотнее не уложить', 'red'); if (S.kind === 'base') writeSave(); break;
+    case 'sort': if (!sortInv(invOf(v), capOf(v))) log('Места на всё не хватает: лишнее внизу', 'red'); if (S.kind === 'base') writeSave(); break;
     case 'tostash': moveItem('bag', i, 'stash'); writeSave(); break;
     case 'unmod': detachMod(v); if (S.kind === 'base') writeSave(); break;
     case 'iun': detachMod(S.ui.insp.w, v); if (S.kind === 'base') writeSave(); break;
@@ -1517,7 +1552,7 @@ function act(a, ev) {
     case 'ctrlok': closeControls(); return;
     case 'start': hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
     case 'retry': SAVE = newSave(); startScene('prologue'); hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
-    case 'tobase': hideScreen(); startScene('base'); if (!SAVE.modules.generator) log('Дед: «Генераторная слева, через мастерскую. Канистра и провода у тебя в схроне.»', 'radio'); return;
+    case 'tobase': hideScreen(); startScene('base'); if (!SAVE.modules.generator) log('Дед: «Генераторная слева, через мастерскую. Канистра и провода у тебя в рюкзаке.»', 'radio'); return;
   }
   refreshPanel();
 }
@@ -1638,8 +1673,8 @@ function showDeath(reason) {
   // deaths — смерти подряд без эвакуации: со второй Дед даёт «Кедр», если в схроне нет ничего лучше ПМ
   let gift = ''; SAVE.deaths++;
   if (SAVE.deaths >= 2 && !SAVE.stash.some(it => ITEMS[it.id].type === 'weapon' && it.id !== 'pm')) {
-    invAdd(SAVE.stash, 'kedr', 1, NO_CAP, { mag: WEAPONS.kedr.mag }); invAdd(SAVE.stash, 'a9', 60, NO_CAP); gift = radioCall('ded', 'Опять еле живой. С ПМ ты там не жилец. Держи «Кедр» и патроны, лежат в схроне. Бей короткими.');
-  } else if (!SAVE.stash.some(it => ITEMS[it.id].type === 'weapon')) { invAdd(SAVE.stash, 'pm', 1, NO_CAP, { mag: 8 }); invAdd(SAVE.stash, 'a9', 16, NO_CAP); gift = radioCall('ded', 'Держи старый ПМ. Не теряй.'); }
+    giveHome('kedr', 1, { mag: WEAPONS.kedr.mag }); giveHome('a9', 60); gift = radioCall('ded', 'Опять еле живой. С ПМ ты там не жилец. Держи «Кедр» и патроны, лежат в схроне. Бей короткими.');
+  } else if (!SAVE.stash.some(it => ITEMS[it.id].type === 'weapon')) { giveHome('pm', 1, { mag: 8 }); giveHome('a9', 16); gift = radioCall('ded', 'Держи старый ПМ. Не теряй.'); }
   writeSave();
   showScreen(report.replace('<!--gift-->', gift));
 }

@@ -60,7 +60,7 @@ function fitAll(items, W, cap) {
 // разделы вещей: [ключ, название, предмет на значке]; порядок — и для сортировки
 const CATS = [['gun', 'Оружие', 'ak74'], ['mod', 'Модули', 'reddot'], ['ammo', 'Патроны', 'a545'], ['gear', 'Защита и рюкзаки', 'vest2'], ['med', 'Медицина', 'medkit'], ['food', 'Еда и вода', 'stew'],
   ['part', 'Материалы', 'bolts'], ['val', 'Ценности', 'chain'], ['misc', 'Ключи и прочее', 'key_zone']];
-const CAT_OF = { weapon: 'gun', throw: 'gun', mod: 'mod', ammo: 'ammo', armor: 'gear', helmet: 'gear', pack: 'gear', med: 'med', part: 'part', valuable: 'val' };
+const CAT_OF = { weapon: 'gun', throw: 'gun', mod: 'mod', ammo: 'ammo', armor: 'gear', helmet: 'gear', pack: 'gear', med: 'med', part: 'part', valuable: 'val', money: 'val' };
 const catOf = it => { const I = ITEMS[it.id]; return I.repair ? 'gear' : I.tn === 'Еда' || I.tn === 'Напиток' ? 'food' : CAT_OF[I.type] || 'misc'; };
 const catIdx = it => CATS.findIndex(c => c[0] === catOf(it));
 // сортировка: слить стопки и уложить по разделам, а если так не влезает — просто плотно
@@ -69,7 +69,8 @@ function sortInv(inv, cap) {
     if (st > 1) for (const o of inv) { if (o === it || !it.n) break; if (o.id === it.id && o.n < st) { const k = Math.min(st - o.n, it.n); o.n += k; it.n -= k; } }
     if (!it.n) inv.splice(i, 1); }
   inv.sort((a, b) => catIdx(a) - catIdx(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : b.n - a.n));
-  return repack(inv, gridW(inv), cap, catIdx) || repack(inv, gridW(inv), cap);
+  const W = gridW(inv); if (repack(inv, W, cap, catIdx) || repack(inv, W, cap)) return true;
+  repack(inv, W, NO_CAP, catIdx); return false; // вещей больше, чем места: лишнее — в самом низу
 }
 for (const [id, n] of TRADER) SHOP.push(Object.assign({ id, n }, ITEMS[id].type === 'weapon' ? { mag: 0 } : ITEMS[id].dur ? { dur: ITEMS[id].dur } : null));
 sortInv(SHOP, NO_CAP);
