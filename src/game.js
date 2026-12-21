@@ -840,9 +840,10 @@ function attachMod(from, i, w) {
   from.splice(i, 1); w.mods[sl] = it.id; if (old) from.push({ id: old, n: 1 });
   SFX.pick(); log(`${ITEMS[w.id].name}: поставлен модуль «${ITEMS[it.id].name}»`);
 }
-// снять модуль с оружия в руках
-function detachMod(v) {
-  const [ws, sl] = v.split('-'), w = SAVE[ws], id = w && w.mods && w.mods[sl]; if (!id) return;
+// снять модуль с оружия (v = "слот-модуль" для оружия на кукле, либо сам объект оружия + sl)
+function detachMod(v, sl2) {
+  let w, sl; if (typeof v === 'string') { const [ws, s2] = v.split('-'); w = SAVE[ws]; sl = s2; } else { w = v; sl = sl2; }
+  const id = w && w.mods && w.mods[sl]; if (!id) return;
   const dst = S.kind === 'base' ? 'stash' : 'bag', inv = invOf(dst);
   if (inv.length >= capOf(dst)) { if (dst === 'stash') { log('Схрон полон', 'red'); return; } dropToGround({ id, n: 1 }); } else inv.push({ id, n: 1 });
   delete w.mods[sl]; log(`Снят модуль «${ITEMS[id].name}»`);
@@ -898,6 +899,7 @@ function unload(src, i) {
 function itemMenu(src, i) {
   const slot = src.startsWith('slot:'), inv = invOf(src), it = slot ? SAVE[src.slice(5)] : inv && inv[i]; if (!it) return [];
   const T = ITEMS[it.id].type, raid = S.kind !== 'base', home = raid ? 'bag' : 'stash', m = [];
+  if (WEAPONS[it.id]) m.push(['Осмотреть', () => inspect(it)]);
   if (T === 'med' && raid && !slot) m.push(['Использовать', () => { closePanel(); startHeal(it.id, inv); }]);
   if (!slot && EQUIP.includes(slotOf(it))) m.push(['Надеть', () => equipAt(inv, i)]);
   if (slot) m.push(['Снять', () => moveItem(src, 0, home)]);
@@ -919,6 +921,43 @@ $('panel').addEventListener('contextmenu', e => {
 addEventListener('mousedown', e => { if (!(e.target.closest && e.target.closest('#cmenu'))) closeMenu(); });
 addEventListener('wheel', closeMenu);
 $('panel').addEventListener('dragend', () => { drag = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); });
+
+// ---------- Осмотр оружия: крупно, характеристики, тюнинг по слотам ----------
+const MODFX = { quiet: 'Шум', kick: 'Отдача', spread: 'Разброс', move: 'Разброс на ходу', range: 'Дальность', look: 'Обзор в прицеле', cone: 'Луч фонаря' };
+const pct = v => (v > 1 ? '+' : '−') + Math.round(Math.abs(v - 1) * 100) + '%';
+// что модуль даёт этому стволу
+function modFx(w, id) {
+  const I = ITEMS[id], r = Object.keys(MODFX).filter(k => I[k] != null).map(k => `${MODFX[k]} ${pct(I[k])}`);
+  if (I.magx != null) r.unshift(`Магазин ${WEAPONS[w.id].mag} → ${Math.round(WEAPONS[w.id].mag * I.magx)}`);
+  return r.join(', ');
+}
+// откуда можно взять модули: рюкзак, на базе — схрон, при обыске — контейнер
+function modSources() { return [['bag', 'рюкзак'], ...(S.kind === 'base' ? [['stash', 'схрон']] : []), ...(S.ui && S.ui.cont ? [['cont', S.ui.cont.name]] : [])]; }
+function inspect(w) {
+  if (!S.ui) S.ui = { kind: 'inv', tab: 'gear' };
+  const back = S.ui.insp ? S.ui.insp.back : panel;
+  S.ui.insp = { w, back }; panel = inspHTML; $('tip').classList.add('hidden');
+}
+function inspBack() { const b = S.ui && S.ui.insp && S.ui.insp.back; if (S.ui) S.ui.insp = null; if (b) panel = b; else closePanel(); }
+function inspHTML() {
+  const w = S.ui.insp.w, I = ITEMS[w.id], W = WEAPONS[w.id], m = w.mods || {};
+  const tot = Object.keys(MODFX).map(k => [k, modStat(w, k)]).filter(([, v]) => v !== 1).map(([k, v]) => `${MODFX[k]} ${pct(v)}`);
+  let h = `<h2>Осмотр: ${I.name} <small>${CLASS_N[W.cls] || TYPE_N.weapon}</small></h2>
+    <div class="insp"><img src="${iconOf(w)}" draggable="false"${isHD(w.id) ? ' class="hd"' : ''}></div>
+    <p class="dim">${I.desc}</p>
+    <ul class="istat"><li>Урон ${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''} · ${W.auto ? 'автоматический' : 'одиночный'} огонь</li><li>Магазин ${w.mag ?? 0}/${magOf(w)} · ${ITEMS[ammoOf(w)].name}</li>
+    <li>Вес ${kgOf(Object.assign({ n: 1 }, w)).toFixed(1)} кг · цена ${worth(w)} ₽</li>${tot.length ? `<li class="ok">Тюнинг: ${tot.join(', ')}</li>` : ''}</ul><div class="islots">`;
+  for (const sl of W.slots) {
+    const cur = m[sl], opts = [];
+    for (const [loc, ln] of modSources()) (invOf(loc) || []).forEach((it, i) => { if (ITEMS[it.id].type === 'mod' && ITEMS[it.id].slot === sl && modFits(w.id, it.id)) opts.push([loc, i, it, ln]); });
+    h += `<div class="islot"><h3>${SLOT_N[sl]}</h3><div class="icur">`
+      + (cur ? `<img src="${ICON[cur]}" draggable="false"><span><b>${ITEMS[cur].name}</b><br><small class="dim">${modFx(w, cur)}</small></span><button data-a="iun:${sl}">Снять</button>`
+        : '<span class="dim">пусто</span>') + '</div>'
+      + (opts.length ? `<div class="iopt">${opts.map(([loc, i, it, ln]) => `<div class="cell" data-a="imod:${loc}|${i}" data-t="${esc(tipHTML(it))}"><img src="${ICON[it.id]}" draggable="false"><span class="nm">${ITEMS[it.id].name}</span><small class="dim">${modFx(w, it.id)}<br>из: ${ln}</small><b class="ok">${cur ? 'Заменить' : 'Поставить'}</b></div>`).join('')}</div>`
+        : `<p class="dim">${cur ? 'Других подходящих модулей нет' : 'Нет подходящих модулей'} в: ${modSources().map(x => x[1]).join(', ')}</p>`) + '</div>';
+  }
+  return h + '</div><div class="row"><button data-a="iback">Назад [Esc]</button><button data-a="close">Закрыть</button></div>';
+}
 
 // ---------- Окна ----------
 function openLoot(c) {
@@ -1197,6 +1236,9 @@ function act(a, ev) {
     }
     case 'tostash': moveItem('bag', i, 'stash'); writeSave(); break;
     case 'unmod': detachMod(v); if (S.kind === 'base') writeSave(); break;
+    case 'iun': detachMod(S.ui.insp.w, v); if (S.kind === 'base') writeSave(); break;
+    case 'imod': { const [loc, k] = v.split('|'), inv = invOf(loc); if (inv && inv[+k]) attachMod(inv, +k, S.ui.insp.w); if (S.kind === 'base') writeSave(); break; }
+    case 'iback': inspBack(); break;
     case 'unequip': moveItem('slot:' + v, 0, S.kind === 'base' ? 'stash' : 'bag'); if (S.kind === 'base') writeSave(); break;
     case 'trader': openTrader(); return;
     case 'allstash': for (let j = SAVE.backpack.length - 1; j >= 0; j--) moveItem('bag', j, 'stash'); writeSave(); break;
@@ -1655,7 +1697,7 @@ addEventListener('keydown', e => {
     case 'KeyF': if (S.ui && S.ui.kind === 'loot') act('takeall'); break;
     case 'Tab': S.ui && S.ui.kind === 'inv' ? closePanel() : openInv(); break;
     case 'KeyJ': case 'KeyK': { const t = e.code === 'KeyJ' ? 'quest' : 'skills'; S.ui && S.ui.kind === 'inv' && S.ui.tab === t ? closePanel() : openInv(t); break; }
-    case 'Escape': closeMenu(); closePanel(); break;
+    case 'Escape': closeMenu(); if (S.ui && S.ui.insp) { inspBack(); refreshPanel(); } else closePanel(); break;
   }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });

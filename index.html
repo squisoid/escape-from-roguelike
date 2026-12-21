@@ -104,6 +104,12 @@
   #tip { position: fixed; z-index: 20; pointer-events: none; max-width: 280px; background: #0d0e0c; border: 1px solid var(--acc); padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 18px #000; }
   #tip b { color: var(--acc); display: block; } #tip i { color: var(--dim); font-size: 11px; } #tip p { margin: 4px 0; }
   #tip ul { margin: 4px 0 0; padding-left: 16px; color: #c8c0a0; font-size: 12px; }
+  .insp { background: radial-gradient(#2a2c24, #141512 70%); border: 1px solid #3a3b31; height: 130px; display: flex; align-items: center; justify-content: center; margin: 6px 0; }
+  .insp img { max-width: 92%; max-height: 130px; image-rendering: pixelated; min-width: 45%; } .insp img.hd { image-rendering: auto; }
+  .istat { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+  .islots { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } @media (max-width: 700px) { .islots { grid-template-columns: 1fr; } }
+  .islot h3 { margin-top: 10px; } .icur { display: flex; align-items: center; gap: 10px; min-height: 36px; } .icur img { width: 32px; height: 32px; image-rendering: pixelated; } .icur span { flex: 1; } .icur small { font-size: 11px; }
+  .iopt { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; margin-top: 6px; } .iopt .cell small { display: block; font-size: 10px; line-height: 1.2; margin-top: 2px; } .iopt .cell b { font-size: 11px; font-weight: 600; }
   #panel.wide { width: min(980px, 96vw); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .two > div { min-width: 0; }
   .over { outline: 2px dashed var(--acc); outline-offset: 2px; }
@@ -209,10 +215,10 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=55"></script>
-<script src="src/art.js?v=55"></script>
-<script src="src/world.js?v=55"></script>
-<script src="src/music.js?v=55"></script>
-<script src="src/game.js?v=55"></script>
+<script src="src/data.js?v=56"></script>
+<script src="src/art.js?v=56"></script>
+<script src="src/world.js?v=56"></script>
+<script src="src/music.js?v=56"></script>
+<script src="src/game.js?v=56"></script>
 </body>
 </html>
