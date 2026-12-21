@@ -60,7 +60,7 @@ function fitAll(items, W, cap) {
 // разделы вещей: [ключ, название, предмет на значке]; порядок — и для сортировки
 const CATS = [['gun', 'Оружие', 'ak74'], ['mod', 'Модули', 'reddot'], ['ammo', 'Патроны', 'a545'], ['gear', 'Защита и рюкзаки', 'vest2'], ['med', 'Медицина', 'medkit'], ['food', 'Еда и вода', 'stew'],
   ['part', 'Материалы', 'bolts'], ['val', 'Ценности', 'chain'], ['misc', 'Ключи и прочее', 'key_zone']];
-const CAT_OF = { weapon: 'gun', throw: 'gun', mod: 'mod', ammo: 'ammo', armor: 'gear', helmet: 'gear', pack: 'gear', med: 'med', part: 'part', valuable: 'val' };
+const CAT_OF = { weapon: 'gun', throw: 'gun', mod: 'mod', ammo: 'ammo', armor: 'gear', helmet: 'gear', pack: 'gear', med: 'med', part: 'part', valuable: 'val', money: 'val' };
 const catOf = it => { const I = ITEMS[it.id]; return I.repair ? 'gear' : I.tn === 'Еда' || I.tn === 'Напиток' ? 'food' : CAT_OF[I.type] || 'misc'; };
 const catIdx = it => CATS.findIndex(c => c[0] === catOf(it));
 // сортировка: слить стопки и уложить по разделам, а если так не влезает — просто плотно

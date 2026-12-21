@@ -354,6 +354,13 @@ Object.assign(LOOT, {
   dresser: [['cloth', 1, 3, 3], ['cigs', 1, 3, 1.5], ['coins', 1, 5, 1.2], ['watch', 1, 1, 0.8], ['ring', 1, 1, 0.6], ['camera', 1, 1, 0.6], ['medal', 1, 1, 0.3], ['samovar', 1, 1, 0.3], ['icon', 1, 1, 0.12], ['chain', 1, 1, 0.5], ['pack1', 1, 1, 0.4], ['a12', 2, 6, 0.8]],
   pc:      [['chip', 1, 3, 3], ['wires', 1, 2, 2], ['hdd', 1, 1, 1.2], ['phone', 1, 1, 0.8], ['gpu', 1, 1, 0.5], ['laptop', 1, 1, 0.5], ['battery', 1, 1, 0.4], ['cigs', 1, 2, 0.8]],
 });
+// деньги: n — рубли, пачка занимает ячейку. В рейде их надо вынести, на базе они сами ложатся на счёт (bankCash)
+ITEMS.cash = { name: 'Деньги', type: 'money', stack: 3000, value: 1, desc: 'Мятые купюры. Вынеси из рейда, и они лягут на счёт. Погибнешь — пропадут. Ими же платят за платный выход.' };
+LOOT.jacket.push(['cash', 50, 400, 2.5]);
+LOOT.bandit.push(['cash', 50, 350, 2]);
+LOOT.dresser.push(['cash', 100, 800, 1.5]);
+LOOT.crate.push(['cash', 100, 500, 0.5]);
+LOOT.safe.push(['cash', 800, 3000, 2.5]);
 const FURNITURE = ['fridge', 'dresser', 'pc']; // стоит только в зданиях
 RECIPES.push(
   { m: 'medstation', l: 1, out: ['tourniquet', 1], in: { cloth: 2 } },
@@ -420,7 +427,7 @@ const WEIGHT = {
   cigs: 0.03, lighter: 0.05, coins: 0.02, ring: 0.01, watch: 0.1, phone: 0.2, hdd: 0.4, camera: 0.7, laptop: 2.2, medal: 0.05, icon: 1.2, samovar: 4,
   vest1: 4, vest2: 8, vest3: 10, pack1: 0.6, pack2: 1.2, pack3: 1.8, tablet: 0.6, cipher: 0.3, falcon: 2,
 };
-for (const k in ITEMS) ITEMS[k].kg = WEIGHT[k] ?? (ITEMS[k].type === 'key' || ITEMS[k].type === 'bp' ? 0.02 : 0.2);
+for (const k in ITEMS) ITEMS[k].kg = WEIGHT[k] ?? (ITEMS[k].type === 'key' || ITEMS[k].type === 'bp' ? 0.02 : ITEMS[k].type === 'money' ? 0 : 0.2);
 const BASE_KG = 30;
 
 // ---------- Перки ----------
