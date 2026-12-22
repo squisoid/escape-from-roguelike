@@ -1,8 +1,8 @@
 // Главный герой в высоком разрешении: та же плотность точек, что у оружия в руках.
 // Рисуется векторно в координатах humanFrame (x 2…14, y 0…20, центр x = 8), потом усредняется до DN точек на пиксель мира.
 const HERO = (() => {
-  const A = 8, W = 18, H = 22; // A — точек черновика на пиксель мира
-  const C = { a: '#a08c63', b: '#78694a', c: '#bca97c', d: '#5e5036', rig: '#4d4833', rigHi: '#6d6647', rigDk: '#312e20', mask: '#393d3a', skin: '#c4956c', glove: '#2c2f30', pad: '#3d3c32', boot: '#5a4630', ear: '#2a2d32', sand: '#8a7a54' };
+  const A = 8, W = 18, H = 22, UP = 5; // A — точек черновика на пиксель мира
+  const C = { a: '#9c8659', b: '#6e5c3c', c: '#c2aa76', d: '#4c3e28', rig: '#4a4630', rigHi: '#77704a', rigDk: '#24221a', mask: '#3a3f42', skin: '#c4956c', glove: '#2c2f30', pad: '#3d3c32', boot: '#5a4630', ear: '#2a2d32', sand: '#8a7a54' };
   const layer = (w = W, h = H) => { const c = cnv(w * A, h * A), g = c.getContext('2d', { willReadFrequently: true }); g.scale(A, A); g.translate(1, 1); g.lineCap = g.lineJoin = 'round'; return [c, g]; };
   const poly = (g, col, pts) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.closePath(); g.fill(); };
   const rr = (g, col, x, y, w, h, r = 0.4) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
@@ -15,12 +15,12 @@ const HERO = (() => {
     const cx = [], cy = []; for (const [u, v] of [[x - M, y - M], [x + bw + M, y - M], [x - M, y + bh + M], [x + bw + M, y + bh + M]]) { cx.push(t.a * u + t.c * v + t.e); cy.push(t.b * u + t.d * v + t.f); }
     const X = Math.max(0, Math.floor(Math.min(...cx))), Y = Math.max(0, Math.floor(Math.min(...cy))), PW = Math.min(c.width, Math.ceil(Math.max(...cx))) - X, PH = Math.min(c.height, Math.ceil(Math.max(...cy))) - Y; if (PW <= 0 || PH <= 0) return;
     g.globalCompositeOperation = 'source-atop';
-    let s = g.createLinearGradient(x, 0, x + bw, 0); s.addColorStop(0, `rgba(255,244,214,${.22 * k})`); s.addColorStop(.35, 'rgba(255,244,214,0)'); s.addColorStop(.55, 'rgba(10,8,14,0)'); s.addColorStop(1, `rgba(10,8,14,${.42 * k})`); g.fillStyle = s; g.fillRect(x - M, y - M, bw + 2 * M, bh + 2 * M);
-    s = g.createLinearGradient(0, y, 0, y + bh); s.addColorStop(0, `rgba(255,248,224,${.2 * k})`); s.addColorStop(.3, 'rgba(255,248,224,0)'); s.addColorStop(.6, 'rgba(10,8,14,0)'); s.addColorStop(1, `rgba(10,8,14,${.34 * k})`); g.fillStyle = s; g.fillRect(x - M, y - M, bw + 2 * M, bh + 2 * M);
-    const e = o.seam ?? 0.26;
+    let s = g.createLinearGradient(x, 0, x + bw, 0); s.addColorStop(0, `rgba(255,232,186,${.34 * k})`); s.addColorStop(.35, 'rgba(255,232,186,0)'); s.addColorStop(.55, 'rgba(12,8,22,0)'); s.addColorStop(1, `rgba(12,8,22,${.6 * k})`); g.fillStyle = s; g.fillRect(x - M, y - M, bw + 2 * M, bh + 2 * M);
+    s = g.createLinearGradient(0, y, 0, y + bh); s.addColorStop(0, `rgba(255,236,196,${.3 * k})`); s.addColorStop(.3, 'rgba(255,236,196,0)'); s.addColorStop(.6, 'rgba(12,8,22,0)'); s.addColorStop(1, `rgba(12,8,22,${.5 * k})`); g.fillStyle = s; g.fillRect(x - M, y - M, bw + 2 * M, bh + 2 * M);
+    const e = (o.seam ?? 0.26) * 1.15;
     dst.save(); dst.setTransform(1, 0, 0, 1, 0, 0);
-    if (e) { const m = cnv(PW, PH), q = m.getContext('2d', { willReadFrequently: true }); q.drawImage(c, -X, -Y); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#14130f'; q.fillRect(0, 0, PW, PH);
-      dst.globalAlpha = .85; for (let i = 0; i < 12; i++) dst.drawImage(m, X + Math.cos(i / 6 * Math.PI) * e * A, Y + Math.sin(i / 6 * Math.PI) * e * A); dst.globalAlpha = 1; }
+    if (e) { const m = cnv(PW, PH), q = m.getContext('2d', { willReadFrequently: true }); q.drawImage(c, -X, -Y); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#0d0b0d'; q.fillRect(0, 0, PW, PH);
+      dst.globalAlpha = .95; for (let i = 0; i < 12; i++) dst.drawImage(m, X + Math.cos(i / 6 * Math.PI) * e * A, Y + Math.sin(i / 6 * Math.PI) * e * A); dst.globalAlpha = 1; }
     dst.drawImage(c, X, Y, PW, PH, X, Y, PW, PH); dst.restore();
   }
   // камуфляж: пятна трёх цветов внутри уже нарисованной формы
@@ -29,46 +29,46 @@ const HERO = (() => {
     for (let i = 0, N = w * h * 0.42 * n; i < N; i++) { const px = x + r() * w, py = y + r() * h, col = [C.b, C.c, C.d, C.b, C.c][i % 5], s = i % 5 === 2 ? .55 : 1; for (let k = 0; k < 3; k++) el(g, col, px + (r() - .5) * 1.5 * s, py + (r() - .5) * .6, (.45 + r() * .55) * s, (.2 + r() * .3) * s, (r() - .5) * .9); }
     g.restore();
   }
+  const STEPS = [.045, .1, .165, .24, .33, .43, .54, .66, .8, .95]; // ступени яркости
   // черновик → холст с dn точками на пиксель: среднее по площади, край без полупрозрачности, контур в одну точку
-  function bake(src, dn, line = '#0f1011') {
+  function bake(src, dn, line = '#0a090b') {
     const w = src.width / A * dn | 0, h = src.height / A * dn | 0, s = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, o = cnv(w, h), g = o.getContext('2d'), im = g.createImageData(w, h), d = im.data, q = A / dn;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       let n = 0, a = 0, cr = 0, cg = 0, cb = 0;
       for (let v = Math.floor(j * q); v < (j + 1) * q; v++) for (let u = Math.floor(i * q); u < (i + 1) * q; u++) { const p = (v * src.width + u) * 4, al = s[p + 3]; n++; a += al; cr += s[p] * al; cg += s[p + 1] * al; cb += s[p + 2] * al; }
-      if (a / n < 120) continue; const p = (j * w + i) * 4; d[p] = cr / a; d[p + 1] = cg / a; d[p + 2] = cb / a; d[p + 3] = 255;
+      if (a / n < 120) continue; const p = (j * w + i) * 4; cr /= a; cg /= a; cb /= a; const l = Math.max(1, cr * .3 + cg * .59 + cb * .11), t = l / 255, k = STEPS.reduce((m, v) => Math.abs(v - t) < Math.abs(m - t) ? v : m) * 255 / l;
+      d[p] = Math.min(255, cr * k); d[p + 1] = Math.min(255, cg * k); d[p + 2] = Math.min(255, cb * k); d[p + 3] = 255;
     }
     g.putImageData(im, 0, 0); return line ? outline(o, line) : o;
   }
 
   // ---------- Тело ----------
+  // Пропорции — около четырёх голов в росте: детали головы и корпуса нарисованы в старых координатах и вписаны сюда
+  const within = (g, sx, sy, dy, f) => { g.save(); g.translate(8 - 8 * sx, dy); g.scale(sx, sy); f(); g.restore(); };
+  const HEAD = (g, f) => within(g, .77, .77, -1.05, f), CHEST = (g, f) => within(g, 1.06, 1.16, -3.75, f);
   // ph — фаза шага −1…1: какая нога поднята
-  function leg(g, x, lift, side, back, seed) {
-    g.save(); g.translate(0, -lift);
+  function leg(g, side, lift, back) { // широкая стойка: бедро от таза, голень чуть наружу
+    const X = v => 8 + side * v, L = lift, pts = p => p.map(([x, y]) => [X(x), y]), box = (x0, x1, y, h) => [Math.min(X(x0), X(x1)), y, x1 - x0, h];
     part(g, q => { // ботинок
-      poly(q, C.boot, [[x + .25, 17], [x + 2.6, 17], [x + 2.75, 19.3], [x + 2.95, 19.9], [x - .05, 19.9], [x + .1, 19.3]]);
-      ln(q, '#2a2118', .35, [x, 19.85], [x + 2.9, 19.85]);
-      if (!back) { for (let i = 0; i < 3; i++) ln(q, '#c9b690', .16, [x + .95, 17.5 + i * .55], [x + 1.95, 17.65 + i * .55]); } else ln(q, '#3a2c1c', .3, [x + 1.45, 17.2], [x + 1.45, 19]);
-    }, { box: [x, 16.6, 3, 3.4], k: .9 });
+      poly(q, C.boot, pts([[1.75, 17 - L], [4.15, 17 - L], [4.3, 18.8 - L], [5, 19.4 - L], [5, 19.95 - L], [1.6, 19.95 - L], [1.6, 18.8 - L]]));
+      ln(q, '#17120d', .42, [X(1.6), 19.85 - L], [X(5), 19.85 - L]);
+      if (!back) for (let i = 0; i < 3; i++) ln(q, '#c9b083', .2, [X(2.5), 17.5 - L + i * .55], [X(3.6), 17.55 - L + i * .55]); else ln(q, '#2e2114', .3, [X(2.9), 17.3 - L], [X(2.9), 19.2 - L]);
+    }, { box: box(1.6, 5, 16.8 - L, 3.1) });
     part(g, q => { // штанина
-      poly(q, C.a, [[x, 13 + lift], [x + 2.9, 13 + lift], [x + 2.85, 16], [x + 2.65, 17.7], [x + .2, 17.7], [x + .05, 16]]);
-      camo(q, seed, x, 13, 3, 5, 1.2);
-      ln(q, 'rgba(30,24,14,.55)', .22, [x + .5, 17.1], [x + 1.4, 16.9], [x + 2.4, 17.2]);
-      const px = side < 0 ? x - .05 : x + 2.1; rr(q, C.b, px, 14.4, .9, 1.5, .15); ln(q, 'rgba(20,16,10,.6)', .18, [px, 14.85], [px + .9, 14.85]); // карман сбоку
-    }, { box: [x, 13, 3, 4.8] });
-    if (!back) part(g, q => { rr(q, C.pad, x + .5, 15.35, 1.95, 1.5, .55); rr(q, '#5b594a', x + .8, 15.55, 1.2, .55, .25); }, { box: [x, 15.2, 3, 1.8], seam: .18 });
-    else ln(g, C.rigDk, .3, [x + .15, 16], [x + 2.75, 16]);
-    g.restore();
+      poly(q, C.a, pts([[-.1, 12], [3.95, 12], [4.35, 14.2 - L * .5], [4.25, 15.6 - L], [4.35, 17.5 - L], [1.6, 17.6 - L], [1.55, 15.6 - L], [.25, 13.9]]));
+      camo(q, side < 0 ? 31 : 47, Math.min(X(0), X(4.4)), 11.8, 4.4, 6, 1.15);
+      ln(q, 'rgba(24,16,10,.75)', .24, [X(.4), 13.6], [X(1.7), 14.3 - L * .5], [X(2.4), 14.2 - L * .5]); ln(q, 'rgba(24,16,10,.7)', .22, [X(1.8), 17 - L], [X(3), 16.8 - L], [X(4.1), 17.1 - L]); ln(q, 'rgba(255,232,186,.35)', .2, [X(2.2), 16.6 - L], [X(3.4), 16.5 - L]);
+    }, { box: box(0, 4.4, 12, 5.6) });
+    part(g, q => { rr(q, C.b, Math.min(X(3.2), X(4.55)), 12.9 - L * .3, 1.35, 1.9, .2); ln(q, '#1c150c', .22, [X(3.25), 13.5 - L * .3], [X(4.5), 13.5 - L * .3]); }, { box: box(3.2, 4.55, 12.9 - L * .3, 1.9), seam: .2 }); // карман
+    if (!back) part(g, q => { poly(q, C.pad, pts([[1.75, 14.9 - L], [4, 14.8 - L], [4.1, 16.1 - L], [3.4, 16.6 - L], [2.3, 16.6 - L], [1.65, 16.1 - L]])); rr(q, '#77745c', Math.min(X(2.2), X(3.5)), 15.1 - L, 1.3, .55, .2); }, { box: box(1.65, 4.1, 14.8 - L, 1.8), seam: .22 });
+    else ln(g, C.rigDk, .34, [X(1.7), 15.7 - L], [X(4.1), 15.7 - L]);
   }
-  function sleeve(g, x, side, up, seed) { // рука вдоль тела
-    g.save(); g.translate(0, -up);
-    part(g, q => { rr(q, C.glove, x + .15, 13, 1.75, 1.9, .7); ln(q, '#4d5253', .18, [x + .5, 14.1], [x + 1.5, 14.1]); rr(q, '#1b1d1e', x + .1, 12.8, 1.85, .5, .15); }, { box: [x, 12.6, 2, 2.4] });
-    part(g, q => {
-      poly(q, C.a, side < 0 ? [[x + .7, 8.1], [x + 2.4, 8.1], [x + 2.2, 11], [x + 1.95, 13.1], [x + .05, 13.1], [x - .1, 10.6], [x, 9]] : [[x - .4, 8.1], [x + 1.3, 8.1], [x + 2, 9], [x + 2.1, 10.6], [x + 1.95, 13.1], [x + .05, 13.1], [x - .2, 11]]);
-      camo(q, seed, x - .2, 8, 2.6, 5, 1.3);
-      ln(q, 'rgba(30,24,14,.5)', .2, [x + .2, 11.3], [x + 1.1, 11.1], [x + 1.8, 11.4]);
-      if (side < 0) { rr(q, '#5c5f4a', x + .15, 9.2, 1.1, .9, .12); rr(q, '#c9b98a', x + .35, 9.45, .7, .22, 0); } // нашивка
-    }, { box: [x, 8, 2.2, 5.4] });
-    g.restore();
+  function sleeve(g, side, up) { // рука вдоль тела, чуть отведена
+    const X = v => 8 + side * v, U = -up, pts = p => p.map(([x, y]) => [X(x), y + U]), bx = x0 => Math.min(X(x0), X(x0 + 2.4));
+    part(g, q => { rr(q, C.glove, bx(4.75), 11.7 + U, 2.2, 2.5, .8); ln(q, '#5b6264', .22, [X(5.2), 12.6 + U], [X(6.5), 12.6 + U]); rr(q, '#121314', bx(4.7), 11.4 + U, 2.3, .65, .15); }, { box: [bx(4.7), 11.4 + U, 2.4, 2.8] });
+    part(g, q => { poly(q, C.a, pts([[3.3, 5.5], [4.8, 5.1], [6.2, 5.8], [6.7, 7.4], [6.9, 9.6], [6.95, 11.7], [4.8, 11.8], [4.6, 9.8], [3.7, 8.4]])); camo(q, side < 0 ? 61 : 83, bx(4), 5 + U, 3.6, 7, 1.25);
+      ln(q, 'rgba(24,16,10,.75)', .24, [X(4.7), 9.3 + U], [X(5.7), 9.1 + U], [X(6.7), 9.5 + U]); ln(q, 'rgba(24,16,10,.6)', .2, [X(4.9), 10.6 + U], [X(6.4), 10.4 + U]);
+      if (side < 0) { rr(q, '#4c5540', bx(4.6), 6.6 + U, 1.5, 1.2, .12); rr(q, '#c9b98a', bx(4.6) + .3, 7 + U, .9, .3, 0); } }, { box: [bx(4.4), 5.1 + U, 3, 6.7] });
   }
   function torso(g, back) {
     part(g, q => {
@@ -95,24 +95,9 @@ const HERO = (() => {
     f('#1a1c1b', .3); f(C.skin, 0);
     q.save(); q.beginPath(); q.rect(5, y - .4, 6.6, h * .36 + .4); q.clip(); f('#7d5539', 0); q.restore();
   };
-  const FACE = {
-    old: q => { rr(q, '#1c1e1d', 5.75, 3.1, 5.2, 1.95, .8); rr(q, C.skin, 5.95, 3.3, 4.85, 1.55, .65); rr(q, '#8f6545', 5.95, 3.25, 4.85, .5, .3);
-      for (const x of [7.05, 9.45]) { rr(q, '#efe6d6', x - .55, 3.85, 1.15, .65, .25); rr(q, '#2f3b3a', x - .1, 3.8, .6, .75, .15); ln(q, '#3a2616', .26, [x - .65, 3.55], [x + .65, 3.62]); } rr(q, '#d8ab80', 8.05, 4, .55, .85, .2); },
-    stern: q => { slit(q, 3.25, 1.65); // прищур: тяжёлые брови, глаза без белков во всю ширину
+  const face = q => { slit(q, 3.25, 1.65); // прищур: тяжёлые брови, глаза без белков во всю ширину
       for (const [x, s] of [[7.15, 1], [9.75, -1]]) { poly(q, '#231710', [[x - .75 * s, 3.45], [x + .75 * s, 3.8], [x + .72 * s, 4.12], [x - .8 * s, 3.85]]); rr(q, '#161311', x - .42, 3.98, .95, .46, .18); rr(q, '#cfc4b0', x + .22, 4.08, .22, .22, .05); ln(q, 'rgba(110,70,44,.8)', .16, [x - .4, 4.62], [x + .4, 4.62]); }
-      poly(q, '#d6a67b', [[8.3, 4], [8.75, 4], [8.95, 4.9], [8.15, 4.9]]); },
-    shades: q => { slit(q, 3.1, 1.9); // тёмные стрелковые очки
-      poly(q, '#0c0e11', [[4.9, 3.15], [11, 3.1], [11.1, 3.9], [10.7, 4.75], [9.2, 4.75], [8.6, 4.05], [8, 4.8], [6.3, 4.8], [5.8, 4.1], [4.9, 3.75]]);
-      poly(q, '#3f5a6b', [[6.2, 3.4], [7.7, 3.4], [7, 4.4], [6.5, 4.4]]); poly(q, '#3f5a6b', [[9.1, 3.4], [10.3, 3.4], [9.7, 4.35], [9.3, 4.35]]); poly(q, '#b7d3df', [[6.4, 3.45], [6.95, 3.45], [6.6, 4], [6.4, 4]]); poly(q, '#b7d3df', [[9.2, 3.45], [9.6, 3.45], [9.35, 3.9], [9.2, 3.9]]); },
-    skull: q => { FACE.stern(q); // череп на маске
-      const w = '#c9c5b6'; poly(q, w, [[8.55, 5.1], [9, 5.75], [8.1, 5.75]]); rr(q, w, 6.5, 6.1, 4, .28, .1); for (let i = 0; i < 6; i++) rr(q, w, 6.6 + i * .66, 5.95, .42, .95, .12); ln(q, C.mask, .16, [6.4, 6.42], [10.6, 6.42]); poly(q, w, [[5.6, 5.2], [6.6, 5.4], [6.4, 5.9], [5.9, 5.8]]); poly(q, w, [[11, 5.2], [10.3, 5.4], [10.4, 5.9], [10.8, 5.8]]); },
-    open: q => { // балаклава спущена до подбородка: видно лицо со щетиной
-      q.fillStyle = '#1a1c1b'; q.beginPath(); q.ellipse(8.5, 4.65, 2.65, 2.45, 0, 0, 7); q.fill(); q.fillStyle = C.skin; q.beginPath(); q.ellipse(8.5, 4.7, 2.4, 2.2, 0, 0, 7); q.fill();
-      q.save(); q.beginPath(); q.ellipse(8.5, 4.7, 2.4, 2.2, 0, 0, 7); q.clip(); rr(q, '#7d5539', 5.6, 2.2, 5.8, 1.1, .2); poly(q, '#7a5a42', [[5.6, 4.9], [6.7, 5.35], [8.5, 5.25], [10.3, 5.35], [11.2, 4.9], [11.2, 7.2], [5.6, 7.2]]); q.restore();
-      for (const [x, s] of [[7.35, 1], [9.75, -1]]) { poly(q, '#2a1b11', [[x - .7 * s, 3.4], [x + .65 * s, 3.62], [x + .62 * s, 3.92], [x - .74 * s, 3.75]]); rr(q, '#161311', x - .36, 4, .8, .48, .18); }
-      poly(q, '#dcae84', [[8.4, 4], [8.85, 4], [9.1, 5.2], [8.2, 5.2]]); ln(q, '#8c5c40', .16, [8.2, 5.25], [9.1, 5.25]); ln(q, '#54301f', .24, [7.8, 5.95], [9.4, 5.9]); },
-  };
-  let HERO_FACE = 'stern';
+    poly(q, '#d6a67b', [[8.3, 4], [8.75, 4], [8.95, 4.9], [8.15, 4.9]]); };
   function head(g, back, helm) {
     part(g, q => rr(q, C.mask, 6, 6.6, 4, 1.8, .7), { box: [5.5, 6.4, 5, 2], seam: .2 }); // шея
     part(g, q => {
@@ -120,7 +105,7 @@ const HERO = (() => {
       q.save(); q.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 9; i++) ln(q, i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.16)', .2, [4.6, 1.2 + i * .8], [8, 1.5 + i * .8], [11.4, 1.2 + i * .8]); // вязка
       if (back) ln(q, 'rgba(0,0,0,.4)', .25, [8, .7], [8, 7.6]); q.restore();
       if (!back) {
-        FACE[HERO_FACE](q);
+        face(q);
       }
     }, { box: [4.8, .6, 6.4, 7.3], k: 1.1 });
     const cup = (x, w) => part(g, q => { rr(q, C.ear, x, 2.9, w, 2.9, .6); rr(q, C.sand, x + .3, 3.35, w - .6, 1.7, .35); ln(q, 'rgba(20,16,10,.7)', .16, [x + .5, 4.2], [x + w - .5, 4.2]); }, { box: [x, 2.9, w, 2.9], seam: .2 });
@@ -175,20 +160,20 @@ const HERO = (() => {
   const _c = {}, memo = (k, f) => _c[k] || (_c[k] = f());
   const FR = 8; // кадров в цикле шага
   function body(back, fr, armed, dn, helm, only) { // only: 'head' — одна голова, 'body' — без неё
-    return memo(['b', back, fr, armed, dn, helm, only].join(), () => { const [c, g] = layer(W, H + 2); g.translate(0, 1);
+    return memo(['b', back, fr, armed, dn, helm, only].join(), () => { const [c, g] = layer(W, H + UP); g.translate(0, UP - 1);
       const s = fr < 0 ? 0 : Math.sin(fr / FR * Math.PI * 2), l = Math.max(0, s) * 1.3, r = Math.max(0, -s) * 1.3;
-      if (only !== 'head') { leg(g, 4.95, l, -1, back, 31); leg(g, 8.15, r, 1, back, 47); if (!armed) { sleeve(g, 2, -1, r * .7, 61); sleeve(g, 12, 1, l * .7, 83); } torso(g, back); rig(g, back); if (armed) for (const x of [3.1, 11]) part(g, q => { rr(q, C.a, x, 7.9, 1.9, 2.6, .9); camo(q, x * 9 | 0, x, 7.9, 1.9, 2.6, 1.3); }, { box: [x, 7.8, 1.9, 2.8] }); }
-      if (only !== 'body') head(g, back, helm);
+      if (only !== 'head') { leg(g, -1, l, back); leg(g, 1, r, back); if (!armed) { sleeve(g, -1, r * .7); sleeve(g, 1, l * .7); } CHEST(g, () => { torso(g, back); rig(g, back); }); if (armed) for (const x of [2.5, 11.1]) part(g, q => { rr(q, C.a, x, 5.3, 2.4, 3, 1.1); camo(q, x * 9 | 0, x, 5.3, 2.4, 3, 1.3); }, { box: [x, 5.2, 2.4, 3.1] }); }
+      if (only !== 'body') HEAD(g, () => head(g, back, helm));
       return bake(c, dn); });
   }
-  const gear = (k, back, dn) => memo(['g', k, back, dn].join(), () => { const [c, g] = layer(W, H + 2); g.translate(0, 1); if (k === 'straps') straps(g); else if (VST[k]) vest(g, k, back); else pack(g, k, back); return bake(c, dn); });
+  const gear = (k, back, dn) => memo(['g', k, back, dn].join(), () => { const [c, g] = layer(W, H + UP); g.translate(0, UP - 1); CHEST(g, () => { if (k === 'straps') straps(g); else if (VST[k]) vest(g, k, back); else pack(g, k, back); }); return bake(c, dn); });
   const _w = new WeakMap(), white = c => { if (!_w.has(c)) _w.set(c, whiteOf(c)); return _w.get(c); };
   // рука от плеча (0,0) к кисти (dx,dy): плечо, локоть вниз, предплечье; в пикселях мира
-  const AR = 9;
+  const AR = 11;
   function arm(dx, dy, dn) {
-    return memo(['a', dx, dy, dn].join(), () => { const [c, g] = layer(AR * 2, AR * 2); g.translate(AR - 1, AR - 1); const x = dx, y = dy, L = Math.hypot(x, y), sag = Math.max(.5, Math.sqrt(Math.max(0, 14 - L * L / 4)) * .55), e = [x * .48, y * .48 + sag];
-      const lim = (a, b, w1, w2, col, sd) => part(g, q => { const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / n, ny = (b[0] - a[0]) / n; el(q, col, a[0], a[1], w1); el(q, col, b[0], b[1], w2); poly(q, col, [[a[0] + nx * w1, a[1] + ny * w1], [b[0] + nx * w2, b[1] + ny * w2], [b[0] - nx * w2, b[1] - ny * w2], [a[0] - nx * w1, a[1] - ny * w1]]); camo(q, sd, Math.min(a[0], b[0]) - 1.2, Math.min(a[1], b[1]) - 1.2, Math.abs(a[0] - b[0]) + 2.4, Math.abs(a[1] - b[1]) + 2.4, 1.2); }, { box: [Math.min(a[0], b[0]) - 1, Math.min(a[1], b[1]) - 1, Math.abs(a[0] - b[0]) + 2, Math.abs(a[1] - b[1]) + 2], seam: .24, k: .9 });
-      lim([0, 0], e, 1.2, 1.05, C.a, 61); lim(e, [x, y], 1.05, .85, C.a, 83);
+    return memo(['a', dx, dy, dn].join(), () => { const [c, g] = layer(AR * 2, AR * 2); g.translate(AR - 1, AR - 1); const x = dx, y = dy, L = Math.hypot(x, y), sag = Math.max(.5, Math.sqrt(Math.max(0, 19 - L * L / 4)) * .55), e = [x * .48, y * .48 + sag];
+      const lim = (a, b, w1, w2, col, sd) => part(g, q => { const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / n, ny = (b[0] - a[0]) / n; el(q, col, a[0], a[1], w1); el(q, col, b[0], b[1], w2); poly(q, col, [[a[0] + nx * w1, a[1] + ny * w1], [b[0] + nx * w2, b[1] + ny * w2], [b[0] - nx * w2, b[1] - ny * w2], [a[0] - nx * w1, a[1] - ny * w1]]); camo(q, sd, Math.min(a[0], b[0]) - 1.2, Math.min(a[1], b[1]) - 1.2, Math.abs(a[0] - b[0]) + 2.4, Math.abs(a[1] - b[1]) + 2.4, 2.2); ln(q, 'rgba(24,16,10,.6)', .2, [b[0] - (b[1] - a[1]) / n * .7, b[1] + (b[0] - a[0]) / n * .7], [b[0] + (b[1] - a[1]) / n * .5, b[1] - (b[0] - a[0]) / n * .5]); }, { box: [Math.min(a[0], b[0]) - 1, Math.min(a[1], b[1]) - 1, Math.abs(a[0] - b[0]) + 2, Math.abs(a[1] - b[1]) + 2], seam: .24, k: 1.1 });
+      lim([0, 0], e, 1.3, 1.12, C.a, 61); lim(e, [x, y], 1.12, .92, C.a, 83);
       const t = Math.atan2(y - e[1], x - e[0]); part(g, q => { q.translate(x, y); q.rotate(t); rr(q, '#1b1d1e', -1, -.95, .8, 1.9, .2); }, { box: [x - 1, y - 1, 2, 2], seam: .14 }); // манжета перчатки
       return bake(c, dn, null); });
   }
@@ -197,7 +182,7 @@ const HERO = (() => {
   }
   // слои одного кадра спереди или сзади, снизу вверх; ими же собирается портрет в инвентаре
   const layers = (back, fr, armed, dn, helm, vst, pk) => [pk && !back && [gear(pk, false, dn)], [body(back, fr, armed, dn, null, 'body')], vst && [gear(vst, back, dn)], pk && !back && [gear('straps', false, dn)], [body(back, 0, armed, dn, helm, 'head'), 1], pk && back && [gear(pk, true, dn)]].filter(Boolean);
-  const url = (helm, vst, pk) => memo(['u', helm, vst, pk].join(), () => { const c = cnv(W * 6, (H + 2) * 6), g = c.getContext('2d'); for (const [im] of layers(false, -1, false, 6, helm, vst, pk)) g.drawImage(im, 0, 0); return c.toDataURL(); });
+  const url = (helm, vst, pk) => memo(['u', helm, vst, pk].join(), () => { const c = cnv(W * 6, (H + UP) * 6), g = c.getContext('2d'); for (const [im] of layers(false, -1, false, 6, helm, vst, pk)) g.drawImage(im, 0, 0); return c.toDataURL(); });
   // кадры шага готовятся заранее в свободное время, чтобы первый шаг не подтормаживал
   let _warm = 0;
   function warm(dn) {
@@ -205,5 +190,5 @@ const HERO = (() => {
     for (const armed of [true, false]) for (const back of [false, true]) for (let fr = -1; fr < FR; fr++) q.push(() => body(back, fr, armed, dn, null, 'body'));
     const next = () => { if (_warm !== dn || !q.length) return; q.shift()(); idle(next); }; idle(next);
   }
-  return { face: f => { HERO_FACE = f; for (const k in _c) delete _c[k]; }, warm, W, H: H + 2, FR, AR, layers, arm, hand, white, url };
+  return { warm, W, H: H + UP, FR, AR, layers, arm, hand, white, url };
 })();

@@ -1667,12 +1667,12 @@ function heroLayers(c, x, y, back, fr) {
   const img = im => ctx.drawImage(c.flash > 0 ? HERO.white(im) : im, x - HERO.W / 2, y - HERO.H + 2, HERO.W, HERO.H), k = v => Math.round(v * c.raise * DN) / DN;
   for (const [im, head] of HERO.layers(back, fr, !!c.weapon, DN, ...c.kit)) {
     if (!head || !c.weapon || !c.raise) { img(im); continue; }
-    ctx.save(); ctx.translate(k(Math.abs(Math.cos(c.aim))), back ? 0 : k(1)); img(im); ctx.restore(); // целится: голова наклоняется к прикладу
+    ctx.save(); ctx.translate(k(Math.abs(Math.cos(c.aim)) * 1.2), k(back ? .8 : 1.7)); img(im); ctx.restore(); // целится: голова наклоняется к прикладу
   }
 }
 function drawHero(c, sx, sy) {
   const back = Math.sin(c.aim) < -0.35, x = Math.round(c.x - sx), y = Math.round(c.y - sy), fr = c.moving ? Math.floor(c.anim % 2 / 2 * HERO.FR) : -1;
-  P(ctx, 'rgba(0,0,0,.35)', x - 5, y - 1, 10, 2); P(ctx, 'rgba(0,0,0,.35)', x - 4, y + 1, 8, 1);
+  P(ctx, 'rgba(0,0,0,.35)', x - 6, y - 1, 12, 2); P(ctx, 'rgba(0,0,0,.35)', x - 5, y + 1, 10, 1);
   if (back) drawGun(c, x, y);
   ctx.save(); if (Math.cos(c.aim) < 0) { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } heroLayers(c, x, y, back, fr); ctx.restore();
   if (!back) drawGun(c, x, y);
@@ -1720,9 +1720,9 @@ function drawGun(c, x, y) {
   if (!c.weapon) return;
   const r = Math.cos(c.aim) >= 0, ca = Math.cos(c.aim), sa = Math.sin(c.aim), s = r ? 1 : -1, p = gunPose(c.weapon, c.aim, c.raise), cy = y - GUN_Y - p.up;
   const at = (u, v) => [x + ca * u - sa * v * s, cy + sa * u + ca * v * s]; // точка в осях ствола → экран
-  const L = c.spr.look, white = c.flash > 0, tw = 1.5 * c.raise * Math.abs(ca), sh1 = [x + (tw - 4.5) * s, y - 11], sh2 = [x + (4.5 - tw / 2) * s, y - 11], /* целится — корпус доворачивается */ g = at(p.hold, p.gy);
+  const L = c.spr.look, white = c.flash > 0, tw = 1.5 * c.raise * Math.abs(ca), hs = c.kit ? [4.7, 13.4, 8.6] : [4.5, 11, ARM], /* плечи: вынос, высота, длина руки */ sh1 = [x + (tw - hs[0]) * s, y - hs[1]], sh2 = [x + (hs[0] - tw / 2) * s, y - hs[1]], /* целится — корпус доворачивается */ g = at(p.hold, p.gy);
   // вторая рука не длиннее ARM: на длинном стволе сдвигается по цевью к себе
-  let u = p.f[0], f = at(u, p.f[1]); while (u > p.hold + 1 && Math.hypot(f[0] - sh2[0], f[1] - sh2[1]) > ARM) f = at(--u, p.f[1]);
+  let u = p.f[0], f = at(u, p.f[1]); while (u > p.hold + 1 && Math.hypot(f[0] - sh2[0], f[1] - sh2[1]) > hs[2]) f = at(--u, p.f[1]);
   if (c.kit) { heroArm(c, sh1, g); heroArm(c, sh2, f); } else { drawArm(L, white, sh1, g, x); drawArm(L, white, sh2, f, x); }
   const spr = gunSprite(c.weapon, c.aim, r, DN);
   if (spr) { const w = spr.width / DN, k = v => Math.round(v * DN) / DN; ctx.drawImage(spr, k(x + ca * p.hold) - w / 2, k(cy + sa * p.hold) - w / 2, w, w); }
