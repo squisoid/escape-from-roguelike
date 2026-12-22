@@ -887,7 +887,7 @@ const trend = id => { const k = (SAVE.mkt || {})[id] || 1; return k > 1.08 ? ' <
 const worth = it => price(it.id) + Object.values(it.mods || {}).reduce((s, m) => s + price(m), 0);
 const buyPrice = id => Math.round(price(id) * (perk('haggle') ? 0.9 : 1));
 function sellPrice(it) { const I = ITEMS[it.id]; return Math.max(1, Math.floor(worth(it) * 0.4 * (perk('haggle') ? 1.2 : 1) * it.n * (I.dur && it.dur != null ? 0.3 + 0.7 * it.dur / I.dur : 1))); }
-const _portrait = {}, portrait = () => { const k = SAVE.helmet ? SAVE.helmet.id : ''; return _portrait[k] || (_portrait[k] = heroSpr().front[0].toDataURL()); };
+const portrait = () => HERO.url(...['helmet', 'armor', 'pack'].map(s => SAVE[s] && SAVE[s].id));
 // состояние персонажа; в открытом окне обновляется вместе с HUD
 function vitHTML() {
   const p = S.player, raid = S.kind === 'raid', hp = Math.max(0, Math.ceil(S.kind === 'base' ? SAVE.hp : p.hp));
@@ -1700,8 +1700,8 @@ function render(dt) {
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   const VR = S.fogEv ? 150 : 300, seeIt = e => S.kind === 'base' || e.shotT > S.t || dist(e, S.player) < 60 || (dist(e, S.player) < VR && los(m, S.player.x, S.player.y - 4, e.x, e.y - 4));
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seeIt(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
-  const p = S.player; if (!p.dead) p.spr = heroSpr();
-  L.push([p.y, () => p.dead ? ctx.drawImage(p.spr.dead, p.x - sx - 11, p.y - sy - 14) : drawChar(p, sx, sy)]);
+  const p = S.player; if (!p.dead) { p.spr = heroSpr(); p.kit = [SAVE.helmet && SAVE.helmet.id, SAVE.armor && SAVE.armor.id, SAVE.pack && SAVE.pack.id]; }
+  L.push([p.y, () => p.dead ? heroDead(p, sx, sy) : drawChar(p, sx, sy)]);
   L.sort((a, b) => a[0] - b[0]);
   for (const [, f] of L) f();
   if (!p.dead) ghost(p, sx, sy);
@@ -1784,8 +1784,25 @@ function ghost(p, sx, sy) {
   drawChar(p, sx + ox, sy + oy);
   ctx = ctx0; ctx.globalAlpha = 0.28; ctx.drawImage(gcv, ox, oy, GH, GH); ctx.globalAlpha = 1;
 }
+// герой: слои из hero.js — рюкзак, тело, броня, голова; руки и ствол рисует drawGun
+function heroLayers(c, x, y, back, fr) {
+  const img = im => ctx.drawImage(c.flash > 0 ? HERO.white(im) : im, x - HERO.W / 2, y - HERO.H + 2, HERO.W, HERO.H), k = v => Math.round(v * c.raise * DN) / DN;
+  for (const [im, head] of HERO.layers(back, fr, !!c.weapon, DN, ...c.kit)) {
+    if (!head || !c.weapon || !c.raise) { img(im); continue; }
+    ctx.save(); ctx.translate(k(Math.abs(Math.cos(c.aim)) * 1.2), k(back ? .8 : 1.7)); img(im); ctx.restore(); // целится: голова наклоняется к прикладу
+  }
+}
+function drawHero(c, sx, sy) {
+  const back = Math.sin(c.aim) < -0.35, x = Math.round(c.x - sx), y = Math.round(c.y - sy), fr = c.moving ? Math.floor(c.anim % 2 / 2 * HERO.FR) : -1;
+  P(ctx, 'rgba(0,0,0,.35)', x - 6, y - 1, 12, 2); P(ctx, 'rgba(0,0,0,.35)', x - 5, y + 1, 10, 1);
+  if (back) drawGun(c, x, y);
+  ctx.save(); if (Math.cos(c.aim) < 0) { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } heroLayers(c, x, y, back, fr); ctx.restore();
+  if (!back) drawGun(c, x, y);
+}
+function heroDead(p, sx, sy) { ctx.save(); ctx.translate(Math.round(p.x - sx), Math.round(p.y - sy) - 5); ctx.rotate(-Math.PI / 2); heroLayers({ kit: p.kit, flash: 0, raise: 0 }, 0, 10, false, -1); ctx.restore(); }
 function drawChar(c, sx, sy) {
   if (c.punch > S.t) { drawPunch(c, sx, sy); return; } // бьёт грушу
+  if (c.kit) { drawHero(c, sx, sy); return; }
   const back = Math.sin(c.aim) < -0.35, flip = Math.cos(c.aim) < 0;
   const f = c.moving ? 1 + (Math.floor(c.anim) % 2) : 0;
   const body = c.weapon ? c.spr.armed : c.spr, img = c.flash > 0 ? (back ? body.whiteB : body.whiteF) : (back ? body.back : body.front)[f];
@@ -1825,14 +1842,18 @@ function drawGun(c, x, y) {
   if (!c.weapon) return;
   const r = Math.cos(c.aim) >= 0, ca = Math.cos(c.aim), sa = Math.sin(c.aim), s = r ? 1 : -1, p = gunPose(c.weapon, c.aim, c.raise), cy = y - GUN_Y - p.up;
   const at = (u, v) => [x + ca * u - sa * v * s, cy + sa * u + ca * v * s]; // точка в осях ствола → экран
-  const L = c.spr.look, white = c.flash > 0, tw = 1.5 * c.raise * Math.abs(ca), sh1 = [x + (tw - 4.5) * s, y - 11], sh2 = [x + (4.5 - tw / 2) * s, y - 11], /* целится — корпус доворачивается */ g = at(p.hold, p.gy);
+  const L = c.spr.look, white = c.flash > 0, tw = 1.5 * c.raise * Math.abs(ca), hs = c.kit ? [4.7, 13.4, 8.6] : [4.5, 11, ARM], /* плечи: вынос, высота, длина руки */ sh1 = [x + (tw - hs[0]) * s, y - hs[1]], sh2 = [x + (hs[0] - tw / 2) * s, y - hs[1]], /* целится — корпус доворачивается */ g = at(p.hold, p.gy);
   // вторая рука не длиннее ARM: на длинном стволе сдвигается по цевью к себе
-  let u = p.f[0], f = at(u, p.f[1]); while (u > p.hold + 1 && Math.hypot(f[0] - sh2[0], f[1] - sh2[1]) > ARM) f = at(--u, p.f[1]);
-  drawArm(L, white, sh1, g, x); drawArm(L, white, sh2, f, x);
+  let u = p.f[0], f = at(u, p.f[1]); while (u > p.hold + 1 && Math.hypot(f[0] - sh2[0], f[1] - sh2[1]) > hs[2]) f = at(--u, p.f[1]);
+  if (c.kit) { heroArm(c, sh1, g); heroArm(c, sh2, f); } else { drawArm(L, white, sh1, g, x); drawArm(L, white, sh2, f, x); }
   const spr = gunSprite(c.weapon, c.aim, r, DN);
   if (spr) { const w = spr.width / DN, k = v => Math.round(v * DN) / DN; ctx.drawImage(spr, k(x + ca * p.hold) - w / 2, k(cy + sa * p.hold) - w / 2, w, w); }
+  if (c.kit) { for (const h of [g, f]) heroHand(c, h, c.aim); return; }
   for (const [hx, hy] of [g, f]) P(ctx, white ? '#ffffff' : L.glove || L.skin, Math.round(hx) - 1, Math.round(hy) - 1, 2, 2);
 }
+// руки героя: спрайты из hero.js, конец руки округлён до половины пикселя мира, чтобы кэш не разрастался
+function heroArm(c, a, b) { const q = v => Math.round(v * 2) / 2, k = v => Math.round(v * DN) / DN, R = HERO.AR, im = HERO.arm(q(b[0] - a[0]), q(b[1] - a[1]), DN); ctx.drawImage(c.flash > 0 ? HERO.white(im) : im, k(a[0]) - R, k(a[1]) - R, R * 2, R * 2); }
+function heroHand(c, h, aim) { const k = v => Math.round(v * DN) / DN, im = HERO.hand(Math.round(aim / Math.PI * 32) & 63, Math.cos(aim) >= 0, DN); ctx.drawImage(c.flash > 0 ? HERO.white(im) : im, k(h[0]) - 3, k(h[1]) - 3, 6, 6); }
 const ARM = 7; // длина руки
 // рука чуть согнута в локте; на фоне тела контур — тень цвета рукава, чёрный только снаружи
 function drawArm(L, white, a, b, x) {
@@ -2024,11 +2045,11 @@ function resize() {
   // кадр на весь экран: масштаб — по меньшей стороне относительно 480x270, лишнее окно показывает больше карты
   const dpr = devicePixelRatio || 1, W = innerWidth * dpr, H = innerHeight * dpr, k = Math.max(1, Math.floor(Math.min(W / 480, H / 270)));
   VW = Math.ceil(W / k); VH = Math.ceil(H / k); scale = k / dpr;
-  // DN — точек холста на пиксель мира: наименьший делитель масштаба, чтобы оружие в руках было чётче, а пиксели оставались ровными
-  DN = 1; for (let d = 2; d <= k; d++) if (k % d === 0) { DN = d; break; }
+  // DN — точек холста на пиксель мира: наименьший делитель масштаба от 3 (на Full HD — 4), чтобы оружие и герой были чётче, а пиксели оставались ровными
+  DN = k; for (let d = 3; d < k; d++) if (k % d === 0) { DN = d; break; }
   for (const c of [lcv, fcv]) { c.width = VW; c.height = VH; }
   cv.width = VW * DN; cv.height = VH * DN; ctx.setTransform(DN, 0, 0, DN, 0, 0);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = false; HERO.warm(DN);
   cv.style.width = VW * k / dpr + 'px'; cv.style.height = VH * k / dpr + 'px'; cv.style.left = cv.style.top = '0px';
 }
 addEventListener('resize', resize); resize();
