@@ -180,13 +180,14 @@ const rewardQ = []; let rewardW = null; // очередь окон и то, чт
 function showReward(w) { rewardQ.push(w); if (!rewardW) rewardNext(); }
 function rewardNext() {
   const w = rewardW = rewardQ.shift(); if (!w) { rewardW = null; hideScreen(); refreshPanel(); return; }
+  questComicLoad(w.name);
   const r = w.reward; TYPED.delete(w.text); SFX.tone(520, 0.12, 0.08, 'triangle'); setTimeout(() => SFX.tone(780, 0.3, 0.08, 'triangle'), 120);
   showScreen(`<div class="box rwd"><h1 class="ok">КВЕСТ ВЫПОЛНЕН</h1><p class="rwn">«${w.name}»</p>${radioCall(w.who, w.text, { live: w.live })}
     <h3>Твоя награда</h3><div class="rwg">${r.money ? `<div class="rwm"><b>+${r.money} ₽</b><small>на счёт</small></div>` : ''}${(r.items || []).map(([id, n]) => itemCell(Object.assign({ id, n }, rewardExtra(id)))).join('')}</div>
     ${(r.items || []).length ? '<p class="dim">Вещи лежат в схроне.</p>' : ''}${w.next ? `<p class="rwx">${w.next}</p>` : ''}<button data-a="rwok">Забрать [Пробел]</button></div>`);
 }
-// окно награды закрыто; name — название квеста, next — что показать дальше. Сюда подключается картинка-комикс
-function rewardClosed(name, next) { next(); }
+// окно награды закрыто; name — название квеста, next — что показать дальше. Для сюжетных заданий сначала картинка-комикс (comics.js)
+function rewardClosed(name, next) { questComic(name, next); }
 function rewardOk() { const w = rewardW; if (!w) return; typeSkip(); $('tip').classList.add('hidden'); rewardClosed(w.name, rewardNext); }
 
 // ---------- Вещи для задания ----------

@@ -1503,6 +1503,7 @@ function act(a, ev) {
     case 'ctrl': showControls(showTitle, 'Назад'); return;
     case 'credits': showScreen(MUSIC.creditsHTML()); return;
     case 'comic': showComic(comicI + 1); return;
+    case 'qcomic': questComicClose(); return;
     case 'comicskip': showComic(COMIC.length); return;
     case 'ctrlok': closeControls(); return;
     case 'start': hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
@@ -2012,6 +2013,7 @@ addEventListener('keydown', e => {
   if (ctrlNext && !e.repeat && ['Enter', 'Space', 'Escape', 'F1'].includes(e.code)) { e.preventDefault(); closeControls(); return; }
   if (drag && drag.el) { if (e.code === 'KeyR') { e.preventDefault(); if (!e.repeat) dragTurn(); return; } if (e.code === 'Escape') { dragEnd(); return; } }
   if (rewardW && screenOn && document.querySelector('.rwd')) { if (['Enter', 'NumpadEnter', 'Space', 'Escape', 'KeyE'].includes(e.code)) { e.preventDefault(); if (!e.repeat) rewardOk(); } return; }
+  if (questComicNext) { if (['Enter', 'NumpadEnter', 'Space', 'ArrowRight', 'Escape', 'KeyE'].includes(e.code)) { e.preventDefault(); if (!e.repeat) questComicClose(); } return; }
   if (comicI >= 0) {
     if (['Enter', 'NumpadEnter', 'Space', 'ArrowRight', 'Escape'].includes(e.code)) { e.preventDefault(); if (!e.repeat) { if (e.code === 'Escape') act('comicskip'); else if (typing.length) typeSkip(); else act('comic'); } }
     return;
