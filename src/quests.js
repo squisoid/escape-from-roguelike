@@ -1,10 +1,12 @@
 // Задания: список, проверка целей и задания-действия в рейде (поставить, запустить, вывести человека).
 
 // goal.type: fetch — принести на базу, kill, boss, extract, build,
-//   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека и вывести с собой, crew — убить охрану босса, а его самого оставить живым и уйти, story — вынести предмет из сюжетного рейда STORY[k] и отдать
+//   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека (FRIENDS[who]) и вывести с собой, hunt — прийти на встречу, отбиться от засады и убить того, кто есть только в этом задании (HUNT[who]), crew — убить охрану босса, а его самого оставить живым и уйти, story — вынести предмет из сюжетного рейда STORY[k] и отдать
 // Шаг: spr/after — спрайт до и после, act — подсказка, work — подпись полосы, t — секунд работы, item — тратится из рюкзака,
 //   on — где стоит (rail — на рельсах, shore — на причале), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
-//   boom — взрыв через столько секунд, light — чем светит после, loud — на сколько слышно, stay — на том же месте, что и прошлый шаг
+//   boom — взрыв через столько секунд, light — чем светит после, end — слова, когда точка удержана, loud — на сколько слышно, stay — на том же месте, что и прошлый шаг
+// call — чья рация звучит перед текстом задания: [кто, слова]
+// goal.night — рейд ночью, goal.quiet — провал, если поднимут тревогу (quietTick)
 // id не менять: по ним в сохранении помнится, что сдано. done — слова при сдаче, who — кто их говорит
 const QUESTS = {
   ded: [
@@ -13,7 +15,7 @@ const QUESTS = {
     { id: 'scout', name: 'Разведка боем', text: 'Сходи на Окраину, глянь, что там творится, и вернись живым. Мне нужен глаз.', goal: { type: 'extract', loc: 'forest' }, reward: { money: 500, items: [['a9', 40]] },
       done: 'Вернулся на своих двоих, уже хорошо. Глаз у тебя есть, теперь и патроны будут.' },
     { id: 'ambush', name: 'Место засады', text: 'Колонна, в которой ты ехал, шла не просто так. У командира был планшет, я слышал о нём по рации. Найди тайник у места засады на Окраине и принеси планшет мне.', goal: { type: 'story', k: 0 }, reward: { money: 2000, items: [['medkit', 1]] },
-      done: 'Так… маршрут до военной базы и пометка: «Груз „Сокол“. Не допустить потери любой ценой». Значит, засаду ждали, сынок. Кто-то знал маршрут.' },
+      done: 'Так… маршрут до военной базы и пометка: «Груз „Сокол“. Не допустить потери любой ценой». Твой позывной, сынок. В совпадения я не верю. И засаду вам готовили: кто-то знал маршрут.' },
     { id: 'bench', name: 'Верстак', text: 'Руки без инструмента — пустые. Собери верстак, будем мастерить.', goal: { type: 'build', m: 'workbench', l: 1 }, reward: { money: 400, items: [['tape', 2]] },
       done: 'Вот это дело. На изоленте, сынок, полстраны держится. Бери, не жалко.' },
     { id: 'aid', name: 'Аптечка на чёрный день', text: 'Принеси спирт и пару бинтов. Медпункт сам себя не соберёт.', goal: { type: 'fetch', items: { alcohol: 2, bandage: 3 } }, reward: { money: 600, items: [['medkit', 1]] },
@@ -29,7 +31,7 @@ const QUESTS = {
       goal: { type: 'do', loc: 'rail', n: 2, text: 'Взорвать пути', step: { spr: 'q_rail', after: 'q_charge', act: 'Заложить шашку', work: 'Закладываю шашку…', t: 4, item: 'qcharge', on: 'rail', boom: 7 } }, reward: { money: 3000, items: [['grenade', 4], ['a545', 60]] },
       done: 'Аж кружка подпрыгнула! Теперь их бронепоезд ржаветь будет. А вот вагон связи на станции остался, туда мы ещё заглянем.' },
     { id: 'cipher', name: 'Позывной «Сокол»', text: 'На станции застрял вагон связи. Если там остался шифроблокнот, прочтём, что было на планшете. Там Машинист шастает, осторожно. Блокнот неси мне.', goal: { type: 'story', k: 1 }, reward: { money: 4000, items: [['pso', 1]] },
-      done: 'Расшифровал. Колонну сдал свой: штаб ЧВК договорился с Полковником. А «Сокол» — это кейс, и он сейчас на военной базе. Прицел возьми, пригодится.' },
+      done: 'Расшифровал. «Сокол» — это кейс. И твой позывной, сынок: груз записали на тебя, а тебе не сказали. Колонну сдал свой: штаб ЧВК договорился с Полковником. Кейс сейчас на военной базе. Прицел возьми, пригодится.' },
     { id: 'switchman', name: 'Стрелочник', text: 'На станции засел Машинист, швыряет гранаты во всё, что движется. Останови его.', goal: { type: 'boss', loc: 'rail', n: 1 }, reward: { money: 3500, items: [['grenade', 3]] },
       done: 'Конечная, поезд дальше не идёт. Гранаты его, вернём по адресу.' },
     { id: 'kira', name: 'Свои не бросают', text: 'Поймал слабый сигнал из Города. Это Кира, связистка из твоей колонны. Живая! Прячется там с самой засады. Найди её и выведи, одна она не дойдёт. Брони на ней нет: одна пуля, и всё.',
@@ -43,8 +45,8 @@ const QUESTS = {
       done: 'Нам ответили! Слышишь? Там, снаружи, есть живые. Они спросили наш позывной, и я сказала: «Сокол».' },
     { id: 'colonel', name: 'Последний приказ', text: 'Полковник с военной базы — самый опасный из них. Справишься с ним — справишься с кем угодно.', goal: { type: 'boss', loc: 'military', n: 1 }, reward: { money: 6000, items: [['akm', 1], ['pso', 1]] },
       done: 'Значит, всё. Он ведь меня когда-то в сержанты произвёл… Забирай автомат, заслужил. Но кейс его ещё там.' },
-    { id: 'falcon', name: 'Последний рейс', text: 'Полковника больше нет, но кейс ещё на базе. Это наш билет отсюда. Забери «Сокол» и уходи живым. Кейс сразу ко мне.', goal: { type: 'story', k: 2 }, reward: { money: 10000, items: [['vest3', 1], ['svd', 1]] },
-      done: 'Вот он, наш билет. За эти документы штаб отдаст что угодно. Теперь торговаться будем мы! Броня и винтовка твои, лучшее, что у меня было.' },
+    { id: 'falcon', name: 'Последний рейс', text: 'Полковника больше нет, но кейс ещё на базе. Это наш билет отсюда. Забери кейс и уходи живым. И сразу ко мне.', goal: { type: 'story', k: 2 }, reward: { money: 10000, items: [['vest3', 1], ['svd', 1]] },
+      done: 'Вот он, твой тёзка. И наш билет. За эти документы штаб отдаст что угодно. Теперь торговаться будем мы! Броня и винтовка твои, лучшее, что у меня было.' },
     { id: 'signal', name: 'Условный знак', text: 'Штаб готов говорить о кейсе. Их катер подойдёт к Порту ночью и будет ждать знака: три огня на причалах. Зажги их. Только огонь увидят не одни они.', give: 'Факелы в схроне.',
       goal: { type: 'do', loc: 'port', n: 3, night: true, text: 'Зажечь сигнальные огни', step: { spr: 'q_fire', after: 'q_fire_on', act: 'Зажечь огонь', work: 'Разжигаю…', t: 4, item: 'qflare', on: 'shore', loud: 380, wave: 1, light: '255,120,60' } }, reward: { money: 12000, items: [['helm4', 1], ['a762bp', 60]] },
       done: 'Видел? С моря три раза мигнули. Придут говорить, и говорить будут с нами. Садись, Сокол, сегодня чай наливаю я.' },
@@ -87,8 +89,35 @@ const QUESTS = {
     { id: 'owner', name: 'Смена владельца', text: 'Торговый центр будет моим. Осталось убрать Хозяина.', goal: { type: 'boss', loc: 'mall', n: 1 }, reward: { money: 5000, items: [['gpu', 1]] },
       done: 'Теперь у меня есть эскалатор! Не работает, но мой. Ты лучший, с кем я имел дело.' },
   ],
+  // открываются, когда Кира спасена (GIVER.kira.open): что стало с колонной и кто её завёл в засаду
+  kira: [
+    { id: 'ears', name: 'Уши', text: 'Из колонны могли выжить не только мы. Но антенна тут одна, и та из вешалки. Поставь в Городе ещё три, подальше друг от друга, и я услышу весь район.', give: 'Антенны в схроне. Ставь ровно, я потом проверю.',
+      goal: { type: 'do', loc: 'city', n: 3, text: 'Поставить антенны', step: { spr: 'q_ant', after: 'q_ant_on', act: 'Поставить антенну', work: 'Ставлю антенну…', t: 4, item: 'qant', loud: 120 } }, reward: { money: 2500, items: [['a545', 60], ['energy', 2]] },
+      done: 'Слышу! Помехи, бандиты, чей-то футбол… И наша частота. Кто-то нажимает кнопку и молчит. Значит, свои ещё есть.' },
+    { id: 'tags', name: 'Жетоны', text: 'Прежде чем искать живых, надо знать, кого уже нет. Ребята остались на Промзоне. Принеси их жетоны, четыре штуки. Я помню все позывные.',
+      goal: { type: 'do', loc: 'zone', n: 4, text: 'Собрать жетоны колонны', step: { spr: 'q_tag', after: 'q_tag_on', act: 'Забрать жетон', work: 'Снимаю жетон…', t: 3 } }, reward: { money: 3000, items: [['medkit', 2]] },
+      done: 'Борис. Док. Студент. Рыжий… Прощайте, ребята. А жетона Грома нет. Это наш командир. Может, жив? Он бы нас не бросил.' },
+    { id: 'solder', name: 'Тонкая работа', text: 'Если Гром жив, он в эфире, но под шифром. Соберу дешифратор. Нужны две микросхемы и аккумулятор. Паять умею. Не из чего.', goal: { type: 'fetch', items: { chip: 2, battery: 1 } }, reward: { money: 3500, items: [['cobra', 1]] },
+      done: 'Работает. Дымит, но работает. Держись, командир, скоро мы тебя найдём.' },
+    { id: 'wave', name: 'Чужая волна', text: 'Бандиты на Ж/Д станции говорят по проводу, отсюда не слышно. Подключи ночью мой жучок к их линии и будь рядом, пока я пишу. Тридцать секунд, не меньше.', give: 'Жучок в схроне. Маленький, не потеряй.',
+      goal: { type: 'do', loc: 'rail', n: 1, night: true, text: 'Записать разговор бандитов', step: { spr: 'q_tap', after: 'q_tap_on', act: 'Подключить жучок', work: 'Подключаю жучок…', t: 4, item: 'qbug', hold: 30, wave: 2, loud: 420, light: '120,220,255', holdT: 'Запись',
+        say: 'Кира: «Есть линия! Пишу. Тридцать секунд, не подпускай их.»', end: 'Кира: «Стоп. Я знаю этот голос… Возвращайся. Расскажу на базе.»' } }, reward: { money: 4500, items: [['a545bp', 60]] },
+      done: 'Это Гром. Я этот голос два года слушала. Только он не в плену. Он приказывает, а бандиты отвечают: «Есть». Почему они его слушаются?' },
+    { id: 'shmel', name: 'Ещё один голос', text: 'Тот, кто нажимал кнопку, ответил. Это Шмель, наш водитель! Ранен, лежит где-то на Окраине. Отнеси ему аптечку и выведи. И спроси про Грома.', give: 'Аптечка в схроне. Она для него, сам не трогай.',
+      goal: { type: 'escort', loc: 'forest', who: 'shmel', item: 'qmed', text: 'Вывести Шмеля живым' }, reward: { money: 5000, items: [['sup', 1], ['stim', 1]] }, who: 'shmel',
+      done: 'Гром ехал со мной в головной. За минуту до взрыва велел встать, вышел, сказал: дорогу проверит. И рукой махнул, езжай, мол. А потом рвануло.' },
+    { id: 'quiet', name: 'Тихий час', text: 'Гром нас продал. Хочу знать, где он сидит, но две глушилки на Военной базе забивают его частоту. Отключи обе тихо. Поднимут тревогу, и он сразу сменит место. Да, я знаю, кого прошу.', give: 'Заметили? Успей убрать того, кто видел, или спрячься. Глушитель возьми.',
+      goal: { type: 'do', loc: 'military', n: 2, quiet: true, text: 'Отключить глушилки без тревоги', step: { spr: 'q_jam', after: 'q_jam_on', act: 'Отключить глушилку', work: 'Отключаю глушилку…', t: 4 } }, reward: { money: 6000, items: [['a762bp', 40], ['repkit', 1]] },
+      done: 'В эфире тишина, и его слышно как на ладони. Он в Городе… Погоди. Он сам вышел на нашу частоту. Сокол, он вызывает тебя.' },
+    { id: 'grom', name: 'Гром', text: 'Зовёт поговорить, ночью, в Городе. Не верю ни слову, но другого случая не будет. Борис, Док, Студент, Рыжий. Возьми побольше патронов и убей Грома.',
+      call: ['grom', 'Сокол, это Гром. Не стреляй, дай сказать. Меня подставили так же, как вас. Приходи ночью в Город, один. Я всё объясню.'],
+      goal: { type: 'hunt', loc: 'city', n: 1, night: true, who: 'grom', text: 'Убить Грома' }, reward: { money: 12000, items: [['vest3', 1], ['a762bp', 60]] },
+      done: 'Значит, всё. Его жетон я положу отдельно, не к ребятам. Спасибо, Сокол. Частота колонны свободна. Теперь она наша.' },
+  ],
 };
-const GIVER = { ded: { n: 'Дед', to: 'Деду', by: 'Дедом', gen: 'Деда' }, trader: { n: 'Барахольщик', to: 'Барахольщику', by: 'Барахольщиком по рации', gen: 'Барахольщика' } };
+const GIVER = { ded: { n: 'Дед', to: 'Деду', by: 'Дедом', gen: 'Деда' }, trader: { n: 'Барахольщик', to: 'Барахольщику', by: 'Барахольщиком по рации', gen: 'Барахольщика' },
+  kira: { n: 'Кира', to: 'Кире', by: 'Кирой', gen: 'Киры', open: () => !!qState('ded').done.kira } };
+const giverOpen = g => !GIVER[g].open || GIVER[g].open(); // задания даёт уже сейчас
 
 // ---------- Что открывается в продаже ----------
 // id задания: товары Барахольщика (TRADER в data.js), на витрине их не видно, пока оно не сдано. Чего здесь нет — продаётся сразу.
@@ -137,7 +166,7 @@ function qState(g) {
 }
 const questDoneN = g => Object.keys(qState(g).done).length;
 // взятое задание, а если не взято — следующее доступное
-function curQuest(g) { const st = qState(g); return QUESTS[g].find(q => st.active ? q.id === st.cur : !st.done[q.id]); }
+function curQuest(g) { if (!giverOpen(g)) return; const st = qState(g); return QUESTS[g].find(q => st.active ? q.id === st.cur : !st.done[q.id]); }
 const goalN = q => q.goal.n || (q.goal.steps ? q.goal.steps.length : 1);
 const stepOf = (q, st) => q.goal.steps ? q.goal.steps[st.prog] : q.goal.step;
 function questReady(g) {
@@ -153,6 +182,7 @@ function goalText(q, st) {
   const G = q.goal, p = st ? st.prog : 0;
   if (G.type === 'kill') return `Убить бандитов (${LOCATIONS[G.loc].name}): ${p}/${G.n}`;
   if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${LOCATIONS[G.loc].name}): ${p}/${G.n}`;
+  if (G.type === 'hunt') return `${G.text} (${LOCATIONS[G.loc].name}): ${p}/1`;
   if (G.type === 'extract') return `Выбраться живым с локации ${LOCATIONS[G.loc].name}: ${p ? 'да' : 'нет'}`;
   if (G.type === 'story') { const s = STORY[G.k]; return `Вынести и отдать Деду «${ITEMS[s.item].name}» (${LOCATIONS[s.loc].name}): ${st && homeCount(s.item) ? 'да' : 'нет'}`; }
   if (G.type === 'escort' || G.type === 'crew') return `${G.text} (${LOCATIONS[G.loc].name}): ${p ? 'да' : 'нет'}`;
@@ -165,8 +195,10 @@ function questLine(g) {
   const q = curQuest(g), st = qState(g), G = q.goal, n = goalN(q);
   if (G.type === 'story' && S.kind === 'raid') { const n = ITEMS[STORY[G.k].item].name; return `• ${q.name}: ` + (invCount(SAVE.backpack, STORY[G.k].item) ? `«${n}» у тебя, неси Деду` : `найди «${n}» (синяя стрелка)`); }
   if (questReady(g)) return `• ${q.name}: готово, вернись к ${GIVER[g].to}`;
+  if (S.kind === 'raid' && G.type === 'hunt' && S.trap) return `• ${q.name}: ` + ['иди на место встречи', `засада! Отбейся, осталось ${trapLeft()}`, G.text.toLowerCase().replace('убить', 'убей').replace(HUNT[G.who].name.toLowerCase(), HUNT[G.who].name)][S.trap.stage];
+  if (S.kind === 'raid' && G.quiet && S.alarm > 0) return `• ${q.name}: ТРЕВОГА через ${Math.ceil(ALARM_T - S.alarm)} с! Убери того, кто видит, или спрячься`;
   if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? `удержи точку, ${Math.ceil(h.dur - h.t)} с` : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
-  if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? 'Кира ждёт, вернись за ней' : 'веди к выходу и береги' : 'найди и поговори');
+  if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? FRIENDS[G.who].wait : 'веди к выходу и береги' : 'найди и поговори');
   if (S.kind === 'raid' && G.type === 'crew') { const n = crewLeft().length; return `• ${q.name}: ` + (n ? `охраны осталось ${n}, ${BOSSES[S.loc].name} нужен живым` : `охраны нет. Уходи, ${BOSSES[S.loc].name} нужен живым`); }
   return `• ${q.name}: ${goalText(q, st).split(': ').pop()}`;
 }
@@ -184,7 +216,7 @@ function storyWhy(k) {
 function questHTML(g) {
   const st = qState(g), q = curQuest(g), Q = QUESTS[g];
   if (!q) return `<p class="ok">Все задания ${GIVER[g].gen} выполнены.</p>`;
-  let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>${opensText(q)}`;
+  let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small>${q.call ? radioCall(q.call[0], q.call[1]) : ''}<p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>${opensText(q)}`;
   h += !st.active ? `<button data-a="qtake:${g}">Взять задание</button>` : `<button data-a="qdone:${g}" ${questReady(g) ? '' : 'disabled'}>${['fetch', 'story'].includes(q.goal.type) ? 'Сдать' : 'Получить награду'}</button>`;
   if (q.goal.type === 'story' && storyOpen(q.goal.k)) h += `<button data-a="gostory">Открыть карту</button><p class="dim">Рейд отмечен синей меткой на карте.</p>`;
   return h + '</div>';
@@ -202,10 +234,10 @@ function questDone(g) {
   if (q.goal.type === 'story') { homeTake(STORY[q.goal.k].item, 1); SAVE.story = q.goal.k + 1; }
   giveReward(q.reward);
   st.done[q.id] = 1; Object.assign(st, { active: false, cur: null, prog: 0 }); gainExp(EXP.quest);
-  if (q.id === 'kira' && S.kind === 'base') kiraHome(S.m);
+  if (S.kind === 'base') residents(S.m);
   writeSave();
   const nx = curQuest(g);
-  showReward({ name: q.name, who: q.who || g, live: g === 'ded', text: q.done, reward: q.reward, opens: SHOP_OPEN[q.id], next: nx ? `Следующее задание ${GIVER[g].gen}: «${nx.name}».` : '' });
+  showReward({ name: q.name, who: q.who || g, live: g !== 'trader', text: q.done, reward: q.reward, opens: SHOP_OPEN[q.id], next: nx ? `Следующее задание ${GIVER[g].gen}: «${nx.name}».` : '' });
 }
 
 // ---------- Окно награды ----------
@@ -226,7 +258,7 @@ function rewardOk() { const w = rewardW; if (!w) return; typeSkip(); $('tip').cl
 // ---------- Вещи для задания ----------
 // что ещё понадобится для оставшихся шагов: { id: сколько }
 function questNeeds(q, st) {
-  const o = {}, G = q.goal; if (G.type !== 'do') return o;
+  const o = {}, G = q.goal; if (G.item && !st.prog) o[G.item] = 1; if (G.type !== 'do') return o;
   for (let i = st.prog; i < goalN(q); i++) { const s = G.steps ? G.steps[i] : G.step; if (s.item) o[s.item] = (o[s.item] || 0) + 1; }
   return o;
 }
@@ -281,8 +313,9 @@ function questSetup() {
   for (const g in QUESTS) {
     const q = curQuest(g), st = qState(g); if (!q || !st.active || questReady(g) || q.goal.loc !== S.loc) continue;
     const G = q.goal;
-    if (G.type === 'escort') { const [at] = questSpots(1); if (at) { S.friend = Object.assign(mkChar(at.x * T + 8, at.y * T + 13, SPR.kira, 2), { g, repath: 0, spd: 1, far: 0, hidden: true, stay: true }); putQuest(g, { spr: '', act: 'Поговорить: Кира', escort: G.who }, at); } }
+    if (G.type === 'escort') { const [at] = questSpots(1); if (at) { const F = FRIENDS[G.who]; S.friend = Object.assign(mkChar(at.x * T + 8, at.y * T + 13, F.spr(), 2), { g, who: G.who, repath: 0, spd: F.spd || 1, far: 0, hidden: true, stay: true }); putQuest(g, { spr: '', act: F.act, escort: G.who, item: G.item }, at); } }
     if (G.type === 'crew') crewFill();
+    if (G.type === 'hunt') huntSetup(G.who);
     if (G.type !== 'do') continue;
     const step = stepOf(q, st); for (const at of questSpots(G.steps ? 1 : goalN(q) - st.prog, step.on)) putQuest(g, step, at);
   }
@@ -294,6 +327,40 @@ function crewFill() {
   const bx = b.x / T | 0, by = b.y / T | 0, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0);
   for (let k = 0, n = C.n - crewLeft().length; k < 300 && n > 0; k++) { const x = bx + (Math.random() * 9 | 0) - 4, y = by + (Math.random() * 9 | 0) - 4; if (inb(m, x, y) && seen[y * m.w + x]) { S.enemies.push(mkEnemy({ tx: x, ty: y, w: C.w[Math.random() * C.w.length | 0], guard: S.loc }, 'raid')); n--; } }
 }
+// охота: герой идёт к месту встречи (S.trap), там засада — сначала наёмники, потом с остатком охраны выходит сама цель (S.prey)
+function huntSetup(who) {
+  const B = HUNT[who], st = S.m.start, [at] = questSpots(1, null, { tx: st.x / T | 0, ty: st.y / T | 0 }); if (!at) return;
+  const o = { type: 'decor', spr: 'q_meet', x: at.x * T + 8, y: at.y * T + 13, tx: at.x, ty: at.y }, l = { x: o.x, y: o.y - 8, r: 80, c: '255,190,100', gy: o.y, flick: true };
+  S.m.objs.push(o); l.poly = lightPoly(l); S.lights.push(l); S.trap = { who, o, stage: 0, t: 0, foes: [] }; log(B.hint, 'radio');
+}
+const trapLeft = () => S.trap.foes.filter(e => !e.dead).length;
+function trapTick(dt) {
+  const R = S.trap; if (!R || S.player.dead) return; const B = HUNT[R.who];
+  if (R.stage === 0 && dist(S.player, R.o) < 60) { R.stage = 1; log(B.trap, 'radio'); SFX.tone(160, 0.6, 0.1, 'sawtooth', 80); R.foes = questWave(R.o, B.waves[0], tx => ({ ...tx, w: pick(B.crew.w), guard: R.who })); }
+  if (R.stage !== 1) return;
+  R.t += dt; if (trapLeft() > 1 && R.t < 45) return; // почти отбился или тянет время — выходит главный
+  R.stage = 2; log(B.enter, 'radio'); R.foes.push(...questWave(R.o, B.waves[1], tx => ({ ...tx, w: pick(B.crew.w), guard: R.who })));
+  [S.prey] = questWave(R.o, 1, tx => ({ ...tx, w: B.w, boss: R.who })); R.foes.push(S.prey);
+}
+const pick = a => a[Math.random() * a.length | 0];
+function huntKill(e) {
+  if (e !== S.prey) return;
+  const g = Object.keys(QUESTS).find(g => { const q = curQuest(g); return q && qState(g).active && q.goal.type === 'hunt' && q.goal.who === e.bk; }); if (!g) return;
+  qState(g).prog = 1; log(`Готово: за наградой к ${GIVER[g].to}`, 'acc'); log(HUNT[e.bk].dead, 'radio');
+}
+// тихое задание: кто-то видит героя ALARM_T секунд подряд — тревога и провал. ЧВК тревогу не поднимает
+const ALARM_T = 8;
+function quietTick(dt) {
+  const g = Object.keys(QUESTS).find(g => { const q = curQuest(g); return q && qState(g).active && q.goal.quiet && q.goal.loc === S.loc && !questReady(g); });
+  if (!g) { S.alarm = 0; return; }
+  const was = S.alarm || 0, seen = S.enemies.some(e => !e.dead && !e.pmc && e.state === 'combat' && e.lost < 0.3);
+  S.alarm = seen ? was + dt : Math.max(0, was - dt * 2);
+  if (!was && seen) { log(`Тебя заметили! ${ALARM_T} секунд до тревоги`, 'red'); SFX.tone(880, 0.15, 0.08, 'square'); }
+  if (S.alarm < ALARM_T) return;
+  S.alarm = 0; for (const o of S.m.objs) if (o.interact === 'quest' && o.g === g) o.interact = null;
+  S.search = null; alertEnemies(S.player.x, S.player.y, 600);
+  failQuest(g, 'Поднята тревога.', 'Кира: «Тревога по всей базе! Уходи, пока цел. Утихнет, и попробуем ещё раз.»');
+}
 const crewTask = () => S.kind === 'raid' && Object.keys(QUESTS).find(g => { const q = curQuest(g); return q && qState(g).active && q.goal.type === 'crew' && q.goal.loc === S.loc && !questReady(g); });
 function crewKill(e) { // любой погибший в рейде: охранник приближает к цели, смерть босса проваливает
   const g = crewTask(); if (!g) return;
@@ -304,8 +371,8 @@ const crewDone = () => !!crewTask() && !crewLeft().length;
 const questPrompt = o => { const i = o.step.item; return `[E] ${o.step.act}` + (i && !invCount(SAVE.backpack, i) ? ` (нужно: ${ITEMS[i].name})` : ''); };
 function questUse(o) {
   const s = o.step;
-  if (s.escort) { takeFriend(o); return; }
   if (s.item && !invCount(SAVE.backpack, s.item)) { log(`Нужно: ${ITEMS[s.item].name}. Возьми на базе из схрона`, 'red'); return; }
+  if (s.escort) { if (s.item) invTake(SAVE.backpack, s.item, 1); takeFriend(o); return; }
   S.search = { t: 0, dur: s.t, label: s.work, done: () => {
     if (s.item && !invTake(SAVE.backpack, s.item, 1)) return;
     if (s.after) o.spr = s.after; o.interact = null; SFX.reload();
@@ -324,38 +391,47 @@ function stepDone(o) {
   if (q.goal.steps) { const s = stepOf(q, st); if (s.stay) Object.assign(o, { step: s, spr: s.spr, interact: 'quest' }); else { const [at] = questSpots(1, s.on, o); if (at) putQuest(g, s, at); } }
 }
 // бандиты сбегаются на шум: появляются вне поля зрения и идут к точке
-function questWave(o, n) {
-  const m = S.m, p = S.player, seen = reach(m, p.x / T | 0, p.y / T | 0);
-  for (let k = 0; k < 400 && n > 0; k++) {
+// make — кого создать на клетке { tx, ty }, без него — обычных бандитов; возвращает прибежавших
+function questWave(o, n, make = at => ({ ...at, w: raidGun() })) {
+  const m = S.m, p = S.player, out = [], seen = reach(m, p.x / T | 0, p.y / T | 0);
+  for (let k = 0; k < 1200 && n > 0; k++) {
     const x = 1 + Math.random() * (m.w - 2) | 0, y = 1 + Math.random() * (m.h - 2) | 0, d = Math.hypot(x - o.tx, y - o.ty);
-    if (!seen[y * m.w + x] || d < 17 || d > 30 || los(m, p.x, p.y - 4, x * T + 8, y * T + 8)) continue;
-    const e = mkEnemy({ tx: x, ty: y, w: raidGun() }, 'raid');
-    Object.assign(e, { state: 'search', last: { x: o.x, y: o.y + 6 }, wait: 0, pathN: 6000 }); S.enemies.push(e); n--;
+    if (!seen[y * m.w + x] || d < 17 || d > 30 + k / 40 || (k < 800 && los(m, p.x, p.y - 4, x * T + 8, y * T + 8))) continue;
+    const e = mkEnemy(make({ tx: x, ty: y }), 'raid');
+    Object.assign(e, { state: 'search', last: { x: o.x, y: o.y + 6 }, wait: 0, pathN: 6000 }); S.enemies.push(e); out.push(e); n--;
   }
+  return out;
 }
 const holdNear = () => dist(S.player, S.hold.o) < 110;
 const holdJob = () => S.hold && holdNear() ? { t: S.hold.t, dur: S.hold.dur, label: `${S.hold.s.holdT}: ${Math.ceil(S.hold.dur - S.hold.t)} с` } : null;
 function updateQuest(dt) {
-  const h = S.hold;
+  const h = S.hold; quietTick(dt); trapTick(dt);
   if (h && !S.player.dead && holdNear()) {
     h.t += dt; if (!h.wave && h.t > h.dur * 0.45) { h.wave = true; questWave(h.o, h.s.wave); alertEnemies(h.o.x, h.o.y, 300); }
-    if (h.t >= h.dur) { S.hold = null; stepDone(h.o); }
+    if (h.t >= h.dur) { S.hold = null; if (h.s.end) log(h.s.end, 'radio'); stepDone(h.o); }
   }
   if (S.friend) updateFriend(S.friend, dt);
 }
+// кого выводят: wait — строка в HUD, hello — первые слова, dead — причины провала, radio — кто и что скажет о гибели, home — место в бункере, talk — фразы там
+const FRIENDS = {
+  kira: { n: 'Кира', act: 'Поговорить: Кира', spr: () => SPR.kira, hello: 'Сокол?! Живой! Веди, я за тобой.', go: 'Кира идёт за тобой. [E] рядом с ней: ждать или идти следом', wait: 'Кира ждёт, вернись за ней',
+    dead: { nade: 'Кира погибла от взрыва.', own: 'Ты попал в Киру.', shot: 'Киру застрелили.' }, radio: 'Дед: «Не уберегли… Возвращайся. Возьмёшь задание у меня и пройдёшь заново.»', home: [34, 16] },
+  shmel: { n: 'Шмель', act: 'Отдать аптечку Шмелю', spr: () => SPR.shmel, spd: 0.85, hello: 'Сокол… А я уж с белками прощался. Идти могу, бежать не обещаю.', go: 'Шмель идёт за тобой. [E] рядом с ним: ждать или идти следом', wait: 'Шмель ждёт, вернись за ним',
+    dead: { nade: 'Шмель погиб от взрыва.', own: 'Ты попал в Шмеля.', shot: 'Шмеля застрелили.' }, radio: 'Кира: «Шмель?.. Шмель, ответь! Нет… Возвращайся. Попробуем ещё раз.»', home: [23, 15] },
+};
 // спутник: идёт следом или ждёт. Бандиты целятся в героя, но шальная пуля и взрыв его убивают
 function takeFriend(o) {
   S.m.objs.splice(S.m.objs.indexOf(o), 1);
   S.friend.hidden = S.friend.stay = false;
-  S.bubbles.push({ c: S.friend, t: 3.5, text: 'Сокол?! Живой! Веди, я за тобой.' }); SFX.pick(); log('Кира идёт за тобой. [E] рядом с ней: ждать или идти следом', 'acc');
+  S.bubbles.push({ c: S.friend, t: 3.5, text: FRIENDS[S.friend.who].hello }); SFX.pick(); log(FRIENDS[S.friend.who].go, 'acc');
 }
 const friendNear = () => { const f = S.friend; return !!f && !f.dead && !f.stay && dist(f, S.player) < 140; }; // рядом и уйдёт вместе с героем
 function friendOrder() { const f = S.friend; f.stay = !f.stay; f.far = 0; f.path = null; S.bubbles.push({ c: f, t: 2, text: f.stay ? 'Жду здесь.' : 'Иду!' }); SFX.click(); }
-// любое попадание — пуля бандита, своя или граната — и задание провалено: его надо взять у Деда заново
+// любое попадание — пуля бандита, своя или граната — и задание провалено: его надо взять заново
 function friendHit(f, b) {
   f.dead = true; f.hp = 0; SFX.hit(); bloodDecal(S.ground, f.x, f.y - 3, true);
   S.m.objs = S.m.objs.filter(o => !(o.step && o.step.escort));
-  failQuest(f.g, b.gun === 'grenade' ? 'Кира погибла от взрыва.' : b.team === 0 ? 'Ты попал в Киру.' : 'Киру застрелили.', 'Дед: «Не уберегли… Возвращайся. Возьмёшь задание у меня и пройдёшь заново.»');
+  const F = FRIENDS[f.who]; failQuest(f.g, b.gun === 'grenade' ? F.dead.nade : b.team === 0 ? F.dead.own : F.dead.shot, F.radio);
 }
 // провал: задание снимается, его надо взять заново
 function failQuest(g, why, radio) { const q = curQuest(g); Object.assign(qState(g), { active: false, cur: null, prog: 0 }); questFail(q.name, why); log(radio, 'radio'); }
@@ -368,10 +444,16 @@ function questFail(name, why) {
 function updateFriend(f, dt) {
   const p = S.player, d = dist(f, p); f.repath -= dt; f.moving = false; if (f.dead) return;
   if (f.stay) { f.aim = Math.atan2(p.y - f.y, p.x - f.x); return; }
-  if (d > 24) { goTo(f, p.x, p.y, d > 60 ? 104 : 64, dt); f.anim += dt * (d > 60 ? 12 : 8); if (f.walkA != null) f.aim = f.walkA; } else f.aim = Math.atan2(p.y - f.y, p.x - f.x);
+  if (d > 24) { goTo(f, p.x, p.y, (d > 60 ? 104 : 64) * f.spd, dt); f.anim += dt * (d > 60 ? 12 : 8); if (f.walkA != null) f.aim = f.walkA; } else f.aim = Math.atan2(p.y - f.y, p.x - f.x);
   f.far = d > 260 ? f.far + dt : 0; if (f.far > 5) { f.x = p.x; f.y = p.y; f.path = null; f.far = 0; } // застряла — догоняет
 }
-// Кира поселилась в бункере, у рации
-function kiraHome(m) { if (!qState('ded').done.kira || m.objs.some(o => o.interact === 'kira')) return; OBJ.q_kira = SPR.kira.front[0]; m.objs.push({ type: 'decor', spr: 'q_kira', x: 34 * T + 8, y: 16 * T + 12, tx: 34, ty: 16, interact: 'kira' }); }
+// спасённые живут в бункере: Кира у рации, Шмель у телевизора
+function residents(m) {
+  for (const who in FRIENDS) {
+    const [tx, ty] = FRIENDS[who].home, q = Object.keys(QUESTS).find(g => QUESTS[g].some(q => q.goal.who === who && qState(g).done[q.id])); if (!q || m.objs.some(o => o.interact === who)) continue;
+    OBJ['q_' + who] = FRIENDS[who].spr().front[0]; m.objs.push({ type: 'decor', spr: 'q_' + who, x: tx * T + 8, y: ty * T + 12, tx, ty, interact: who });
+  }
+}
 const KIRA_LINES = ['Тише, ловлю волну. Кто-то живой на 146-й.', 'Дед храпит так, что эфир глушит.', 'Если услышишь меня в рейде, слушай внимательно. Два раза не повторяю.', 'Кот спит на передатчике. Зато тёплый.'];
-function kiraTalk() { log(`Кира: «${KIRA_LINES[(S.kiraN = (S.kiraN || 0) + 1) % KIRA_LINES.length]}»`, 'radio'); }
+const SHMEL_LINES = ['Нога заживает. Дед говорит, до свадьбы. Чьей, не говорит.', 'Мне бы колёса. Хоть какие. Я бы вас отсюда за час вывез.', 'Кира меня нашла по тому, как я кнопку жму. Представляешь?', 'Чай у Деда крепкий. Ложка стоит и честь отдаёт.'];
+function shmelTalk() { log(`Шмель: «${SHMEL_LINES[(S.shmelN = (S.shmelN || 0) + 1) % SHMEL_LINES.length]}»`, 'radio'); }
