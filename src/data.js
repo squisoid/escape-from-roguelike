@@ -161,7 +161,7 @@ const MODULES = {
   },
   workbench: {
     name: 'Верстак', max: 3,
-    desc: ['Не построен.', 'Крафт патронов 9x18.', 'Крафт 5.45 и дроби, сборка ТОЗ-34.', 'Тюнинг оружия: урон +15%.'],
+    desc: ['Не построен.', 'Ремонт брони за деньги, крафт патронов 9x18.', 'Крафт 5.45 и дроби, сборка ТОЗ-34.', 'Тюнинг оружия: урон +15%.'],
     cost: [{ bolts: 4, tape: 1 }, { bolts: 8, wires: 2, powder: 2 }, { gpu: 1, bolts: 10, battery: 1 }],
     req: [{ generator: 1 }, { generator: 1 }, { generator: 2 }],
   },
@@ -186,6 +186,8 @@ const MODULES = {
 };
 // детали для построек: у Барахольщика по 1 шт каждой, завоз — после каждого рейда
 const PARTS = new Set(Object.values(MODULES).flatMap(m => m.cost.flatMap(c => Object.keys(c))).filter(k => ['part', 'valuable'].includes(ITEMS[k].type)));
+// ремонт на верстаке: доля цены новой вещи за полное восстановление. Держать выше 0.34, иначе выгодно чинить на продажу
+const FIX_RATE = 0.5;
 const STASH_SLOTS = [60, 100, 160, 240]; // ячеек, по 10 в ряду
 
 const RECIPES = [

@@ -848,7 +848,7 @@ function tipHTML(it) {
   if (I.food) st.push(`Сытость +${I.food}`); if (I.drink) st.push(`Жажда ${I.drink > 0 ? 'утоляется' : 'растёт'}: вода ${I.drink > 0 ? '+' : ''}${I.drink}`);
   if (I.boost) st.push(`${I.boost} с быстрого бега без усталости`); if (I.numb) st.push(`${I.numb} с переломы не мешают`); if (I.repair) st.push(`Возвращает ${I.repair} прочности`);
   if (I.cone && I.type === 'helmet') st.push(`Луч фонаря длиннее на ${Math.round((I.cone - 1) * 100)}%`);
-  if (WORN[I.type]) st.push(`Поглощает ${Math.round(I.prot * 100)}% урона ${I.type === 'helmet' ? 'в голову' : 'в корпус'}`, `Прочность ${Math.ceil(it.dur ?? I.dur)}/${I.dur}`);
+  if (WORN[I.type]) st.push(`Поглощает ${Math.round(I.prot * 100)}% урона ${I.type === 'helmet' ? 'в голову' : 'в корпус'}`, `Прочность ${Math.ceil(it.dur ?? I.dur)}/${I.dur}` + (S && S.kind === 'base' && isWorn(it) ? ` · ремонт ${fixCost(it)} ₽` : ''));
   if (I.type === 'pack') st.push(`+${I.slots} ячеек рюкзака`);
   if (I.type === 'ammo') st.push('Для: ' + Object.keys(WEAPONS).filter(k => WEAPONS[k].ammo === calOf(it.id)).map(k => ITEMS[k].name).join(', '));
   if (I.pen) st.push(`Пробивает ${Math.round(I.pen * 100)}% брони` + (I.dmg ? ` · урон ×${I.dmg}` : ''), 'Перетащи на оружие или [T] в рейде, чтобы зарядить');
@@ -1189,6 +1189,7 @@ function itemMenu(src, i) {
   const T = ITEMS[it.id].type, raid = S.kind !== 'base', home = raid ? 'bag' : 'stash', m = [];
   if (S.ui && S.ui.kind === 'trader') m.push([`Продать за ${sellPrice(Object.assign({ n: 1 }, it))} ₽`, () => sell(src, i)]);
   if (WEAPONS[it.id]) m.push(['Осмотреть', () => inspect(it)]);
+  if (!raid && isWorn(it)) m.push([`Починить за ${fixCost(it)} ₽`, () => fixItems([it])]);
   if (T === 'med' && raid && !slot) m.push(['Использовать', () => { closePanel(); startHeal(it.id, inv); }]);
   if (!slot && EQUIP.includes(slotOf(it))) m.push(['Надеть', () => equipAt(inv, i)]);
   if (!slot && ITEMS[it.id].size[0] !== ITEMS[it.id].size[1]) m.push(['Повернуть [R]', () => turnItem(src, i)]);
@@ -1313,6 +1314,7 @@ function openModule(id) {
         + Object.entries(cost).map(([k, v]) => { const have = homeCount(k); return `<span class="${have >= v ? 'ok' : 'bad'}"><img src="${ICON[k]}">${ITEMS[k].name} ${have}/${v}</span>`; }).join('')
         + `</div><button data-a="build:${id}" ${canBuild(id) ? '' : 'disabled'}>Построить</button>`;
     } else h += '<p class="ok">Максимальный уровень</p>';
+    if (id === 'workbench' && l) h += fixHTML();
     const rec = RECIPES.filter(r => r.m === id), nbp = rec.filter(r => r.bp).length, kbp = rec.filter(r => r.bp && SAVE.bp[r.bp]).length;
     if (rec.length) h += `<h3>Крафт (из схрона и рюкзака)${nbp ? ` <small>чертежей изучено: ${kbp}/${nbp} — ищи в сейфах, грузах и у боссов</small>` : ''}</h3>` + rec.map(r => {
       const known = !r.bp || SAVE.bp[r.bp], open = l >= r.l && known, ok = open && Object.entries(r.in).every(([k, v]) => homeCount(k) >= v);
@@ -1322,6 +1324,30 @@ function openModule(id) {
     }).join('');
     return st ? `<div class="ph"><h2>${M.name} <small>ур. ${l}/${M.max}</small></h2>${xBtn('E')}</div>${stashHTML(h)}` : h + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
   }, id === 'stash' && 3);
+}
+// ---------- Ремонт брони и шлемов за деньги: на верстаке или через ПКМ по вещи на базе ----------
+const isWorn = it => !!it && !!WORN[slotOf(it)] && it.dur != null && it.dur < ITEMS[it.id].dur;
+const fixCost = it => Math.max(1, Math.ceil(buyPrice(it.id) * FIX_RATE * (1 - it.dur / ITEMS[it.id].dur)));
+// всё изношенное на базе: [вещь, где лежит, ключ для кнопки]
+function wornList() {
+  const L = Object.keys(WORN).map(s => [SAVE[s], 'надето', s]);
+  for (const [loc, n] of [['bag', 'в рюкзаке'], ['stash', 'в схроне']]) invOf(loc).forEach((it, i) => L.push([it, n, `${loc}-${i}`]));
+  return L.filter(e => isWorn(e[0]));
+}
+function fixItems(list) {
+  list = list.filter(isWorn); if (S.kind !== 'base' || !list.length) return;
+  if (!SAVE.modules.workbench) { log('Для ремонта нужен верстак', 'red'); return; }
+  const cost = list.reduce((s, it) => s + fixCost(it), 0);
+  if ((SAVE.money || 0) < cost) { log(`Не хватает денег: ремонт стоит ${cost} ₽`, 'red'); return; }
+  SAVE.money -= cost; for (const it of list) it.dur = ITEMS[it.id].dur;
+  writeSave(); SFX.reload(); log(`Починено: ${list.length > 1 ? 'вещей — ' + list.length : ITEMS[list[0].id].name}, −${cost} ₽`, 'acc');
+}
+function fixHTML() {
+  const L = wornList(), money = SAVE.money || 0, all = L.reduce((s, e) => s + fixCost(e[0]), 0), btn = (a, c, t) => `<button data-a="fix:${a}" ${money >= c ? '' : 'disabled'}>${t} за ${c} ₽</button>`;
+  return `<h3>Ремонт брони <small>на счету ${money} ₽</small></h3>` + (L.map(([it, where, key]) => {
+    const I = ITEMS[it.id], k = it.dur / I.dur;
+    return `<div class="rec fix"><img src="${iconOf(it)}"><b>${I.name}</b> <small>${where}</small><span class="${k < 0.3 ? 'bad' : ''}">${Math.ceil(it.dur)}/${I.dur}</span>${btn(key, fixCost(it), 'Починить')}</div>`;
+  }).join('') || '<p class="dim">Вся броня и шлемы целы.</p>') + (L.length > 1 ? btn('all', all, 'Починить всё') : '');
 }
 function canBuild(id) {
   const M = MODULES[id], l = SAVE.modules[id]; if (l >= M.max) return false;
@@ -1500,6 +1526,7 @@ function act(a, ev) {
       writeSave(); SFX.pick(); log(`Создано: ${ITEMS[r.out[0]].name} x${r.out[1]}`);
       break;
     }
+    case 'fix': { const L = wornList(); fixItems((v === 'all' ? L : L.filter(e => e[2] === v)).map(e => e[0])); break; }
     case 'tobag': {
       const it = SAVE.stash[i]; if (!it) break; const s = slotOf(it);
       if (EQUIP.includes(s) && (!SAVE[s] || (ev && ev.shiftKey))) equipAt(SAVE.stash, i); else moveItem('stash', i, 'bag');
