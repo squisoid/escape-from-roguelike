@@ -32,7 +32,7 @@ const QUESTS = {
       done: 'Расшифровал. Колонну сдал свой: штаб ЧВК договорился с Полковником. А «Сокол» — это кейс, и он сейчас на военной базе. Прицел возьми, пригодится.' },
     { id: 'switchman', name: 'Стрелочник', text: 'На станции засел Машинист, швыряет гранаты во всё, что движется. Останови его.', goal: { type: 'boss', loc: 'rail', n: 1 }, reward: { money: 3500, items: [['grenade', 3]] },
       done: 'Конечная, поезд дальше не идёт. Гранаты его, вернём по адресу.' },
-    { id: 'kira', name: 'Свои не бросают', text: 'Поймал слабый сигнал из Города. Это Кира, связистка из твоей колонны. Живая! Прячется там с самой засады. Найди её и выведи, одна она не дойдёт.',
+    { id: 'kira', name: 'Свои не бросают', text: 'Поймал слабый сигнал из Города. Это Кира, связистка из твоей колонны. Живая! Прячется там с самой засады. Найди её и выведи, одна она не дойдёт. Брони на ней нет: одна пуля, и всё.',
       goal: { type: 'escort', loc: 'city', who: 'kira', text: 'Вывести Киру живой' }, reward: { money: 4000, items: [['reddot', 1], ['medkit', 2]] }, who: 'kira',
       done: 'Я думала, из колонны никого не осталось. Спасибо, что пришёл. Возьми прицел, я берегла его для своих. Рацией теперь займусь я.' },
     { id: 'radio', name: 'Голос в эфире', text: 'Кира говорит, на Военной базе стоит целая радиостанция, только без питания. Оттащи туда генератор, запусти и держись, пока она не выйдет в эфир. На шум сбегутся все.', give: 'Генератор в схроне. Тяжёлый, зараза, лишнего не бери.',
@@ -134,7 +134,7 @@ function questLine(g) {
   if (G.type === 'story' && S.kind === 'raid') { const n = ITEMS[STORY[G.k].item].name; return `• ${q.name}: ` + (invCount(SAVE.backpack, STORY[G.k].item) ? `«${n}» у тебя, неси Деду` : `найди «${n}» (синяя стрелка)`); }
   if (questReady(g)) return `• ${q.name}: готово, вернись к ${GIVER[g].to}`;
   if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? `удержи точку, ${Math.ceil(h.dur - h.t)} с` : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
-  if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend ? 'веди к выходу' : 'найди и поговори');
+  if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? 'Кира ждёт, вернись за ней' : 'веди к выходу и береги' : 'найди и поговори');
   return `• ${q.name}: ${goalText(q, st).split(': ').pop()}`;
 }
 function rewardText(q) { return [q.reward.money ? q.reward.money + ' ₽' : '', ...(q.reward.items || []).map(([k, n]) => `${ITEMS[k].name}${n > 1 ? ' x' + n : ''}`)].filter(Boolean).join(', '); }
@@ -248,7 +248,7 @@ function questSetup() {
   for (const g in QUESTS) {
     const q = curQuest(g), st = qState(g); if (!q || !st.active || questReady(g) || q.goal.loc !== S.loc) continue;
     const G = q.goal;
-    if (G.type === 'escort') { const [at] = questSpots(1); if (at) { OBJ.q_kira = SPR.kira.front[0]; putQuest(g, { spr: 'q_kira', act: 'Поговорить: Кира', escort: G.who }, at); } }
+    if (G.type === 'escort') { const [at] = questSpots(1); if (at) { S.friend = Object.assign(mkChar(at.x * T + 8, at.y * T + 13, SPR.kira, 2), { g, repath: 0, spd: 1, far: 0, hidden: true, stay: true }); putQuest(g, { spr: '', act: 'Поговорить: Кира', escort: G.who }, at); } }
     if (G.type !== 'do') continue;
     const step = stepOf(q, st); for (const at of questSpots(G.steps ? 1 : goalN(q) - st.prog, step.on)) putQuest(g, step, at);
   }
@@ -295,14 +295,31 @@ function updateQuest(dt) {
   }
   if (S.friend) updateFriend(S.friend, dt);
 }
-// спутник: идёт следом; бандиты по нему не стреляют
+// спутник: идёт следом или ждёт. Бандиты целятся в героя, но шальная пуля и взрыв его убивают
 function takeFriend(o) {
   S.m.objs.splice(S.m.objs.indexOf(o), 1);
-  S.friend = Object.assign(mkChar(o.x, o.y, SPR.kira, 2), { repath: 0, spd: 1, far: 0 });
-  S.bubbles.push({ c: S.friend, t: 3.5, text: 'Сокол?! Живой! Веди, я за тобой.' }); SFX.pick(); log('Кира идёт за тобой. Доведи её до выхода', 'acc');
+  S.friend.hidden = S.friend.stay = false;
+  S.bubbles.push({ c: S.friend, t: 3.5, text: 'Сокол?! Живой! Веди, я за тобой.' }); SFX.pick(); log('Кира идёт за тобой. [E] рядом с ней: ждать или идти следом', 'acc');
+}
+const friendNear = () => { const f = S.friend; return !!f && !f.dead && !f.stay && dist(f, S.player) < 140; }; // рядом и уйдёт вместе с героем
+function friendOrder() { const f = S.friend; f.stay = !f.stay; f.far = 0; f.path = null; S.bubbles.push({ c: f, t: 2, text: f.stay ? 'Жду здесь.' : 'Иду!' }); SFX.click(); }
+// любое попадание — пуля бандита, своя или граната — и задание провалено: его надо взять у Деда заново
+function friendHit(f, b) {
+  f.dead = true; f.hp = 0; SFX.hit(); bloodDecal(S.ground, f.x, f.y - 3, true);
+  S.m.objs = S.m.objs.filter(o => !(o.step && o.step.escort));
+  const st = qState(f.g), q = curQuest(f.g); Object.assign(st, { active: false, cur: null, prog: 0 });
+  questFail(q.name, b.gun === 'grenade' ? 'Кира погибла от взрыва.' : b.team === 0 ? 'Ты попал в Киру.' : 'Киру застрелили.');
+  log('Дед: «Не уберегли… Возвращайся. Возьмёшь задание у меня и пройдёшь заново.»', 'radio');
+}
+// крупная надпись посреди экрана
+let failT = 0;
+function questFail(name, why) {
+  const el = $('qfail'); el.innerHTML = `<b>МИССИЯ ПРОВАЛЕНА</b><span>«${name}». ${why}</span>`; el.classList.remove('hidden');
+  SFX.tone(220, 0.5, 0.12, 'sawtooth', 90); clearTimeout(failT); failT = setTimeout(() => el.classList.add('hidden'), 5000);
 }
 function updateFriend(f, dt) {
-  const p = S.player, d = dist(f, p); f.repath -= dt; f.moving = false;
+  const p = S.player, d = dist(f, p); f.repath -= dt; f.moving = false; if (f.dead) return;
+  if (f.stay) { f.aim = Math.atan2(p.y - f.y, p.x - f.x); return; }
   if (d > 24) { goTo(f, p.x, p.y, d > 60 ? 104 : 64, dt); f.anim += dt * (d > 60 ? 12 : 8); if (f.walkA != null) f.aim = f.walkA; } else f.aim = Math.atan2(p.y - f.y, p.x - f.x);
   f.far = d > 260 ? f.far + dt : 0; if (f.far > 5) { f.x = p.x; f.y = p.y; f.path = null; f.far = 0; } // застряла — догоняет
 }

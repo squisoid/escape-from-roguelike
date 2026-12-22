@@ -172,6 +172,7 @@
   img.hd { image-rendering: auto; }
   .hk.w { width: 72px; } .hk.w img { width: 64px; height: 28px; }
   /* вызов по рации: экранчик с говорящей головой, помехи, частота */
+  #qfail { position: absolute; left: 50%; top: 26%; transform: translate(-50%, -50%); text-align: center; padding: 14px 26px; background: rgba(20,6,5,.88); border: 2px solid var(--red); } #qfail b { display: block; font: 22px 'Press Start 2P', monospace; color: #ff6a5a; margin-bottom: 8px; }
   /* окно награды за задание */
   .rwd { width: min(620px, 94vw); max-height: 94vh; overflow: auto; } .rwd h1 { font-size: 20px; margin: 4px 0 10px; } .rwd .rwn { text-align: center; color: var(--acc); font-size: 17px; margin: 0 0 12px; } .rwd h3 { margin: 14px 0 8px; font-size: 15px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
   .rwg { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .rwg .cell { width: 118px; } .rwm { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 140px; min-height: 84px; padding: 0 12px; background: #1b1d18; border: 1px solid #3a3b31; border-bottom: 2px solid #5f9a5c; } .rwm b { color: var(--acc); font-size: 22px; } .rwm small { color: var(--dim); }
@@ -304,6 +305,7 @@
   <div id="gun"><img id="gunI" alt=""><div><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div></div>
   <div id="topr"><span id="loc"></span><span id="tmr"></span></div>
   <div id="ext" class="hidden"><b>ЭВАКУАЦИЯ</b><strong id="extT"></strong><div class="ebar"><i id="extB"></i></div><small id="extN"></small></div>
+  <div id="qfail" class="hidden"></div>
   <div id="prompt" class="hidden"></div>
   <div id="prog" class="hidden"><i></i><span></span></div>
   <div id="hotbar"></div>
@@ -313,14 +315,14 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=96"></script>
-<script src="src/grid.js?v=96"></script>
-<script src="src/art.js?v=96"></script>
-<script src="src/world.js?v=96"></script>
-<script src="src/base.js?v=96"></script>
-<script src="src/music.js?v=96"></script>
-<script src="src/comics.js?v=96"></script>
-<script src="src/quests.js?v=96"></script>
-<script src="src/game.js?v=96"></script>
+<script src="src/data.js?v=97"></script>
+<script src="src/grid.js?v=97"></script>
+<script src="src/art.js?v=97"></script>
+<script src="src/world.js?v=97"></script>
+<script src="src/base.js?v=97"></script>
+<script src="src/music.js?v=97"></script>
+<script src="src/comics.js?v=97"></script>
+<script src="src/quests.js?v=97"></script>
+<script src="src/game.js?v=97"></script>
 </body>
 </html>
