@@ -1,7 +1,7 @@
 // Задания: список, проверка целей и задания-действия в рейде (поставить, запустить, вывести человека).
 
 // goal.type: fetch — принести на базу, kill, boss, extract, build,
-//   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека и вывести с собой, story — вынести предмет из сюжетного рейда STORY[k] и отдать
+//   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека и вывести с собой, crew — убить охрану босса, а его самого оставить живым и уйти, story — вынести предмет из сюжетного рейда STORY[k] и отдать
 // Шаг: spr/after — спрайт до и после, act — подсказка, work — подпись полосы, t — секунд работы, item — тратится из рюкзака,
 //   on — где стоит (rail — на рельсах, shore — на причале), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
 //   boom — взрыв через столько секунд, light — чем светит после, loud — на сколько слышно, stay — на том же месте, что и прошлый шаг
@@ -81,6 +81,9 @@ const QUESTS = {
       done: 'Концы в воду. Порт дышит свободно, и я вместе с ним.' },
     { id: 'antiques', name: 'Антиквариат', text: 'Один коллекционер сходит с ума по старине. Икона и самовар — и он не торгуется.', goal: { type: 'fetch', items: { icon: 1, samovar: 1 } }, reward: { money: 14000, items: [['helm4', 1]] },
       done: 'Коллекционер плакал. Я тоже, когда считал свою долю. Держи «Алтын», тоже почти антиквариат.' },
+    { id: 'warning', name: 'Последнее предупреждение', text: 'Хозяин Торгового центра думает, что за охраной он как за стеной. Убери всю его охрану за один заход, а самого не трогай. Живой и напуганный он платит, а мёртвый нет. Умрёт он, и сделки не будет.',
+      goal: { type: 'crew', loc: 'mall', text: 'Убить охрану Хозяина, а его оставить живым' }, reward: { money: 6000, items: [['stim', 2], ['a762bp', 40]] },
+      done: 'Звонил мне. Голос дрожит, зовёт по имени-отчеству, а я ведь не представлялся. Заплатил за три месяца вперёд. Вот твоя доля.' },
     { id: 'owner', name: 'Смена владельца', text: 'Торговый центр будет моим. Осталось убрать Хозяина.', goal: { type: 'boss', loc: 'mall', n: 1 }, reward: { money: 5000, items: [['gpu', 1]] },
       done: 'Теперь у меня есть эскалатор! Не работает, но мой. Ты лучший, с кем я имел дело.' },
   ],
@@ -152,7 +155,7 @@ function goalText(q, st) {
   if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${LOCATIONS[G.loc].name}): ${p}/${G.n}`;
   if (G.type === 'extract') return `Выбраться живым с локации ${LOCATIONS[G.loc].name}: ${p ? 'да' : 'нет'}`;
   if (G.type === 'story') { const s = STORY[G.k]; return `Вынести и отдать Деду «${ITEMS[s.item].name}» (${LOCATIONS[s.loc].name}): ${st && homeCount(s.item) ? 'да' : 'нет'}`; }
-  if (G.type === 'escort') return `${G.text} (${LOCATIONS[G.loc].name}): ${p ? 'да' : 'нет'}`;
+  if (G.type === 'escort' || G.type === 'crew') return `${G.text} (${LOCATIONS[G.loc].name}): ${p ? 'да' : 'нет'}`;
   if (G.type === 'do') return `${G.text} (${LOCATIONS[G.loc].name}): ${p}/${goalN(q)}`;
   if (G.type === 'build') return `Построить ${MODULES[G.m].name} ур. ${G.l}: ${SAVE.modules[G.m] >= G.l ? 'да' : 'нет'}`;
   return 'Принести на базу: ' + Object.entries(G.items).map(([k, v]) => `${ITEMS[k].name} ${Math.min(homeCount(k), v)}/${v}`).join(', ');
@@ -164,6 +167,7 @@ function questLine(g) {
   if (questReady(g)) return `• ${q.name}: готово, вернись к ${GIVER[g].to}`;
   if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? `удержи точку, ${Math.ceil(h.dur - h.t)} с` : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
   if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? 'Кира ждёт, вернись за ней' : 'веди к выходу и береги' : 'найди и поговори');
+  if (S.kind === 'raid' && G.type === 'crew') { const n = crewLeft().length; return `• ${q.name}: ` + (n ? `охраны осталось ${n}, ${BOSSES[S.loc].name} нужен живым` : `охраны нет. Уходи, ${BOSSES[S.loc].name} нужен живым`); }
   return `• ${q.name}: ${goalText(q, st).split(': ').pop()}`;
 }
 function rewardText(q) { return [q.reward.money ? q.reward.money + ' ₽' : '', ...(q.reward.items || []).map(([k, n]) => `${ITEMS[k].name}${n > 1 ? ' x' + n : ''}`)].filter(Boolean).join(', '); }
@@ -278,10 +282,25 @@ function questSetup() {
     const q = curQuest(g), st = qState(g); if (!q || !st.active || questReady(g) || q.goal.loc !== S.loc) continue;
     const G = q.goal;
     if (G.type === 'escort') { const [at] = questSpots(1); if (at) { S.friend = Object.assign(mkChar(at.x * T + 8, at.y * T + 13, SPR.kira, 2), { g, repath: 0, spd: 1, far: 0, hidden: true, stay: true }); putQuest(g, { spr: '', act: 'Поговорить: Кира', escort: G.who }, at); } }
+    if (G.type === 'crew') crewFill();
     if (G.type !== 'do') continue;
     const step = stepOf(q, st); for (const at of questSpots(G.steps ? 1 : goalN(q) - st.prog, step.on)) putQuest(g, step, at);
   }
 }
+// охрана босса этой локации; если на карте встала не вся — добавить рядом с ним
+const crewLeft = () => S.enemies.filter(e => !e.dead && e.crew && e.crew === BOSSES[S.loc].crew);
+function crewFill() {
+  const m = S.m, C = BOSSES[S.loc].crew, b = S.enemies.find(e => e.boss && !e.dead); if (!b) return;
+  const bx = b.x / T | 0, by = b.y / T | 0, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0);
+  for (let k = 0, n = C.n - crewLeft().length; k < 300 && n > 0; k++) { const x = bx + (Math.random() * 9 | 0) - 4, y = by + (Math.random() * 9 | 0) - 4; if (inb(m, x, y) && seen[y * m.w + x]) { S.enemies.push(mkEnemy({ tx: x, ty: y, w: C.w[Math.random() * C.w.length | 0], guard: S.loc }, 'raid')); n--; } }
+}
+const crewTask = () => S.kind === 'raid' && Object.keys(QUESTS).find(g => { const q = curQuest(g); return q && qState(g).active && q.goal.type === 'crew' && q.goal.loc === S.loc && !questReady(g); });
+function crewKill(e) { // любой погибший в рейде: охранник приближает к цели, смерть босса проваливает
+  const g = crewTask(); if (!g) return;
+  if (e.boss) { failQuest(g, `${e.bname} погиб, а был нужен живым.`, 'Барахольщик: «Я же просил живым! Кто мне теперь платить будет? Ладно, у него найдётся сменщик. Приходи, попробуем ещё раз.»'); return; }
+  if (e.crew && !crewLeft().length) log(`Охраны больше нет. Уходи, ${BOSSES[S.loc].name} нужен живым`, 'acc');
+}
+const crewDone = () => !!crewTask() && !crewLeft().length;
 const questPrompt = o => { const i = o.step.item; return `[E] ${o.step.act}` + (i && !invCount(SAVE.backpack, i) ? ` (нужно: ${ITEMS[i].name})` : ''); };
 function questUse(o) {
   const s = o.step;
@@ -336,10 +355,10 @@ function friendOrder() { const f = S.friend; f.stay = !f.stay; f.far = 0; f.path
 function friendHit(f, b) {
   f.dead = true; f.hp = 0; SFX.hit(); bloodDecal(S.ground, f.x, f.y - 3, true);
   S.m.objs = S.m.objs.filter(o => !(o.step && o.step.escort));
-  const st = qState(f.g), q = curQuest(f.g); Object.assign(st, { active: false, cur: null, prog: 0 });
-  questFail(q.name, b.gun === 'grenade' ? 'Кира погибла от взрыва.' : b.team === 0 ? 'Ты попал в Киру.' : 'Киру застрелили.');
-  log('Дед: «Не уберегли… Возвращайся. Возьмёшь задание у меня и пройдёшь заново.»', 'radio');
+  failQuest(f.g, b.gun === 'grenade' ? 'Кира погибла от взрыва.' : b.team === 0 ? 'Ты попал в Киру.' : 'Киру застрелили.', 'Дед: «Не уберегли… Возвращайся. Возьмёшь задание у меня и пройдёшь заново.»');
 }
+// провал: задание снимается, его надо взять заново
+function failQuest(g, why, radio) { const q = curQuest(g); Object.assign(qState(g), { active: false, cur: null, prog: 0 }); questFail(q.name, why); log(radio, 'radio'); }
 // крупная надпись посреди экрана
 let failT = 0;
 function questFail(name, why) {
