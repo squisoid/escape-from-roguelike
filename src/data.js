@@ -342,6 +342,11 @@ LOOT.bandit.push(['cash', 50, 350, 2]);
 LOOT.dresser.push(['cash', 100, 800, 1.5]);
 LOOT.crate.push(['cash', 100, 500, 0.5]);
 LOOT.safe.push(['cash', 800, 3000, 2.5]);
+// сейфы в комнате под ключом: набираются дорогими вещами, пока не окупят ключ (rollVault в game.js)
+LOOT.vault = [['gpu', 1, 1, 2], ['chain', 1, 3, 2.5], ['ring', 1, 3, 2], ['medal', 1, 2, 2], ['icon', 1, 1, 1.2], ['hdd', 1, 2, 1.5], ['watch', 1, 2, 1], ['laptop', 1, 1, 0.7], ['cash', 800, 3000, 2.5],
+  ['vest3', 1, 1, 0.5], ['helm3', 1, 1, 0.5], ['helm4', 1, 1, 0.4], ['pack3', 1, 1, 0.4], ['svd', 1, 1, 0.3], ['rpk', 1, 1, 0.3], ['pso', 1, 1, 0.6], ['sup_r', 1, 1, 0.4], ['mag_mg', 1, 1, 0.4]];
+// на сколько рублей (по цене продажи) лежит в каждом из двух сейфов, не меньше
+const vaultMin = loc => VALUE['key_' + loc] * 0.6 + 1000;
 const FURNITURE = ['fridge', 'dresser', 'pc']; // стоит только в зданиях
 RECIPES.push(
   { m: 'medstation', l: 1, out: ['tourniquet', 1], in: { cloth: 2 } },

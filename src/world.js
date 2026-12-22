@@ -290,7 +290,7 @@ function tryRaid(loc, seed) {
     for (const [tx, ty] of room.doors) blocks(m, tx, ty, 1, 1, 'door');
     for (let k = 0; k < room.doors.length; k += 2) { const d = room.doors.slice(k, k + 2); const o = obj(m, 'lock', d[0][0], d[0][1], { interact: 'lock', key: 'key_' + loc, doors: d, solid: false }); o.x = (d[0][0] + d[1][0]) / 2 * T + T / 2; o.y = (d[0][1] + d[1][1]) / 2 * T + T - 1; } // замок на каждой двери
     const spots = []; for (let ty = room.y + 1; ty < room.y + room.h - 1; ty++) for (let tx = room.x + 1; tx < room.x + room.w - 1; tx++) if (!m.block[ty * W + tx] && !m.conts.some(c => c.tx === tx && c.ty === ty)) spots.push([tx, ty]);
-    spots.sort(() => r() - .5).slice(0, 3).forEach(([tx, ty], k) => cont(m, k < 2 ? 'safe' : 'crate', tx, ty));
+    spots.sort(() => r() - .5).slice(0, 3).forEach(([tx, ty], k) => { cont(m, k < 2 ? 'safe' : 'crate', tx, ty); if (k < 2) m.conts[m.conts.length - 1].vault = loc; });
     m.lockedRoom = room;
     // запертое здание могло перекрыть единственный проход: тогда карта собирается заново
     const open = reach(m, sp.x, sp.y); if (m.extracts.some(e => !open[Math.floor(e.y / T) * W + Math.floor(e.x / T)])) return null;

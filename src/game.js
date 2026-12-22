@@ -96,8 +96,8 @@ function giveHome(id, n, extra) {
   n -= invAdd(SAVE.stash, id, n, stashSlots(), extra); if (n) n -= invAdd(SAVE.backpack, id, n, bagSlots(), extra);
   if (n) invAdd(SAVE.stash, id, n, NO_CAP, extra);
 }
-function rollLoot(type) {
-  const t = LOOT[type] || LOOT.crate, tot = t.reduce((s, e) => s + e[3], 0), out = [], n = 1 + Math.random() * 4 | 0;
+function rollLoot(type, count) {
+  const t = LOOT[type] || LOOT.crate, tot = t.reduce((s, e) => s + e[3], 0), out = [], n = count || 1 + Math.random() * 4 | 0;
   for (let i = 0; i < n; i++) {
     let q = Math.random() * tot;
     for (const e of t) {
@@ -107,6 +107,19 @@ function rollLoot(type) {
       break;
     }
   }
+  return out;
+}
+
+// сейф под ключом: дорогие вещи, пока их нельзя продать дороже порога локации, плюс одна обычная находка из сейфа
+function rollVault(loc) {
+  const out = []; let sum = 0;
+  while (sum < vaultMin(loc)) {
+    const it = rollLoot('vault', 1)[0], same = out.find(o => o.id === it.id), st = ITEMS[it.id].stack;
+    if (same && same.n + it.n > st) continue; // без одинаковых вещей в разных ячейках
+    if (same) same.n += it.n; else out.push(it);
+    sum += it.id === 'cash' ? it.n : ITEMS[it.id].value * 0.4 * it.n;
+  }
+  const x = rollLoot('safe', 1)[0]; if (!out.some(o => o.id === x.id)) out.push(x);
   return out;
 }
 
@@ -199,7 +212,7 @@ function startScene(kind, opt = {}) {
   const p = S.player = mkChar(m.start.x, m.start.y, SPR.player, 0);
   p.max = maxHP(); p.hp = Math.min(SAVE.hp, p.max); p.weapon = null; syncHand(); p.stam = stamMax(); p.bleed = false; p.food = p.water = 100; p.recoil = 0;
   for (const e of m.enemies) S.enemies.push(mkEnemy(e, kind));
-  for (const c of m.conts) S.conts.push(Object.assign({}, c, { searched: false, name: CONT_NAMES[c.type], items: c.items ? c.items.map(i => Object.assign({}, i)) : rollLoot(c.type).concat(kind === 'raid' && perk('lucky') && Math.random() < 0.4 ? rollLoot(c.type).slice(0, 1) : []) }));
+  for (const c of m.conts) S.conts.push(Object.assign({}, c, { searched: false, name: CONT_NAMES[c.type], items: c.items ? c.items.map(i => Object.assign({}, i)) : (c.vault ? rollVault(c.vault) : rollLoot(c.type)).concat(kind === 'raid' && perk('lucky') && Math.random() < 0.4 ? rollLoot(c.type).slice(0, 1) : []) }));
   S.lights = m.lights.concat(m.objs.filter(o => o.light).map(o => ({ x: o.x, y: o.y - (o.type === 'lamp' ? 28 : 10), r: o.light.r, c: o.light.c, flick: o.type === 'firebarrel', gy: o.y - 2 })));
   for (const e of m.extracts) S.lights.push({ x: e.x, y: e.y - 12, r: 56, c: e.cost ? '227,179,65' : '90,220,90', gy: e.y });
   for (const l of S.lights) l.poly = lightPoly(l);
