@@ -17,7 +17,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------- Сохранение и прогресс ----------
 function newSave() {
-  return { v: 1, prologue: false, stash: [], backpack: [{ id: 'bandage', n: 1 }], weapon: null, pistol: { id: 'pm', mag: 8 }, hand: 'pistol', armor: { id: 'vest1', dur: ITEMS.vest1.dur / 2 }, helmet: null, pack: null, money: 0, hp: 100,
+  return { v: 1, prologue: false, stash: [], backpack: [{ id: 'bandage', n: 1 }], weapon: null, pistol: { id: 'pm', mag: 8 }, sling: null, hand: 'pistol', armor: { id: 'vest1', dur: ITEMS.vest1.dur / 2 }, helmet: null, pack: null, money: 0, hp: 100,
     modules: { generator: 0, workbench: 0, medstation: 0, stash: 0, range: 0 },
     skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 }, raids: 0, kills: 0, extracts: 0, deaths: 0, exp: 0, perks: {}, bp: {} };
 }
@@ -31,7 +31,7 @@ function fixMods(s) {
   walk(s); if (loose.length && s.stash) s.stash.push(...loose);
 }
 function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.exp = s.exp || 0; s.perks = s.perks || {}; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; fixMods(s); return s; } } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.sling = s.sling || null; s.exp = s.exp || 0; s.perks = s.perks || {}; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; fixMods(s); return s; } } catch (e) { }
   return newSave();
 }
 function writeSave() { localStorage.setItem('efr-save', JSON.stringify(SAVE)); }
@@ -376,24 +376,31 @@ function finishHeal() {
   if (it.fix) p.leg = p.arm = false; if (it.food) p.food = Math.min(100, p.food + it.food); if (it.drink) p.water = clamp(p.water + it.drink, 0, 100);
   xp('vitality', 2); log('Использовано: ' + it.name); refreshPanel();
 }
-// слот: основное оружие / пистолет / броня / рюкзак; старая вещь уходит в inv
-const EQUIP = ['weapon', 'pistol', 'helmet', 'armor', 'pack'];
+// слот: основное оружие / оружие на ремне / пистолет / броня / рюкзак; старая вещь уходит в inv
+const EQUIP = ['weapon', 'sling', 'pistol', 'helmet', 'armor', 'pack'];
 const WORN = { armor: 'Бронежилет разбит', helmet: 'Шлем разбит' }; // защита с прочностью
 // сколько процентов урона гасит надетое в слоте s
 const protOf = s => SAVE[s] && SAVE[s].dur > 0 ? Math.round(ITEMS[SAVE[s].id].prot * 100) : 0;
 const slotOf = it => ITEMS[it.id].type === 'weapon' && WEAPONS[it.id].pistol ? 'pistol' : ITEMS[it.id].type;
+const GUN_SLOTS = ['weapon', 'sling', 'pistol'], LONG_SLOTS = ['weapon', 'sling']; // LONG_SLOTS — слоты, между которыми длинный ствол можно перевешивать
+const fitsSlot = (it, s) => slotOf(it) === s || (s === 'sling' && slotOf(it) === 'weapon');
+// куда вещь наденется сама: второй длинный ствол — на свободный ремень
+const wearSlot = it => { const s = slotOf(it); return s === 'weapon' && SAVE.weapon && !SAVE.sling ? 'sling' : s; };
+// длинные стволы, которые сейчас не в руках, — висят за спиной
+const slung = () => LONG_SLOTS.filter(s => s !== SAVE.hand && SAVE[s]).map(s => SAVE[s]);
+function swapSling() { [SAVE.weapon, SAVE.sling] = [SAVE.sling, SAVE.weapon]; syncHand(); SFX.pick(); }
 // в руках — выбранный слот, а если он пуст — другой
 function syncHand() {
-  if (!SAVE[SAVE.hand]) SAVE.hand = SAVE.weapon ? 'weapon' : 'pistol';
+  if (!SAVE[SAVE.hand]) SAVE.hand = GUN_SLOTS.find(s => SAVE[s]) || 'pistol';
   if (S && S.player && S.player.weapon !== SAVE[SAVE.hand]) { S.player.weapon = SAVE[SAVE.hand]; S.player.reload = 0; }
 }
 function setHand(h) {
-  if (!SAVE[h]) { log(h === 'weapon' ? 'Нет основного оружия' : 'Нет пистолета'); return; }
+  if (!SAVE[h]) { log({ weapon: 'Нет основного оружия', sling: 'На ремне ничего нет', pistol: 'Нет пистолета' }[h]); return; }
   if (SAVE.hand === h) return;
   SAVE.hand = h; syncHand(); SFX.click(); log('В руках: ' + ITEMS[SAVE[h].id].name); refreshPanel();
 }
-function equip(it, inv = SAVE.backpack) {
-  const s = slotOf(it), old = SAVE[s], back = old && Object.assign({ id: old.id, n: 1 }, ex(old));
+function equip(it, inv = SAVE.backpack, s = wearSlot(it)) {
+  const old = SAVE[s], back = old && Object.assign({ id: old.id, n: 1 }, ex(old));
   if (s === 'pack') {
     const after = bagSlots() - (old ? ITEMS[old.id].slots : 0) + ITEMS[it.id].slots, own = inv === SAVE.backpack;
     if (!fitAll(back && own ? [...SAVE.backpack, back] : SAVE.backpack, BAG_W, after)) { log('Сначала разгрузи рюкзак', 'red'); return false; }
@@ -402,9 +409,9 @@ function equip(it, inv = SAVE.backpack) {
     if (!overflow(back)) { log(`Некуда положить: ${ITEMS[back.id].name}`, 'red'); return false; }
   }
   SAVE[s] = Object.assign({ id: it.id }, ex(it));
-  if (s === 'weapon' || s === 'pistol') { if (SAVE[s].mag == null) SAVE[s].mag = 0; if (S.player.weapon === old || !S.player.weapon) SAVE.hand = s; S.player.weapon = null; syncHand(); }
+  if (GUN_SLOTS.includes(s)) { if (SAVE[s].mag == null) SAVE[s].mag = 0; if (S.player.weapon === old || !S.player.weapon) SAVE.hand = s; S.player.weapon = null; syncHand(); }
   if (WORN[s] && SAVE[s].dur == null) SAVE[s].dur = ITEMS[it.id].dur;
-  log('Надето: ' + ITEMS[it.id].name); return true;
+  log((s === 'sling' ? 'На ремне: ' : 'Надето: ') + ITEMS[it.id].name); return true;
 }
 // рюкзак снимается, только если вещи (и он сам, когда кладём внутрь) влезут без него
 function packOff(own) {
@@ -412,7 +419,7 @@ function packOff(own) {
   if (!fitAll(own ? [...SAVE.backpack, it] : SAVE.backpack, BAG_W, bagSlots() - ITEMS[o.id].slots)) { log('Сначала разгрузи рюкзак', 'red'); return null; }
   return it;
 }
-function equipAt(inv, i) { const it = inv.splice(i, 1)[0]; if (it && !equip(it, inv)) inv.splice(i, 0, it); }
+function equipAt(inv, i, s) { const it = inv.splice(i, 1)[0]; if (it && !equip(it, inv, s)) inv.splice(i, 0, it); }
 function unequip(s, inv, max, at) {
   const o = SAVE[s], own = inv === SAVE.backpack; if (!o) return;
   if (s === 'pack') { const it = packOff(own); if (!it) return; if (own) inv.push(it); else if (!putItem(inv, it, max, at)) { log('Нет места', 'red'); return; } SAVE.pack = null; return; }
@@ -421,10 +428,11 @@ function unequip(s, inv, max, at) {
   SAVE[s] = null; syncHand();
 }
 function swapWeapon() {
-  if (SAVE.weapon && SAVE.pistol) { setHand(SAVE.hand === 'weapon' ? 'pistol' : 'weapon'); return; }
+  const have = GUN_SLOTS.filter(s => SAVE[s]); // по кругу: основное, на ремне, пистолет
+  if (have.length > 1) { setHand(have[(have.indexOf(SAVE.hand) + 1) % have.length]); return; }
   const i = SAVE.backpack.findIndex(it => ITEMS[it.id].type === 'weapon');
   if (i < 0) { log('В рюкзаке нет другого оружия'); return; }
-  equipAt(SAVE.backpack, i); refreshPanel();
+  const s = wearSlot(SAVE.backpack[i]); equipAt(SAVE.backpack, i, s); if (SAVE[s]) setHand(s); refreshPanel();
 }
 
 // ---------- Стрельба ----------
@@ -724,7 +732,7 @@ function interact() {
   else if (it.kind === 'trader') openTrader();
   else if (it.kind === 'ded') openDed();
 }
-function hasItem(id) { return (S.player.weapon && S.player.weapon.id === id) || invCount(SAVE.backpack, id) > 0; }
+function hasItem(id) { return EQUIP.some(s => SAVE[s] && SAVE[s].id === id) || invCount(SAVE.backpack, id) > 0; }
 
 // ---------- Задачи пролога ----------
 const OBJECTIVES = [
@@ -919,7 +927,17 @@ const trend = id => { const k = (SAVE.mkt || {})[id] || 1; return k > 1.08 ? ' <
 const worth = it => price(it.id) + Object.values(it.mods || {}).reduce((s, m) => s + price(m), 0);
 const buyPrice = id => Math.round(price(id) * (perk('haggle') ? 0.9 : 1));
 function sellPrice(it) { const I = ITEMS[it.id]; return Math.max(1, Math.floor(worth(it) * 0.4 * (perk('haggle') ? 1.2 : 1) * it.n * (I.dur && it.dur != null ? 0.3 + 0.7 * it.dur / I.dur : 1))); }
-const _portrait = {}, portrait = () => { const k = SAVE.helmet ? SAVE.helmet.id : ''; return _portrait[k] || (_portrait[k] = heroSpr().front[0].toDataURL()); };
+// портрет в инвентаре: герой и стволы у него за спиной
+const _portrait = {}, PK = 6, PW = 18; // PK — точек картинки на пиксель спрайта, PW — ширина в пикселях спрайта
+function portrait() {
+  const sl = slung(), k = (SAVE.helmet ? SAVE.helmet.id : '') + JSON.stringify(sl.map(it => [it.id, it.mods]));
+  if (_portrait[k]) return _portrait[k];
+  const b = heroSpr().front[0], c = cnv(PW * PK, b.height * PK), g = c.getContext('2d'), x = PW / 2, y = 21; g.imageSmoothingEnabled = false; g.scale(PK, PK);
+  drawSlung(g, sl, x, y, 1, PK, 0.75); g.drawImage(b, x - 9, 0); if (sl.length) drawSling(g, x, y, 1);
+  let url; try { url = c.toDataURL(); } catch (e) { return b.toDataURL(); } // file:// — холст с картинками не прочитать, остаётся один герой
+  if (sl.every(gunReady)) _portrait[k] = url; // картинки ещё грузятся — не запоминать
+  return url;
+}
 // состояние персонажа; в открытом окне обновляется вместе с HUD
 function vitHTML() {
   const p = S.player, raid = S.kind === 'raid', hp = Math.max(0, Math.ceil(S.kind === 'base' ? SAVE.hp : p.hp));
@@ -932,7 +950,7 @@ function vitHTML() {
 // mini — только слоты, для торговли и выхода в рейд
 function dollHTML(mini) {
   const slot = (s, label, key) => {
-    const o = SAVE[s], I = o && ITEMS[o.id], gun = s === 'weapon' || s === 'pistol', wear = WORN[s] && o ? clamp(o.dur / I.dur * 100, 0, 100) : null;
+    const o = SAVE[s], I = o && ITEMS[o.id], gun = GUN_SLOTS.includes(s), wear = WORN[s] && o ? clamp(o.dur / I.dur * 100, 0, 100) : null;
     const info = !o ? '' : gun ? `${o.mag}/${magOf(o)}` : WORN[s] ? `${Math.ceil(o.dur)}/${I.dur}` : `+${I.slots} ячеек`;
     return `<div class="slot s-${s}${gun ? ' gun' : ''}${o ? '' : ' none'}${gun && o && SAVE.hand === s ? ' hand' : ''}" data-drop="slot:${s}" ${o ? `data-a="unequip:${s}" data-src="slot:${s}|0" data-t="${esc(tipHTML(Object.assign({ n: 1 }, o)) + (mini && S.ui.kind === 'trader' ? `<p>Продать: ${sellPrice(Object.assign({ n: 1 }, o))} ₽ — перетащи в товары</p>` : ''))}"` : ''}><small>${label}${key ? ` <kbd>${key}</kbd>` : ''}${gun && o && SAVE.hand === s ? '<em>в руках</em>' : ''}</small>`
       + (o ? `<img src="${iconOf(o)}" draggable="false"${isHD(o.id) ? ' class="hd"' : ''}><div class="si"><span>${I.name}</span><b>${info}</b></div>` : '<span class="dim">пусто</span>')
@@ -941,7 +959,7 @@ function dollHTML(mini) {
         ? `<i data-a="unmod:${s}-${sl}" data-t="${esc(tipHTML({ id: m, n: 1 }) + '<p>Клик — снять</p>')}"><img src="${ICON[m]}" draggable="false"></i>`
         : `<i data-a="noop" class="empty" data-t="${esc('<b>' + SLOT_N[sl] + '</b><p>Пустой слот. Перетащи сюда модуль.</p>')}">${SLOT_N[sl][0]}</i>`; }).join('')}</div>` : '') + '</div>';
   };
-  return `<div class="doll${mini ? ' mini' : ''}">${mini ? '' : `<div class="fig"><img src="${portrait()}"><div class="vit">${vitHTML()}</div></div>`}${slot('weapon', 'Основное', 1)}${slot('pistol', 'Пистолет', 2)}${slot('helmet', 'Шлем')}${slot('armor', 'Броня')}${slot('pack', 'Рюкзак')}</div>`;
+  return `<div class="doll${mini ? ' mini' : ''}">${mini ? '' : `<div class="fig"><img src="${portrait()}"><div class="vit">${vitHTML()}</div></div>`}${slot('weapon', 'Основное', 1)}${slot('sling', mini ? 'На ремне' : 'На ремне, за спиной', 4)}${slot('pistol', 'Пистолет', 2)}${slot('helmet', 'Шлем')}${slot('armor', 'Броня')}${slot('pack', 'Рюкзак')}</div>`;
 }
 function bagHTML(act, loc = 'bag', tag) {
   const kg = carryKg(), max = kgMax(), over = kg > max;
@@ -1063,12 +1081,12 @@ function moveItem(src, i, dst) {
   if (src === dst) return;
   if (src.startsWith('slot:')) {
     const s = src.slice(5);
-    if (dst.startsWith('slot:')) return;
+    if (dst.startsWith('slot:')) { if (LONG_SLOTS.includes(s) && LONG_SLOTS.includes(dst.slice(5))) swapSling(); return; }
     if (dst === 'ground') { if (S.kind !== 'base') { const o = SAVE[s]; if (s === 'pack' && !packOff(false)) return; SAVE[s] = null; syncHand(); dropToGround(Object.assign({ id: o.id, n: 1 }, ex(o))); } return; }
     unequip(s, invOf(dst), capOf(dst)); return;
   }
   const from = invOf(src), it = from && from[i]; if (!it) return;
-  if (dst.startsWith('slot:')) { const tw = SAVE[dst.slice(5)], T2 = ITEMS[it.id].type; if (tw && WEAPONS[tw.id] && T2 === 'ammo') { loadAmmo(from, i, tw); return; } if (tw && WEAPONS[tw.id] && T2 === 'mod') { attachMod(from, i, tw); return; } if (slotOf(it) !== dst.slice(5)) { log('Сюда это не надеть', 'red'); return; } equipAt(from, i); return; }
+  if (dst.startsWith('slot:')) { const tw = SAVE[dst.slice(5)], T2 = ITEMS[it.id].type; if (tw && WEAPONS[tw.id] && T2 === 'ammo') { loadAmmo(from, i, tw); return; } if (tw && WEAPONS[tw.id] && T2 === 'mod') { attachMod(from, i, tw); return; } if (!fitsSlot(it, dst.slice(5))) { log('Сюда это не надеть', 'red'); return; } equipAt(from, i, dst.slice(5)); return; }
   if (dst === 'ground') { if (S.kind === 'base') return; from.splice(i, 1); dropToGround(it); return; }
   const to = invOf(dst), add = invAdd(to, it.id, it.n, capOf(dst), ex(it));
   if (!add) { noRoom(it, dst); return; }
@@ -1190,7 +1208,9 @@ function itemMenu(src, i) {
   if (S.ui && S.ui.kind === 'trader') m.push([`Продать за ${sellPrice(Object.assign({ n: 1 }, it))} ₽`, () => sell(src, i)]);
   if (WEAPONS[it.id]) m.push(['Осмотреть', () => inspect(it)]);
   if (T === 'med' && raid && !slot) m.push(['Использовать', () => { closePanel(); startHeal(it.id, inv); }]);
-  if (!slot && EQUIP.includes(slotOf(it))) m.push(['Надеть', () => equipAt(inv, i)]);
+  if (!slot && slotOf(it) === 'weapon') m.push(['Взять как основное', () => equipAt(inv, i, 'weapon')], ['Повесить на ремень', () => equipAt(inv, i, 'sling')]);
+  else if (!slot && EQUIP.includes(slotOf(it))) m.push(['Надеть', () => equipAt(inv, i)]);
+  if (slot && LONG_SLOTS.includes(src.slice(5))) m.push([src === 'slot:weapon' ? 'Перевесить на ремень' : 'Сделать основным', swapSling]);
   if (!slot && ITEMS[it.id].size[0] !== ITEMS[it.id].size[1]) m.push(['Повернуть [R]', () => turnItem(src, i)]);
   if (!slot && it.n > 1) m.push(['Взять часть…', () => partMenu(src, it, ptr.x, ptr.y)]);
   if (slot) m.push(['Снять', () => moveItem(src, 0, home)]);
@@ -1385,7 +1405,7 @@ function storyHTML(k) {
 function openRaid() {
   S.ui = { kind: 'raid', loc: S.ui && S.ui.loc || 'zone' };
   showPanel(() => {
-    const w = SAVE.weapon || SAVE.pistol, ammo = [SAVE.weapon, SAVE.pistol].filter(Boolean).reduce((a, x) => a + ammoTypes(x).reduce((b, k) => b + invCount(SAVE.backpack, k), 0), 0);
+    const w = SAVE.weapon || SAVE.sling || SAVE.pistol, ammo = GUN_SLOTS.map(s => SAVE[s]).filter(Boolean).reduce((a, x) => a + ammoTypes(x).reduce((b, k) => b + invCount(SAVE.backpack, k), 0), 0);
     const Ls = LOCATIONS[S.ui.loc];
     return `<div class="ph"><h2>Выход в рейд</h2>${xBtn('E')}</div><div class="cols trade prep"><div><h3>Карта района <small>клик по метке — выбрать, «!» — есть задания</small></h3>
       <div class="rmap"><img src="${REGION_MAP}">
@@ -1501,7 +1521,7 @@ function act(a, ev) {
       break;
     }
     case 'tobag': {
-      const it = SAVE.stash[i]; if (!it) break; const s = slotOf(it);
+      const it = SAVE.stash[i]; if (!it) break; const s = wearSlot(it);
       if (EQUIP.includes(s) && (!SAVE[s] || (ev && ev.shiftKey))) equipAt(SAVE.stash, i); else moveItem('stash', i, 'bag');
       writeSave(); break;
     }
@@ -1606,7 +1626,7 @@ const CONTROLS = [
     ['W A S D', 'идти'], ['Shift', 'бежать, тратит выносливость'], ['Мышь', 'целиться; курсор на голове врага — крит'], ['ЛКМ', 'стрелять'], ['ПКМ', 'держать: точный прицел'],
     ['R', 'перезарядить'], ['T', 'сменить тип патронов'], ['G', 'бросить гранату в прицел']]],
   ['Оружие и лечение', [
-    ['1', 'основное оружие'], ['2', 'пистолет'], ['Q', 'переключить оружие'], ['3', 'аптечка'], ['H', 'лечиться тем, что нужнее: бинт, аптечка, шина']]],
+    ['1', 'основное оружие'], ['2', 'пистолет'], ['4', 'оружие на ремне, за спиной'], ['Q', 'следующее оружие по кругу'], ['3', 'аптечка'], ['H', 'лечиться тем, что нужнее: бинт, аптечка, шина']]],
   ['Мир и меню', [
     ['E', 'обыскать, открыть, поговорить'], ['F', 'забрать весь лут'], ['Tab', 'рюкзак и снаряжение'], ['J', 'задания'], ['K', 'навыки и перки'],
     ['M', 'музыка вкл/выкл'], ['Esc', 'закрыть окно'], ['F1', 'этот экран']]],
@@ -1654,7 +1674,7 @@ function showDeath(reason) {
     return;
   }
   const report = raidReport(false, reason);
-  SAVE.backpack = []; SAVE.weapon = SAVE.pistol = SAVE.armor = SAVE.helmet = SAVE.pack = null; SAVE.hp = Math.round(maxHP() * 0.6);
+  SAVE.backpack = []; SAVE.weapon = SAVE.sling = SAVE.pistol = SAVE.armor = SAVE.helmet = SAVE.pack = null; SAVE.hp = Math.round(maxHP() * 0.6);
   // deaths — смерти подряд без эвакуации: со второй Дед даёт «Кедр», если в схроне нет ничего лучше ПМ
   let gift = ''; SAVE.deaths++;
   if (SAVE.deaths >= 2 && !SAVE.stash.some(it => ITEMS[it.id].type === 'weapon' && it.id !== 'pm')) {
@@ -1792,7 +1812,8 @@ function drawChar(c, sx, sy) {
   const x = Math.round(c.x - sx), y = Math.round(c.y - sy);
   P(ctx, 'rgba(0,0,0,.35)', x - 5, y - 1, 10, 2); P(ctx, 'rgba(0,0,0,.35)', x - 4, y + 1, 8, 1);
   const me = c.team === 0, arm = me ? SAVE.armor && SAVE.armor.id : c.armor && c.armor.id, pk = me ? SAVE.pack && SAVE.pack.id : c.pack, gear = c.flash <= 0 && !c.dead;
-  if (back) drawGun(c, x, y); else if (gear && pk) drawPack(pk, x, y, 'behind');
+  const sl = c === S.player && !c.dead ? slung() : [], side = back === flip ? 1 : -1; // дуло за плечом с той стороны, где не мешает стволу в руках
+  if (back) drawGun(c, x, y); else { drawSlung(ctx, sl, x, y, side, DN, 0.75); if (gear && pk) drawPack(pk, x, y, 'behind'); }
   ctx.save(); if (flip) { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } 
   if (c.weapon && c.raise > 0) { // целится: голова наклоняется к прикладу
     const k = v => Math.round(v * c.raise * DN) / DN; ctx.drawImage(img, 0, 9, 18, 13, x - 9, y - 12, 18, 13); ctx.drawImage(img, 0, 0, 18, 9, x - 9 + k(Math.abs(Math.cos(c.aim))), y - 21 + (back ? 0 : k(1)), 18, 9);
@@ -1800,6 +1821,7 @@ function drawChar(c, sx, sy) {
   ctx.restore();
   if (gear && arm) drawVest(arm, x, y, back);
   if (gear && pk) drawPack(pk, x, y, back ? 'back' : 'straps');
+  if (back) drawSlung(ctx, sl, x, y, side, DN, 0.55); else if (sl.length && c.flash <= 0) drawSling(ctx, x, y, side);
   if (!back) drawGun(c, x, y);
   if (c.boss) P(ctx, '#c8453a', x - 1, y - 25, 3, 2);
 }
@@ -1819,6 +1841,16 @@ function drawPack(id, x, y, mode) { // back — вид со спины; behind �
   else if (mode === 'behind') { P(ctx, c, l - 1, y - 15, w + 2, h - 2); P(ctx, dk, l - 1, y - 15, w + 2, 1); }
   else { P(ctx, '#2a2620', x - 3, y - 12, 1, 4); P(ctx, '#2a2620', x + 2, y - 12, 1, 4); }
 }
+// стволы за спиной: наискось, дулом вверх за плечо side (−1 левое на экране, 1 правое), tilt — наклон (спереди больше, иначе ствол спрячется за телом); второй ложится крест-накрест
+function drawSlung(g, guns, x, y, side, dn, tilt) {
+  guns.forEach((it, i) => {
+    const s = i ? -side : side, a = -Math.PI / 2 + s * tilt, spr = gunSprite(it, a, s > 0, dn); if (!spr) return;
+    const w = spr.width / dn, m = gunMid(it), k = v => Math.round(v * dn) / dn; // середина ствола — на лопатках
+    g.drawImage(spr, k(x - Math.cos(a) * m) - w / 2, k(y - 12 - Math.sin(a) * m) - w / 2, w, w);
+  });
+}
+// ремень через грудь: от плеча, за которым дуло, к другому боку
+function drawSling(g, x, y, side) { for (let i = 0; i < 8; i++) P(g, i % 3 === 1 ? '#4a3c24' : '#241c12', x + (side > 0 ? 3 - i : i - 4), y - 12 + i, 1, 1); }
 const GUN_Y = 10; // высота рук над ногами
 // оружие и обе руки: рукава от плеч до ствола, поверх ствола — кисти
 function drawGun(c, x, y) {
@@ -1991,9 +2023,9 @@ function updateHUD(it) {
   $('needs').innerHTML = S.kind === 'raid' ? `<span class="${p.food < 20 ? 'bad' : ''}">Еда ${Math.ceil(p.food)}</span> · <span class="${p.water < 20 ? 'bad' : ''}">Вода ${Math.ceil(p.water)}</span> · <span class="${p.over > 1 ? 'bad' : ''}">${p.over > 1.5 ? 'ПЕРЕГРУЗ ' : ''}${Math.round(carryKg())}/${kgMax()}кг</span>` : '';
   // панель быстрых клавиш
   const slot = (k, id, txt, on, src = ICON[id]) => `<div class="hk${on ? ' on' : ''}${id ? '' : ' off'}${WEAPONS[id] ? ' w' : ''}" title="${txt}">${id ? `<img src="${src}"${isHD(id) ? ' class="hd"' : ''}>` : ''}<span>${id && /×/.test(txt) ? txt.replace(/.*×/, '×') : ''}</span><b>[${k}]</b></div>`;
-  const wp = SAVE.weapon, ps = SAVE.pistol, nMed = invCount(SAVE.backpack, 'medkit'), nNade = invCount(SAVE.backpack, 'grenade'), nBand = invCount(SAVE.backpack, 'bandage');
+  const wp = SAVE.weapon, sl = SAVE.sling, ps = SAVE.pistol, nMed = invCount(SAVE.backpack, 'medkit'), nNade = invCount(SAVE.backpack, 'grenade'), nBand = invCount(SAVE.backpack, 'bandage');
   const hb = slot('1', wp && wp.id, wp ? ITEMS[wp.id].name : 'пусто', SAVE.hand === 'weapon' && wp, wp && iconOf(wp)) + slot('2', ps && ps.id, ps ? ITEMS[ps.id].name : 'пусто', SAVE.hand === 'pistol' && ps, ps && iconOf(ps))
-    + slot('3', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + slot('G', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
+    + slot('3', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('4', sl && sl.id, sl ? ITEMS[sl.id].name : 'пусто', SAVE.hand === 'sling' && sl, sl && iconOf(sl)) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + slot('G', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
   if ($('hotbar').dataset.h !== hb) { $('hotbar').innerHTML = hb; $('hotbar').dataset.h = hb; }
   for (const b of S.bubbles) {
     if (!b.el) { b.el = document.createElement('div'); b.el.className = 'bubble' + (b.boss ? ' boss' : ''); b.el.textContent = b.text; $('hud').appendChild(b.el); }
@@ -2075,6 +2107,7 @@ addEventListener('keydown', e => {
     case 'Digit1': setHand('weapon'); break;
     case 'Digit2': setHand('pistol'); break;
     case 'Digit3': startHeal(invCount(SAVE.backpack, 'medkit') ? 'medkit' : null); break;
+    case 'Digit4': setHand('sling'); break;
     case 'KeyG': throwGrenade(); break;
     case 'KeyF': if (S.ui && S.ui.kind === 'loot') act('takeall'); break;
     case 'Tab': S.ui && S.ui.kind === 'inv' ? closePanel() : openInv(); break;

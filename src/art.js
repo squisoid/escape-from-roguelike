@@ -602,6 +602,8 @@ function gunPose(it, aim, raise = 0) {
   const H = GHOLD[it.id], K = gunK(it.id), M = GANCH[it.id].muzzle, mz = it.mods && it.mods.muzzle, hold = H.out ? (H.out - 1.5 + raise) * (1 - 0.35 * Math.abs(Math.sin(aim))) : H.g[0] / K - 4 * Math.abs(Math.cos(aim)); // боком приклад заходит за плечо, вниз и вверх — от груди
   return { hold, up: -1 + raise * (H.out ? 5.5 : 4.5), muz: hold + (M[0] - H.g[0] + (mz && gunReady(it) ? GIMG[mz].width : 0)) / K, gy: (H.g[1] - M[1]) / K, f: [hold + (H.f[0] - H.g[0]) / K, (H.f[1] - M[1]) / K] };
 }
+// от ладони до середины ствола, в пикселях мира
+const gunMid = it => (GIMG[it.id].width / 2 - GHOLD[it.id].g[0]) / gunK(it.id);
 function gunPix(it) {
   const G = gunCanvas(it); let src = null;
   try { src = G.getContext('2d').getImageData(0, 0, G.width, G.height).data; } catch (e) { /* игра открыта как file:// — пиксели картинок читать нельзя */ }
