@@ -11,7 +11,7 @@ const SPR = { kira: makeCharSprites(LOOKS.kira, 3), pmc: makeCharSprites({ helme
 const heroSpr = () => withHelm(SPR.player, SAVE.helmet && SAVE.helmet.id); // герой в надетом шлеме
 let SAVE = loadSave(), S = null, scale = 2, DN = 1, panel = null, screenOn = true;
 // вскидка оружия: raise плавно идёт к 1 (целится) или к 0
-const raiseTo = (c, on, dt) => { c.raise += clamp((on ? 1 : 0) - c.raise, -dt * 5, dt * 7); };
+const raiseTo = (c, on, dt, up = 7) => { c.raise += clamp((on ? 1 : 0) - c.raise, -dt * 5, dt * up); };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -46,6 +46,7 @@ const bagSlots = () => BAG_CELLS + lvl('strength') + (SAVE.pack ? ITEMS[SAVE.pac
 // доп. поля экземпляра предмета: магазин оружия, прочность брони
 // множитель свойства k по всем модулям оружия w (нет модулей — 1)
 function modStat(w, k) { let v = 1; if (w && w.mods) for (const id of Object.values(w.mods)) if (ITEMS[id][k] != null) v *= ITEMS[id][k]; return v; }
+const aimT = w => AIM_T[WEAPONS[w.id].cls] * modStat(w, 'aim'); // время прицеливания, с
 const SLOT_N = { muzzle: 'Дульное', sight: 'Прицел', grip: 'Рукоятка', light: 'Фонарь', mag: 'Магазин' };
 const magOf = w => Math.round(WEAPONS[w.id].mag * modStat(w, 'magx')); // ёмкость с учётом магазина
 function ex(it) { const o = {}; if (it.mag != null) o.mag = it.mag; if (it.ammo) o.ammo = it.ammo; if (it.dur != null) o.dur = it.dur; if (it.mods && Object.keys(it.mods).length) o.mods = Object.assign({}, it.mods); return Object.keys(o).length ? o : null; }
@@ -266,7 +267,7 @@ function update(dt) {
 const numb = p => p.numb > S.t; // обезболен: переломы не мешают
 function playerSpread(wd) {
   const p = S.player;
-  return (p.recoil || 0) + (p.arm && !numb(p) ? 1.35 : 1) * wd.spread * modStat(p.weapon, 'spread') * (1 - 0.04 * lvl('shooting')) * (SAVE.modules.range >= 2 ? 0.85 : 1) * (p.moving ? 1 + (p.sprint ? 1.2 : 0.4) * modStat(p.weapon, 'move') : 1) * (p.ads ? 0.45 : 1);
+  return (p.recoil || 0) + (p.arm && !numb(p) ? 1.35 : 1) * wd.spread * modStat(p.weapon, 'spread') * (1 - 0.04 * lvl('shooting')) * (SAVE.modules.range >= 2 ? 0.85 : 1) * (p.moving ? 1 + (p.sprint ? 1.2 : 0.4) * modStat(p.weapon, 'move') : 1) * (1 + (0.45 * modStat(p.weapon, 'ads') - 1) * p.raise); // p.raise — насколько вскинул: точность прицела приходит за aimT
 }
 function updatePlayer(p, dt) {
   let dx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), dy = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
@@ -294,7 +295,7 @@ function updatePlayer(p, dt) {
   const w = { x: mouse.x + S.cx, y: mouse.y + S.cy };
   p.aim = Math.atan2(w.y - (p.y - GUN_Y), w.x - p.x);
   if (p.bleed) { p.hp -= dt * 1.2; if (Math.random() < dt * 1.5) bloodDecal(S.ground, p.x, p.y, false); if (p.hp <= 0) return die('Истёк кровью.'); }
-  raiseTo(p, p.ads && p.reload <= 0 && !S.heal, dt);
+  raiseTo(p, p.ads && p.reload <= 0 && !S.heal, dt, p.weapon ? 1 / aimT(p.weapon) : 7);
   p.cool -= dt;
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) finishReload(p); }
   if (S.heal) { S.heal.t += dt; if (S.heal.t >= S.heal.dur) finishHeal(); }
@@ -323,7 +324,7 @@ function separate() {
 // патроны: в оружии w.ammo — заряженный тип (нет поля — обычные). Перезарядка берёт тот же тип, если он кончился — другой того же калибра
 const ammoOf = w => w.ammo || WEAPONS[w.id].ammo;
 const ammoTypes = w => { const b = WEAPONS[w.id].ammo; return AP_OF[b] ? [b, AP_OF[b]] : [b]; };
-const reloadT = w => WEAPONS[w.id].reload * (perk('quick') ? 0.8 : 1);
+const reloadT = w => WEAPONS[w.id].reload * modStat(w, 'rel') * (perk('quick') ? 0.8 : 1);
 function setAmmo(w, id) { if (id === WEAPONS[w.id].ammo) delete w.ammo; else w.ammo = id; }
 // вернуть патроны из магазина в inv (не влезло — на землю в рейде)
 function returnRounds(w, inv, cap) { if (!w.mag) return; const id = ammoOf(w), n = invAdd(inv, id, w.mag, cap); if (n < w.mag && S.kind !== 'base') dropToGround({ id, n: w.mag - n }); w.mag = 0; }
@@ -385,7 +386,7 @@ const slotOf = it => ITEMS[it.id].type === 'weapon' && WEAPONS[it.id].pistol ? '
 // в руках — выбранный слот, а если он пуст — другой
 function syncHand() {
   if (!SAVE[SAVE.hand]) SAVE.hand = SAVE.weapon ? 'weapon' : 'pistol';
-  if (S && S.player && S.player.weapon !== SAVE[SAVE.hand]) { S.player.weapon = SAVE[SAVE.hand]; S.player.reload = 0; }
+  if (S && S.player && S.player.weapon !== SAVE[SAVE.hand]) { S.player.weapon = SAVE[SAVE.hand]; S.player.reload = S.player.raise = 0; }
 }
 function setHand(h) {
   if (!SAVE[h]) { log(h === 'weapon' ? 'Нет основного оружия' : 'Нет пистолета'); return; }
@@ -451,7 +452,7 @@ function fire(c, ang, wd, spread) {
     S.bullets.push({ aim, mark, far, lift, fly: 0, up: ps.up, x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
   }
   if (c.team === 0) { S.st.shots++; S.st.pellets += n; gunSt(c.weapon.id).shots++; }
-  if (quiet === 1) S.parts.push({ k: 'flash', x: c.x + Math.cos(ang) * gl, y: c.y - GUN_Y - ps.up + Math.sin(ang) * gl, t: 0.05, a: ang, z: 0 });
+  if (quiet >= 1) S.parts.push({ k: 'flash', x: c.x + Math.cos(ang) * gl, y: c.y - GUN_Y - ps.up + Math.sin(ang) * gl, t: 0.05, a: ang, z: 0 });
   S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2 });
   if (c.team === 0) SFX.shot(wd.snd, 0.45 * quiet); else { c.shotT = S.t + 1.5; const h = hear(c.x, c.y, 900); SFX.shot(wd.snd, 0.4 * h.v * quiet, h.pan, h.muff); }
   if (c.team === 0) { const kick = wd.kick * modStat(c.weapon, 'kick') * (perk('steady') ? 0.8 : 1); S.shake = Math.min(4, S.shake + kick * (c.ads ? 0.6 : 1)); c.recoil = Math.min(0.07, c.recoil + kick * 0.006 * (wd.auto ? 1.7 : 1) * (c.ads ? 0.5 : 1)); /* очередь раскачивает сильнее одиночных */ alertEnemies(c.x, c.y, 300 * quiet); }
@@ -594,7 +595,7 @@ function updateEnemy(e, dt) {
   if (e.reload > 0) { e.reload -= dt; if (e.reload <= 0) e.weapon.mag = magOf(e.weapon); }
   const d = dist(e, p), toP = Math.atan2(p.y - e.y, p.x - e.x);
   const df = toP - e.aim, fov = Math.abs(Math.atan2(Math.sin(df), Math.cos(df))) < 1.3;
-  const sight = e.sight * (1 - S.ambient * 0.3) * (S.fogEv ? 0.55 : 1);
+  const sight = e.sight * (1 - S.ambient * 0.3) * (S.fogEv ? 0.55 : 1) * modStat(p.weapon, 'vis'); // фонарь и лазер выдают игрока
   const sees = !p.dead && d < sight && (d < 50 || fov || e.state === 'combat') && los(m, e.x, e.y - 2, p.x, p.y - 2);
   raiseTo(e, sees && e.reload <= 0, dt); // вскинул — сейчас будет стрелять
   if (sees) {
@@ -622,7 +623,7 @@ function updateEnemy(e, dt) {
           fire(e, e.aim, wd, (wd.spread * 1.6 + 0.05 + (e.moving ? 0.04 : 0)) * e.acc); e.weapon.mag--;
           if (wd.auto) { e.burst++; if (e.burst >= 3 + Math.random() * 3) { e.burst = 0; e.cool = 0.6 + Math.random() * 0.6; } else e.cool = wd.rate * 1.4; }
           else e.cool = wd.rate * 2.5 + Math.random() * 0.5;
-        } else { e.reload = wd.reload * 1.3; if (!e.pmc && Math.random() < .4) bark(e, 'reload'); }
+        } else { e.reload = wd.reload * modStat(e.weapon, 'rel') * 1.3; if (!e.pmc && Math.random() < .4) bark(e, 'reload'); }
       }
       if (e.nades > 0 && d > 60 && d < 150 && Math.random() < dt * 0.25) { e.nades--; lob(e, p.x + (Math.random() - .5) * 30, p.y + (Math.random() - .5) * 30); bark(e, 'nade'); log(e.bname + ' бросил гранату!', 'red'); }
       e.strafe -= dt;
@@ -842,7 +843,7 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 function tipHTML(it) {
   const I = ITEMS[it.id], st = [];
   if (I.type === 'weapon') { const w = WEAPONS[it.id]; st.push(`Урон ${w.dmg}${w.pellets > 1 ? '×' + w.pellets : ''} · ${w.auto ? 'авто' : 'одиночный'}`, `Магазин ${it.mag ?? 0}/${magOf(it)} · ${ITEMS[ammoOf(it)].name}`, 'Слоты: ' + w.slots.map(sl => SLOT_N[sl] + (it.mods && it.mods[sl] ? ': ' + ITEMS[it.mods[sl]].name : '')).join(', ')); }
-  if (I.type === 'mod') st.push(`Слот: ${SLOT_N[I.slot]}`, 'Класс: ' + I.fits.map(c => CLASS_N[c]).join(', '), 'Подходит: ' + Object.keys(WEAPONS).filter(k => modFits(k, it.id)).map(k => ITEMS[k].name).join(', '), 'Перетащи на оружие, чтобы поставить');
+  if (I.type === 'mod') st.push(...modFx(null, it.id), `Слот: ${SLOT_N[I.slot]}`, 'Класс: ' + I.fits.map(c => CLASS_N[c]).join(', '), 'Подходит: ' + Object.keys(WEAPONS).filter(k => modFits(k, it.id)).map(k => ITEMS[k].name).join(', '), 'Перетащи на оружие, чтобы поставить');
   if (I.heal) st.push(`Лечит +${I.heal}${I.stopBleed ? ', останавливает кровь' : ''}`);
   else if (I.stopBleed) st.push('Останавливает кровь');
   if (I.food) st.push(`Сытость +${I.food}`); if (I.drink) st.push(`Жажда ${I.drink > 0 ? 'утоляется' : 'растёт'}: вода ${I.drink > 0 ? '+' : ''}${I.drink}`);
@@ -991,6 +992,7 @@ function attachMod(from, i, w) {
   const it = from[i], sl = ITEMS[it.id].slot;
   if (!modFits(w.id, it.id)) { log(`${ITEMS[it.id].name} не ставится на ${ITEMS[w.id].name}`, 'red'); return; }
   w.mods = w.mods || {}; const old = w.mods[sl];
+  if (sl === 'mag' && w === S.player.weapon) S.player.reload = 0; // магазин сменили — перезарядка заново
   from.splice(i, 1); w.mods[sl] = it.id; if (old) from.push({ id: old, n: 1 });
   SFX.pick(); log(`${ITEMS[w.id].name}: поставлен модуль «${ITEMS[it.id].name}»`);
 }
@@ -1213,13 +1215,15 @@ addEventListener('mousedown', e => { if (!(e.target.closest && e.target.closest(
 addEventListener('wheel', closeMenu);
 
 // ---------- Осмотр оружия: крупно, характеристики, тюнинг по слотам ----------
-const MODFX = { quiet: 'Шум', kick: 'Отдача', spread: 'Разброс', move: 'Разброс на ходу', range: 'Дальность', look: 'Обзор в прицеле', cone: 'Луч фонаря' };
+const MODFX = { magx: 'Магазин', quiet: 'Шум', kick: 'Отдача', spread: 'Разброс', ads: 'Разброс в прицеле', move: 'Разброс на ходу', range: 'Дальность', look: 'Обзор в прицеле', cone: 'Луч фонаря', aim: 'Время прицеливания', rel: 'Время перезарядки', vis: 'Заметность для врагов' };
+const FX_UP = { magx: 1, range: 1, look: 1, cone: 1 }; // здесь больше — лучше, у остальных лучше меньше
 const pct = v => (v > 1 ? '+' : '−') + Math.round(Math.abs(v - 1) * 100) + '%';
-// что модуль даёт этому стволу
+const fxTag = (k, v, t = pct(v)) => `<span class="${v > 1 === !!FX_UP[k] ? 'ok' : 'bad'}">${MODFX[k]} ${t}</span>`; // плюс — зелёный, минус — красный
+// что модуль даёт стволу w (null — вообще): список строк, сначала плюсы
 function modFx(w, id) {
-  const I = ITEMS[id], r = Object.keys(MODFX).filter(k => I[k] != null).map(k => `${MODFX[k]} ${pct(I[k])}`);
-  if (I.magx != null) r.unshift(`Магазин ${WEAPONS[w.id].mag} → ${Math.round(WEAPONS[w.id].mag * I.magx)}`);
-  return r.join(', ');
+  const I = ITEMS[id], good = k => I[k] > 1 === !!FX_UP[k];
+  return Object.keys(MODFX).filter(k => I[k] != null).sort((a, b) => good(b) - good(a))
+    .map(k => fxTag(k, I[k], k === 'magx' && w ? `${WEAPONS[w.id].mag} → ${Math.round(WEAPONS[w.id].mag * I.magx)}` : undefined));
 }
 // откуда можно взять модули: рюкзак, на базе — схрон, при обыске — контейнер
 function modSources() { return [['bag', 'рюкзак'], ...(S.kind === 'base' ? [['stash', 'схрон']] : []), ...(S.ui && S.ui.cont ? [['cont', S.ui.cont.name]] : [])]; }
@@ -1231,19 +1235,19 @@ function inspect(w) {
 function inspBack() { const b = S.ui && S.ui.insp && S.ui.insp.back; if (S.ui) S.ui.insp = null; if (b) panel = b; else closePanel(); }
 function inspHTML() {
   const w = S.ui.insp.w, I = ITEMS[w.id], W = WEAPONS[w.id], m = w.mods || {};
-  const tot = Object.keys(MODFX).map(k => [k, modStat(w, k)]).filter(([, v]) => v !== 1).map(([k, v]) => `${MODFX[k]} ${pct(v)}`);
+  const tot = Object.keys(MODFX).map(k => [k, modStat(w, k)]).filter(([, v]) => Math.abs(v - 1) > 0.004).map(([k, v]) => fxTag(k, v)), sec = v => v.toFixed(2).replace('.', ',');
   let h = `<h2>Осмотр: ${I.name} <small>${CLASS_N[W.cls] || TYPE_N.weapon}</small></h2>
     <div class="insp"><img src="${iconOf(w)}" draggable="false"${isHD(w.id) ? ' class="hd"' : ''}></div>
     <p class="dim">${I.desc}</p>
-    <ul class="istat"><li>Урон ${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''} · ${W.auto ? 'автоматический' : 'одиночный'} огонь</li><li>Магазин ${w.mag ?? 0}/${magOf(w)} · ${ITEMS[ammoOf(w)].name}</li>
-    <li>Вес ${kgOf(Object.assign({ n: 1 }, w)).toFixed(1)} кг · цена ${worth(w)} ₽</li>${tot.length ? `<li class="ok">Тюнинг: ${tot.join(', ')}</li>` : ''}</ul><div class="islots">`;
+    <ul class="istat"><li>Урон ${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''} · ${W.auto ? 'автоматический' : 'одиночный'} огонь</li><li>Магазин ${w.mag ?? 0}/${magOf(w)} · ${ITEMS[ammoOf(w)].name}</li><li>Перезарядка ${sec(reloadT(w))} с · прицеливание ${sec(aimT(w))} с</li>
+    <li>Вес ${kgOf(Object.assign({ n: 1 }, w)).toFixed(1)} кг · цена ${worth(w)} ₽</li>${tot.length ? `<li>Тюнинг: ${tot.join(', ')}</li>` : ''}</ul><div class="islots">`;
   for (const sl of W.slots) {
     const cur = m[sl], opts = [];
     for (const [loc, ln] of modSources()) (invOf(loc) || []).forEach((it, i) => { if (ITEMS[it.id].type === 'mod' && ITEMS[it.id].slot === sl && modFits(w.id, it.id)) opts.push([loc, i, it, ln]); });
     h += `<div class="islot"><h3>${SLOT_N[sl]}</h3><div class="icur">`
-      + (cur ? `<img src="${ICON[cur]}" draggable="false"><span><b>${ITEMS[cur].name}</b><br><small class="dim">${modFx(w, cur)}</small></span><button data-a="iun:${sl}">Снять</button>`
+      + (cur ? `<img src="${ICON[cur]}" draggable="false"><span><b>${ITEMS[cur].name}</b><br><small class="dim">${modFx(w, cur).join(', ')}</small></span><button data-a="iun:${sl}">Снять</button>`
         : '<span class="dim">пусто</span>') + '</div>'
-      + (opts.length ? `<div class="iopt">${opts.map(([loc, i, it, ln]) => `<div class="cell" data-a="imod:${loc}|${i}" data-t="${esc(tipHTML(it))}"><img src="${ICON[it.id]}" draggable="false"><span class="nm">${ITEMS[it.id].name}</span><small class="dim">${modFx(w, it.id)}<br>из: ${ln}</small><b class="ok">${cur ? 'Заменить' : 'Поставить'}</b></div>`).join('')}</div>`
+      + (opts.length ? `<div class="iopt">${opts.map(([loc, i, it, ln]) => `<div class="cell" data-a="imod:${loc}|${i}" data-t="${esc(tipHTML(it))}"><img src="${ICON[it.id]}" draggable="false"><span class="nm">${ITEMS[it.id].name}</span><small class="dim">${modFx(w, it.id).join(', ')}<br>из: ${ln}</small><b class="ok">${cur ? 'Заменить' : 'Поставить'}</b></div>`).join('')}</div>`
         : `<p class="dim">${cur ? 'Других подходящих модулей нет' : 'Нет подходящих модулей'} в: ${modSources().map(x => x[1]).join(', ')}</p>`) + '</div>';
   }
   return h + '</div><div class="row"><button data-a="iback">Назад [Esc]</button><button data-a="close">Закрыть</button></div>';
