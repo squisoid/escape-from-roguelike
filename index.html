@@ -129,7 +129,7 @@
   .mk.base { cursor: default; } .mk.base i { background: #5ad15a; width: 10px; height: 10px; }
   @keyframes pulse { 50% { outline-color: transparent; } }
   /* стартовое меню */
-  .tbg { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,8,10,.45), transparent 50%), url(img/story/menu.webp) 75% 50% / cover #06090c; image-rendering: pixelated; animation: cfade .8s ease-out; }
+  .tbg { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,8,10,.45), transparent 50%), url(img/story/menu.webp) 75% 50% / cover #06090c; animation: cfade .8s ease-out; }
   .tbg ~ .title { position: relative; margin-right: auto; margin-left: clamp(10px, 8vw, 170px); }
   .title .tmenu { width: 320px; margin: 34px auto 0; } .title .tmenu button { width: 100%; padding: 14px 12px; }
   .tmenu small { display: block; margin-top: 7px; font: 12px 'PT Mono', monospace; opacity: .75; }
@@ -138,7 +138,6 @@
   /* комикс-завязка */
   .comic { position: absolute; inset: 0; background: #06090c; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .comic img:not(.rscr img) { width: min(100vw, calc((100vh - 210px) * 2.16)); aspect-ratio: 1344 / 622; animation: cfade .7s ease-out; }
-  @media (min-width: 1500px) { .comic > img { image-rendering: pixelated; } }
   .ccap { width: min(860px, 94vw); min-height: 190px; padding: 14px 0 12px; display: flex; flex-direction: column; } .ccap p { margin: 0; font-size: 16px; line-height: 1.45; } .ccap .rcall { margin: 8px 0; } .ccap .rtext { font-size: 14px; }
   .cnav { display: flex; align-items: center; justify-content: space-between; margin-top: auto; } .cnav button { margin: 0; } .cnav i { display: inline-block; width: 8px; height: 8px; margin: 0 4px; background: #3a3b31; } .cnav i.on { background: var(--acc); }
   .ccap .cname { display: block; margin-bottom: 6px; color: var(--acc); font-size: 18px; }
@@ -341,15 +340,15 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=110"></script>
-<script src="src/grid.js?v=110"></script>
-<script src="src/art.js?v=110"></script>
-<script src="src/world.js?v=110"></script>
-<script src="src/base.js?v=110"></script>
-<script src="src/music.js?v=110"></script>
-<script src="src/comics.js?v=110"></script>
-<script src="src/quests.js?v=110"></script>
-<script src="src/station.js?v=110"></script>
-<script src="src/game.js?v=110"></script>
+<script src="src/data.js?v=111"></script>
+<script src="src/grid.js?v=111"></script>
+<script src="src/art.js?v=111"></script>
+<script src="src/world.js?v=111"></script>
+<script src="src/base.js?v=111"></script>
+<script src="src/music.js?v=111"></script>
+<script src="src/comics.js?v=111"></script>
+<script src="src/quests.js?v=111"></script>
+<script src="src/station.js?v=111"></script>
+<script src="src/game.js?v=111"></script>
 </body>
 </html>
