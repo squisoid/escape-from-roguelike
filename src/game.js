@@ -19,7 +19,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function newSave() {
   return { v: 1, prologue: false, stash: [], backpack: [{ id: 'bandage', n: 1 }], weapon: null, pistol: { id: 'pm', mag: 8 }, sling: null, hand: 'pistol', armor: { id: 'vest1', dur: ITEMS.vest1.dur / 2 }, helmet: null, pack: null, money: 0, hp: 100,
     modules: { generator: 0, workbench: 0, medstation: 0, stash: 0, range: 0 },
-    skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 }, raids: 0, kills: 0, extracts: 0, deaths: 0, exp: 0, perks: {}, bp: {} };
+    skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 }, raids: 0, kills: 0, extracts: 0, deaths: 0, exp: 0, perks: {}, skillPts: 0, bp: {} };
 }
 // старые сохранения: модуль, который не встаёт на класс оружия, меняется на модуль того же семейства для этого класса, а если такого нет — снимается в схрон
 function fixMods(s) {
@@ -31,7 +31,7 @@ function fixMods(s) {
   walk(s); if (loose.length && s.stash) s.stash.push(...loose);
 }
 function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.sling = s.sling || null; s.exp = s.exp || 0; s.perks = s.perks || {}; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; fixMods(s); return s; } } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.sling = s.sling || null; s.exp = s.exp || 0; s.perks = s.perks || {}; s.skillPts = s.skillPts || 0; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; fixMods(s); return s; } } catch (e) { }
   return newSave();
 }
 function writeSave() { localStorage.setItem('efr-save', JSON.stringify(SAVE)); }
@@ -56,8 +56,18 @@ const stamMax = () => 3 + 0.5 * lvl('endurance');
 const perk = k => !!SAVE.perks[k];
 const expFor = L => 40 * L * (L + 1);
 const charLvl = () => { let L = 0; while (SAVE.exp >= expFor(L + 1)) L++; return L; };
-const perkPts = () => charLvl() - Object.keys(SAVE.perks).length;
-function gainExp(n) { const a = charLvl(); SAVE.exp += n; if (charLvl() > a) log(`Уровень ${charLvl()}! Очко перка — в журнале на базе`, 'acc'); }
+const perkPts = () => charLvl() - Object.keys(SAVE.perks).length - SAVE.skillPts; // skillPts — очки, вложенные в навыки
+const perkMark = () => perkPts() > 0 && (Object.keys(SAVE.perks).length < Object.keys(PERKS).length || Object.keys(SKILLS).some(k => lvl(k) < 10)); // есть очко и есть куда его деть
+// очко перка в навык: ровно +1 уровень, накопленная доля до следующего уровня сохраняется
+function boostSkill(k) {
+  if (!SKILLS[k] || perkPts() <= 0 || lvl(k) >= 10) return false;
+  const L = lvl(k), at = n => 25 * n * n, part = (SAVE.skills[k] - at(L)) / (at(L + 1) - at(L));
+  const add = at(L + 1) + part * (at(L + 2) - at(L + 1)) - SAVE.skills[k];
+  SAVE.skills[k] += add; SAVE.skillPts++; if (S.player) S.player.max = maxHP();
+  if (S.st) S.st.skills[k] += add; // в отчёте о рейде — только опыт от действий
+  return true;
+}
+function gainExp(n) { const a = charLvl(); SAVE.exp += n; if (charLvl() > a) log(`Уровень ${charLvl()}! Очко — на перк или навык [K]`, 'acc'); }
 // вес: стопка (патроны — за штуку) плюс модули на оружии
 const kgOf = it => (it.n || 1) * ITEMS[it.id].kg + Object.values(it.mods || {}).reduce((s, m) => s + ITEMS[m].kg, 0);
 const carryKg = () => SAVE.backpack.reduce((s, it) => s + kgOf(it), 0) + EQUIP.reduce((s, k) => s + (SAVE[k] ? kgOf(SAVE[k]) : 0), 0);
@@ -697,7 +707,7 @@ function promptText(it) {
   if (it.kind === 'exit') return '[E] Выход в рейд';
   if (it.kind === 'quest') return questPrompt(it.o);
   if (it.kind === 'kira') return '[E] Поговорить с Кирой';
-  if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkPts() > 0 ? ' (!)' : '');
+  if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkMark() ? ' (!)' : '');
   if (it.kind === 'cat') return '[E] Погладить кота';
   if (it.kind === 'bag') return '[E] / ЛКМ — стукнуть грушу';
   if (it.kind === 'trophy') return `Трофеи с боссов: ${Object.keys(TROPHY).filter(k => (SAVE.wanted || {})[k]).length}/${Object.keys(TROPHY).length}`; // просто полка, без окна
@@ -1301,7 +1311,7 @@ function openInv(tab) {
   S.ui = { kind: 'inv', tab: tab || 'gear' };
   showPanel(() => {
     const t = S.ui.tab, qr = Object.keys(QUESTS).some(g => qState(g).active && questReady(g));
-    let h = `<div class="ph"><div class="itabs">${[['gear', 'Снаряжение', 'Tab'], ['quest', 'Задания', 'J', qr], ['skills', 'Навыки', 'K', perkPts() > 0]].map(([k, n, key, mark]) => `<button data-a="itab:${k}" class="${t === k ? 'on' : ''}">${n}${mark ? '<i>!</i>' : ''} <kbd>${key}</kbd></button>`).join('')}</div>${xBtn('Tab')}</div>`;
+    let h = `<div class="ph"><div class="itabs">${[['gear', 'Снаряжение', 'Tab'], ['quest', 'Задания', 'J', qr], ['skills', 'Навыки', 'K', perkMark()]].map(([k, n, key, mark]) => `<button data-a="itab:${k}" class="${t === k ? 'on' : ''}">${n}${mark ? '<i>!</i>' : ''} <kbd>${key}</kbd></button>`).join('')}</div>${xBtn('Tab')}</div>`;
     if (t === 'quest') h += questsHTML();
     else if (t === 'skills') h += skillsHTML();
     else if (S.kind === 'base') h += stashHTML(''); // дома рядом с рюкзаком сразу открыт схрон
@@ -1399,7 +1409,7 @@ function openWanted() {
 }
 function perkHTML() {
   const L = charLvl(), a = expFor(L), b = expFor(L + 1), pts = perkPts();
-  return `<h3>Персонаж: ур. ${L} <small>опыт ${SAVE.exp}/${b} · очков перков: <b class="${pts ? 'ok' : ''}">${pts}</b></small></h3><div class="bar"><i style="width:${(SAVE.exp - a) / (b - a) * 100}%"></i></div>
+  return `<h3>Персонаж: ур. ${L} <small>опыт ${SAVE.exp}/${b} · свободных очков: <b class="${pts ? 'ok' : ''}">${pts}</b></small></h3><div class="bar"><i style="width:${(SAVE.exp - a) / (b - a) * 100}%"></i></div>
     <div class="perks">${PERK_TREE.map(br => `<div class="branch"><b>${br.name}</b>${br.perks.map(P => {
       const has = perk(P.id), can = !has && pts > 0 && (!P.prev || perk(P.prev));
       return `<div class="perk ${has ? 'has' : can ? 'can' : 'lock'}" ${can ? `data-a="perk:${P.id}"` : ''} data-t="${esc(`<b>${P.name}</b><p>${P.desc}</p>` + (has ? '<p class="ok">Взят</p>' : P.prev && !perk(P.prev) ? `<p class="bad">Сначала «${PERKS[P.prev].name}»</p>` : !pts ? '<p class="bad">Нет очков: опыт даётся за убийства, обыск, эвакуации и задания</p>' : '<p>Клик — взять</p>'))}"><span>${P.name}</span><small>${P.desc}</small></div>`;
@@ -1407,9 +1417,9 @@ function perkHTML() {
 }
 function openSkills() { S.ui = { kind: 'skills' }; showPanel(() => `<h2>Журнал</h2>` + skillsHTML() + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`); }
 function skillsHTML() {
-  return perkHTML() + '<h3>Навыки <small>растут от действий</small></h3>' + Object.entries(SKILLS).map(([k, s]) => {
+  return perkHTML() + '<h3>Навыки <small>растут от действий, а ещё +1 уровень за очко</small></h3>' + Object.entries(SKILLS).map(([k, s]) => {
     const L = lvl(k), x = SAVE.skills[k], a = 25 * L * L, b = 25 * (L + 1) * (L + 1);
-    return `<div class="skill"><b>${s.name}</b> ур. ${L} <small class="dim">${s.desc}</small><div class="bar"><i style="width:${L >= 10 ? 100 : (x - a) / (b - a) * 100}%"></i></div></div>`;
+    return `<div class="skill"><b>${s.name}</b> ур. ${L} <small class="dim">${s.desc}</small>${L < 10 && perkPts() > 0 ? `<button data-a="skillup:${k}">+1 ур. за очко</button>` : ''}<div class="bar"><i style="width:${L >= 10 ? 100 : (x - a) / (b - a) * 100}%"></i></div></div>`;
   }).join('') + `<p class="dim">Рейдов: ${SAVE.raids} · Эвакуаций: ${SAVE.extracts} · Убито: ${SAVE.kills}</p>`;
 }
 function openTrader(tab) {
@@ -1536,6 +1546,7 @@ function act(a, ev) {
     case 'ttab': openTrader(v); return;
     case 'itab': openInv(v); return;
     case 'perk': { const P = PERKS[v]; if (P && !perk(v) && perkPts() > 0 && (!P.prev || perk(P.prev))) { SAVE.perks[v] = 1; writeSave(); SFX.pick(); log(`Перк «${P.name}» взят`, 'acc'); } break; }
+    case 'skillup': if (boostSkill(v)) { writeSave(); SFX.pick(); log(`Навык «${SKILLS[v].name}» повышен до ${lvl(v)}`, 'acc'); } break;
     case 'qtake': questTake(v); break;
     case 'qdone': questDone(v); return;
     case 'rwok': rewardOk(); return;
