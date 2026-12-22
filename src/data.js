@@ -74,7 +74,7 @@ const ITEMS = {
   cipher:  { name: 'Шифроблокнот',      type: 'quest', stack: 1, desc: 'Сюжетный предмет. Вынеси из рейда.' },
   falcon:  { name: 'Кейс «Сокол»',      type: 'quest', stack: 1, desc: 'Сюжетный предмет. Вынеси из рейда.' },
 };
-// ключи от запертых комнат: по одному на локацию, не тратятся
+// ключи от запертых комнат: по одному на локацию, одноразовые
 const KEYS = { // [от чего, где]
   zone: ['склада ГСМ', 'на Промзоне'], forest: ['дачи председателя', 'на Окраине'], city: ['квартиры 17', 'в Городе'], port: ['таможни', 'в Порту'],
   military: ['оружейки', 'на Военной базе'], rail: ['кассы вокзала', 'на Ж/Д станции'], mall: ['кабинета директора', 'в Торговом центре'],
@@ -109,7 +109,7 @@ const DESC = {
   stew: 'Сытная тушёнка. Утоляет голод, чуть лечит.', water: 'Чистая вода. Утоляет жажду.', splint: 'Фиксирует перелом руки или ноги.',
 };
 for (const k in DESC) ITEMS[k].desc = DESC[k];
-for (const k in KEYS) ITEMS['key_' + k].desc = `Открывает двери ${KEYS[k][0]} ${KEYS[k][1]}. Внутри — сейфы. Не тратится.`;
+for (const k in KEYS) ITEMS['key_' + k].desc = `Открывает двери ${KEYS[k][0]} ${KEYS[k][1]}. Внутри — сейфы. Одноразовый: пропадает, когда откроешь.`;
 // цена у торговца за штуку; продажа — 40% (броня — с учётом прочности)
 const VALUE = { grenade: 450, kedr: 1600, sks: 2200, akm: 3400, a762: 14, sup: 1400, reddot: 900, pso: 1800, grip: 600, tlight: 500, pm: 300, ak74: 2600, toz: 900, a9: 4, a545: 9, a12: 12, bandage: 60, medkit: 260, stew: 50, bolts: 30, wires: 60, tape: 50, powder: 70,
   alcohol: 80, fuel: 320, battery: 420, gpu: 2600, chain: 900, helm0: 150, helm1: 450, helm2: 1500, helm3: 3600, helm4: 6500, vest1: 700, vest2: 2200, pack1: 300, pack2: 1300, water: 40, splint: 180, tablet: 0, cipher: 0, falcon: 0, aps: 1400, mp133: 1500, rpk: 4200, svd: 6500, comp: 800, cobra: 1100, laser: 700, extmag: 1000, sup_p: 1100, sup_smg: 1200, sup_r: 1700, comp_p: 600, comp_smg: 700, comp_mg: 900, comp_r: 900, tlight_p: 450, laser_p: 650, mag_p: 600, mag_smg: 800, mag_mg: 2200, mag_r: 1400, vest3: 5000, pack3: 3200,
@@ -342,6 +342,11 @@ LOOT.bandit.push(['cash', 50, 350, 2]);
 LOOT.dresser.push(['cash', 100, 800, 1.5]);
 LOOT.crate.push(['cash', 100, 500, 0.5]);
 LOOT.safe.push(['cash', 800, 3000, 2.5]);
+// сейфы в комнате под ключом: набираются дорогими вещами, пока не окупят ключ (rollVault в game.js)
+LOOT.vault = [['gpu', 1, 1, 2], ['chain', 1, 3, 2.5], ['ring', 1, 3, 2], ['medal', 1, 2, 2], ['icon', 1, 1, 1.2], ['hdd', 1, 2, 1.5], ['watch', 1, 2, 1], ['laptop', 1, 1, 0.7], ['cash', 800, 3000, 2.5],
+  ['vest3', 1, 1, 0.5], ['helm3', 1, 1, 0.5], ['helm4', 1, 1, 0.4], ['pack3', 1, 1, 0.4], ['svd', 1, 1, 0.3], ['rpk', 1, 1, 0.3], ['pso', 1, 1, 0.6], ['sup_r', 1, 1, 0.4], ['mag_mg', 1, 1, 0.4]];
+// на сколько рублей (по цене продажи) лежит в каждом из двух сейфов, не меньше
+const vaultMin = loc => VALUE['key_' + loc] * 0.6 + 1000;
 const FURNITURE = ['fridge', 'dresser', 'pc']; // стоит только в зданиях
 RECIPES.push(
   { m: 'medstation', l: 1, out: ['tourniquet', 1], in: { cloth: 2 } },
