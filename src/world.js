@@ -293,6 +293,20 @@ function tryRaid(loc, seed) {
     spots.sort(() => r() - .5).slice(0, 3).forEach(([tx, ty], k) => cont(m, k < 2 ? 'safe' : 'crate', tx, ty));
     m.lockedRoom = room;
   }
+  // платный выход: машина проводника там, где она сильнее всего сокращает дорогу от лута до выхода
+  const inRoom = (x, y) => room && x >= room.x - 1 && x <= room.x + room.w && y >= room.y - 1 && y <= room.y + room.h;
+  const away = (x, y, q) => Math.hypot(q.x / T - x, q.y / T - y), exD = m.conts.map(c => Math.min(...m.extracts.map(e => away(c.tx, c.ty, e))));
+  let car = null, best = 0;
+  for (let y = 6; y < H - 6; y += 2) for (let x = 6; x < W - 6; x += 2) {
+    if (!seen[y * W + x] || inRoom(x, y) || away(x, y, m.start) < 18 || m.extracts.some(e => away(x, y, e) < 16)) continue;
+    let ok = true; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (solidAt(m, x + i, y + j) || m.conts.some(c => c.tx === x + i && c.ty === y + j)) ok = false;
+    const save = ok ? m.conts.reduce((a, c, k) => a + Math.max(0, exD[k] - Math.hypot(c.tx - x, c.ty - y)), 0) : 0;
+    if (save > best) { best = save; car = { x, y }; }
+  }
+  if (car) {
+    m.extracts.push({ x: car.x * T + 8, y: car.y * T + 12, name: 'Машина проводника', kind: 'car', cost: 400 + L.danger * 250 });
+    m.enemies = m.enemies.filter(e => Math.hypot(e.tx - car.x, e.ty - car.y) > 6); // у самой машины никто не стоит
+  }
   // дикий ЧВК: ходит по карте, лутает и уходит через выход
   const pc = m.enemies.filter(e => Math.hypot(e.tx - sp.x, e.ty - sp.y) > 25);
   if (L.danger >= 2 && pc.length && r() < 0.65) Object.assign(pc[r() * pc.length | 0], { pmc: true, w: L.danger >= 4 ? 'akm' : 'ak74' });

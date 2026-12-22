@@ -188,7 +188,7 @@ function startScene(kind, opt = {}) {
   for (const e of m.enemies) S.enemies.push(mkEnemy(e, kind));
   for (const c of m.conts) S.conts.push(Object.assign({}, c, { searched: false, name: CONT_NAMES[c.type], items: c.items ? c.items.map(i => Object.assign({}, i)) : rollLoot(c.type).concat(kind === 'raid' && perk('lucky') && Math.random() < 0.4 ? rollLoot(c.type).slice(0, 1) : []) }));
   S.lights = m.lights.concat(m.objs.filter(o => o.light).map(o => ({ x: o.x, y: o.y - (o.type === 'lamp' ? 28 : 10), r: o.light.r, c: o.light.c, flick: o.type === 'firebarrel', gy: o.y - 2 })));
-  for (const e of m.extracts) S.lights.push({ x: e.x, y: e.y - 12, r: 56, c: '90,220,90', gy: e.y });
+  for (const e of m.extracts) S.lights.push({ x: e.x, y: e.y - 12, r: 56, c: e.cost ? '227,179,65' : '90,220,90', gy: e.y });
   for (const l of S.lights) l.poly = lightPoly(l);
   S.rain = m.rain ? Array.from({ length: 260 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
   SFX.amb(m.rain);
@@ -203,9 +203,8 @@ function startScene(kind, opt = {}) {
 
 // ---------- События рейда ----------
 function raidEvent() {
-  const ev = ['drop', 'fight', 'fog', 'paid', 'drop', null][Math.random() * 6 | 0], p = S.player;
+  const ev = ['drop', 'fight', 'fog', 'drop', null][Math.random() * 5 | 0], p = S.player;
   if (ev === 'fog') { S.fogEv = true; log('Густой туман. Видно недалеко — и тебя тоже.', 'radio'); }
-  if (ev === 'paid') { const e = S.m.extracts[Math.random() * S.m.extracts.length | 0]; e.cost = 2000 + (Math.random() * 5 | 0) * 500; log(`Выход «${e.name}» платный: ${e.cost} ₽`, 'radio'); }
   if (ev === 'drop') S.dropT = 60 + Math.random() * 150;
   if (ev === 'fight') {
     const far = S.enemies.filter(e => !e.boss && !e.crew && !e.pmc && dist(e, p) > 320); if (!far.length) return;
@@ -255,6 +254,7 @@ function update(dt) {
     if (SAVE.hp !== p.hp) { SAVE.hp = p.hp; if ((S.t | 0) !== ((S.t - dt) | 0)) { writeSave(); if (S.ui && S.ui.kind !== 'trader') refreshPanel(); } }
   }
   if (S.ui && S.ui.cont && dist(p, S.ui.cont) > 34) closePanel();
+  if (S.ui && S.ui.kind === 'pay' && dist(p, S.ui.e) > 34) closePanel();
   mouse.pressed = false;
   camera(dt);
 }
@@ -634,7 +634,7 @@ function pmcRoam(e, dt) {
     if (e.tgt && e.tgtT > 30) (e.skip = e.skip || []).push(e.tgt);
     const left = S.conts.filter(c => !c.searched && c.type !== 'body' && c.type !== 'pile' && !(e.skip || []).includes(c));
     const near = arr => arr.reduce((b, c) => !b || dist(c, e) < dist(b, e) ? c : b, null);
-    e.tgt = e.looted < 4 && left.length ? near(left) : near(S.m.extracts); e.tgtT = 0;
+    e.tgt = e.looted < 4 && left.length ? near(left) : near(freeExits()); e.tgtT = 0;
   }
   if (!e.tgt) return;
   if (goTo(e, e.tgt.x, e.tgt.y, 34, dt)) {
@@ -654,7 +654,7 @@ function updateParts(dt) {
     if (q.t <= 0) { if (q.k === 'casing') P(S.ground.getContext('2d'), q.c, q.x | 0, q.y | 0, q.w, 1); S.parts.splice(i, 1); } // гильзы остаются на земле
   }
   if (S.drop && Math.random() < 0.3) S.parts.push({ k: 'smoke', x: S.drop.x + (Math.random() - .5) * 4, y: S.drop.y - 4, z: 16, t: 3, c: Math.random() < .5 ? '#d0453a' : '#a83a2a' });
-  for (const e of S.m.extracts) if (Math.random() < 0.15) S.parts.push({ k: 'smoke', x: e.x + 2 + (Math.random() - .5) * 4, y: e.y - 2, z: 22, t: 2.5, c: Math.random() < .5 ? '#6fd36f' : '#4aa04a' });
+  for (const e of S.m.extracts) if (Math.random() < 0.15) S.parts.push({ k: 'smoke', x: e.x + 2 + (Math.random() - .5) * 4, y: e.y - 2, z: 22, t: 2.5, c: e.cost ? (Math.random() < .5 ? '#e3b341' : '#b08428') : Math.random() < .5 ? '#6fd36f' : '#4aa04a' });
 }
 
 // ---------- Взаимодействие ----------
@@ -662,9 +662,11 @@ function nearestInteract() {
   const p = S.player; let best = null, bd = 1e9;
   for (const c of S.conts) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < (c.type === 'uaz' ? 30 : 20) && d < bd) { best = { kind: 'cont', c, x: c.x, y: c.y }; bd = d; } }
   for (const o of S.m.objs) if (o.interact) { const d = Math.hypot(o.x - p.x, o.y - p.y); if (d < (o.interact === 'module' ? 30 : 24) && d < bd) { best = { kind: o.interact, o, x: o.x, y: o.y }; bd = d; } }
+  if (S.kind === 'raid') { const e = paidExit(), d = e ? Math.hypot(e.x - p.x, e.y - p.y) : 1e9; if (d < 28 && d < bd) best = { kind: 'pay', e, x: e.x, y: e.y }; }
   return best;
 }
 function promptText(it) {
+  if (it.kind === 'pay') return `[E] Уехать с проводником: ${it.e.cost} ₽`;
   if (it.kind === 'cont') return (it.c.searched ? '[E] Осмотреть: ' : '[E] Обыскать: ') + it.c.name;
   if (it.kind === 'door') return '[E] Войти в бункер';
   if (it.kind === 'lock') return invCount(SAVE.backpack, it.o.key) ? `[E] Открыть: ${ITEMS[it.o.key].name}` : `Заперто. Нужен «${ITEMS[it.o.key].name}»`;
@@ -683,9 +685,11 @@ const SEARCH_T = { airdrop: 3, body: 1.2, uaz: 1.5, cabinet: 1.5, safe: 3, fridg
 function interact() {
   // в луте: первое E забирает всё, второе закрывает
   if (S.ui && S.ui.kind === 'loot' && !S.ui.took && S.ui.cont.items.length) { act('takeall'); return; }
+  if (S.ui && S.ui.kind === 'pay' && cashOn() >= S.ui.e.cost) { if (S.t - S.ui.t > 0.4) payExit(); return; } // пауза — от случайного двойного нажатия
   if (S.ui) { closePanel(); return; }
   const it = nearestInteract(); if (!it || S.player.dead) return;
   if (it.kind === 'cont') { const c = it.c; if (c.searched) openLoot(c); else S.search = { c, t: 0, dur: (SEARCH_T[c.type] || 1.4) * (1 - 0.06 * lvl('search')) * (perk('eye') ? 0.75 : 1) }; }
+  else if (it.kind === 'pay') openPay(it.e);
   else if (it.kind === 'door') finishPrologue();
   else if (it.kind === 'lock') {
     const o = it.o; if (!invCount(SAVE.backpack, o.key)) { log(`Заперто. Нужен «${ITEMS[o.key].name}»`, 'red'); return; }
@@ -726,21 +730,33 @@ function objectiveText() {
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
   const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';
   if (S.kind === 'base') return (SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') : 'Почини генератор: канистра + 2 провода (в рюкзаке или схроне).') + q;
-  return 'Найди лут и выберись: ' + S.m.extracts.map(e => e.name).join(' / ') + q;
+  return 'Найди лут и выберись: ' + freeExits().map(e => e.name).join(' / ') + (paidExit() ? `\nПлатный выход: ${paidExit().cost} ₽ (есть ${cashOn()} ₽)` : '') + q;
 }
 
 // ---------- Рейд: эвакуация ----------
 const EXTRACT_T = 5;
-// деньги при себе (в ячейках рюкзака) и на счету; платный выход берёт сначала те, что при себе
+// деньги при себе — в ячейках рюкзака; проводник берёт только их, счёт на базе не в счёт
 const cashOn = () => invCount(SAVE.backpack, 'cash');
-function payOut(n) { SAVE.money = (SAVE.money || 0) - (n - invTake(SAVE.backpack, 'cash', n)); }
+const freeExits = () => S.m.extracts.filter(e => !e.cost), paidExit = () => S.m.extracts.find(e => e.cost);
+// платный выход: спрашиваем, прежде чем взять деньги; уезжаем сразу, без отсчёта
+function openPay(e) {
+  S.ui = { kind: 'pay', e, t: S.t };
+  showPanel(() => { const have = cashOn(), ok = have >= e.cost;
+    return `<h2>${ok ? 'Заплатить за выход?' : 'Не хватает на выход'}</h2><p>Проводник: «${ok ? 'Деньги вперёд, и едем прямо сейчас. Ждать никого не будем.' : 'Нет денег, нет поездки. В долг не вожу.'}»</p>
+      <p>Цена: <b>${e.cost} ₽</b> · при себе: <b class="${ok ? 'ok' : 'bad'}">${have} ₽</b></p><p class="dim">${ok ? 'Уедешь сразу, без ожидания.' : 'Берёт только наличные из рюкзака. Ищи деньги в рейде или иди к бесплатному выходу.'}</p>
+      <div class="row">${ok ? `<button data-a="pay">Заплатить ${e.cost} ₽ и уехать [E]</button>` : ''}<button data-a="close" class="alt">${ok ? 'Остаться' : 'Закрыть'} [Esc]</button></div>`; });
+}
+function payExit() {
+  const e = S.ui && S.ui.kind === 'pay' && S.ui.e; if (!e || S.player.dead || cashOn() < e.cost) return;
+  invTake(SAVE.backpack, 'cash', e.cost); closePanel(); log(`Заплачено за выход: ${e.cost} ₽`);
+  extractDone({ name: `${e.name}, заплачено ${e.cost} ₽` });
+}
 // вернулся на базу — вынесенные деньги ложатся на счёт
 function bankCash() { const n = invTake(SAVE.backpack, 'cash', cashOn()); if (n) { SAVE.money = (SAVE.money || 0) + n; log(`Вынесено денег: ${n} ₽, теперь они на счету`, 'acc'); } }
 function updateExtract(dt) {
   const p = S.player; let near = null;
-  for (const e of S.m.extracts) if (Math.hypot(e.x - p.x, e.y - p.y) < 26) near = e;
-  if (near && near.cost && (SAVE.money || 0) + cashOn() < near.cost) { if (!S.paidMsg) { S.paidMsg = 1; log(`Выход платный: нужно ${near.cost} ₽, у тебя ${(SAVE.money || 0) + cashOn()} ₽`, 'red'); } S.extractT = 0; return; }
-  if (near) { S.extractT += dt; S.extractAt = near; if (S.extractT >= EXTRACT_T) { if (near.cost) { payOut(near.cost); log(`Заплачено за выход: ${near.cost} ₽`); } extractDone(near); } } else S.extractT = 0;
+  for (const e of freeExits()) if (Math.hypot(e.x - p.x, e.y - p.y) < 26) near = e;
+  if (near) { S.extractT += dt; S.extractAt = near; if (S.extractT >= EXTRACT_T) extractDone(near); } else S.extractT = 0;
 }
 function extractDone(e) {
   let report = raidReport(true, e.name);
@@ -1466,6 +1482,7 @@ function act(a, ev) {
   SFX.init();
   switch (k) {
     case 'close': closePanel(); return;
+    case 'pay': payExit(); return;
     case 'take': if (S.ui && S.ui.cont) takeItem(S.ui.cont, i); break;
     case 'put': if (ev && ev.shiftKey && S.kind !== 'base') moveItem('bag', i, 'ground'); else moveItem('bag', i, 'cont'); break;
     case 'takeall': { const c = S.ui && S.ui.cont; if (c) { S.ui.took = true; for (let j = c.items.length - 1; j >= 0; j--) takeItem(c, j); } break; }
@@ -1525,7 +1542,7 @@ function act(a, ev) {
       const sk = S.ui.story, st = sk != null && STORY[sk]; if (st && !storyOpen(sk)) break;
       const loc = st ? st.loc : S.ui.loc; SAVE.raids++; SAVE.sold = {}; /* завоз деталей */ SAVE.hp = Math.max(Math.round(SAVE.hp), 1); writeSave();
       startScene('raid', st ? { loc, seed: st.seed, story: sk } : { loc, seed: Date.now() % 1e9 | 0 });
-      log(`${S.m.name}, ${S.m.tod}. Выходы: ${S.m.extracts.map(e => e.name).join(', ')}`, 'radio');
+      log(`${S.m.name}, ${S.m.tod}. Выходы: ${freeExits().map(e => e.name).join(', ')}.${paidExit() ? ` В глубине карты ждёт машина проводника: ${paidExit().cost} ₽ наличными, и уезжаешь сразу.` : ''}`, 'radio');
       return;
     }
     // экраны
