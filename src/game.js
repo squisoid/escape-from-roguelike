@@ -7,7 +7,7 @@ const lcv = cnv(VW, VH), lctx = lcv.getContext('2d'), fcv = cnv(VW, VH), fctx = 
 ctx.imageSmoothingEnabled = false; // поворот оружия без мыла: ближайший пиксель
 const $ = id => document.getElementById(id);
 const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, pressed: false };
-const SPR = { pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), guards: Object.fromEntries(Object.entries(LOOKS.guards).map(([k, ls], i) => [k, ls.map((l, j) => makeCharSprites(l, 70 + i * 5 + j))])), ded: makeCharSprites({ hair: '#c8c8c0', ushanka: '#5a4a38', fur: '#8a7a60', beard: '#b4b4ac', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
+const SPR = { kira: makeCharSprites(LOOKS.kira, 3), pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), guards: Object.fromEntries(Object.entries(LOOKS.guards).map(([k, ls], i) => [k, ls.map((l, j) => makeCharSprites(l, 70 + i * 5 + j))])), ded: makeCharSprites({ hair: '#c8c8c0', ushanka: '#5a4a38', fur: '#8a7a60', beard: '#b4b4ac', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
 const heroSpr = () => withHelm(SPR.player, SAVE.helmet && SAVE.helmet.id); // герой в надетом шлеме
 let SAVE = loadSave(), S = null, scale = 2, DN = 1, panel = null, screenOn = true;
 // вскидка оружия: raise плавно идёт к 1 (целится) или к 0
@@ -178,8 +178,10 @@ function mkEnemy(e, kind) {
 }
 function startScene(kind, opt = {}) {
   const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : buildRaid(opt.loc, opt.seed);
+  if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
   S = { kind, m, t: 0, bullets: [], nades: [], parts: [], enemies: [], conts: [], cam: { x: 0, y: 0 }, cx: 0, cy: 0, shake: 0, flash: 0, hitT: 0,
     search: null, heal: null, ui: null, objIdx: 0, extractT: 0, bubbles: [], timer: kind === 'raid' ? 12 * 60 : 0, loc: opt.loc, kills: 0, ambient: m.ambient };
+  if (kind === 'base') kiraHome(m);
   S.ground = renderGround(m, m.seed);
   // статистика рейда для экрана итогов
   S.st = { shots: 0, pellets: 0, hits: 0, dmg: 0, taken: 0, absorbed: 0, heals: 0, heads: 0, searched: 0, dist: 0, gun: {}, skills: Object.assign({}, SAVE.skills), value0: gearValue(), exp0: SAVE.exp };
@@ -198,6 +200,7 @@ function startScene(kind, opt = {}) {
     const st = STORY[S.story = opt.story], c = S.conts.filter(c => c.type !== 'body').sort((a, b) => Math.hypot(b.x - m.start.x, b.y - m.start.y) - Math.hypot(a.x - m.start.x, a.y - m.start.y))[0];
     c.items = [{ id: st.item, n: 1 }]; c.name = 'Тайник'; S.storyCont = c; log(st.intro, 'radio');
   }
+  if (kind === 'raid') questSetup(); else if (kind === 'base') questGear();
   closePanel(); camera(1, true);
 }
 
@@ -246,7 +249,7 @@ function update(dt) {
   if (S.fight && S.fight.t > 0) { S.fight.t -= dt; if (Math.random() < dt * 4) { const h = hear(S.fight.x, S.fight.y, 1400); SFX.shot(Math.random() * 3 | 0, 0.2 * h.v, h.pan, true); } }
   S.shake = Math.max(0, S.shake - dt * 18); S.flash = Math.max(0, S.flash - dt * 1.5); S.hitT -= dt;
   p.flash -= dt; for (const e of S.enemies) e.flash -= dt;
-  if (S.kind === 'raid' && !p.dead) { S.timer -= dt; if (S.timer <= 0) die('Время рейда вышло. Ты пропал без вести.'); else updateExtract(dt); }
+  if (S.kind === 'raid' && !p.dead) { S.timer -= dt; if (S.timer <= 0) die('Время рейда вышло. Ты пропал без вести.'); else updateExtract(dt); updateQuest(dt); }
   if (S.kind === 'prologue') updateObjectives();
   // медпункт: медленное восстановление на базе
   if (S.kind === 'base' && !p.dead) {
@@ -295,7 +298,7 @@ function updatePlayer(p, dt) {
   p.cool -= dt;
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) finishReload(p); }
   if (S.heal) { S.heal.t += dt; if (S.heal.t >= S.heal.dur) finishHeal(); }
-  if (S.search) { S.search.t += dt; if (S.search.t >= S.search.dur) { const c = S.search.c; S.search = null; c.searched = true; xp('search', 4); if (S.kind === 'raid') { dailyEvent('search', {}); gainExp(EXP.search); } openLoot(c); } }
+  if (S.search) { S.search.t += dt; if (S.search.t >= S.search.dur && S.search.done) { const f = S.search.done; S.search = null; f(); } else if (S.search.t >= S.search.dur) { const c = S.search.c; S.search = null; c.searched = true; xp('search', 4); if (S.kind === 'raid') { dailyEvent('search', {}); gainExp(EXP.search); } openLoot(c); } }
   const wd = p.weapon && WEAPONS[p.weapon.id];
   if (S.kind === 'base') { updateRange(p, wd); updateBag(p, dt); }
   if (wd && mouse.down && !S.ui && S.kind !== 'base' && p.cool <= 0 && p.reload <= 0 && !S.heal && (wd.auto || mouse.pressed)) {
@@ -468,7 +471,7 @@ function updateNades(dt) {
     n.vz -= 240 * dt; n.z += n.vz * dt;
     if (n.z <= 0) { n.z = 0; if (n.vz < -30) { n.vz = -n.vz * 0.3; n.vx *= 0.45; n.vy *= 0.45; } else n.vz = 0; }
     if (!n.z && !n.vz) { const f = Math.exp(-7 * dt); n.vx *= f; n.vy *= f; } // катится и останавливается
-    if (n.fuse <= 0) { S.nades.splice(i, 1); explode(n.x, n.y, n.own); }
+    if (n.fuse <= 0) { S.nades.splice(i, 1); if (n.quest) n.quest.spr = 'q_crater'; explode(n.x, n.y, n.own); }
   }
 }
 function explode(x, y, own = S.player) {
@@ -669,6 +672,8 @@ function promptText(it) {
   if (it.kind === 'door') return '[E] Войти в бункер';
   if (it.kind === 'lock') return invCount(SAVE.backpack, it.o.key) ? `[E] Открыть: ${ITEMS[it.o.key].name}` : `Заперто. Нужен «${ITEMS[it.o.key].name}»`;
   if (it.kind === 'exit') return '[E] Выход в рейд';
+  if (it.kind === 'quest') return questPrompt(it.o);
+  if (it.kind === 'kira') return '[E] Поговорить с Кирой';
   if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkPts() > 0 ? ' (!)' : '');
   if (it.kind === 'cat') return '[E] Погладить кота';
   if (it.kind === 'bag') return '[E] / ЛКМ — стукнуть грушу';
@@ -693,6 +698,8 @@ function interact() {
     S.m.objs.splice(S.m.objs.indexOf(o), 1); SFX.reload(); log('Дверь открыта. Внутри что-то ценное.', 'acc');
   }
   else if (it.kind === 'exit') openRaid();
+  else if (it.kind === 'quest') questUse(it.o);
+  else if (it.kind === 'kira') kiraTalk();
   else if (it.kind === 'module') openModule(it.o.id);
   else if (it.kind === 'journal') openSkills();
   else if (it.kind === 'cat') petCat();
@@ -745,11 +752,8 @@ function updateExtract(dt) {
 function extractDone(e) {
   let report = raidReport(true, e.name);
   const st = S.story != null && STORY[S.story];
-  if (st && invTake(SAVE.backpack, st.item, 1)) {
-    SAVE.story = S.story + 1; SAVE.money = (SAVE.money || 0) + st.reward.money; for (const [id, n] of st.reward.items || []) giveHome(id, n, ITEMS[id].dur ? { dur: ITEMS[id].dur } : WEAPONS[id] ? { mag: 0 } : null);
-    report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name} — пройдено</b><p>${st.outro}</p><p class="ok">Награда: ${st.reward.money} ₽${(st.reward.items || []).map(([id]) => ', ' + ITEMS[id].name).join('')}</p></div>`);
-  } else if (st) report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name}</b><p>${ITEMS[st.item].name} не вынесен — сюжетный рейд можно повторить.</p></div>`);
-  SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
+  if (st) report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name}</b><p>${invCount(SAVE.backpack, st.item) ? `«${ITEMS[st.item].name}» у тебя. Отдай Деду на базе, у него и награда.` : `«${ITEMS[st.item].name}» не вынесен. Рейд можно повторить.`}</p></div>`);
+  SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); if (S.friend) questEvent('escort', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
   SAVE.hp = Math.max(1, Math.round(S.player.hp));
   bankCash(); arriveBase();
   showScreen(report);
@@ -826,7 +830,7 @@ function tipHTML(it) {
   if (area(it) > 1) st.push(`Размер ${I.size.join('×')} ячеек`);
   if (I.type === 'money') st.push(`${it.n} ₽`, `В ячейке до ${I.stack} ₽`);
   else st.push(`Вес ${kgOf(Object.assign({}, it, { n: 1 })).toFixed(ITEMS[it.id].kg < 0.1 ? 3 : 1)} кг/шт${it.n > 1 ? ` · всего ${kgOf(it).toFixed(1)} кг` : ''}`);
-  if (I.type !== 'money') st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
+  if (I.type !== 'money' && I.type !== 'quest') st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
   return `<b>${I.name}</b><i>${I.tn || TYPE_N[I.type]}</i><p>${I.desc}</p><ul>${st.map(x => `<li>${x}</li>`).join('')}</ul>`;
 }
 // карточка предмета с названием: итоги рейда
@@ -989,6 +993,7 @@ function buy(it, at, loc = 'stash') { // loc — куда: схрон или р�
 // src — схрон, рюкзак или надетая вещь (slot:…)
 function sell(src, i) {
   const slot = src.startsWith('slot:') && src.slice(5), it = slot ? SAVE[slot] && Object.assign({ n: 1 }, SAVE[slot]) : invOf(src)[i]; if (!it) return;
+  if (ITEMS[it.id].type === 'quest') { log('Это вещь для задания, она ещё нужна', 'red'); return; }
   if (slot === 'pack' && !packOff(false)) return;
   const got = sellPrice(it); if (slot) { SAVE[slot] = null; syncHand(); } else invOf(src).splice(i, 1);
   SAVE.money = (SAVE.money || 0) + got; writeSave(); SFX.pick(); log(`Продано: ${ITEMS[it.id].name} x${it.n} за ${got} ₽`);
@@ -1255,12 +1260,9 @@ function questsHTML() {
     if (loc && !(q && st.active && questHere(q, loc))) return '';
     if (!q) return `<h3>${who[g]}</h3><p class="ok">Все задания выполнены.</p>`;
     const s = !st.active ? `<p class="dim">Не взято — поговори с ${g === 'ded' ? 'Дедом' : 'Барахольщиком по рации'} на базе.</p>` : questReady(g) ? `<p class="ok">Готово — сдай ${g === 'ded' ? 'Деду' : 'Барахольщику'} на базе.</p>` : '';
-    return `<h3>${who[g]} <small>${st.i + 1}/${QUESTS[g].length}</small></h3><div class="quest"><b>${q.name}</b><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p><p>Награда: ${rewardText(q)}</p>${s}</div>`;
+    return `<h3>${who[g]} <small>${questDoneN(g) + 1}/${QUESTS[g].length}</small></h3><div class="quest"><b>${q.name}</b><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>${s}</div>`;
   }).join('');
   if (loc && !h) h = '<p class="dim">Для этой локации заданий нет.</p>';
-  const k = SAVE.story || 0, s = STORY[k];
-  if (!loc || S.story != null) h += '<h3>Сюжет</h3>' + (!s ? '<p class="ok">Все главы пройдены.</p>' : storyOpen(k) ? `<div class="quest"><b>${s.name}</b> · ${LOCATIONS[s.loc].name}<p>Найти «${ITEMS[s.item].name}» и эвакуироваться с ним. Выбери сюжетную метку на карте рейда.</p></div>`
-    : `<p class="dim">Следующая глава откроется после заданий Деда: ${Math.min(qState('ded').i, s.need)}/${s.need}.</p>`);
   if (typeof daily === 'function') h += '<h3>Ежедневные <small>у Барахольщика</small></h3>' + daily().list.filter(d => !loc || !d.loc || d.loc === loc).map(d => `<div class="rec"><b>${d.text}</b> — ${Math.min(d.prog, d.n)}/${d.n} · ${d.pay} ₽ ${d.got ? '<span class="dim">получено</span>' : d.prog >= d.n ? '<span class="ok">готово</span>' : ''}</div>`).join('');
   return h;
 }
@@ -1346,13 +1348,11 @@ function openDed() {
   showPanel(() => `<h2>Дед</h2>${radioCall('ded', DED_LINES[SAVE.raids % DED_LINES.length], { live: true })}${questHTML('ded')}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
 }
 function dangerHTML(d) { return `<span class="danger" title="Опасность">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= d ? 'on' : ''}"></i>`).join('')}</span> <small class="dim">Опасность: ${DANGER[d].name}</small>`; }
-// сюжет открыт: предыдущая глава пройдена, нужное число заданий Деда сделано
-const storyOpen = k => (SAVE.story || 0) === k && qState('ded').i >= STORY[k].need;
 function storyHTML(k) {
-  const s = STORY[k], L = LOCATIONS[s.loc], done = (SAVE.story || 0) > k;
-  if (done) return `<div class="loc sel story"><b>${s.name}</b><p class="ok">Пройдено.</p><p>${s.outro}</p></div>`;
-  if (!storyOpen(k)) return `<div class="loc sel story"><b>Сюжет: ???</b><p class="bad">Закрыто.</p><p class="dim">${(SAVE.story || 0) < k ? 'Сначала пройди предыдущую главу. ' : ''}Нужно выполнить заданий Деда: ${Math.min(qState('ded').i, s.need)}/${s.need} (до «${QUESTS.ded[s.need - 1].name}» включительно).</p></div>`;
-  return `<div class="loc sel story"><b>Сюжет: ${s.name}</b> · ${L.name}${dangerHTML(L.danger)}${radioCall(parseRadio(s.intro).who, parseRadio(s.intro).text)}<p class="dim">Цель: найти «${ITEMS[s.item].name}» (синяя стрелка) и эвакуироваться с ним. Награда: ${s.reward.money} ₽${(s.reward.items || []).map(([id]) => ', ' + ITEMS[id].name).join('')}.</p></div>`;
+  const s = STORY[k], L = LOCATIONS[s.loc], done = storyDone(k);
+  if (done) return `<div class="loc sel story"><b>${s.name}</b><p class="ok">Пройдено.</p><p>${QUESTS.ded.find(q => q.id === s.id).done}</p></div>`;
+  if (!storyOpen(k)) return `<div class="loc sel story"><b>Сюжет: ???</b><p class="bad">Закрыто.</p><p class="dim">${storyWhy(k)}</p></div>`;
+  return `<div class="loc sel story"><b>Сюжет: ${s.name}</b> · ${L.name}${dangerHTML(L.danger)}${radioCall(parseRadio(s.intro).who, parseRadio(s.intro).text)}<p class="dim">Цель: найти «${ITEMS[s.item].name}» (синяя стрелка), эвакуироваться и отдать Деду.</p></div>`;
 }
 function openRaid() {
   S.ui = { kind: 'raid', loc: S.ui && S.ui.loc || 'zone' };
@@ -1363,10 +1363,10 @@ function openRaid() {
       <div class="rmap"><img src="${REGION_MAP}">
         <span class="mk base" style="left:${32 / 1.92}%;top:${87 / 1.08}%"><i></i><b>База</b></span>
         ${Object.entries(LOCATIONS).map(([k, L]) => `<span class="mk d${L.danger} ${S.ui.story == null && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i>${locTasks(k).length ? '<u>!</u>' : ''}</i><b>${L.name}</b></span>`).join('')}
-        ${STORY.map((s, k) => `<span class="mk story ${storyOpen(k) ? '' : 'lock'} ${(SAVE.story || 0) > k ? 'done' : ''} ${S.ui.story === k ? 'sel' : ''}" data-a="story:${k}" style="left:${s.map.x / 1.92}%;top:${s.map.y / 1.08}%"><i></i><b>${storyOpen(k) || (SAVE.story || 0) > k ? s.name : '???'}</b></span>`).join('')}
+        ${STORY.map((s, k) => `<span class="mk story ${storyOpen(k) ? '' : 'lock'} ${storyDone(k) ? 'done' : ''} ${S.ui.story === k ? 'sel' : ''}" data-a="story:${k}" style="left:${s.map.x / 1.92}%;top:${s.map.y / 1.08}%"><i></i><b>${storyOpen(k) || storyDone(k) ? s.name : '???'}</b></span>`).join('')}
       </div>
       ${S.ui.story != null ? storyHTML(S.ui.story) + (storyOpen(S.ui.story) ? locQuestsHTML(STORY[S.ui.story].loc) : '') : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies} · босс: <b>${BOSSES[S.ui.loc].name}</b> (${ITEMS[BOSSES[S.ui.loc].w].name}) — ${BOSSES[S.ui.loc].desc}</p></div>` + locQuestsHTML(S.ui.loc)}`
-      + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
+      + questForgot(S.ui.story != null ? STORY[S.ui.story].loc : S.ui.loc) + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
       + (SAVE.hp < maxHP() ? `<p class="bad">Здоровье: ${Math.ceil(SAVE.hp)}/${maxHP()}</p>` : '')
       + `<p class="dim">Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.</p>
       <div class="row"><button data-a="raid" ${S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button></div>`
@@ -1376,42 +1376,7 @@ function openRaid() {
   }, 3);
 }
 
-// ---------- Задания ----------
-function qState(g) { SAVE.q = SAVE.q || {}; return SAVE.q[g] = SAVE.q[g] || { i: 0, active: false, prog: 0 }; }
-function curQuest(g) { return QUESTS[g][qState(g).i]; }
-function questReady(g) {
-  const q = curQuest(g), st = qState(g); if (!q || !st.active) return false;
-  const G = q.goal;
-  if (G.type === 'fetch') return Object.entries(G.items).every(([k, v]) => homeCount(k) >= v);
-  if (G.type === 'build') return SAVE.modules[G.m] >= G.l;
-  return st.prog >= (G.n || 1);
-}
-function questMark(g) { const q = curQuest(g); return !!q && (!qState(g).active || questReady(g)); }
-function goalText(q, st) {
-  const G = q.goal, p = st ? st.prog : 0;
-  if (G.type === 'kill') return `Убить бандитов (${LOCATIONS[G.loc].name}): ${p}/${G.n}`;
-  if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${LOCATIONS[G.loc].name}): ${p}/${G.n}`;
-  if (G.type === 'extract') return `Выбраться живым с локации ${LOCATIONS[G.loc].name}: ${p ? 'да' : 'нет'}`;
-  if (G.type === 'build') return `Построить ${MODULES[G.m].name} ур. ${G.l}: ${SAVE.modules[G.m] >= G.l ? 'да' : 'нет'}`;
-  return 'Принести на базу: ' + Object.entries(G.items).map(([k, v]) => `${ITEMS[k].name} ${Math.min(homeCount(k), v)}/${v}`).join(', ');
-}
-function rewardText(q) { return [q.reward.money ? q.reward.money + ' ₽' : '', ...(q.reward.items || []).map(([k, n]) => `${ITEMS[k].name}${n > 1 ? ' x' + n : ''}`)].filter(Boolean).join(', '); }
-function questHTML(g) {
-  const st = qState(g), q = curQuest(g), Q = QUESTS[g];
-  if (!q) return '<p class="ok">Все задания выполнены.</p>';
-  let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${st.i + 1}/${Q.length}</small><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p><p>Награда: ${rewardText(q)}</p>`;
-  h += !st.active ? `<button data-a="qtake:${g}">Взять задание</button>` : `<button data-a="qdone:${g}" ${questReady(g) ? '' : 'disabled'}>${q.goal.type === 'fetch' ? 'Сдать' : 'Получить награду'}</button>`;
-  return h + '</div>';
-}
-function questDone(g) {
-  if (!questReady(g)) return;
-  const q = curQuest(g), st = qState(g);
-  if (q.goal.type === 'fetch') for (const [k, v] of Object.entries(q.goal.items)) homeTake(k, v);
-  SAVE.money = (SAVE.money || 0) + (q.reward.money || 0);
-  for (const [k, n] of q.reward.items || []) { const I = ITEMS[k]; giveHome(k, n, I.type === 'weapon' ? { mag: 0 } : I.dur ? { dur: I.dur } : null); }
-  st.i++; st.active = false; st.prog = 0; gainExp(EXP.quest); writeSave(); SFX.pick();
-  log(`Задание «${q.name}» выполнено: ${rewardText(q)}`, 'acc');
-}
+// ---------- Задания: события и сводки (список и логика — в quests.js) ----------
 // события рейда → прогресс заданий
 function daily() {
   const day = new Date().toISOString().slice(0, 10);
@@ -1432,15 +1397,15 @@ function questEvent(type, info = {}) {
   for (const g in QUESTS) {
     const q = curQuest(g), st = qState(g); if (!q || !st.active || q.goal.type !== type) continue;
     if (q.goal.loc && q.goal.loc !== info.loc) continue;
-    if (st.prog >= (q.goal.n || 1)) continue;
-    st.prog++; log(`Задание «${q.name}»: ${goalText(q, st).split(': ').pop()}`, 'acc');
+    if (st.prog >= goalN(q)) continue;
+    st.prog++; log(`Задание «${q.name}»: ${goalText(q, st).split(': ').pop()}`, 'acc'); if (questReady(g)) log(`Готово: за наградой к ${GIVER[g].to}`, 'acc');
   }
 }
 // в рейде (loc) видны только задания на подбор и задания этой локации; без loc — все
-const questHere = (q, loc) => !loc || q.goal.type === 'fetch' || q.goal.loc === loc;
+const questHere = (q, loc) => !loc || q.goal.type === 'fetch' || (q.goal.type === 'story' && S.story === q.goal.k) || q.goal.loc === loc;
 const dailyOpen = d => !d.got && d.prog < d.n;
 function questLines(loc) {
-  const L = Object.keys(QUESTS).map(g => { const q = curQuest(g), st = qState(g); return q && st.active && questHere(q, loc) ? `• ${q.name}: ${goalText(q, st).split(': ').pop()}` : ''; });
+  const L = Object.keys(QUESTS).map(g => { const q = curQuest(g), st = qState(g); return q && st.active && questHere(q, loc) ? questLine(g) : ''; });
   if (loc) L.push(...daily().list.filter(d => d.loc === loc && dailyOpen(d)).map(d => `• ${dailyShort(d)}: ${d.prog}/${d.n}`));
   return L.filter(Boolean).join('\n');
 }
@@ -1483,10 +1448,12 @@ function act(a, ev) {
     case 'ttab': openTrader(v); return;
     case 'itab': openInv(v); return;
     case 'perk': { const P = PERKS[v]; if (P && !perk(v) && perkPts() > 0 && (!P.prev || perk(P.prev))) { SAVE.perks[v] = 1; writeSave(); SFX.pick(); log(`Перк «${P.name}» взят`, 'acc'); } break; }
-    case 'qtake': qState(v).active = true; qState(v).prog = 0; writeSave(); log(`Взято задание «${curQuest(v).name}»`, 'acc'); break;
-    case 'qdone': questDone(v); break;
+    case 'qtake': questTake(v); break;
+    case 'qdone': questDone(v); return;
+    case 'rwok': rewardOk(); return;
+    case 'gostory': closePanel(); S.ui = { kind: 'raid', loc: 'zone' }; openRaid(); S.ui.story = curQuest('ded').goal.k; break;
     case 'bounty': { const W = SAVE.wanted || {}; if (W[v] === 1) { W[v] = 2; SAVE.money = (SAVE.money || 0) + bounty(v); writeSave(); SFX.pick(); log(`Награда за ${BOSSES[v].name}: ${bounty(v)} ₽`, 'acc'); } break; }
-    case 'dclaim': { const d = daily().list[i]; if (d && !d.got && d.prog >= d.n) { d.got = true; SAVE.money = (SAVE.money || 0) + d.pay; writeSave(); SFX.pick(); log(`Получено ${d.pay} ₽`, 'acc'); } break; }
+    case 'dclaim': { const d = daily().list[i]; if (d && !d.got && d.prog >= d.n) { d.got = true; SAVE.money = (SAVE.money || 0) + d.pay; writeSave(); showReward({ name: d.text, who: 'trader', text: ['Быстро. Люблю, когда быстро.', 'Приятно иметь дело. Приходи завтра.', 'Деньги твои, вопросов нет.'][i % 3], reward: { money: d.pay } }); } return; }
     case 'build': {
       if (!canBuild(v)) break;
       for (const [id, n] of Object.entries(MODULES[v].cost[SAVE.modules[v]])) homeTake(id, n);
@@ -1567,12 +1534,12 @@ addEventListener('mousemove', e => {
 
 // ---------- Вызов по рации ----------
 // говорящая голова в экранчике рации: помехи, частота, текст печатается
-const CALLERS = { ded: { name: 'ДЕД', f: '146.500' }, trader: { name: 'БАРАХОЛЬЩИК', f: '151.825' } };
+const CALLERS = { ded: { name: 'ДЕД', f: '146.500' }, kira: { name: 'КИРА', f: '146.725' }, trader: { name: 'БАРАХОЛЬЩИК', f: '151.825' } };
 (function () { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), im = g.createImageData(96, 96);
   for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255 | 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
   g.putImageData(im, 0, 0); document.documentElement.style.setProperty('--noise', `url(${c.toDataURL()})`); })();
 // «Дед: «текст»» → кто и что
-function parseRadio(t) { const m = /^(Дед|Барахольщик|Рация):\s*«?([\s\S]*?)»?$/.exec(t); return m ? { who: { 'Дед': 'ded', 'Барахольщик': 'trader' }[m[1]] || null, text: m[2] } : { who: null, text: t }; }
+function parseRadio(t) { const m = /^(Дед|Барахольщик|Кира|Рация):\s*«?([\s\S]*?)»?$/.exec(t); return m ? { who: { 'Дед': 'ded', 'Барахольщик': 'trader', 'Кира': 'kira' }[m[1]] || null, text: m[2] } : { who: null, text: t }; }
 // live — разговор лицом к лицу: та же рамка, но без помех
 function radioCall(who, text, o = {}) {
   const C = CALLERS[who] || { name: 'ЭФИР', f: '---.---' };
@@ -1700,6 +1667,7 @@ function render(dt) {
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   const VR = S.fogEv ? 150 : 300, seeIt = e => S.kind === 'base' || e.shotT > S.t || dist(e, S.player) < 60 || (dist(e, S.player) < VR && los(m, S.player.x, S.player.y - 4, e.x, e.y - 4));
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seeIt(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
+  if (S.friend) L.push([S.friend.y, () => drawChar(S.friend, sx, sy)]);
   const p = S.player; if (!p.dead) p.spr = heroSpr();
   L.push([p.y, () => p.dead ? ctx.drawImage(p.spr.dead, p.x - sx - 11, p.y - sy - 14) : drawChar(p, sx, sy)]);
   L.sort((a, b) => a[0] - b[0]);
@@ -1951,6 +1919,8 @@ function drawMarkers(sx, sy) {
   const t = objectiveTarget(); if (t) arrowTo(t.x, t.y, sx, sy, '#e3b341');
   if (S.kind === 'base') { baseMarks(sx, sy); rangeMarks(sx, sy); }
   if (S.kind === 'raid') for (const e of S.m.extracts) arrowTo(e.x, e.y, sx, sy, e.cost ? '#e3b341' : '#6fd36f');
+  if (S.kind === 'raid') for (const o of S.m.objs) if (o.interact === 'quest') arrowTo(o.x, o.y, sx, sy, '#c89aff');
+  if (S.hold) arrowTo(S.hold.o.x, S.hold.o.y, sx, sy, '#c89aff');
   if (S.drop && !S.drop.searched) arrowTo(S.drop.x, S.drop.y, sx, sy, '#ff5a4a');
   if (S.storyCont && S.storyCont.items.some(i => ITEMS[i.id].type === 'quest')) arrowTo(S.storyCont.x, S.storyCont.y, sx, sy, '#4ac8ff');
 }
@@ -2007,12 +1977,12 @@ function updateHUD(it) {
   const pr = $('prompt'), pg = $('prog');
   if (it && !panel && !S.search && !p.dead) { const c = toCss(p.x, p.y - 30); pr.textContent = promptText(it); pr.style.left = c.x + 'px'; pr.style.top = c.y + 'px'; pr.classList.remove('hidden'); }
   else pr.classList.add('hidden');
-  const job = S.search || S.heal || (p.reload > 0 && w ? { t: p.reloadDur - p.reload, dur: p.reloadDur, label: 'Перезарядка' } : null);
+  const job = S.search || S.heal || (p.reload > 0 && w ? { t: p.reloadDur - p.reload, dur: p.reloadDur, label: 'Перезарядка' } : holdJob());
   if (job) {
     const c = toCss(p.x, p.y - 30);
     pg.style.left = c.x + 'px'; pg.style.top = c.y + 'px'; pg.classList.remove('hidden');
     pg.firstChild.style.width = clamp(job.t / job.dur * 100, 0, 100) + '%';
-    pg.lastChild.textContent = S.search ? 'Обыск…' : S.heal ? ITEMS[S.heal.id].name + '…' : job.label;
+    pg.lastChild.textContent = S.search ? S.search.label || 'Обыск…' : S.heal ? ITEMS[S.heal.id].name + '…' : job.label;
   } else pg.classList.add('hidden');
   const low = p.hp < p.max * 0.3 && !p.dead ? 0.25 + Math.sin(S.t * 5) * 0.1 : 0;
   $('fx').style.boxShadow = `inset 0 0 ${60 + S.flash * 120}px rgba(160,20,10,${Math.max(S.flash, low)})`;
@@ -2041,6 +2011,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab' || e.code === 'F1') e.preventDefault();
   if (ctrlNext && !e.repeat && ['Enter', 'Space', 'Escape', 'F1'].includes(e.code)) { e.preventDefault(); closeControls(); return; }
   if (drag && drag.el) { if (e.code === 'KeyR') { e.preventDefault(); if (!e.repeat) dragTurn(); return; } if (e.code === 'Escape') { dragEnd(); return; } }
+  if (rewardW && screenOn && document.querySelector('.rwd')) { if (['Enter', 'NumpadEnter', 'Space', 'Escape', 'KeyE'].includes(e.code)) { e.preventDefault(); if (!e.repeat) rewardOk(); } return; }
   if (comicI >= 0) {
     if (['Enter', 'NumpadEnter', 'Space', 'ArrowRight', 'Escape'].includes(e.code)) { e.preventDefault(); if (!e.repeat) { if (e.code === 'Escape') act('comicskip'); else if (typing.length) typeSkip(); else act('comic'); } }
     return;

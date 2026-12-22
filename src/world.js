@@ -292,6 +292,8 @@ function tryRaid(loc, seed) {
     const spots = []; for (let ty = room.y + 1; ty < room.y + room.h - 1; ty++) for (let tx = room.x + 1; tx < room.x + room.w - 1; tx++) if (!m.block[ty * W + tx] && !m.conts.some(c => c.tx === tx && c.ty === ty)) spots.push([tx, ty]);
     spots.sort(() => r() - .5).slice(0, 3).forEach(([tx, ty], k) => cont(m, k < 2 ? 'safe' : 'crate', tx, ty));
     m.lockedRoom = room;
+    // запертое здание могло перекрыть единственный проход: тогда карта собирается заново
+    const open = reach(m, sp.x, sp.y); if (m.extracts.some(e => !open[Math.floor(e.y / T) * W + Math.floor(e.x / T)])) return null;
   }
   // дикий ЧВК: ходит по карте, лутает и уходит через выход
   const pc = m.enemies.filter(e => Math.hypot(e.tx - sp.x, e.ty - sp.y) > 25);
