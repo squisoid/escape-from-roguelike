@@ -65,9 +65,9 @@ const QUESTS = {
       done: 'Курьеры пьют за твоё здоровье. Карабин тебе, у меня от него глаз дёргается.' },
     { id: 'gold', name: 'Золотая лихорадка', text: 'Цепи. Золотые. Две штуки. Плачу больше, чем на прилавке.', goal: { type: 'fetch', items: { chain: 2 } }, reward: { money: 2600, items: [['vest2', 1]] },
       done: 'Блестят! На зуб попробовал, настоящие. Бронежилет в придачу, чтобы ты и дальше носил мне красоту.' },
-    { id: 'tapes', name: 'Скрытая камера', text: 'В Торговом центре остались записи с камер. На них я, и мне это не нравится. Включи щиток, найди сервер и сотри всё. Пока стирается, никого не подпускай.',
+    { id: 'tapes', name: 'Скрытая камера', text: 'В Торговом центре остались записи с камер. На них я, и мне это не нравится. Включи щиток, доберись до сервера на другом конце и сотри всё. Пока стирается, никого не подпускай.',
       goal: { type: 'do', loc: 'mall', text: 'Стереть записи с камер', steps: [
-        { spr: 'q_panel', after: 'q_panel_on', act: 'Включить щиток', work: 'Включаю питание…', t: 3, loud: 160, light: '120,230,140', say: 'Барахольщик: «Свет есть. Теперь ищи сервер, он где-то рядом с магазинами.»' },
+        { spr: 'q_panel', after: 'q_panel_on', act: 'Включить щиток', work: 'Включаю питание…', t: 3, loud: 160, light: '120,230,140', say: 'Барахольщик: «Свет есть. Теперь ищи сервер, он на другом конце, иди по стрелке.»' },
         { spr: 'q_server', after: 'q_server_on', act: 'Стереть записи', work: 'Запускаю удаление…', t: 2, hold: 25, wave: 2, loud: 450, light: '90,180,255', holdT: 'Стираю', say: 'Барахольщик: «Пошло! Сработала сирена, встречай гостей.»' }] }, reward: { money: 5000, items: [['laser', 1]] },
       done: 'Нет записи, нет и Барахольщика. Что я там делал? Примерял шубу. Всё, забыли.' },
     { id: 'jack', name: 'Карточный долг', text: 'Валет в Городе мне должен. Долг он уже не вернёт, так что верни мне его голову.', goal: { type: 'boss', loc: 'city', n: 1 }, reward: { money: 3500, items: [['sup', 1]] },
@@ -213,7 +213,8 @@ function questForgot(loc) {
 // ---------- Задания-действия в рейде ----------
 const questNight = loc => Object.keys(QUESTS).some(g => { const q = curQuest(g); return q && qState(g).active && !questReady(g) && q.goal.loc === loc && q.goal.night; });
 // подходящие клетки: достижимые, не в запертой комнате, не у входа и выхода, n штук подальше друг от друга
-function questSpots(n, on) {
+// from — точка прошлого шага: новая будет как можно дальше от неё, хотя бы через полкарты
+function questSpots(n, on, from) {
   const m = S.m, W = m.w, sx = m.start.x / T | 0, sy = m.start.y / T | 0, seen = reach(m, sx, sy), K = m.lockedRoom, C = [];
   for (let y = 2; y < m.h - 2; y++) for (let x = 2; x < W - 2; x++) {
     if (!seen[y * W + x] || Math.hypot(x - sx, y - sy) < 16 || Math.hypot(x - S.player.x / T, y - S.player.y / T) < 7) continue;
@@ -223,12 +224,26 @@ function questSpots(n, on) {
     if (S.conts.some(c => Math.hypot(c.x / T - x, c.y / T - y) < 2.5) || m.extracts.some(e => Math.hypot(e.x / T - x, e.y / T - y) < 5) || m.objs.some(o => o.interact && Math.hypot(o.x / T - x, o.y / T - y) < 3)) continue;
     C.push({ x, y });
   }
+  if (from) { // от FAR клеток; если таких мест нет — порог понижается
+    let far = QUEST_FAR, F = []; for (; far > 0 && !F.length; far -= 5) F = C.filter(c => Math.hypot(c.x - from.tx, c.y - from.ty) >= far);
+    if (F.length) C.splice(0, C.length, ...F);
+  }
   const out = [];
   for (let gap = 20; out.length < n && gap >= 0; gap -= 4) for (let k = 0; k < 60 && out.length < n && C.length; k++) { const c = C[Math.random() * C.length | 0]; if (!out.includes(c) && out.every(o => Math.hypot(o.x - c.x, o.y - c.y) >= gap)) out.push(c); }
-  if (on && out.length < n) out.push(...questSpots(n - out.length)); // причалы заняты — куда получится
+  if (on && out.length < n) out.push(...questSpots(n - out.length, null, from)); // причалы заняты — куда получится
   return out;
 }
-function putQuest(g, step, at) { const o = { type: 'decor', spr: step.spr, x: at.x * T + 8, y: at.y * T + 13, tx: at.x, ty: at.y, interact: 'quest', g, step }; S.m.objs.push(o); if (!step.on && !step.escort) S.m.block[at.y * S.m.w + at.x] = 'o'; return o; }
+const QUEST_FAR = 40; // клеток между шагами задания (карта 84×60)
+// у каждой точки бродит хотя бы один бандит, иногда двое; если рядом уже кто-то живёт — хватит его
+function questGuard(o) {
+  const m = S.m, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0), near = S.enemies.filter(e => !e.dead && !e.pmc && Math.hypot(e.home.x - o.x, e.home.y - o.y) < 6 * T).length;
+  let n = (Math.random() < 0.35 ? 2 : 1) - near; const C = [];
+  for (let y = o.ty - 5; y <= o.ty + 5; y++) for (let x = o.tx - 5; x <= o.tx + 5; x++) { const d = Math.hypot(x - o.tx, y - o.ty); if (inb(m, x, y) && seen[y * m.w + x] && d >= 2 && d <= 5) C.push([x, y]); }
+  for (; n > 0 && C.length; n--) { const [x, y] = C.splice(Math.random() * C.length | 0, 1)[0]; S.enemies.push(mkEnemy({ tx: x, ty: y, w: raidGun() }, 'raid')); }
+}
+// случайный ствол по опасности локации
+function raidGun() { const D = Object.entries(DANGER[S.m.danger].w); let r = Math.random() * D.reduce((a, x) => a + x[1], 0); return D.find(v => (r -= v[1]) < 0)[0]; }
+function putQuest(g, step, at) { const o = { type: 'decor', spr: step.spr, x: at.x * T + 8, y: at.y * T + 13, tx: at.x, ty: at.y, interact: 'quest', g, step }; S.m.objs.push(o); questGuard(o); if (!step.on && !step.escort) S.m.block[at.y * S.m.w + at.x] = 'o'; return o; }
 function questSetup() {
   for (const g in QUESTS) {
     const q = curQuest(g), st = qState(g); if (!q || !st.active || questReady(g) || q.goal.loc !== S.loc) continue;
@@ -258,15 +273,15 @@ function stepDone(o) {
   const g = o.g, q = curQuest(g), st = qState(g); if (!q || !st.active) return;
   st.prog++; SFX.pick(); log(`Задание «${q.name}»: ${st.prog}/${goalN(q)}`, 'acc');
   if (questReady(g)) { log(`Задание «${q.name}» сделано. Выбирайся и вернись к ${GIVER[g].to}`, 'acc'); return; }
-  if (q.goal.steps) { const s = stepOf(q, st); if (s.stay) Object.assign(o, { step: s, spr: s.spr, interact: 'quest' }); else { const [at] = questSpots(1, s.on); if (at) putQuest(g, s, at); } }
+  if (q.goal.steps) { const s = stepOf(q, st); if (s.stay) Object.assign(o, { step: s, spr: s.spr, interact: 'quest' }); else { const [at] = questSpots(1, s.on, o); if (at) putQuest(g, s, at); } }
 }
 // бандиты сбегаются на шум: появляются вне поля зрения и идут к точке
 function questWave(o, n) {
-  const m = S.m, p = S.player, seen = reach(m, p.x / T | 0, p.y / T | 0), D = Object.entries(DANGER[m.danger].w), sum = D.reduce((a, x) => a + x[1], 0);
+  const m = S.m, p = S.player, seen = reach(m, p.x / T | 0, p.y / T | 0);
   for (let k = 0; k < 400 && n > 0; k++) {
     const x = 1 + Math.random() * (m.w - 2) | 0, y = 1 + Math.random() * (m.h - 2) | 0, d = Math.hypot(x - o.tx, y - o.ty);
     if (!seen[y * m.w + x] || d < 17 || d > 30 || los(m, p.x, p.y - 4, x * T + 8, y * T + 8)) continue;
-    let r = Math.random() * sum; const e = mkEnemy({ tx: x, ty: y, w: D.find(v => (r -= v[1]) < 0)[0] }, 'raid');
+    const e = mkEnemy({ tx: x, ty: y, w: raidGun() }, 'raid');
     Object.assign(e, { state: 'search', last: { x: o.x, y: o.y + 6 }, wait: 0, pathN: 6000 }); S.enemies.push(e); n--;
   }
 }
