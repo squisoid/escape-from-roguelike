@@ -135,6 +135,18 @@ const TROPHY = { // трофей за каждого убитого босса
   for (const k in SIGNS) { const w = cyrW(SIGNS[k]) + 6; mkObj('b_sign_' + k, w, 9, g => { P(g, '#26303a', 0, 0, w, 9); P(g, '#c8b98a', 0, 0, w, 1); P(g, '#c8b98a', 0, 8, w, 1); cyr(g, SIGNS[k], 3, 2, '#f0e6bc'); }, false); }
 })();
 
+// Нарисованные станции (img/base, tools/cut_base.py): 2 точки картинки на пиксель мира. Пока картинка грузится, стоит спрайт из кода
+const _thumb = {}; // картинки для кнопок станций
+const BASE_ART = ['workbench0', 'workbench1', 'workbench2', 'workbench3'];
+for (const k of BASE_ART) { const i = new Image(); i.onload = () => { i.hd = 2; OBJ[k] = i; delete _thumb[k]; }; i.src = 'img/base/' + k + '.png'; }
+// та же картинка под плотность холста dn: сначала крупно без сглаживания, потом ровно до размера, чтобы пиксели не были разной ширины
+function hdSprite(i, dn) {
+  const c = i.fit || (i.fit = {}); if (c[dn]) return c[dn];
+  const w = Math.round(i.width / i.hd * dn), h = Math.round(i.height / i.hd * dn), n = Math.ceil(dn / i.hd) * 2;
+  const a = cnv(i.width * n, i.height * n), g = a.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(i, 0, 0, a.width, a.height);
+  const o = cnv(w, h), q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(a, 0, 0, w, h); return c[dn] = o;
+}
+
 // ---------- Планировка ----------
 // верх: генераторная | мастерская | шлюз | медпункт | тир; середина и низ: схрон, спальня | общий зал | связь
 function buildBase(save) {
@@ -274,8 +286,8 @@ function baseMarks(sx, sy) {
   for (const o of S.m.objs) {
     const x = Math.round(o.x - sx), y = Math.round(o.y - sy) + b;
     const bp = o.interact === 'module' && SAVE.modules[o.id] && newBps(o.id).length;
-    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || bp) { const yy = y - (o.interact === 'ded' ? 40 : 42); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
-    if (o.interact === 'module' && !bp && canBuild(o.id)) { const yy = y - 40; P(ctx, '#0e160c', x - 4, yy - 1, 9, 10); for (let i = 0; i < 4; i++) P(ctx, '#7ae06a', x - i, yy + i, i * 2 + 1, 1); P(ctx, '#7ae06a', x - 1, yy + 4, 3, 4); }
+    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || bp) { const im = bp && OBJ[o.id + SAVE.modules[o.id]], yy = y - (o.interact === 'ded' ? 40 : Math.max(42, im && im.hd ? im.height / im.hd + 10 : 0)); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
+    if (o.interact === 'module' && !bp && canBuild(o.id)) { const im = OBJ[o.id + SAVE.modules[o.id]], yy = y - Math.max(40, im && im.hd ? im.height / im.hd + 9 : 0); P(ctx, '#0e160c', x - 4, yy - 1, 9, 10); for (let i = 0; i < 4; i++) P(ctx, '#7ae06a', x - i, yy + i, i * 2 + 1, 1); P(ctx, '#7ae06a', x - 1, yy + 4, 3, 4); }
   }
 }
 
@@ -327,8 +339,7 @@ const STATIONS = [
   ['ded', 'Дед', () => null, () => openDed()], ['trader', 'Рация', () => 'b_comms', () => openTrader()], ['journal', 'Журнал', () => 'b_desk', () => openSkills()], ['wanted', 'Розыск', () => 'board', () => openWanted()],
 ];
 const stationOf = u => u && (u.kind === 'module' ? u.id : { raid: 'exit', skills: 'journal' }[u.kind] || u.kind);
-const _thumb = {};
-function thumb(k) { return _thumb[k] || (_thumb[k] = k === 'ded' ? PORTRAITS.ded : OBJ[k].toDataURL()); }
+function thumb(k) { return _thumb[k] || (_thumb[k] = k === 'ded' ? PORTRAITS.ded : OBJ[k].hd ? OBJ[k].src : OBJ[k].toDataURL()); }
 function stationBar() {
   const el = $('stations'); if (S.kind !== 'base') { if (el._h) el.innerHTML = el._h = ''; return; }
   const u = S.ui, cur = stationOf(u);

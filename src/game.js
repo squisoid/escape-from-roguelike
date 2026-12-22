@@ -1854,8 +1854,9 @@ function drawObj(o, sx, sy) {
   else img = OBJ[o.type];
   if (o.fx === 'bag') { drawBag(o, x, y, img); return; }
   if (img) {
-    const sw = o.type === 'tree' ? 14 : img.width - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
-    ctx.drawImage(img, x - (img.width >> 1), y - img.height + 1);
+    const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1), sw = o.type === 'tree' ? 14 : w - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
+    if (img.hd) ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 1, Math.round(w * DN) / DN, Math.round(h * DN) / DN);
+    else ctx.drawImage(img, x - (w >> 1), y - h + 1);
     if (o.fx) baseFx(o, x, y, img);
   }
   if (o.type === 'firebarrel') for (let i = 0; i < 6; i++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 3 + Math.random() * 6 | 0, y - (o.hidden ? 4 : 13) - Math.random() * 7 | 0, 1, 2);
