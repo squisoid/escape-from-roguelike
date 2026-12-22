@@ -52,6 +52,8 @@
   .ok { color: var(--grn); } .bad { color: #ff8070; } .dim { color: var(--dim); font-size: 13px; }
   .req { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .req span { background: #1d1f1b; border: 1px solid #3a3b31; padding: 2px 6px; display: flex; align-items: center; gap: 4px; font-size: 13px; }
   .req img, .rec img { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: middle; }
+  .ric { position: relative; display: inline-block; width: 24px; height: 22px; margin-right: 4px; vertical-align: middle; }
+  .bpk { position: absolute; right: 1px; bottom: 1px; min-width: 12px; padding: 0 1px; background: #2f7a34; color: #eaffd8; font: bold 10px/12px 'PT Mono', monospace; text-align: center; box-shadow: 0 0 0 1px #0e160c; pointer-events: none; } .ric .bpk { right: -3px; bottom: -3px; min-width: 9px; font-size: 8px; line-height: 9px; }
   .rec { padding: 4px 0; font-size: 13px; border-bottom: 1px dashed #2e2f27; } .rec.lock { opacity: .5; } .rec button { padding: 2px 10px; margin-left: 6px; }
   .loc { border: 1px solid #3a3b31; padding: 6px 10px; margin: 6px 0; cursor: pointer; background: #1d1f1b; } .loc p { margin: 2px 0 0; font-size: 13px; color: var(--dim); }
   .loc.sel { border-color: var(--acc); background: #2a2a1e; }
