@@ -1030,7 +1030,7 @@ function detachMod(v, sl2) {
 const soldOut = id => PARTS.has(id) && !!(SAVE.sold && SAVE.sold[id]);
 const buyCost = it => buyPrice(it.id) * it.n;
 // почему товар нельзя купить; пусто — можно
-const buyBlock = it => soldOut(it.id) ? 'Нет в наличии — завезут после следующего рейда' : (SAVE.money || 0) < buyCost(it) ? 'Не хватает денег' : '';
+const buyBlock = it => shopLocked(it.id) || (soldOut(it.id) ? 'Нет в наличии — завезут после следующего рейда' : (SAVE.money || 0) < buyCost(it) ? 'Не хватает денег' : '');
 function buy(it, at, loc = 'stash') { // loc — куда: схрон или рюкзак
   const why = buyBlock(it), I = ITEMS[it.id], cost = buyCost(it), cap = capOf(loc), inv = invOf(loc); if (why) { log(why, 'red'); return; }
   if (at) { if (!putItem(inv, Object.assign({ id: it.id, n: it.n }, ex(it)), cap, at)) { noRoom(it, loc); return; } }
@@ -1315,7 +1315,7 @@ function questsHTML() {
     if (loc && !(q && st.active && questHere(q, loc))) return '';
     if (!q) return `<h3>${who[g]}</h3><p class="ok">Все задания выполнены.</p>`;
     const s = !st.active ? `<p class="dim">Не взято — поговори с ${g === 'ded' ? 'Дедом' : 'Барахольщиком по рации'} на базе.</p>` : questReady(g) ? `<p class="ok">Готово — сдай ${g === 'ded' ? 'Деду' : 'Барахольщику'} на базе.</p>` : '';
-    return `<h3>${who[g]} <small>${questDoneN(g) + 1}/${QUESTS[g].length}</small></h3><div class="quest"><b>${q.name}</b><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>${s}</div>`;
+    return `<h3>${who[g]} <small>${questDoneN(g) + 1}/${QUESTS[g].length}</small></h3><div class="quest"><b>${q.name}</b><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>${opensText(q)}${s}</div>`;
   }).join('');
   if (loc && !h) h = '<p class="dim">Для этой локации заданий нет.</p>';
   if (typeof daily === 'function') h += '<h3>Ежедневные <small>у Барахольщика</small></h3>' + daily().list.filter(d => !loc || !d.loc || d.loc === loc).map(d => `<div class="rec"><b>${d.text}</b> — ${Math.min(d.prog, d.n)}/${d.n} · ${d.pay} ₽ ${d.got ? '<span class="dim">получено</span>' : d.prog >= d.n ? '<span class="ok">готово</span>' : ''}</div>`).join('');
@@ -1391,12 +1391,12 @@ function openTrader(tab) {
       + radioCall('trader', TRADER_LINES[SAVE.raids % TRADER_LINES.length], { mini: t === 'shop' });
     if (t === 'daily') return h + `<p class="dim">Обновляются каждый день. Сегодня: ${daily().day}</p>` + daily().list.map((d, k) => `<div class="quest"><b>${d.text}</b><p>${Math.min(d.prog, d.n)}/${d.n} · награда ${d.pay} ₽</p>${d.got ? '<p class="dim">Выполнено</p>' : `<button data-a="dclaim:${k}" ${d.prog >= d.n ? '' : 'disabled'}>Получить</button>`}</div>`).join('');
     if (t === 'quest') return h + questHTML('trader');
-    const buyTag = it => { const out = soldOut(it.id), c = buyCost(it); return { html: out ? 'нет' : c + trend(it.id), cls: out ? 'sold' : buyBlock(it) ? 'poor' : '', tip: out ? '<p class="bad">Нет в наличии — завоз после рейда</p>' : `<p>Купить${it.n > 1 ? ' ' + it.n + ' шт.' : ''}: ${c} ₽</p>` }; };
+    const buyTag = it => { const lock = shopLocked(it.id), out = soldOut(it.id), c = buyCost(it); if (lock) return { html: '<i class="lk"></i>', cls: 'locked', tip: `<p class="bad">${lock}</p>` }; return { html: out ? 'нет' : c + trend(it.id), cls: out ? 'sold' : buyBlock(it) ? 'poor' : '', tip: out ? '<p class="bad">Нет в наличии — завоз после рейда</p>' : `<p>Купить${it.n > 1 ? ' ' + it.n + ' шт.' : ''}: ${c} ₽</p>` }; };
     const sellTag = it => ({ html: sellPrice(it) + trend(it.id), cls: '', tip: `<p>Продать${it.n > 1 ? ' всё' : ''}: ${sellPrice(it)} ₽</p>` });
     return h + `<div class="cols trade"><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('sellbag:', 'bag', sellTag)}</div>
       <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('sell:', sellTag)}</div>
       <div class="other" data-drop="shop"><h3 class="hd2">Товары <small>${catName('shop').slice(3)}</small></h3>${shopGrid(buyTag)}</div></div>
-      <p class="dim">Клик по товару — купить в схрон, по своей вещи — продать. Ctrl+клик — продать одну штуку. Можно тянуть: товар в рюкзак или схрон, свою вещь или снаряжение — в товары. Детали для построек — по одной штуке, завоз после рейда.</p>`;
+      <p class="dim">Клик по товару — купить в схрон, по своей вещи — продать. Ctrl+клик — продать одну штуку. Можно тянуть: товар в рюкзак или схрон, свою вещь или снаряжение — в товары. Детали для построек — по одной штуке, завоз после рейда. Товары с замком появятся после заданий: наведи, чтобы увидеть, какого.</p>`;
   }, S.ui.tab === 'shop' ? 3 : true);
 }
 const DED_LINES = ['Садись, чай остывает. Рассказывай, где был.', 'Карту видишь? Красным — где бандиты. Не лезь туда без брони.', 'Я в твои годы по три рейда за ночь делал. Врал, конечно.', 'Ствол почисти. И голову не подставляй.'];
