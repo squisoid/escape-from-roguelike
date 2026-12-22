@@ -182,7 +182,7 @@ const HERO = (() => {
   }
   // слои одного кадра спереди или сзади, снизу вверх; ими же собирается портрет в инвентаре
   const layers = (back, fr, armed, dn, helm, vst, pk) => [pk && !back && [gear(pk, false, dn)], [body(back, fr, armed, dn, null, 'body')], vst && [gear(vst, back, dn)], pk && !back && [gear('straps', false, dn)], [body(back, 0, armed, dn, helm, 'head'), 1], pk && back && [gear(pk, true, dn)]].filter(Boolean);
-  const url = (helm, vst, pk) => memo(['u', helm, vst, pk].join(), () => { const c = cnv(W * 6, (H + UP) * 6), g = c.getContext('2d'); for (const [im] of layers(false, -1, false, 6, helm, vst, pk)) g.drawImage(im, 0, 0); return c.toDataURL(); });
+  const url = (helm, vst, pk) => memo(['u', helm, vst, pk].join(), () => { const c = cnv(W * 6, 24 * 6), g = c.getContext('2d'); for (const [im] of layers(false, -1, false, 6, helm, vst, pk)) g.drawImage(im, 0, -12); return c.toDataURL(); });
   // кадры шага готовятся заранее в свободное время, чтобы первый шаг не подтормаживал
   let _warm = 0;
   function warm(dn) {
