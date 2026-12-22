@@ -116,7 +116,7 @@ const VALUE = { grenade: 450, kedr: 1600, sks: 2200, akm: 3400, a762: 14, sup: 1
   key_zone: 2500, key_forest: 2000, key_city: 3000, key_port: 3500, key_military: 6000, key_rail: 3000, key_mall: 4500 };
 for (const k in VALUE) ITEMS[k].value = VALUE[k];
 // ассортимент Барахольщика: [id, сколько за покупку]
-const TRADER = [['a9', 30], ['a545', 30], ['a762', 20], ['a12', 10], ['bandage', 1], ['medkit', 1], ['splint', 1], ['stew', 1], ['water', 1], ['bolts', 1], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
+const TRADER = [['a9', 30], ['a545', 30], ['a762', 30], ['a12', 10], ['bandage', 1], ['medkit', 1], ['splint', 1], ['stew', 1], ['water', 1], ['bolts', 1], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
   ['pm', 1], ['toz', 1], ['kedr', 1], ['sks', 1], ['ak74', 1], ['akm', 1], ['grenade', 1], ['aps', 1], ['mp133', 1], ['rpk', 1], ['svd', 1], ['grip', 1], ['tlight', 1], ['laser', 1], ['tlight_p', 1], ['laser_p', 1], ['comp', 1], ['comp_p', 1], ['comp_smg', 1], ['comp_mg', 1], ['comp_r', 1], ['extmag', 1], ['mag_p', 1], ['mag_smg', 1], ['mag_mg', 1], ['mag_r', 1], ['reddot', 1], ['cobra', 1], ['sup', 1], ['sup_p', 1], ['sup_smg', 1], ['sup_r', 1], ['pso', 1], ['helm0', 1], ['helm1', 1], ['helm2', 1], ['helm3', 1], ['vest1', 1], ['vest2', 1], ['vest3', 1], ['pack1', 1], ['pack2', 1], ['pack3', 1], ...Object.keys(KEYS).map(k => ['key_' + k, 1])];
 
 // rate: пауза между выстрелами, life: дальность в секундах полёта пули
@@ -188,19 +188,20 @@ const MODULES = {
     req: [{ generator: 1 }, { generator: 2 }],
   },
 };
-// детали для построек: у Барахольщика по 1 шт каждой, завоз — после каждого рейда
+// детали для построек: у Барахольщика по 1 шт каждой за завоз (STOCK)
 const PARTS = new Set(Object.values(MODULES).flatMap(m => m.cost.flatMap(c => Object.keys(c))).filter(k => ['part', 'valuable'].includes(ITEMS[k].type)));
 const STASH_SLOTS = [60, 100, 160, 240]; // ячеек, по 10 в ряду
 
 const RECIPES = [
-  { m: 'workbench',  l: 1, out: ['a9', 24],    in: { powder: 1, bolts: 1 } },
-  { m: 'workbench',  l: 2, out: ['a545', 30],  in: { powder: 2, bolts: 1 } },
-  { m: 'workbench',  l: 2, out: ['a12', 10],   in: { powder: 1, bolts: 1 } },
+  { m: 'workbench',  l: 1, out: ['a9', 40],    in: { powder: 1, bolts: 1 } },
+  { m: 'workbench',  l: 2, out: ['a545', 45],  in: { powder: 2, bolts: 1 } },
+  { m: 'workbench',  l: 2, out: ['a762', 30],  in: { powder: 2, bolts: 2 } },
+  { m: 'workbench',  l: 2, out: ['a12', 16],   in: { powder: 1, bolts: 1 } },
   { m: 'workbench',  l: 2, out: ['toz', 1],    in: { bolts: 6, tape: 2 } },
   { m: 'workbench',  l: 1, out: ['pack1', 1],  in: { tape: 2, wires: 1 } },
   { m: 'workbench',  l: 3, out: ['vest1', 1],  in: { bolts: 8, tape: 3 } },
   { m: 'medstation', l: 1, out: ['bandage', 2], in: { alcohol: 1 } },
-  { m: 'medstation', l: 2, out: ['medkit', 1], in: { alcohol: 2, bandage: 2 } },
+  { m: 'medstation', l: 2, out: ['medkit', 1], in: { alcohol: 1, bandage: 2 } },
 ];
 
 const SKILLS = {
@@ -318,7 +319,7 @@ Object.assign(ITEMS, {
   icon:    { name: 'Старинная икона',  type: 'valuable', stack: 1, value: 5200, desc: 'Потемневшее дерево и сусальное золото. Редкая находка.' },
   samovar: { name: 'Самовар',          type: 'valuable', stack: 1, value: 3600, desc: 'Тульский, медный. Тяжёлый и громоздкий, но за него дают хорошие деньги.' },
 });
-TRADER.push(['repkit', 1], ['tourniquet', 1], ['analgin', 1], ['energy', 1], ['choco', 1], ['galety', 1], ['milk', 1], ['cloth', 2], ['chip', 1]);
+TRADER.push(['tourniquet', 1], ['analgin', 1], ['energy', 1], ['choco', 1], ['galety', 1], ['milk', 1], ['cloth', 2], ['chip', 1]);
 LOOT.crate.push(['galety', 1, 2, 1], ['tourniquet', 1, 1, 0.8], ['cloth', 1, 3, 0.8], ['repkit', 1, 1, 0.35], ['stim', 1, 1, 0.12], ['helm2', 1, 1, 0.15]);
 LOOT.toolbox.push(['cloth', 1, 2, 1], ['chip', 1, 1, 0.8], ['repkit', 1, 1, 0.4], ['lighter', 1, 1, 0.4]);
 LOOT.medbag.push(['tourniquet', 1, 2, 2], ['analgin', 1, 2, 2], ['stim', 1, 1, 0.35], ['cloth', 1, 2, 1]);
@@ -347,7 +348,7 @@ RECIPES.push(
   { m: 'workbench',  l: 2, out: ['helm1', 1],      in: { bolts: 6, cloth: 2, tape: 1 } },
   { m: 'workbench',  l: 3, out: ['helm2', 1],      in: { bolts: 8, cloth: 4, tape: 3 }, bp: true },
   { m: 'workbench',  l: 2, out: ['laser', 1],      in: { chip: 2, wires: 1, tape: 1 }, bp: true },
-  { m: 'workbench',  l: 2, out: ['reddot', 1],     in: { chip: 3, bolts: 2, battery: 1 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['reddot', 1],     in: { chip: 2, bolts: 2, wires: 1 }, bp: true },
   { m: 'medstation', l: 3, out: ['stim', 1],       in: { alcohol: 2, medkit: 1 }, bp: true },
 );
 
@@ -355,19 +356,26 @@ RECIPES.push(
 // рецепт с bp: true открывается чертежом (предмет bp_<выход>, находится в рейдах): его изучают на станции рецепта, и он тратится
 RECIPES.push(
   { m: 'workbench',  l: 1, out: ['grenade', 1],  in: { powder: 2, bolts: 2 }, bp: true },
-  { m: 'workbench',  l: 1, out: ['a12s', 6],     in: { powder: 1, bolts: 2 }, bp: true },
-  { m: 'workbench',  l: 2, out: ['a9p', 24],     in: { powder: 2, bolts: 2 }, bp: true },
-  { m: 'workbench',  l: 2, out: ['a545bp', 30],  in: { powder: 3, bolts: 2, tape: 1 }, bp: true },
+  { m: 'workbench',  l: 1, out: ['a12s', 10],    in: { powder: 1, bolts: 2 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['a9p', 30],     in: { powder: 2, bolts: 2 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['a545bp', 40],  in: { powder: 3, bolts: 2, tape: 1 }, bp: true },
   { m: 'workbench',  l: 2, out: ['comp', 1],     in: { bolts: 5, tape: 1 }, bp: true },
   { m: 'workbench',  l: 2, out: ['extmag', 1],   in: { bolts: 5, wires: 1, tape: 1 }, bp: true },
   { m: 'workbench',  l: 1, out: ['mag_p', 1],    in: { bolts: 3, tape: 1 }, bp: true },
   { m: 'workbench',  l: 2, out: ['mag_smg', 1],  in: { bolts: 4, wires: 1, tape: 1 }, bp: true },
-  { m: 'workbench',  l: 3, out: ['a762bp', 20],  in: { powder: 3, bolts: 3, battery: 1 }, bp: true },
+  { m: 'workbench',  l: 3, out: ['a762bp', 30],  in: { powder: 3, bolts: 3, battery: 1 }, bp: true },
   { m: 'workbench',  l: 3, out: ['sup', 1],      in: { bolts: 6, tape: 3, alcohol: 1 }, bp: true },
   { m: 'workbench',  l: 3, out: ['vest2', 1],    in: { bolts: 10, tape: 4, chain: 1 }, bp: true },
   { m: 'medstation', l: 1, out: ['splint', 1],   in: { tape: 1, bolts: 1 }, bp: true },
-  { m: 'medstation', l: 2, out: ['water', 2],    in: { alcohol: 1, wires: 1 }, bp: true },
+  { m: 'medstation', l: 2, out: ['water', 3],    in: { cloth: 1 }, bp: true },
 );
+// ---------- Запас у Барахольщика ----------
+// сколько раз товар можно купить за один завоз (завоз — с началом каждого рейда); чего нет в списке — без ограничений.
+// Ограничено то, что можно сделать самому: иначе крафт не нужен. Вещи для новичка (ПМ, ТОЗ, простая защита, еда) не ограничивать
+const STOCK = { a9: 1, a545: 1, a762: 1, a12: 3, medkit: 1, bandage: 2, tourniquet: 1, splint: 1, cloth: 1, chip: 1, grenade: 1,
+  helm1: 1, helm2: 1, vest2: 1, sup: 1, comp: 1, extmag: 1, mag_p: 1, mag_smg: 1, reddot: 1, laser: 1 };
+for (const id of PARTS) STOCK[id] = 1;
+
 const BLUEPRINTS = [];
 for (const r of RECIPES) if (r.bp) {
   const id = 'bp_' + r.out[0]; r.bp = id; BLUEPRINTS.push(id);
