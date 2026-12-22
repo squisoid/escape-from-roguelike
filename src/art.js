@@ -176,6 +176,12 @@ function withHelm(spr, id) {
   let m = _helmed.get(spr); if (!m) _helmed.set(spr, m = {});
   return m[id] || (m[id] = makeCharSprites({ ...spr.look, helmet: undefined, cap: undefined, goggles: undefined, helm: id }, spr.seed));
 }
+// с трупа сняли шлем: голова без каски и того, что было на ней; маска остаётся, без маски видны волосы
+const _bare = new Map();
+function bareHead(spr) {
+  if (!_bare.has(spr)) _bare.set(spr, makeCharSprites({ ...spr.look, hair: spr.look.hair || '#2a2018', helmet: undefined, cap: undefined, goggles: undefined, helm: undefined }, spr.seed));
+  return _bare.get(spr);
+}
 
 // ---------- Оружие (смотрит вправо, рукоять около x=2) ----------
 const GUNS = {};
