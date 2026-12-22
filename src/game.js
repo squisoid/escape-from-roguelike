@@ -512,7 +512,7 @@ function explode(x, y, own = S.player) {
   for (let k = 0; k < 18; k++) S.parts.push({ k: 'smoke', c: ['#4a4a46', '#6a6a62', '#2e2e2c'][k % 3], x: x + (Math.random() - .5) * 30, y: y + (Math.random() - .5) * 18, z: Math.random() * 10, t: 1 + Math.random() });
   const g = S.ground.getContext('2d'); g.globalAlpha = 0.5; disc(g, x, y, 9, '#141412'); g.globalAlpha = 0.35; disc(g, x, y, 14, '#1c1c1a'); g.globalAlpha = 1;
   alertEnemies(x, y, 360);
-  for (const c of [S.player, ...S.enemies]) {
+  for (const c of [S.player, ...S.enemies, ...(S.friend ? [S.friend] : [])]) {
     if (c.dead) continue;
     const d = Math.hypot(c.x - x, c.y - y); if (d > R || !los(S.m, x, y - 2, c.x, c.y - 2)) continue;
     const a = Math.atan2(c.y - y, c.x - x), dmg = 110 * (1 - d / R) + 10;
@@ -523,7 +523,7 @@ function alertEnemies(x, y, r) {
   for (const e of S.enemies) if (!e.dead && e.state !== 'combat' && Math.hypot(e.x - x, e.y - y) < r) { e.state = 'search'; e.last = { x, y }; e.path = null; e.lost = 0; }
 }
 function updateBullets(dt) {
-  const targets = [S.player, ...S.enemies];
+  const targets = [S.player, ...S.enemies]; if (S.friend) targets.push(S.friend);
   for (let i = S.bullets.length - 1; i >= 0; i--) {
     const b = S.bullets[i]; b.life -= dt;
     const steps = Math.ceil(Math.hypot(b.vx, b.vy) * dt / 4); let dead = b.life <= 0;
@@ -541,6 +541,7 @@ function updateBullets(dt) {
   }
 }
 function damage(c, dmg, b) {
+  if (c === S.friend) { friendHit(c, b); return; }
   // попадание в голову — только пулей; взрыв бьёт по корпусу
   const head = b.gun !== 'grenade' && (c.team === 0 ? Math.random() < HEAD.foe : headshot(c, b)), part = head ? 'helmet' : 'armor';
   const arm = c.team === 0 ? SAVE[part] : c[part]; if (head) dmg *= c.team === 0 ? HEAD.foeDmg : HEAD.crit;
@@ -697,6 +698,7 @@ function nearestInteract() {
   for (const c of S.conts) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < (c.type === 'uaz' ? 30 : 20) && d < bd) { best = { kind: 'cont', c, x: c.x, y: c.y }; bd = d; } }
   for (const o of S.m.objs) if (o.interact) { const d = Math.hypot(o.x - p.x, o.y - p.y); if (d < (o.interact === 'module' ? 30 : 24) && d < bd) { best = { kind: o.interact, o, x: o.x, y: o.y }; bd = d; } }
   if (S.kind === 'raid') { const e = paidExit(), d = e ? Math.hypot(e.x - p.x, e.y - p.y) : 1e9; if (d < 28 && d < bd) best = { kind: 'pay', e, x: e.x, y: e.y }; }
+  const f = S.friend; if (!best && f && !f.dead && !f.hidden && dist(f, p) < 24) best = { kind: 'friend', x: f.x, y: f.y }; // приказ спутнику — если рядом нечего обыскать
   return best;
 }
 function promptText(it) {
@@ -706,6 +708,7 @@ function promptText(it) {
   if (it.kind === 'lock') return invCount(SAVE.backpack, it.o.key) ? `[E] Открыть: ${ITEMS[it.o.key].name}` : `Заперто. Нужен «${ITEMS[it.o.key].name}»`;
   if (it.kind === 'exit') return '[E] Выход в рейд';
   if (it.kind === 'quest') return questPrompt(it.o);
+  if (it.kind === 'friend') return S.friend.stay ? '[E] Кира: за мной' : '[E] Кира: жди здесь';
   if (it.kind === 'kira') return '[E] Поговорить с Кирой';
   if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkMark() ? ' (!)' : '');
   if (it.kind === 'cat') return '[E] Погладить кота';
@@ -734,6 +737,7 @@ function interact() {
   }
   else if (it.kind === 'exit') openRaid();
   else if (it.kind === 'quest') questUse(it.o);
+  else if (it.kind === 'friend') friendOrder();
   else if (it.kind === 'kira') kiraTalk();
   else if (it.kind === 'module') openModule(it.o.id);
   else if (it.kind === 'journal') openSkills();
@@ -800,7 +804,7 @@ function extractDone(e) {
   let report = raidReport(true, e.name);
   const st = S.story != null && STORY[S.story];
   if (st) report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name}</b><p>${invCount(SAVE.backpack, st.item) ? `«${ITEMS[st.item].name}» у тебя. Отдай Деду на базе, у него и награда.` : `«${ITEMS[st.item].name}» не вынесен. Рейд можно повторить.`}</p></div>`);
-  SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); if (S.friend) questEvent('escort', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
+  SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); if (friendNear()) questEvent('escort', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
   SAVE.hp = Math.max(1, Math.round(S.player.hp));
   bankCash(); arriveBase();
   showScreen(report);
@@ -1773,7 +1777,7 @@ function render(dt) {
   const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
-  if (S.friend) L.push([S.friend.y, () => drawChar(S.friend, sx, sy)]);
+  if (S.friend) L.push([S.friend.y, () => S.friend.dead ? ctx.drawImage(S.friend.spr.dead, S.friend.x - sx - 11, S.friend.y - sy - 14) : drawChar(S.friend, sx, sy)]);
   const p = S.player; if (!p.dead) p.spr = heroSpr();
   L.push([p.y, () => p.dead ? ctx.drawImage(p.spr.dead, p.x - sx - 11, p.y - sy - 14) : drawChar(p, sx, sy)]);
   L.sort((a, b) => a[0] - b[0]);
