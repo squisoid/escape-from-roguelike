@@ -1000,7 +1000,7 @@ function attachMod(from, i, w) {
 function detachMod(v, sl2) {
   let w, sl; if (typeof v === 'string') { const [ws, s2] = v.split('-'); w = SAVE[ws]; sl = s2; } else { w = v; sl = sl2; }
   const id = w && w.mods && w.mods[sl]; if (!id) return;
-  const dst = S.kind === 'base' ? 'stash' : 'bag', inv = invOf(dst);
+  const cont = invOf('cont'), dst = cont && cont.includes(w) ? 'cont' : S.kind === 'base' ? 'stash' : 'bag', inv = invOf(dst); // оружие лежит в контейнере или у убитого — модуль остаётся там же
   if (!putItem(inv, { id, n: 1 }, capOf(dst))) { if (dst === 'stash') { log('Схрон полон', 'red'); return; } dropToGround({ id, n: 1 }); }
   delete w.mods[sl]; log(`Снят модуль «${ITEMS[id].name}»`);
   const extra = (w.mag || 0) - magOf(w); if (extra > 0) { w.mag -= extra; invAdd(inv, ammoOf(w), extra, capOf(dst)); }
