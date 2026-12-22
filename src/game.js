@@ -621,6 +621,7 @@ function updateEnemy(e, dt) {
     if (e.state !== 'combat') { e.state = 'combat'; e.react = 0.45 + Math.random() * 0.4; alertEnemies(e.x, e.y, 160); if (e.boss) bark(e, null, BOSSES[e.bk].say); else if (e.crew) bark(e, 'spot', e.crew.say[Math.random() * e.crew.say.length | 0]); else if (!e.pmc && Math.random() < .6) bark(e, 'spot'); }
     e.last = { x: p.x, y: p.y }; e.lost = 0;
   }
+  if (e.pmc) { e.srchT = e.state === 'search' ? (e.srchT || 0) + dt : 0; if (e.srchT > 25) { e.state = 'idle'; e.srchT = 0; } } // не дошёл до места шума — возвращается к своим делам
   if (e.state === 'idle' && e.pmc) pmcRoam(e, dt);
   else if (e.state === 'idle') {
     e.wait -= dt;
@@ -662,18 +663,48 @@ function updateEnemy(e, dt) {
     if (e.stepT <= 0) { e.stepT = 0.36; const h = hear(e.x, e.y, 200); if (h.v > 0) SFX.step(0.3 * h.v, h.pan, h.muff); } // шаги: слышно и за стеной, но глухо
   }
 }
-// ЧВК: обходит контейнеры, забирает лут, потом уходит через ближайший выход
+// ЧВК: 5 минут ходит по карте, между обходами забирает лут из 4 контейнеров, потом уходит через ближайший выход
+const PMC_STAY = 300;
+// свободная клетка рядом с целью: сами контейнеры часто стоят в непроходимой клетке, и путь к ним не строится
+function standAt(o) {
+  const m = S.m, ok = S.reach = S.reach || reach(m, m.start.x / T | 0, m.start.y / T | 0), cx = o.x / T | 0, cy = (o.y - 2) / T | 0; let b = null, bd = 1e9;
+  for (let ty = cy - 2; ty <= cy + 2; ty++) for (let tx = cx - 2; tx <= cx + 2; tx++) {
+    if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || !ok[tx + ty * m.w]) continue;
+    const x = tx * T + 8, y = ty * T + 12, d = Math.hypot(x - o.x, y - o.y); if (d < bd) { bd = d; b = { x, y }; }
+  }
+  return b;
+}
 function pmcRoam(e, dt) {
+  if (e.rest > 0) { e.rest -= dt; e.aim += Math.sin(S.t * 1.5) * dt; return; } // стоит, осматривается
   e.tgtT = (e.tgtT || 0) + dt;
   if (!e.tgt || (e.tgt.items && e.tgt.searched) || e.tgtT > 30) {
-    if (e.tgt && e.tgtT > 30) (e.skip = e.skip || []).push(e.tgt);
-    const left = S.conts.filter(c => !c.searched && c.type !== 'body' && c.type !== 'pile' && !(e.skip || []).includes(c));
+    if (e.tgt && e.tgt.items && e.tgtT > 30) (e.skip = e.skip || []).push(e.tgt);
+    const left = S.conts.filter(c => !c.searched && !['body', 'pile', 'airdrop'].includes(c.type) && c !== S.storyCont && standAt(c) && !(e.skip || []).includes(c));
     const near = arr => arr.reduce((b, c) => !b || dist(c, e) < dist(b, e) ? c : b, null);
-    e.tgt = e.looted < 4 && left.length ? near(left) : near(freeExits()); e.tgtT = 0;
+    if (S.t >= PMC_STAY) e.tgt = near(freeExits());
+    else if (!e.roam && e.looted < 4 && left.length) { e.tgt = near(left); e.roam = true; }
+    else { const far = S.conts.filter(c => dist(c, e) > 150 && standAt(c)), c = far[Math.random() * far.length | 0]; e.tgt = c ? { x: c.x, y: c.y, walk: true } : null; e.roam = false; } // просто переходит в другую часть карты
+    e.tgtT = 0; e.stand = e.tgt && (standAt(e.tgt) || e.tgt);
   }
   if (!e.tgt) return;
-  if (goTo(e, e.tgt.x, e.tgt.y, 34, dt)) {
-    if (e.tgt.items) { e.bag.push(...e.tgt.items); e.tgt.items = []; e.tgt.searched = true; e.looted++; e.tgt = null; }
+  // застрял на углу: сначала к центру своей клетки, не помогло — другая цель
+  e.stuck = (e.stuck || 0) + dt;
+  if (e.stuck > 1.5) {
+    const mv = Math.hypot(e.x - (e.px || 0), e.y - (e.py || 0)); e.stuck = 0; e.px = e.x; e.py = e.y;
+    if (mv < 10) {
+      e.fails = (e.fails || 0) + 1;
+      e.toC = 0.5; e.repath = 0; if (e.fails % 2 === 0) e.tgtT = 99;
+      if (e.fails > 8 && S.t >= PMC_STAY && dist(e, S.player) > 400) { e.dead = e.gone = true; return; }
+    }
+  }
+  if (e.toC > 0) {
+    const dx = (e.x / T | 0) * T + 8 - e.x, dy = ((e.y - 2) / T | 0) * T + 12 - e.y, l = Math.hypot(dx, dy); e.toC -= dt;
+    if (l > 1) { moveChar(e, dx / l * 34 * dt, dy / l * 34 * dt); e.moving = true; return; } e.toC = 0;
+  }
+  if (goTo(e, e.stand.x, e.stand.y, 34, dt)) {
+    e.fails = e.stuck = 0; e.px = -99;
+    if (e.tgt.items) { e.bag.push(...e.tgt.items); e.tgt.items = []; e.tgt.searched = true; e.looted++; e.tgt = null; e.rest = 2 + Math.random() * 3; }
+    else if (e.tgt.walk) { e.tgt = null; e.rest = 3 + Math.random() * 5; }
     else e.dead = e.gone = true;
   } else e.moving = true;
   if (e.path && e.path[0]) e.aim = Math.atan2(e.path[0].y - e.y, e.path[0].x - e.x);
