@@ -567,6 +567,9 @@ const GIMG = {};
 const isHD = id => id in GANCH; // крупная иконка: уменьшать сглаженно, а не по пикселю
 for (const id in GANCH) { ICON[id] = 'img/guns/' + id + '.png'; (GIMG[id] = new Image()).src = ICON[id]; }
 for (const id of Object.keys(ITEMS).filter(k => ITEMS[k].type === 'mod')) { ICON[id] = 'img/mods/' + id + '.png'; (GIMG[id] = new Image()).src = 'img/mods/' + id + '_s.png'; }
+// предметы, нарисованные в стиле стволов (img/items, нарезка — tools/cut_items.py); остальные пока из buildIcons
+const ITEM_ART = ['medkit', 'bandage', 'stew', 'water', 'a762', 'grenade', 'battery', 'fuel', 'gpu', 'vest2', 'pack2', 'helm2'];
+for (const id of ITEM_ART) { ICON[id] = 'img/items/' + id + '.png'; new Image().src = ICON[id]; }
 const gunReady = it => [it.id, ...Object.values(it.mods || {})].every(k => GIMG[k] && GIMG[k].complete);
 // ствол с навешенными модулями на холсте с полями GPAD: одна и та же картинка для иконки и для оружия в руках
 const GPAD = 48;
