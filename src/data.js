@@ -14,31 +14,33 @@ const ITEMS = {
   svd:     { name: 'СВД',           type: 'weapon', stack: 1 },
   a762:    { name: 'Патроны 7.62',  type: 'ammo',  stack: 40 },
   grenade: { name: 'Граната РГД-5', type: 'throw', stack: 3 },
+  // баланс модулей: у сильного плюса есть минус. Множители: quiet — шум, kick — отдача, spread — разброс всегда, ads — разброс в прицеле,
+  // move — на ходу, range — дальность, look — обзор, cone — луч, aim — время прицеливания, rel — время перезарядки, vis — издалека ли замечают враги
   // модули оружия: slot — куда ставится; fits — классы оружия (WEAPONS[].cls), на которые встаёт; fam — семейство (одна роль в разных классах)
   // spread/move/range/cone/look — множители, quiet — тише выстрел, magx — ёмкость магазина
   // прицелы, рукоятка, фонарь и ЛЦУ для длинного ствола ставятся на планку — общие; магазины и дульные — у каждого класса свои
-  sup:     { name: 'Глушитель ПБС (автомат)',       type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['ar'], quiet: 0.35 },
-  sup_p:   { name: 'Глушитель пистолетный',         type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['pistol'], quiet: 0.35 },
-  sup_smg: { name: 'Глушитель для ПП',              type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['smg'], quiet: 0.35 },
-  sup_r:   { name: 'Глушитель винтовочный',         type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['rifle'], quiet: 0.35 },
-  comp:    { name: 'ДТК (автомат)',                 type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['ar'], kick: 0.55 },
-  comp_p:  { name: 'Компенсатор пистолетный',       type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['pistol'], kick: 0.55 },
-  comp_smg: { name: 'Компенсатор для ПП',           type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['smg'], kick: 0.55 },
-  comp_mg: { name: 'ДТК пулемётный',                type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['mg'], kick: 0.55 },
-  comp_r:  { name: 'Пламегаситель винтовочный',     type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['rifle'], kick: 0.55 },
-  reddot:  { name: 'Коллиматор',           type: 'mod', stack: 1, slot: 'sight', fam: 'reddot', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], spread: 0.8 },
-  pso:     { name: 'Прицел ПСО',           type: 'mod', stack: 1, slot: 'sight', fam: 'pso', fits: ['ar', 'mg', 'rifle'], spread: 0.6, range: 1.2, look: 1.7 },
+  sup:     { name: 'Глушитель ПБС (автомат)',       type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['ar'], quiet: 0.35, range: 0.85, aim: 1.1 },
+  sup_p:   { name: 'Глушитель пистолетный',         type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['pistol'], quiet: 0.35, range: 0.85, aim: 1.1 },
+  sup_smg: { name: 'Глушитель для ПП',              type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['smg'], quiet: 0.35, range: 0.85, aim: 1.1 },
+  sup_r:   { name: 'Глушитель винтовочный',         type: 'mod', stack: 1, slot: 'muzzle', fam: 'sup', fits: ['rifle'], quiet: 0.35, range: 0.85, aim: 1.1 },
+  comp:    { name: 'ДТК (автомат)',                 type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['ar'], kick: 0.55, quiet: 1.25 },
+  comp_p:  { name: 'Компенсатор пистолетный',       type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['pistol'], kick: 0.55, quiet: 1.25 },
+  comp_smg: { name: 'Компенсатор для ПП',           type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['smg'], kick: 0.55, quiet: 1.25 },
+  comp_mg: { name: 'ДТК пулемётный',                type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['mg'], kick: 0.55, quiet: 1.25 },
+  comp_r:  { name: 'Пламегаситель винтовочный',     type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['rifle'], kick: 0.55, aim: 1.2 },
+  reddot:  { name: 'Коллиматор',           type: 'mod', stack: 1, slot: 'sight', fam: 'reddot', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], ads: 0.8, aim: 1.15 },
+  pso:     { name: 'Прицел ПСО',           type: 'mod', stack: 1, slot: 'sight', fam: 'pso', fits: ['ar', 'mg', 'rifle'], ads: 0.6, aim: 1.8, range: 1.2, look: 1.7 },
   grip:    { name: 'Тактическая рукоятка', type: 'mod', stack: 1, slot: 'grip', fam: 'grip', fits: ['ar'], move: 0.5 },
-  tlight:  { name: 'Тактический фонарь',   type: 'mod', stack: 1, slot: 'light', fam: 'tlight', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], cone: 1.45 },
-  tlight_p: { name: 'Пистолетный фонарь',  type: 'mod', stack: 1, slot: 'light', fam: 'tlight', fits: ['pistol'], cone: 1.45 },
-  cobra:   { name: 'Прицел «Кобра»',       type: 'mod', stack: 1, slot: 'sight', fam: 'cobra', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], spread: 0.72, look: 1.2 },
-  laser:   { name: 'ЛЦУ',                  type: 'mod', stack: 1, slot: 'light', fam: 'laser', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], spread: 0.85 },
-  laser_p: { name: 'ЛЦУ пистолетный',      type: 'mod', stack: 1, slot: 'light', fam: 'laser', fits: ['pistol'], spread: 0.85 },
-  extmag:  { name: 'Магазин АК на 45',     type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['ar'], magx: 1.5 },
-  mag_p:   { name: 'Удлинённый пистолетный магазин', type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['pistol'], magx: 1.5 },
-  mag_smg: { name: 'Магазин ПП на 30',     type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['smg'], magx: 1.5 },
-  mag_mg:  { name: 'Барабан РПК на 75',    type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['mg'], magx: 75 / 45 },
-  mag_r:   { name: 'Магазин СВД на 20',    type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['rifle'], magx: 2 },
+  tlight:  { name: 'Тактический фонарь',   type: 'mod', stack: 1, slot: 'light', fam: 'tlight', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], cone: 1.45, vis: 1.15 },
+  tlight_p: { name: 'Пистолетный фонарь',  type: 'mod', stack: 1, slot: 'light', fam: 'tlight', fits: ['pistol'], cone: 1.45, vis: 1.15 },
+  cobra:   { name: 'Прицел «Кобра»',       type: 'mod', stack: 1, slot: 'sight', fam: 'cobra', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], ads: 0.72, aim: 1.3, look: 1.2 },
+  laser:   { name: 'ЛЦУ',                  type: 'mod', stack: 1, slot: 'light', fam: 'laser', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], spread: 0.85, vis: 1.1 },
+  laser_p: { name: 'ЛЦУ пистолетный',      type: 'mod', stack: 1, slot: 'light', fam: 'laser', fits: ['pistol'], spread: 0.85, vis: 1.1 },
+  extmag:  { name: 'Магазин АК на 45',     type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['ar'], magx: 1.5, rel: 1.3 },
+  mag_p:   { name: 'Удлинённый пистолетный магазин', type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['pistol'], magx: 1.5, rel: 1.25 },
+  mag_smg: { name: 'Магазин ПП на 30',     type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['smg'], magx: 1.5, rel: 1.25 },
+  mag_mg:  { name: 'Барабан РПК на 75',    type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['mg'], magx: 75 / 45, rel: 1.5, aim: 1.2 },
+  mag_r:   { name: 'Магазин СВД на 20',    type: 'mod', stack: 1, slot: 'mag', fam: 'mag', fits: ['rifle'], magx: 2, rel: 1.4 },
   a9:      { name: 'Патроны 9x18',  type: 'ammo',  stack: 50 },
   a545:    { name: 'Патроны 5.45',  type: 'ammo',  stack: 60 },
   a12:     { name: 'Дробь 12к',     type: 'ammo',  stack: 20 },
@@ -81,8 +83,8 @@ for (const k in KEYS) ITEMS['key_' + k] = { name: 'Ключ от ' + KEYS[k][0],
 const DESC = {
   kedr: 'Компактный пистолет-пулемёт под 9x18. Быстро стреляет, но разброс большой.', sks: 'Самозарядный карабин. Мощный и точный, медленный.',
   akm: 'Калашников под 7.62. Бьёт сильнее АК-74, отдача больше.', a762: 'Мощные патроны для СКС и АКМ.',
-  sup: 'Глушит выстрел: враги слышат его гораздо ближе.', reddot: 'Красная точка. Разброс −20%.', pso: 'Оптика. Разброс −40%, дальность пули +20%, камера смотрит дальше.',
-  grip: 'Вертикальная рукоятка. Разброс в движении вдвое меньше.', tlight: 'Подствольный фонарь. Луч длиннее и шире.',
+  sup: 'Глушит выстрел: враги слышат его гораздо ближе. Пуля летит не так далеко, ствол длиннее и тяжелее.', reddot: 'Красная точка. В прицеле бьёт кучнее, вскидывать чуть дольше.', pso: 'Оптика для дальней стрельбы: точно и далеко, но прицеливаться заметно дольше. В тесноте мешает.',
+  grip: 'Вертикальная рукоятка. Стрелять на ходу проще. Без недостатков.', tlight: 'Подствольный фонарь. Луч длиннее и шире, но и тебя видно издалека.',
   grenade: 'Осколочная граната. [G] — бросить в сторону прицела. Взрыв через 2 секунды, задевает и тебя.',
   pm: 'Пистолет Макарова. Надёжный, но слабый.', ak74: 'Автомат Калашникова. Стреляет очередями.', toz: 'Двустволка. Сносит вблизи, бесполезна вдали.',
   a9: 'Пистолетные патроны.', a545: 'Автоматные патроны.', a12: 'Дробовые патроны.',
@@ -95,15 +97,15 @@ const DESC = {
   pack1: 'Простой мешок с лямками.', pack2: 'Вместительный армейский рюкзак.', pack3: 'Большой тактический рюкзак с подсумками.', vest3: 'Тяжёлый штурмовой бронежилет. Держит почти всё.',
   aps: 'Автоматический пистолет Стечкина. Очередь из пистолетного слота.', mp133: 'Помповый дробовик. Шесть патронов, страшен вблизи.',
   rpk: 'Ручной пулемёт. Большой магазин, долго перезаряжать.', svd: 'Снайперская винтовка Драгунова. Огромный урон и дальность.',
-  comp: 'Дульный компенсатор. Отдача почти вдвое меньше.', cobra: 'Коллиматор «Кобра». Разброс −28%, обзор чуть дальше.',
-  laser: 'Лазерный целеуказатель. Разброс −15%.', extmag: 'Удлинённый магазин для АК-74 и АКМ: 45 патронов вместо 30.',
-  sup_p: 'Глушитель на ствол ПМ или АПС. Враги слышат выстрел гораздо ближе.', sup_smg: 'Глушитель для «Кедра». Враги слышат выстрел гораздо ближе.',
-  sup_r: 'Глушитель для СКС и СВД. Враги слышат выстрел гораздо ближе.',
-  comp_p: 'Компенсатор с окнами на пистолет. Отдача почти вдвое меньше.', comp_smg: 'Компенсатор для «Кедра». Отдача почти вдвое меньше.',
-  comp_mg: 'Дульный тормоз-компенсатор для РПК. Отдача почти вдвое меньше.', comp_r: 'Щелевой пламегаситель для СКС и СВД. Отдача почти вдвое меньше.',
-  tlight_p: 'Компактный фонарь под ствол пистолета. Луч длиннее и шире.', laser_p: 'Компактный лазер под ствол пистолета. Разброс −15%.',
-  mag_p: 'Магазин с удлинителем, торчит из рукояти. ПМ: 12 патронов вместо 8, АПС: 30 вместо 20.', mag_smg: 'Длинный магазин для «Кедра»: 30 патронов вместо 20.',
-  mag_mg: 'Барабанный магазин для РПК: 75 патронов вместо 45.', mag_r: 'Сдвоенный магазин для СВД: 20 патронов вместо 10.',
+  comp: 'Дульный компенсатор. Гасит отдачу, но выстрел громче: враги слышат дальше.', cobra: 'Коллиматор «Кобра». Точнее обычного и обзор чуть дальше, но тяжелее: вскидывать дольше.',
+  laser: 'Лазерный целеуказатель. Кучнее даже от бедра, но луч выдаёт тебя врагам.', extmag: 'Удлинённый магазин для АК-74 и АКМ: 45 патронов вместо 30. Менять его дольше.',
+  sup_p: 'Глушитель на ствол ПМ или АПС. Враги слышат выстрел гораздо ближе. Пуля летит не так далеко.', sup_smg: 'Глушитель для «Кедра». Враги слышат выстрел гораздо ближе. Пуля летит не так далеко.',
+  sup_r: 'Глушитель для СКС и СВД. Враги слышат выстрел гораздо ближе. Пуля летит не так далеко.',
+  comp_p: 'Компенсатор с окнами на пистолет. Гасит отдачу, но выстрел громче.', comp_smg: 'Компенсатор для «Кедра». Гасит отдачу, но выстрел громче.',
+  comp_mg: 'Дульный тормоз-компенсатор для РПК. Гасит отдачу, но выстрел громче.', comp_r: 'Щелевой пламегаситель для СКС и СВД. Гасит отдачу, но длинный ствол дольше вскидывать.',
+  tlight_p: 'Компактный фонарь под ствол пистолета. Луч длиннее и шире, но и тебя видно издалека.', laser_p: 'Компактный лазер под ствол пистолета. Кучнее даже от бедра, но луч выдаёт тебя врагам.',
+  mag_p: 'Магазин с удлинителем, торчит из рукояти. ПМ: 12 патронов вместо 8, АПС: 30 вместо 20. Менять его дольше.', mag_smg: 'Длинный магазин для «Кедра»: 30 патронов вместо 20. Менять его дольше.',
+  mag_mg: 'Барабанный магазин для РПК: 75 патронов вместо 45. Тяжёлый: дольше и перезаряжать, и вскидывать.', mag_r: 'Сдвоенный магазин для СВД: 20 патронов вместо 10. Менять его дольше.',
   stew: 'Сытная тушёнка. Утоляет голод, чуть лечит.', water: 'Чистая вода. Утоляет жажду.', splint: 'Фиксирует перелом руки или ноги.',
 };
 for (const k in DESC) ITEMS[k].desc = DESC[k];
@@ -118,6 +120,8 @@ const TRADER = [['a9', 30], ['a545', 30], ['a762', 20], ['a12', 10], ['bandage',
   ['pm', 1], ['toz', 1], ['kedr', 1], ['sks', 1], ['ak74', 1], ['akm', 1], ['grenade', 1], ['aps', 1], ['mp133', 1], ['rpk', 1], ['svd', 1], ['grip', 1], ['tlight', 1], ['laser', 1], ['tlight_p', 1], ['laser_p', 1], ['comp', 1], ['comp_p', 1], ['comp_smg', 1], ['comp_mg', 1], ['comp_r', 1], ['extmag', 1], ['mag_p', 1], ['mag_smg', 1], ['mag_mg', 1], ['mag_r', 1], ['reddot', 1], ['cobra', 1], ['sup', 1], ['sup_p', 1], ['sup_smg', 1], ['sup_r', 1], ['pso', 1], ['helm0', 1], ['helm1', 1], ['helm2', 1], ['helm3', 1], ['vest1', 1], ['vest2', 1], ['vest3', 1], ['pack1', 1], ['pack2', 1], ['pack3', 1], ...Object.keys(KEYS).map(k => ['key_' + k, 1])];
 
 // rate: пауза между выстрелами, life: дальность в секундах полёта пули
+// время вскинуть оружие к плечу по классам, с: пока оно идёт, разброс плавно сужается до прицельного; модули умножают его на aim
+const AIM_T = { pistol: 0.15, smg: 0.18, shotgun: 0.22, ar: 0.25, rifle: 0.3, mg: 0.4 };
 // классы оружия: от класса зависит, какие модули встают (ITEMS[].fits)
 const CLASS_N = { pistol: 'Пистолет', smg: 'Пистолет-пулемёт', ar: 'Автомат', mg: 'Пулемёт', rifle: 'Винтовка', shotgun: 'Дробовик' };
 const WEAPONS = {
@@ -348,7 +352,7 @@ RECIPES.push(
 );
 
 // ---------- Чертежи ----------
-// рецепт с bp: true открывается только изученным чертежом (предмет bp_<выход>, находится в рейдах)
+// рецепт с bp: true открывается чертежом (предмет bp_<выход>, находится в рейдах): его изучают на станции рецепта, и он тратится
 RECIPES.push(
   { m: 'workbench',  l: 1, out: ['grenade', 1],  in: { powder: 2, bolts: 2 }, bp: true },
   { m: 'workbench',  l: 1, out: ['a12s', 6],     in: { powder: 1, bolts: 2 }, bp: true },
@@ -367,8 +371,8 @@ RECIPES.push(
 const BLUEPRINTS = [];
 for (const r of RECIPES) if (r.bp) {
   const id = 'bp_' + r.out[0]; r.bp = id; BLUEPRINTS.push(id);
-  ITEMS[id] = { name: 'Чертёж: ' + ITEMS[r.out[0]].name, type: 'bp', stack: 1, out: r.out[0], value: 600 + Math.round(ITEMS[r.out[0]].value * r.out[1] * 0.4),
-    desc: 'Изучи на базе — откроется рецепт в модуле «' + MODULES[r.m].name + '» (ур. ' + r.l + '). Изученный чертёж можно продать.' };
+  ITEMS[id] = { name: 'Чертёж: ' + ITEMS[r.out[0]].name, type: 'bp', stack: 1, out: r.out[0], m: r.m, value: 600 + Math.round(ITEMS[r.out[0]].value * r.out[1] * 0.4),
+    desc: 'Принеси на базу и изучи в модуле «' + MODULES[r.m].name + '»: откроется рецепт (ур. ' + r.l + '), а чертёж израсходуется. Лишний можно продать.' };
 }
 for (const id of BLUEPRINTS) { LOOT.safe.push([id, 1, 1, 0.25]); LOOT.airdrop.push([id, 1, 1, 0.35]); LOOT.toolbox.push([id, 1, 1, 0.06]); LOOT.crate.push([id, 1, 1, 0.04]); }
 

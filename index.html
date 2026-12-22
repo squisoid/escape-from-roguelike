@@ -52,6 +52,8 @@
   .ok { color: var(--grn); } .bad { color: #ff8070; } .dim { color: var(--dim); font-size: 13px; }
   .req { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .req span { background: #1d1f1b; border: 1px solid #3a3b31; padding: 2px 6px; display: flex; align-items: center; gap: 4px; font-size: 13px; }
   .req img, .rec img { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: middle; }
+  .ric { position: relative; display: inline-block; width: 24px; height: 22px; margin-right: 4px; vertical-align: middle; }
+  .bpk { position: absolute; right: 1px; bottom: 1px; min-width: 12px; padding: 0 1px; background: #2f7a34; color: #eaffd8; font: bold 10px/12px 'PT Mono', monospace; text-align: center; box-shadow: 0 0 0 1px #0e160c; pointer-events: none; } .ric .bpk { right: -3px; bottom: -3px; min-width: 9px; font-size: 8px; line-height: 9px; }
   .rec { padding: 4px 0; font-size: 13px; border-bottom: 1px dashed #2e2f27; } .rec.lock { opacity: .5; } .rec button { padding: 2px 10px; margin-left: 6px; }
   .loc { border: 1px solid #3a3b31; padding: 6px 10px; margin: 6px 0; cursor: pointer; background: #1d1f1b; } .loc p { margin: 2px 0 0; font-size: 13px; color: var(--dim); }
   .loc.sel { border-color: var(--acc); background: #2a2a1e; }
@@ -263,9 +265,9 @@
   .t-weapon { --t: #b5683a; } .t-ammo { --t: #a88a3e; } .t-med { --t: #b8473a; } .t-part { --t: #77796a; } .t-valuable { --t: #e3b341; } .t-armor, .t-helmet, .t-pack { --t: #6fa45e; }
   .t-mod { --t: #5f8f98; } .t-key { --t: #d8c070; } .t-bp { --t: #4a7ac0; } .t-quest { --t: #4ac8ff; } .t-throw { --t: #8c9a3c; } .t-money { --t: #5f9a5c; }
   .dur { display: block; width: 100%; height: 4px; background: #0b0c0a; margin-top: auto; } .dur i { display: block; height: 100%; background: var(--grn); } .dur.low i { background: var(--red); }
-  .doll { display: grid; grid-template-columns: 128px 15% minmax(0, 1fr); grid-template-areas: "fig weapon weapon" "fig pistol pistol" "helmet helmet armor" "pack pack pack"; gap: 6px; }
+  .doll { display: grid; grid-template-columns: 128px 15% minmax(0, 1fr); grid-template-areas: "fig weapon weapon" "fig sling sling" "fig pistol pistol" "helmet helmet armor" "pack pack pack"; gap: 6px; }
   .fig { grid-area: fig; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 8px 8px; border: 1px solid #3a3b31; background: radial-gradient(ellipse at 50% 34%, #3a3c2e, #151612 72%); }
-  .fig > img { width: 108px; height: 132px; image-rendering: pixelated; display: block; margin: 0 auto; }
+  .fig > img { width: 108px; height: 132px; image-rendering: pixelated; display: block; margin: auto; }
   .vt { display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: 5px; } .vt b { color: var(--ink); font-weight: 400; } .vt.low b { color: #ff8070; }
   .vt u { flex: 0 0 100%; height: 4px; background: #0b0c0a; margin-top: 2px; } .vt i { display: block; height: 100%; background: #b8473a; } .vt.food i { background: #c8a24a; } .vt.water i { background: #5a8fb8; }
   .vit em { display: block; margin-top: 4px; padding: 1px 4px; background: #a3372a; color: #fff; font-size: 10px; font-style: normal; text-align: center; }
@@ -274,14 +276,16 @@
   .slot > small { color: var(--dim); font-size: 11px; white-space: nowrap; } .slot small em { float: right; color: var(--acc); font-style: normal; }
   .slot.hand { box-shadow: inset 3px 0 0 var(--acc); }
   .slot.none { background: #11120f; border-style: dashed; } .slot.none > .dim { margin: auto; opacity: .7; }
-  .s-weapon { grid-area: weapon; } .s-pistol { grid-area: pistol; } .s-armor { grid-area: armor; } .s-helmet { grid-area: helmet; } .s-pack { grid-area: pack; }
+  .s-weapon { grid-area: weapon; } .s-sling { grid-area: sling; } .s-pistol { grid-area: pistol; } .s-armor { grid-area: armor; } .s-helmet { grid-area: helmet; } .s-pack { grid-area: pack; }
   .slot.gun { min-height: 138px; } .slot.gun > img { width: 100%; height: 62px; margin: 4px 0; image-rendering: pixelated; } .slot.gun > img.hd { image-rendering: auto; } .s-pistol.gun > img { height: 50px; } .s-pistol.gun { min-height: 126px; }
   .si { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; } .si b { font-weight: 400; color: var(--acc); white-space: nowrap; }
   .s-helmet, .s-armor, .s-pack { min-height: 78px; } .s-helmet > img, .s-armor > img, .s-pack > img { position: absolute; left: 8px; top: 25px; width: 36px; height: 36px; image-rendering: pixelated; }
   .s-helmet .si, .s-armor .si, .s-pack .si { flex-direction: column; gap: 1px; margin: 5px 0 6px 44px; line-height: 1.15; }
   .cols .mods { margin-top: 5px; } .cols .mods i { width: 24px; height: 24px; }
+  /* невысокое окно: три ствола друг под другом должны влезть без прокрутки */
+  @media (max-height: 860px) { .doll:not(.mini) .slot.gun { min-height: 104px; padding: 3px 8px; } .doll:not(.mini) .slot.gun > img { height: 42px; margin: 1px 0; } .doll:not(.mini) .mods { margin-top: 2px; } .doll:not(.mini) .mods i { width: 20px; height: 20px; } }
   .ground { margin: 8px 0 0; padding: 9px; border: 1px dashed #6a5836; color: var(--dim); text-align: center; font-size: 12px; } .cols + .dim { margin: 10px 0 0; }
-  .doll.mini { grid-template-columns: 1fr 1fr; grid-template-areas: "weapon weapon" "pistol helmet" "armor pack"; gap: 4px; } .doll.mini .slot { min-height: 50px; padding: 2px 5px; } .doll.mini .si span, .doll.mini .mods, .doll.mini kbd, .doll.mini em { display: none; }
+  .doll.mini { grid-template-columns: 1fr 1fr; grid-template-areas: "weapon sling" "pistol helmet" "armor pack"; gap: 4px; } .doll.mini .slot { min-height: 50px; padding: 2px 5px; } .doll.mini .si span, .doll.mini .mods, .doll.mini kbd, .doll.mini em { display: none; }
   .doll.mini .si { position: absolute; right: 5px; top: 3px; margin: 0; font-size: 9px; }
   .doll.mini .slot > img { position: static; width: 100%; height: 30px; margin: 0; } .doll.mini .slot > small { font-size: 9px; } .doll.mini .slot > .dim { font-size: 10px; }
   @media (max-width: 1270px) { .cols.three { grid-template-columns: 340px auto; grid-template-rows: auto auto 1fr; } .cols.three > div:nth-child(2) { grid-row: 2; } .cols.three .other { grid-area: 1 / 2 / span 3; } .cols.three .sc { --lim: 9999px; } }
@@ -309,14 +313,14 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=90"></script>
-<script src="src/grid.js?v=90"></script>
-<script src="src/art.js?v=90"></script>
-<script src="src/world.js?v=90"></script>
-<script src="src/base.js?v=90"></script>
-<script src="src/music.js?v=90"></script>
-<script src="src/comics.js?v=90"></script>
-<script src="src/quests.js?v=90"></script>
-<script src="src/game.js?v=90"></script>
+<script src="src/data.js?v=95"></script>
+<script src="src/grid.js?v=95"></script>
+<script src="src/art.js?v=95"></script>
+<script src="src/world.js?v=95"></script>
+<script src="src/base.js?v=95"></script>
+<script src="src/music.js?v=95"></script>
+<script src="src/comics.js?v=95"></script>
+<script src="src/quests.js?v=95"></script>
+<script src="src/game.js?v=95"></script>
 </body>
 </html>

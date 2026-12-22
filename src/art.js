@@ -547,12 +547,16 @@ const ICON = {};
 const _gi = {};
 // рисованные иконки стволов и модулей (img/guns, img/mods — нарезка листов Gemini)
 // GANCH — точки крепления модулей на иконке ствола: дуло, верх ствольной коробки, низ цевья; mag — задний верхний угол магазина (у пистолетов — задний край низа рукояти)
-const GANCH = {"pm":{"muzzle":[63,6],"sight":[30,1],"light":[51,14],"grip":[39,27],"mag":[2,49]},"aps":{"muzzle":[71,5],"sight":[33,1],"light":[57,13],"grip":[44,15],"mag":[2,48]},"mp133":{"muzzle":[168,3],"sight":[79,1],"light":[135,14],"grip":[104,14]},"rpk":{"muzzle":[176,9],"sight":[83,0],"light":[141,18],"grip":[109,15],"mag":[69,16]},"svd":{"muzzle":[206,10],"sight":[97,0],"light":[165,11],"grip":[128,14],"mag":[75,16]},"kedr":{"muzzle":[79,12],"sight":[37,2],"light":[64,21],"grip":[49,20],"mag":[39,25]},"ak74":{"muzzle":[150,8],"sight":[70,0],"light":[120,11],"grip":[93,13],"mag":[63,15]},"akm":{"muzzle":[149,10],"sight":[70,0],"light":[120,14],"grip":[93,15],"mag":[64,16]},"sks":{"muzzle":[172,5],"sight":[81,0],"light":[138,11],"grip":[107,13]},"toz":{"muzzle":[194,6],"sight":[91,1],"light":[156,13],"grip":[120,16]}};
+const GANCH = {"pm":{"muzzle":[63,6],"sight":[30,1],"light":[51,14],"grip":[39,27],"mag":[2,49]},"aps":{"muzzle":[71,5],"sight":[33,1],"light":[57,13],"grip":[44,15],"mag":[2,48]},"mp133":{"muzzle":[168,3],"sight":[70,1],"light":[135,14],"grip":[104,14]},"rpk":{"muzzle":[176,9],"sight":[66,2],"light":[141,18],"grip":[109,15],"mag":[69,16]},"svd":{"muzzle":[206,10],"sight":[74,3],"light":[165,11],"grip":[128,14],"mag":[75,16]},"kedr":{"muzzle":[79,12],"sight":[34,2],"light":[64,21],"grip":[49,20],"mag":[39,25]},"ak74":{"muzzle":[150,8],"sight":[60,2],"light":[120,11],"grip":[93,13],"mag":[63,15]},"akm":{"muzzle":[149,10],"sight":[61,2],"light":[120,14],"grip":[93,15],"mag":[64,16]},"sks":{"muzzle":[172,5],"sight":[68,2],"light":[138,11],"grip":[107,13]},"toz":{"muzzle":[194,6],"sight":[92,1],"light":[156,13],"grip":[120,16]}};
 // MAGCUT — где на иконке ствола штатный магазин: его стирают, когда стоит другой магазин
 const MAGCUT = { ak74: [[62, 15], [75, 15], [86, 32], [84, 42], [70, 42], [62, 24]], akm: [[63, 16], [77, 16], [88, 34], [87, 46], [74, 46], [63, 26]],
   rpk: [[68, 16], [82, 16], [96, 36], [95, 50], [82, 50], [68, 26]], svd: [[75, 16], [93, 16], [93, 30], [89, 37], [74, 37]], kedr: [[38, 25], [48, 25], [48, 51], [38, 51]] };
 // MODA — точка крепления на картинке модуля (tools/gen_mods.py); у модулей без неё — по старым правилам слота
 const MODA = {"extmag":[4,1],"mag_r":[1,1],"mag_smg":[1,1],"mag_p":[1,1],"mag_mg":[1,1],"sup_p":[1,3],"sup_smg":[1,4],"sup_r":[1,4],"comp_p":[1,3],"comp_smg":[1,3],"comp_mg":[1,3],"comp_r":[1,3],"tlight_p":[8,1],"laser_p":[7,1]};
+// RAIL — боковое крепление на левой стороне ствольной коробки (СВД, АК, РПК — заводская планка, СКС — боковой кронштейн). Стволы нарисованы справа, поэтому кронштейн уходит за коробку, а труба прицела лежит над крышкой
+// у «Кедра» и ружей боковой планки нет: точка подобрана так, чтобы «Кобра» сидела сверху на коробке, низкое крепление спрятано за ней
+// RAILA — точка на картинке прицела, которая ложится на планку; прицелы без неё ставятся сверху, в точку sight
+const RAIL = { svd: [71, 13], ak74: [58, 12], akm: [59, 12], rpk: [64, 12], sks: [66, 12], kedr: [32, 12], mp133: [66, 11], toz: [86, 11] }, RAILA = { pso: [38, 24], cobra: [8, 19] };
 const GIMG = {};
 const isHD = id => id in GANCH; // крупная иконка: уменьшать сглаженно, а не по пикселю
 for (const id in GANCH) { ICON[id] = 'img/guns/' + id + '.png'; (GIMG[id] = new Image()).src = ICON[id]; }
@@ -569,7 +573,10 @@ function gunCanvas(it) {
     g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); MAGCUT[it.id].forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](pd + x, pd + y)); g.fill(); g.restore();
   }
   for (const sl of ['mag', 'grip', 'light', 'muzzle', 'sight']) if (m[sl]) {
-    const im = GIMG[m[sl]], [x, y] = A[sl], w = im.width, h = im.height, a = MODA[m[sl]];
+    const im = GIMG[m[sl]], [x, y] = A[sl], w = im.width, h = im.height, side = sl === 'sight' && RAIL[it.id] && RAILA[m[sl]], a = MODA[m[sl]];
+    if (side) { // под картинку ствола
+      g.save(); g.globalCompositeOperation = 'destination-over'; g.drawImage(im, pd + RAIL[it.id][0] - side[0], pd + RAIL[it.id][1] - side[1]); g.restore(); continue;
+    }
     const [dx, dy] = a ? [x - a[0], y - a[1]] : sl === 'muzzle' ? [x, y - (h >> 1)] : sl === 'sight' ? [x - (w >> 1), y - h + 1] : [x - (w >> 1), y];
     g.drawImage(im, pd + dx, pd + dy, w, h);
   }
@@ -602,6 +609,8 @@ function gunPose(it, aim, raise = 0) {
   const H = GHOLD[it.id], K = gunK(it.id), M = GANCH[it.id].muzzle, mz = it.mods && it.mods.muzzle, hold = H.out ? (H.out - 1.5 + raise) * (1 - 0.35 * Math.abs(Math.sin(aim))) : H.g[0] / K - 4 * Math.abs(Math.cos(aim)); // боком приклад заходит за плечо, вниз и вверх — от груди
   return { hold, up: -1 + raise * (H.out ? 5.5 : 4.5), muz: hold + (M[0] - H.g[0] + (mz && gunReady(it) ? GIMG[mz].width : 0)) / K, gy: (H.g[1] - M[1]) / K, f: [hold + (H.f[0] - H.g[0]) / K, (H.f[1] - M[1]) / K] };
 }
+// от ладони до середины ствола, в пикселях мира
+const gunMid = it => (GIMG[it.id].width / 2 - GHOLD[it.id].g[0]) / gunK(it.id);
 function gunPix(it) {
   const G = gunCanvas(it); let src = null;
   try { src = G.getContext('2d').getImageData(0, 0, G.width, G.height).data; } catch (e) { /* игра открыта как file:// — пиксели картинок читать нельзя */ }
