@@ -901,7 +901,8 @@ function grid(inv, act, loc, cap, tag, only) {
 }
 // разделы: выбранный раздел схрона и витрины, полоска значков
 const FILT = { stash: 'all', shop: 'all' };
-const catList = (inv, c) => inv.map((it, i) => i).filter(i => catOf(inv[i]) === c);
+// товары, которые ещё не открыты заданием, на витрину не попадают
+const catList = (inv, c) => inv.map((it, i) => i).filter(i => catOf(inv[i]) === c && !(inv === SHOP && shopLocked(inv[i].id)));
 function catBar(loc) {
   const inv = invOf(loc), cur = FILT[loc];
   return `<div class="cats"><button data-a="cat:${loc}-all" class="${cur === 'all' ? 'on' : ''}">Всё</button>${CATS.map(([k, n, ic]) => { const c = catList(inv, k).length;
@@ -915,7 +916,7 @@ function stashGrid(act, tag) {
   return `${catBar('stash')}<div class="sc" data-sc="stash" style="--rows:${rows};--warn:${rows > cap ? 45 : 5}px">${only && !only.length ? '<p class="dim">В этом разделе пусто</p>' : grid(SAVE.stash, act, 'stash', stashSlots(), tag, only)}</div>`;
 }
 function shopGrid(tag) {
-  return `${catBar('shop')}<div class="sc" data-sc="shop">${CATS.filter(c => FILT.shop === 'all' || FILT.shop === c[0]).map(([k, n]) => { const l = catList(SHOP, k); return l.length ? `<h4>${n}</h4>${grid(SHOP, 'buy:', 'shop', NO_CAP, tag, l)}` : ''; }).join('')}</div>`;
+  return `${catBar('shop')}<div class="sc" data-sc="shop">${CATS.filter(c => FILT.shop === 'all' || FILT.shop === c[0]).map(([k, n]) => { const l = catList(SHOP, k); return l.length ? `<h4>${n}</h4>${grid(SHOP, 'buy:', 'shop', NO_CAP, tag, l)}` : ''; }).join('') || '<p class="dim">Таких товаров пока нет</p>'}</div>`;
 }
 const sortBtn = loc => `<button class="x" data-a="sort:${loc}" data-t="${esc('<b>Сортировать</b><p>Сложить стопки и уложить вещи плотно.</p>')}">Сортировать</button>`;
 const price = id => Math.round(ITEMS[id].value * ((SAVE.mkt || {})[id] || 1));
@@ -1391,12 +1392,12 @@ function openTrader(tab) {
       + radioCall('trader', TRADER_LINES[SAVE.raids % TRADER_LINES.length], { mini: t === 'shop' });
     if (t === 'daily') return h + `<p class="dim">Обновляются каждый день. Сегодня: ${daily().day}</p>` + daily().list.map((d, k) => `<div class="quest"><b>${d.text}</b><p>${Math.min(d.prog, d.n)}/${d.n} · награда ${d.pay} ₽</p>${d.got ? '<p class="dim">Выполнено</p>' : `<button data-a="dclaim:${k}" ${d.prog >= d.n ? '' : 'disabled'}>Получить</button>`}</div>`).join('');
     if (t === 'quest') return h + questHTML('trader');
-    const buyTag = it => { const lock = shopLocked(it.id), out = soldOut(it.id), c = buyCost(it); if (lock) return { html: '<i class="lk"></i>', cls: 'locked', tip: `<p class="bad">${lock}</p>` }; return { html: out ? 'нет' : c + trend(it.id), cls: out ? 'sold' : buyBlock(it) ? 'poor' : '', tip: out ? '<p class="bad">Нет в наличии — завоз после рейда</p>' : `<p>Купить${it.n > 1 ? ' ' + it.n + ' шт.' : ''}: ${c} ₽</p>` }; };
+    const buyTag = it => { const out = soldOut(it.id), c = buyCost(it); return { html: out ? 'нет' : c + trend(it.id), cls: out ? 'sold' : buyBlock(it) ? 'poor' : '', tip: out ? '<p class="bad">Нет в наличии — завоз после рейда</p>' : `<p>Купить${it.n > 1 ? ' ' + it.n + ' шт.' : ''}: ${c} ₽</p>` }; };
     const sellTag = it => ({ html: sellPrice(it) + trend(it.id), cls: '', tip: `<p>Продать${it.n > 1 ? ' всё' : ''}: ${sellPrice(it)} ₽</p>` });
     return h + `<div class="cols trade"><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('sellbag:', 'bag', sellTag)}</div>
       <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('sell:', sellTag)}</div>
       <div class="other" data-drop="shop"><h3 class="hd2">Товары <small>${catName('shop').slice(3)}</small></h3>${shopGrid(buyTag)}</div></div>
-      <p class="dim">Клик по товару — купить в схрон, по своей вещи — продать. Ctrl+клик — продать одну штуку. Можно тянуть: товар в рюкзак или схрон, свою вещь или снаряжение — в товары. Детали для построек — по одной штуке, завоз после рейда. Товары с замком появятся после заданий: наведи, чтобы увидеть, какого.</p>`;
+      <p class="dim">Клик по товару — купить в схрон, по своей вещи — продать. Ctrl+клик — продать одну штуку. Можно тянуть: товар в рюкзак или схрон, свою вещь или снаряжение — в товары. Детали для построек — по одной штуке, завоз после рейда. Новые товары появляются после заданий.</p>`;
   }, S.ui.tab === 'shop' ? 3 : true);
 }
 const DED_LINES = ['Садись, чай остывает. Рассказывай, где был.', 'Карту видишь? Красным — где бандиты. Не лезь туда без брони.', 'Я в твои годы по три рейда за ночь делал. Врал, конечно.', 'Ствол почисти. И голову не подставляй.'];
