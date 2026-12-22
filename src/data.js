@@ -3,7 +3,7 @@
 
 const ITEMS = {
   pm:      { name: 'ПМ',            type: 'weapon', stack: 1 },
-  ak74:    { name: 'АК-74',         type: 'weapon', stack: 1 },
+  ak74:    { name: 'АК-74М',        type: 'weapon', stack: 1 },
   toz:     { name: 'ТОЗ-34',        type: 'weapon', stack: 1 },
   kedr:    { name: 'ПП-91 «Кедр»',  type: 'weapon', stack: 1 },
   sks:     { name: 'СКС',           type: 'weapon', stack: 1 },
@@ -82,11 +82,11 @@ const KEYS = { // [от чего, где]
 for (const k in KEYS) ITEMS['key_' + k] = { name: 'Ключ от ' + KEYS[k][0], type: 'key', stack: 1, loc: k };
 const DESC = {
   kedr: 'Компактный пистолет-пулемёт под 9x18. Быстро стреляет, но разброс большой.', sks: 'Самозарядный карабин. Мощный и точный, медленный.',
-  akm: 'Калашников под 7.62. Бьёт сильнее АК-74, отдача больше.', a762: 'Мощные патроны для СКС и АКМ.',
+  akm: 'Калашников под 7.62. Бьёт сильнее АК-74М, отдача больше.', a762: 'Мощные патроны для СКС и АКМ.',
   sup: 'Глушит выстрел: враги слышат его гораздо ближе. Пуля летит не так далеко, ствол длиннее и тяжелее.', reddot: 'Красная точка. В прицеле бьёт кучнее, вскидывать чуть дольше.', pso: 'Оптика для дальней стрельбы: точно и далеко, но прицеливаться заметно дольше. В тесноте мешает.',
   grip: 'Вертикальная рукоятка. Стрелять на ходу проще. Без недостатков.', tlight: 'Подствольный фонарь. Луч длиннее и шире, но и тебя видно издалека.',
   grenade: 'Осколочная граната. [G] — бросить в сторону прицела. Взрыв через 2 секунды, задевает и тебя.',
-  pm: 'Пистолет Макарова. Надёжный, но слабый.', ak74: 'Автомат Калашникова. Стреляет очередями.', toz: 'Двустволка. Сносит вблизи, бесполезна вдали.',
+  pm: 'Пистолет Макарова. Надёжный, но слабый.', ak74: 'Автомат Калашникова под 5.45, чёрный пластик вместо дерева. Стреляет очередями.', toz: 'Двустволка. Сносит вблизи, бесполезна вдали.',
   a9: 'Пистолетные патроны.', a545: 'Автоматные патроны.', a12: 'Дробовые патроны.',
   bandage: 'Останавливает кровотечение, немного лечит.', medkit: 'Лечит много и останавливает кровь. Долго накладывать.', stew: 'Сытная тушёнка. Чуть восстанавливает здоровье.',
   bolts: 'Метизы. Нужны для построек и патронов.', wires: 'Медный провод. Электрика базы.', tape: 'Изолента. Чинит всё.', powder: 'Сырьё для патронов.',
@@ -98,7 +98,7 @@ const DESC = {
   aps: 'Автоматический пистолет Стечкина. Очередь из пистолетного слота.', mp133: 'Помповый дробовик. Шесть патронов, страшен вблизи.',
   rpk: 'Ручной пулемёт. Большой магазин, долго перезаряжать.', svd: 'Снайперская винтовка Драгунова. Огромный урон и дальность.',
   comp: 'Дульный компенсатор. Гасит отдачу, но выстрел громче: враги слышат дальше.', cobra: 'Коллиматор «Кобра». Точнее обычного и обзор чуть дальше, но тяжелее: вскидывать дольше.',
-  laser: 'Лазерный целеуказатель. Кучнее даже от бедра, но луч выдаёт тебя врагам.', extmag: 'Удлинённый магазин для АК-74 и АКМ: 45 патронов вместо 30. Менять его дольше.',
+  laser: 'Лазерный целеуказатель. Кучнее даже от бедра, но луч выдаёт тебя врагам.', extmag: 'Удлинённый магазин для АК-74М и АКМ: 45 патронов вместо 30. Менять его дольше.',
   sup_p: 'Глушитель на ствол ПМ или АПС. Враги слышат выстрел гораздо ближе. Пуля летит не так далеко.', sup_smg: 'Глушитель для «Кедра». Враги слышат выстрел гораздо ближе. Пуля летит не так далеко.',
   sup_r: 'Глушитель для СКС и СВД. Враги слышат выстрел гораздо ближе. Пуля летит не так далеко.',
   comp_p: 'Компенсатор с окнами на пистолет. Гасит отдачу, но выстрел громче.', comp_smg: 'Компенсатор для «Кедра». Гасит отдачу, но выстрел громче.',
@@ -116,7 +116,7 @@ const VALUE = { grenade: 450, kedr: 1600, sks: 2200, akm: 3400, a762: 14, sup: 1
   key_zone: 2500, key_forest: 2000, key_city: 3000, key_port: 3500, key_military: 6000, key_rail: 3000, key_mall: 4500 };
 for (const k in VALUE) ITEMS[k].value = VALUE[k];
 // ассортимент Барахольщика: [id, сколько за покупку]
-const TRADER = [['a9', 30], ['a545', 30], ['a762', 20], ['a12', 10], ['bandage', 1], ['medkit', 1], ['splint', 1], ['stew', 1], ['water', 1], ['bolts', 1], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
+const TRADER = [['a9', 30], ['a545', 30], ['a762', 30], ['a12', 10], ['bandage', 1], ['medkit', 1], ['splint', 1], ['stew', 1], ['water', 1], ['bolts', 1], ['tape', 1], ['wires', 1], ['powder', 1], ['fuel', 1],
   ['pm', 1], ['toz', 1], ['kedr', 1], ['sks', 1], ['ak74', 1], ['akm', 1], ['grenade', 1], ['aps', 1], ['mp133', 1], ['rpk', 1], ['svd', 1], ['grip', 1], ['tlight', 1], ['laser', 1], ['tlight_p', 1], ['laser_p', 1], ['comp', 1], ['comp_p', 1], ['comp_smg', 1], ['comp_mg', 1], ['comp_r', 1], ['extmag', 1], ['mag_p', 1], ['mag_smg', 1], ['mag_mg', 1], ['mag_r', 1], ['reddot', 1], ['cobra', 1], ['sup', 1], ['sup_p', 1], ['sup_smg', 1], ['sup_r', 1], ['pso', 1], ['helm0', 1], ['helm1', 1], ['helm2', 1], ['helm3', 1], ['vest1', 1], ['vest2', 1], ['vest3', 1], ['pack1', 1], ['pack2', 1], ['pack3', 1], ...Object.keys(KEYS).map(k => ['key_' + k, 1])];
 
 // rate: пауза между выстрелами, life: дальность в секундах полёта пули
@@ -165,7 +165,7 @@ const MODULES = {
   },
   workbench: {
     name: 'Верстак', max: 3,
-    desc: ['Не построен.', 'Крафт патронов 9x18.', 'Крафт 5.45 и дроби, сборка ТОЗ-34.', 'Тюнинг оружия: урон +15%.'],
+    desc: ['Не построен.', 'Ремонт брони за деньги, крафт патронов 9x18.', 'Крафт 5.45 и дроби, сборка ТОЗ-34.', 'Тюнинг оружия: урон +15%.'],
     cost: [{ bolts: 4, tape: 1 }, { bolts: 8, wires: 2, powder: 2 }, { gpu: 1, bolts: 10, battery: 1 }],
     req: [{ generator: 1 }, { generator: 1 }, { generator: 2 }],
   },
@@ -188,19 +188,22 @@ const MODULES = {
     req: [{ generator: 1 }, { generator: 2 }],
   },
 };
-// детали для построек: у Барахольщика по 1 шт каждой, завоз — после каждого рейда
+// детали для построек: у Барахольщика по 1 шт каждой за завоз (STOCK)
 const PARTS = new Set(Object.values(MODULES).flatMap(m => m.cost.flatMap(c => Object.keys(c))).filter(k => ['part', 'valuable'].includes(ITEMS[k].type)));
+// ремонт на верстаке: доля цены новой вещи за полное восстановление. Держать выше 0.34, иначе выгодно чинить на продажу
+const FIX_RATE = 0.5;
 const STASH_SLOTS = [60, 100, 160, 240]; // ячеек, по 10 в ряду
 
 const RECIPES = [
-  { m: 'workbench',  l: 1, out: ['a9', 24],    in: { powder: 1, bolts: 1 } },
-  { m: 'workbench',  l: 2, out: ['a545', 30],  in: { powder: 2, bolts: 1 } },
-  { m: 'workbench',  l: 2, out: ['a12', 10],   in: { powder: 1, bolts: 1 } },
+  { m: 'workbench',  l: 1, out: ['a9', 40],    in: { powder: 1, bolts: 1 } },
+  { m: 'workbench',  l: 2, out: ['a545', 45],  in: { powder: 2, bolts: 1 } },
+  { m: 'workbench',  l: 2, out: ['a762', 30],  in: { powder: 2, bolts: 2 } },
+  { m: 'workbench',  l: 2, out: ['a12', 16],   in: { powder: 1, bolts: 1 } },
   { m: 'workbench',  l: 2, out: ['toz', 1],    in: { bolts: 6, tape: 2 } },
   { m: 'workbench',  l: 1, out: ['pack1', 1],  in: { tape: 2, wires: 1 } },
   { m: 'workbench',  l: 3, out: ['vest1', 1],  in: { bolts: 8, tape: 3 } },
   { m: 'medstation', l: 1, out: ['bandage', 2], in: { alcohol: 1 } },
-  { m: 'medstation', l: 2, out: ['medkit', 1], in: { alcohol: 2, bandage: 2 } },
+  { m: 'medstation', l: 2, out: ['medkit', 1], in: { alcohol: 1, bandage: 2 } },
 ];
 
 const SKILLS = {
@@ -318,7 +321,7 @@ Object.assign(ITEMS, {
   icon:    { name: 'Старинная икона',  type: 'valuable', stack: 1, value: 5200, desc: 'Потемневшее дерево и сусальное золото. Редкая находка.' },
   samovar: { name: 'Самовар',          type: 'valuable', stack: 1, value: 3600, desc: 'Тульский, медный. Тяжёлый и громоздкий, но за него дают хорошие деньги.' },
 });
-TRADER.push(['repkit', 1], ['tourniquet', 1], ['analgin', 1], ['energy', 1], ['choco', 1], ['galety', 1], ['milk', 1], ['cloth', 2], ['chip', 1]);
+TRADER.push(['tourniquet', 1], ['analgin', 1], ['energy', 1], ['choco', 1], ['galety', 1], ['milk', 1], ['cloth', 2], ['chip', 1]);
 LOOT.crate.push(['galety', 1, 2, 1], ['tourniquet', 1, 1, 0.8], ['cloth', 1, 3, 0.8], ['repkit', 1, 1, 0.35], ['stim', 1, 1, 0.12], ['helm2', 1, 1, 0.15]);
 LOOT.toolbox.push(['cloth', 1, 2, 1], ['chip', 1, 1, 0.8], ['repkit', 1, 1, 0.4], ['lighter', 1, 1, 0.4]);
 LOOT.medbag.push(['tourniquet', 1, 2, 2], ['analgin', 1, 2, 2], ['stim', 1, 1, 0.35], ['cloth', 1, 2, 1]);
@@ -347,7 +350,7 @@ RECIPES.push(
   { m: 'workbench',  l: 2, out: ['helm1', 1],      in: { bolts: 6, cloth: 2, tape: 1 } },
   { m: 'workbench',  l: 3, out: ['helm2', 1],      in: { bolts: 8, cloth: 4, tape: 3 }, bp: true },
   { m: 'workbench',  l: 2, out: ['laser', 1],      in: { chip: 2, wires: 1, tape: 1 }, bp: true },
-  { m: 'workbench',  l: 2, out: ['reddot', 1],     in: { chip: 3, bolts: 2, battery: 1 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['reddot', 1],     in: { chip: 2, bolts: 2, wires: 1 }, bp: true },
   { m: 'medstation', l: 3, out: ['stim', 1],       in: { alcohol: 2, medkit: 1 }, bp: true },
 );
 
@@ -355,19 +358,26 @@ RECIPES.push(
 // рецепт с bp: true открывается чертежом (предмет bp_<выход>, находится в рейдах): его изучают на станции рецепта, и он тратится
 RECIPES.push(
   { m: 'workbench',  l: 1, out: ['grenade', 1],  in: { powder: 2, bolts: 2 }, bp: true },
-  { m: 'workbench',  l: 1, out: ['a12s', 6],     in: { powder: 1, bolts: 2 }, bp: true },
-  { m: 'workbench',  l: 2, out: ['a9p', 24],     in: { powder: 2, bolts: 2 }, bp: true },
-  { m: 'workbench',  l: 2, out: ['a545bp', 30],  in: { powder: 3, bolts: 2, tape: 1 }, bp: true },
+  { m: 'workbench',  l: 1, out: ['a12s', 10],    in: { powder: 1, bolts: 2 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['a9p', 30],     in: { powder: 2, bolts: 2 }, bp: true },
+  { m: 'workbench',  l: 2, out: ['a545bp', 40],  in: { powder: 3, bolts: 2, tape: 1 }, bp: true },
   { m: 'workbench',  l: 2, out: ['comp', 1],     in: { bolts: 5, tape: 1 }, bp: true },
   { m: 'workbench',  l: 2, out: ['extmag', 1],   in: { bolts: 5, wires: 1, tape: 1 }, bp: true },
   { m: 'workbench',  l: 1, out: ['mag_p', 1],    in: { bolts: 3, tape: 1 }, bp: true },
   { m: 'workbench',  l: 2, out: ['mag_smg', 1],  in: { bolts: 4, wires: 1, tape: 1 }, bp: true },
-  { m: 'workbench',  l: 3, out: ['a762bp', 20],  in: { powder: 3, bolts: 3, battery: 1 }, bp: true },
+  { m: 'workbench',  l: 3, out: ['a762bp', 30],  in: { powder: 3, bolts: 3, battery: 1 }, bp: true },
   { m: 'workbench',  l: 3, out: ['sup', 1],      in: { bolts: 6, tape: 3, alcohol: 1 }, bp: true },
   { m: 'workbench',  l: 3, out: ['vest2', 1],    in: { bolts: 10, tape: 4, chain: 1 }, bp: true },
   { m: 'medstation', l: 1, out: ['splint', 1],   in: { tape: 1, bolts: 1 }, bp: true },
-  { m: 'medstation', l: 2, out: ['water', 2],    in: { alcohol: 1, wires: 1 }, bp: true },
+  { m: 'medstation', l: 2, out: ['water', 3],    in: { cloth: 1 }, bp: true },
 );
+// ---------- Запас у Барахольщика ----------
+// сколько раз товар можно купить за один завоз (завоз — с началом каждого рейда); чего нет в списке — без ограничений.
+// Ограничено то, что можно сделать самому: иначе крафт не нужен. Вещи для новичка (ПМ, ТОЗ, простая защита, еда) не ограничивать
+const STOCK = { a9: 1, a545: 1, a762: 1, a12: 3, medkit: 1, bandage: 2, tourniquet: 1, splint: 1, cloth: 1, chip: 1, grenade: 1,
+  helm1: 1, helm2: 1, vest2: 1, sup: 1, comp: 1, extmag: 1, mag_p: 1, mag_smg: 1, reddot: 1, laser: 1 };
+for (const id of PARTS) STOCK[id] = 1;
+
 const BLUEPRINTS = [];
 for (const r of RECIPES) if (r.bp) {
   const id = 'bp_' + r.out[0]; r.bp = id; BLUEPRINTS.push(id);
@@ -415,7 +425,7 @@ for (const k in ITEMS) ITEMS[k].kg = WEIGHT[k] ?? (ITEMS[k].type === 'key' || IT
 const BASE_KG = 30;
 
 // ---------- Перки ----------
-// очки: 1 за уровень персонажа (опыт за убийства, обыск, эвакуации, задания). В ветке перки берутся по порядку.
+// очки: 1 за уровень персонажа (опыт за убийства, обыск, эвакуации, задания). В ветке перки берутся по порядку. Очко можно вложить и в навык: +1 уровень.
 const PERK_TREE = [
   { name: 'Боец', perks: [
     { id: 'steady', name: 'Твёрдая рука', desc: 'Отдача −20%.' },
