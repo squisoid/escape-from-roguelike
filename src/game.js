@@ -674,7 +674,7 @@ function pmcRoam(e, dt) {
   if (!e.tgt) return;
   if (goTo(e, e.tgt.x, e.tgt.y, 34, dt)) {
     if (e.tgt.items) { e.bag.push(...e.tgt.items); e.tgt.items = []; e.tgt.searched = true; e.looted++; e.tgt = null; }
-    else { e.dead = e.gone = true; log(`Перехват: ЧВК ушёл через «${e.tgt.name}» с добычей`, 'radio'); }
+    else e.dead = e.gone = true;
   } else e.moving = true;
   if (e.path && e.path[0]) e.aim = Math.atan2(e.path[0].y - e.y, e.path[0].x - e.x);
 }
