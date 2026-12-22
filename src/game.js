@@ -231,7 +231,7 @@ function startScene(kind, opt = {}) {
 // ---------- События рейда ----------
 function raidEvent() {
   const ev = ['drop', 'fight', 'fog', 'drop', null][Math.random() * 5 | 0], p = S.player;
-  if (ev === 'fog') { S.fogEv = true; log('Густой туман. Видно недалеко — и тебя тоже.', 'radio'); }
+  if (ev === 'fog') { S.fogEv = true; }
   if (ev === 'drop') S.dropT = 60 + Math.random() * 150;
   if (ev === 'fight') {
     const far = S.enemies.filter(e => !e.boss && !e.crew && !e.pmc && dist(e, p) > 320); if (!far.length) return;
@@ -823,6 +823,13 @@ function objectiveText() {
   const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';
   if (S.kind === 'base') return (SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') : 'Почини генератор: канистра + 2 провода (в рюкзаке или схроне).') + q;
   return 'Найди лут и выберись: ' + freeExits().map(e => e.name).join(' / ') + (paidExit() ? `\nПлатный выход: ${paidExit().cost} ₽ (есть ${cashOn()} ₽)` : '') + q;
+}
+
+// сводка при заходе: погода, время, выходы — текстом справа вверху, BRIEF_T секунд
+const BRIEF_T = 10;
+function briefText() {
+  const sky = [S.m.tod, S.m.rain ? 'дождь' : !S.fogEv && 'ясно', S.fogEv && 'густой туман'].filter(Boolean).join(', '), pe = paidExit();
+  return `${sky[0].toUpperCase() + sky.slice(1)}\nВыходы: ${freeExits().map(e => e.name).join(', ')}` + (pe ? `\nМашина проводника: ${pe.cost} ₽ наличными` : '');
 }
 
 // ---------- Рейд: эвакуация ----------
@@ -1629,7 +1636,6 @@ function act(a, ev) {
       const sk = S.ui.story, st = sk != null && STORY[sk]; if (st && !storyOpen(sk)) break;
       const loc = st ? st.loc : S.ui.loc; SAVE.raids++; SAVE.sold = {}; /* завоз у Барахольщика */ SAVE.hp = Math.max(Math.round(SAVE.hp), 1); writeSave();
       startScene('raid', st ? { loc, seed: st.seed, story: sk } : { loc, seed: Date.now() % 1e9 | 0 });
-      log(`${S.m.name}, ${S.m.tod}. Выходы: ${freeExits().map(e => e.name).join(', ')}.${paidExit() ? ` В глубине карты ждёт машина проводника: ${paidExit().cost} ₽ наличными, и уезжаешь сразу.` : ''}`, 'radio');
       return;
     }
     // экраны
@@ -2133,6 +2139,9 @@ function updateHUD(it) {
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
   $('tmr').textContent = S.kind === 'raid' ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
+  const br = S.kind === 'raid' && S.t < BRIEF_T && !(S.extractT > 0); // отсчёт эвакуации важнее сводки
+  $('brief').classList.toggle('off', !br);
+  if (br) { const t = briefText(); if ($('brief').textContent !== t) $('brief').textContent = t; }
   const ex = S.extractT > 0 && !p.dead; $('ext').classList.toggle('hidden', !ex);
   if (ex) {
     $('extT').textContent = Math.max(0, EXTRACT_T - S.extractT).toFixed(1); $('extB').style.width = clamp(S.extractT / EXTRACT_T * 100, 0, 100) + '%';
