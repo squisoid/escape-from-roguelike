@@ -819,8 +819,7 @@ function raidReport(ok, sub) {
 }
 // возвращение: добыча остаётся в рюкзаке, раскладывает игрок сам
 function arriveBase() {
-  // новые чертежи изучаются сами; копии остаются — их можно продать
-  for (const id of BLUEPRINTS) if (!SAVE.bp[id] && (invTake(SAVE.stash, id, 1) || invTake(SAVE.backpack, id, 1))) { SAVE.bp[id] = 1; log(`Изучен ${ITEMS[id].name}`, 'acc'); }
+  for (const id of BLUEPRINTS) if (!SAVE.bp[id] && invCount(SAVE.backpack, id)) log(`${ITEMS[id].name} — изучи: ${MODULES[ITEMS[id].m].name}`, 'acc');
   SAVE.hp = Math.max(SAVE.hp, Math.round(maxHP() * 0.6)); // дальше медпункт лечит постепенно
   marketTick();
   writeSave();
@@ -852,7 +851,7 @@ function tipHTML(it) {
   if (I.type === 'pack') st.push(`+${I.slots} ячеек рюкзака`);
   if (I.type === 'ammo') st.push('Для: ' + Object.keys(WEAPONS).filter(k => WEAPONS[k].ammo === calOf(it.id)).map(k => ITEMS[k].name).join(', '));
   if (I.pen) st.push(`Пробивает ${Math.round(I.pen * 100)}% брони` + (I.dmg ? ` · урон ×${I.dmg}` : ''), 'Перетащи на оружие или [T] в рейде, чтобы зарядить');
-  if (I.type === 'bp') st.push(SAVE.bp[it.id] ? 'Уже изучен — можно продать' : 'Не изучен: вынеси на базу');
+  if (I.type === 'bp') st.push(SAVE.bp[it.id] ? '✓ Рецепт уже изучен — чертёж можно продать' : `Не изучен. Где изучить: ${MODULES[I.m].name}`);
   const use = [...Object.keys(MODULES).filter(k => MODULES[k].cost.some(c => c[it.id])).map(k => MODULES[k].name), ...RECIPES.filter(r => r.in[it.id]).map(r => 'крафт ' + ITEMS[r.out[0]].name)];
   if (use.length) st.push('Нужно: ' + [...new Set(use)].join(', '));
   if (area(it) > 1) st.push(`Размер ${I.size.join('×')} ячеек`);
@@ -861,11 +860,15 @@ function tipHTML(it) {
   if (I.type !== 'money' && I.type !== 'quest') st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
   return `<b>${I.name}</b><i>${I.tn || TYPE_N[I.type]}</i><p>${I.desc}</p><ul>${st.map(x => `<li>${x}</li>`).join('')}</ul>`;
 }
+// чертежи на базе, которые ещё не изучены на этой станции
+const newBps = m => BLUEPRINTS.filter(id => ITEMS[id].m === m && !SAVE.bp[id] && homeCount(id) > 0);
+// галочка на миниатюре: рецепт этого чертежа уже изучен
+const bpTick = id => SAVE.bp[id] ? '<span class="bpk">✓</span>' : '';
 // карточка предмета с названием: итоги рейда
 function itemCell(it) {
   const I = ITEMS[it.id], gun = I.type === 'weapon', wear = I.dur && it.dur != null ? clamp(it.dur / I.dur * 100, 0, 100) : null;
   const cnt = gun ? `<span class="n mg">${it.mag || 0}/${magOf(it)}</span>` : it.n > 1 ? `<span class="n">${it.n}</span>` : '';
-  return `<div class="cell t-${I.type}" data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false"${gun ? ` class="w${isHD(it.id) ? ' hd' : ''}"` : ''}>${cnt}<span class="nm">${I.name}</span>${wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`}</div>`;
+  return `<div class="cell t-${I.type}" data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false"${gun ? ` class="w${isHD(it.id) ? ' hd' : ''}"` : ''}>${bpTick(it.id)}${cnt}<span class="nm">${I.name}</span>${wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`}</div>`;
 }
 // картинка предмета в сетке; повёрнутая — на бок
 function itemImg(it, r = it.r) { return `<span class="im${r ? ' rot' : ''}"><img src="${iconOf(it)}" draggable="false"${isHD(it.id) ? ' class="hd"' : ''}></span>`; }
@@ -881,7 +884,7 @@ function grid(inv, act, loc, cap, tag, only) {
     const i = only ? only[k] : k, it = inv[i];
     const I = ITEMS[it.id], gun = I.type === 'weapon', [w, h] = sizeOf(at), one = area(it) === 1, P = tag && tag(it, i), wear = I.dur && it.dur != null ? clamp(it.dur / I.dur * 100, 0, 100) : null;
     const cap1 = one ? (I.type === 'ammo' ? `<span class="nm">${CAL_N[calOf(it.id)]}${I.pen ? '<b>+</b>' : ''}</span>` : '') : `<span class="nm">${I.name}</span>`;
-    return `<div class="ti t-${I.type}${one ? '' : h === 1 ? ' big flat' : ' big'}${at.y >= rows ? ' out' : ''}${P ? ' tagged ' + P.cls : ''}" data-r="${at.r ? 1 : 0}" style="--x:${at.x};--y:${at.y};--w:${w};--h:${h}" ${act ? `data-a="${act}${i}"` : ''} ${loc ? `data-src="${loc}|${i}"` : ''} ${only && gun && loc !== 'shop' ? `data-drop="load:${loc}|${i}"` : ''} data-t="${esc(tipHTML(it) + (P ? P.tip : ''))}">${itemImg(it, at.r)}${cap1}${P ? `<span class="pr">${P.html}</span>` : ''}`
+    return `<div class="ti t-${I.type}${one ? '' : h === 1 ? ' big flat' : ' big'}${at.y >= rows ? ' out' : ''}${P ? ' tagged ' + P.cls : ''}" data-r="${at.r ? 1 : 0}" style="--x:${at.x};--y:${at.y};--w:${w};--h:${h}" ${act ? `data-a="${act}${i}"` : ''} ${loc ? `data-src="${loc}|${i}"` : ''} ${only && gun && loc !== 'shop' ? `data-drop="load:${loc}|${i}"` : ''} data-t="${esc(tipHTML(it) + (P ? P.tip : ''))}">${itemImg(it, at.r)}${bpTick(it.id)}${cap1}${P ? `<span class="pr">${P.html}</span>` : ''}`
       + (gun && !P ? `<span class="n mg">${it.mag || 0}/${magOf(it)}</span>` : it.n > 1 ? `<span class="n">${P ? '×' : ''}${it.n}</span>` : '') + (wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`) + '</div>';
   }).join('');
   return `<div class="tg" data-w="${W}" ${loc && !only ? `data-drop="${loc}"` : ''} style="--w:${W};--h:${H}">${rest ? `<i class="tb" style="--x:${rest};--y:${rows - 1};--w:${W - rest};--h:1"></i>` : ''}${H > rows ? `<i class="tb" style="--x:0;--y:${rows};--w:${W};--h:${H - rows}"></i>` : ''}${cells}</div>`
@@ -1314,11 +1317,14 @@ function openModule(id) {
         + `</div><button data-a="build:${id}" ${canBuild(id) ? '' : 'disabled'}>Построить</button>`;
     } else h += '<p class="ok">Максимальный уровень</p>';
     const rec = RECIPES.filter(r => r.m === id), nbp = rec.filter(r => r.bp).length, kbp = rec.filter(r => r.bp && SAVE.bp[r.bp]).length;
+    const fresh = newBps(id);
+    if (fresh.length) h += `<h3>Неизученные чертежи</h3><p class="dim">${l ? 'Изученный чертёж расходуется, рецепт остаётся навсегда.' : 'Сначала построй: ' + M.name + '.'}</p>` + fresh.map(b =>
+      `<div class="rec"><span class="ric"><img src="${ICON[b]}"></span><b>${ITEMS[ITEMS[b].out].name}</b> <button data-a="study:${b}" ${l ? '' : 'disabled'}>Изучить</button></div>`).join('');
     if (rec.length) h += `<h3>Крафт (из схрона и рюкзака)${nbp ? ` <small>чертежей изучено: ${kbp}/${nbp} — ищи в сейфах, грузах и у боссов</small>` : ''}</h3>` + rec.map(r => {
       const known = !r.bp || SAVE.bp[r.bp], open = l >= r.l && known, ok = open && Object.entries(r.in).every(([k, v]) => homeCount(k) >= v);
-      return `<div class="rec ${open ? '' : 'lock'}"><img src="${ICON[known ? r.out[0] : r.bp]}"><b>${ITEMS[r.out[0]].name} x${r.out[1]}</b> ← `
+      return `<div class="rec ${open ? '' : 'lock'}"><span class="ric"><img src="${ICON[known ? r.out[0] : r.bp]}">${r.bp ? bpTick(r.bp) : ''}</span><b>${ITEMS[r.out[0]].name} x${r.out[1]}</b> ← `
         + Object.entries(r.in).map(([k, v]) => `<span class="${homeCount(k) >= v ? 'ok' : 'bad'}">${ITEMS[k].name} ${homeCount(k)}/${v}</span>`).join(', ')
-        + (!known ? ' <small>нужен чертёж</small>' : l < r.l ? ` <small>нужен ур. ${r.l}</small>` : ` <button data-a="craft:${RECIPES.indexOf(r)}" ${ok ? '' : 'disabled'}>Создать</button>`) + '</div>';
+        + (!known ? ` <small>${homeCount(r.bp) ? 'чертёж не изучен' : 'нужен чертёж'}</small>` : l < r.l ? ` <small>нужен ур. ${r.l}</small>` : ` <button data-a="craft:${RECIPES.indexOf(r)}" ${ok ? '' : 'disabled'}>Создать</button>`) + '</div>';
     }).join('');
     return st ? `<div class="ph"><h2>${M.name} <small>ур. ${l}/${M.max}</small></h2>${xBtn('E')}</div>${stashHTML(h)}` : h + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
   }, id === 'stash' && 3);
@@ -1489,6 +1495,10 @@ function act(a, ev) {
       SAVE.modules[v]++; S.player.max = maxHP(); writeSave(); SFX.pick();
       log(`${MODULES[v].name}: уровень ${SAVE.modules[v]}`, 'acc');
       rebuildBase(); if (v === 'generator') log('Свет есть! База ожила.', 'radio'); openModule(v); return;
+    }
+    case 'study': {
+      if (S.kind !== 'base' || !SAVE.modules[ITEMS[v].m] || SAVE.bp[v] || !homeCount(v)) break;
+      homeTake(v, 1); SAVE.bp[v] = 1; writeSave(); SFX.pick(); log(`Рецепт изучен: ${ITEMS[ITEMS[v].out].name}`, 'acc'); break;
     }
     case 'craft': {
       const r = RECIPES[i];

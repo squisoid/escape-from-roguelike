@@ -348,7 +348,7 @@ RECIPES.push(
 );
 
 // ---------- Чертежи ----------
-// рецепт с bp: true открывается только изученным чертежом (предмет bp_<выход>, находится в рейдах)
+// рецепт с bp: true открывается чертежом (предмет bp_<выход>, находится в рейдах): его изучают на станции рецепта, и он тратится
 RECIPES.push(
   { m: 'workbench',  l: 1, out: ['grenade', 1],  in: { powder: 2, bolts: 2 }, bp: true },
   { m: 'workbench',  l: 1, out: ['a12s', 6],     in: { powder: 1, bolts: 2 }, bp: true },
@@ -367,8 +367,8 @@ RECIPES.push(
 const BLUEPRINTS = [];
 for (const r of RECIPES) if (r.bp) {
   const id = 'bp_' + r.out[0]; r.bp = id; BLUEPRINTS.push(id);
-  ITEMS[id] = { name: 'Чертёж: ' + ITEMS[r.out[0]].name, type: 'bp', stack: 1, out: r.out[0], value: 600 + Math.round(ITEMS[r.out[0]].value * r.out[1] * 0.4),
-    desc: 'Изучи на базе — откроется рецепт в модуле «' + MODULES[r.m].name + '» (ур. ' + r.l + '). Изученный чертёж можно продать.' };
+  ITEMS[id] = { name: 'Чертёж: ' + ITEMS[r.out[0]].name, type: 'bp', stack: 1, out: r.out[0], m: r.m, value: 600 + Math.round(ITEMS[r.out[0]].value * r.out[1] * 0.4),
+    desc: 'Принеси на базу и изучи в модуле «' + MODULES[r.m].name + '»: откроется рецепт (ур. ' + r.l + '), а чертёж израсходуется. Лишний можно продать.' };
 }
 for (const id of BLUEPRINTS) { LOOT.safe.push([id, 1, 1, 0.25]); LOOT.airdrop.push([id, 1, 1, 0.35]); LOOT.toolbox.push([id, 1, 1, 0.06]); LOOT.crate.push([id, 1, 1, 0.04]); }
 
