@@ -7,7 +7,7 @@ const lcv = cnv(VW, VH), lctx = lcv.getContext('2d'), fcv = cnv(VW, VH), fctx = 
 ctx.imageSmoothingEnabled = false; // поворот оружия без мыла: ближайший пиксель
 const $ = id => document.getElementById(id);
 const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, pressed: false };
-const SPR = { kira: makeCharSprites(LOOKS.kira, 3), pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), guards: Object.fromEntries(Object.entries(LOOKS.guards).map(([k, ls], i) => [k, ls.map((l, j) => makeCharSprites(l, 70 + i * 5 + j))])), ded: makeCharSprites({ hair: '#c8c8c0', ushanka: '#5a4a38', fur: '#8a7a60', beard: '#b4b4ac', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
+const SPR = { kira: makeCharSprites(LOOKS.kira, 3), shmel: makeCharSprites(LOOKS.shmel, 4), pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), guards: Object.fromEntries(Object.entries(LOOKS.guards).map(([k, ls], i) => [k, ls.map((l, j) => makeCharSprites(l, 70 + i * 5 + j))])), ded: makeCharSprites({ hair: '#c8c8c0', ushanka: '#5a4a38', fur: '#8a7a60', beard: '#b4b4ac', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
 const heroSpr = () => withHelm(SPR.player, SAVE.helmet && SAVE.helmet.id); // герой в надетом шлеме
 let SAVE = loadSave(), S = null, scale = 2, DN = 1, panel = null, screenOn = true;
 // вскидка оружия: raise плавно идёт к 1 (целится) или к 0
@@ -176,7 +176,7 @@ function bark(e, kind, text) {
 // ---------- Сцены ----------
 function mkChar(x, y, spr, team) { return { x, y, spr, team, hp: 100, max: 100, aim: 0, moving: false, anim: 0, flash: 0, cool: 0, reload: 0, raise: 0, dead: false }; }
 function mkEnemy(e, kind) {
-  const pro = kind === 'prologue', bk = e.boss === true ? 'zone' : e.boss, B = bk && BOSSES[bk], C = e.guard && BOSSES[e.guard] && BOSSES[e.guard].crew;
+  const pro = kind === 'prologue', bk = e.boss === true ? 'zone' : e.boss, B = bk && bossOf(bk), C = e.guard && bossOf(e.guard) && bossOf(e.guard).crew;
   const gs = C && SPR.guards[e.guard], c = mkChar(e.tx * T + 8, e.ty * T + 12, B ? SPR.bosses[bk] || SPR.boss : gs ? gs[Math.random() * gs.length | 0] : SPR.bandits[Math.random() * SPR.bandits.length | 0], 1);
   c.max = c.hp = B ? (pro ? 140 : B.hp) : C ? C.hp : (pro ? 50 : 60);
   const w = e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : C ? Object.assign({}, C.mods) : {};
@@ -205,7 +205,7 @@ function startScene(kind, opt = {}) {
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
   S = { kind, m, t: 0, bullets: [], nades: [], parts: [], enemies: [], conts: [], cam: { x: 0, y: 0 }, cx: 0, cy: 0, shake: 0, flash: 0, hitT: 0,
     search: null, heal: null, ui: null, objIdx: 0, extractT: 0, bubbles: [], timer: kind === 'raid' ? 12 * 60 : 0, loc: opt.loc, kills: 0, ambient: m.ambient };
-  if (kind === 'base') kiraHome(m);
+  if (kind === 'base') residents(m);
   S.ground = renderGround(m, m.seed);
   // статистика рейда для экрана итогов
   S.st = { shots: 0, pellets: 0, hits: 0, dmg: 0, taken: 0, absorbed: 0, heals: 0, heads: 0, searched: 0, dist: 0, gun: {}, skills: Object.assign({}, SAVE.skills), value0: gearValue(), exp0: SAVE.exp };
@@ -585,23 +585,23 @@ function damage(c, dmg, b) {
   }
 }
 function killEnemy(e, mine = true) {
-  e.dead = true; crewKill(e);
+  e.dead = true; crewKill(e); huntKill(e); const locBoss = e.boss && BOSSES[e.bk]; // босс локации, а не цель задания из HUNT
   if (mine) { S.kills++; SAVE.kills++; xp('shooting', 8); if (S.kind === 'raid') gainExp(e.boss ? EXP.boss : e.pmc ? EXP.pmc : EXP.kill); if (perk('adren')) S.player.adr = S.t + 4; if (S.lastGun) gunSt(S.lastGun).kills++; if (e.boss) S.st.boss = e.bname; }
   bloodDecal(S.ground, e.x, e.y - 3, true);
   const wd = WEAPONS[e.weapon.id];
   const items = [Object.assign({ id: e.weapon.id, n: 1 }, ex(e.weapon)), { id: ammoOf(e.weapon), n: e.weapon.id === 'toz' ? 4 + Math.random() * 5 | 0 : 8 + Math.random() * 16 | 0 }, ...rollLoot('bandit')];
-  if (e.boss) for (const [id, n, dur] of BOSSES[e.bk].loot) items.push(dur ? { id, n, dur } : { id, n });
+  if (e.boss) for (const [id, n, dur] of bossOf(e.bk).loot) items.push(dur ? { id, n, dur } : { id, n });
   if (e.crew) for (const [id, n, ch] of e.crew.loot) if (Math.random() < ch) items.push({ id, n });
-  if (e.boss && S.kind === 'raid' && Math.random() < 0.5) items.push({ id: 'key_' + e.bk, n: 1 });
+  if (locBoss && S.kind === 'raid' && Math.random() < 0.5) items.push({ id: 'key_' + e.bk, n: 1 });
   if (e.boss && S.kind === 'raid' && Math.random() < 0.4) items.push({ id: BLUEPRINTS[Math.random() * BLUEPRINTS.length | 0], n: 1 });
-  if (e.boss && S.kind === 'raid' && mine) { SAVE.wanted = SAVE.wanted || {}; if (!SAVE.wanted[e.bk]) { SAVE.wanted[e.bk] = 1; log('Цель ликвидирована — награда ждёт на доске в базе', 'acc'); } }
+  if (locBoss && S.kind === 'raid' && mine) { SAVE.wanted = SAVE.wanted || {}; if (!SAVE.wanted[e.bk]) { SAVE.wanted[e.bk] = 1; log('Цель ликвидирована — награда ждёт на доске в базе', 'acc'); } }
   if (e.armor) items.push({ id: e.armor.id, n: 1, dur: e.armor.dur }); if (e.pack) items.push({ id: e.pack, n: 1 });
   if (e.helmet) items.push({ id: e.helmet.id, n: 1, dur: e.helmet.dur });
   if (S.kind === 'raid' && (e.boss || e.pmc)) items.push({ id: 'cash', n: Math.round((e.boss ? 500 : 300) * S.m.danger * (0.7 + Math.random() * 0.6)) }); // у главарей и ЧВК деньги всегда при себе
   if (e.pmc) items.push(...e.bag, { id: 'medkit', n: 1 }, { id: 'water', n: 1 });
   S.conts.push({ type: 'body', x: e.x, y: e.y, items, searched: false, name: e.bname || 'Бандит', body: e });
   log(((e.bname || 'Бандит') + ' убит') + (mine ? '!' : ' своей же гранатой'), e.boss ? 'acc' : '');
-  if (S.kind === 'raid' && mine) { questEvent('kill', { loc: S.loc }); if (e.boss) questEvent('boss', { loc: S.loc }); const g = S.lastGun; if (g === 'grenade') dailyEvent('nkill', {}); else if (WEAPONS[g] && WEAPONS[g].pistol) dailyEvent('pkill', {}); }
+  if (S.kind === 'raid' && mine) { questEvent('kill', { loc: S.loc }); if (locBoss) questEvent('boss', { loc: S.loc }); const g = S.lastGun; if (g === 'grenade') dailyEvent('nkill', {}); else if (WEAPONS[g] && WEAPONS[g].pistol) dailyEvent('pkill', {}); }
 }
 function die(reason) {
   const p = S.player; if (p.dead) return;
@@ -631,7 +631,7 @@ function updateEnemy(e, dt) {
   const sees = !p.dead && d < sight && (d < 50 || fov || e.state === 'combat') && los(m, e.x, e.y - 2, p.x, p.y - 2);
   raiseTo(e, sees && e.reload <= 0, dt); // вскинул — сейчас будет стрелять
   if (sees) {
-    if (e.state !== 'combat') { e.state = 'combat'; e.react = 0.45 + Math.random() * 0.4; alertEnemies(e.x, e.y, 160); if (e.boss) bark(e, null, BOSSES[e.bk].say); else if (e.crew) bark(e, 'spot', e.crew.say[Math.random() * e.crew.say.length | 0]); else if (!e.pmc && Math.random() < .6) bark(e, 'spot'); }
+    if (e.state !== 'combat') { e.state = 'combat'; e.react = 0.45 + Math.random() * 0.4; alertEnemies(e.x, e.y, 160); if (e.boss) bark(e, null, bossOf(e.bk).say); else if (e.crew) bark(e, 'spot', e.crew.say[Math.random() * e.crew.say.length | 0]); else if (!e.pmc && Math.random() < .6) bark(e, 'spot'); }
     e.last = { x: p.x, y: p.y }; e.lost = 0;
   }
   if (e.pmc) { e.srchT = e.state === 'search' ? (e.srchT || 0) + dt : 0; if (e.srchT > 25) { e.state = 'idle'; e.srchT = 0; } } // не дошёл до места шума — возвращается к своим делам
@@ -752,8 +752,9 @@ function promptText(it) {
   if (it.kind === 'lock') return invCount(SAVE.backpack, it.o.key) ? `[E] Открыть: ${ITEMS[it.o.key].name} (одноразовый)` : `Заперто. Нужен «${ITEMS[it.o.key].name}»`;
   if (it.kind === 'exit') return '[E] Выход в рейд';
   if (it.kind === 'quest') return questPrompt(it.o);
-  if (it.kind === 'friend') return S.friend.stay ? '[E] Кира: за мной' : '[E] Кира: жди здесь';
-  if (it.kind === 'kira') return '[E] Поговорить с Кирой';
+  if (it.kind === 'friend') return `[E] ${FRIENDS[S.friend.who].n}: ${S.friend.stay ? 'за мной' : 'жди здесь'}`;
+  if (it.kind === 'kira') return '[E] Поговорить с Кирой' + (questMark('kira') ? ' (!)' : '');
+  if (it.kind === 'shmel') return '[E] Поговорить со Шмелём';
   if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkMark() ? ' (!)' : '');
   if (it.kind === 'cat') return '[E] Погладить кота';
   if (it.kind === 'bag') return '[E] / ЛКМ — стукнуть грушу';
@@ -786,7 +787,8 @@ function interact() {
   else if (it.kind === 'exit') openRaid();
   else if (it.kind === 'quest') questUse(it.o);
   else if (it.kind === 'friend') friendOrder();
-  else if (it.kind === 'kira') kiraTalk();
+  else if (it.kind === 'kira') openKira();
+  else if (it.kind === 'shmel') shmelTalk();
   else if (it.kind === 'module') openModule(it.o.id);
   else if (it.kind === 'journal') openSkills();
   else if (it.kind === 'cat') petCat();
@@ -1380,13 +1382,13 @@ function openInv(tab) {
 }
 // сводка заданий: только смотреть, брать и сдавать — у Деда и по рации на базе
 function questsHTML() {
-  const who = { ded: 'Дед', trader: 'Барахольщик' }, loc = S.kind === 'raid' ? S.loc : null;
-  let h = Object.keys(QUESTS).map(g => {
+  const loc = S.kind === 'raid' ? S.loc : null;
+  let h = Object.keys(QUESTS).filter(giverOpen).map(g => {
     const q = curQuest(g), st = qState(g);
     if (loc && !(q && st.active && questHere(q, loc))) return '';
-    if (!q) return `<h3>${who[g]}</h3><p class="ok">Все задания выполнены.</p>`;
-    const s = !st.active ? `<p class="dim">Не взято — поговори с ${g === 'ded' ? 'Дедом' : 'Барахольщиком по рации'} на базе.</p>` : questReady(g) ? `<p class="ok">Готово — сдай ${g === 'ded' ? 'Деду' : 'Барахольщику'} на базе.</p>` : '';
-    return `<h3>${who[g]} <small>${questDoneN(g) + 1}/${QUESTS[g].length}</small></h3><div class="quest"><b>${q.name}</b><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>${opensText(q)}${s}</div>`;
+    if (!q) return `<h3>${GIVER[g].n}</h3><p class="ok">Все задания выполнены.</p>`;
+    const s = !st.active ? `<p class="dim">Не взято — поговори с ${GIVER[g].by} на базе.</p>` : questReady(g) ? `<p class="ok">Готово — сдай ${GIVER[g].to} на базе.</p>` : '';
+    return `<h3>${GIVER[g].n} <small>${questDoneN(g) + 1}/${QUESTS[g].length}</small></h3><div class="quest"><b>${q.name}</b><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>${opensText(q)}${s}</div>`;
   }).join('');
   if (loc && !h) h = '<p class="dim">Для этой локации заданий нет.</p>';
   if (typeof daily === 'function') h += '<h3>Ежедневные <small>у Барахольщика</small></h3>' + daily().list.filter(d => !loc || !d.loc || d.loc === loc).map(d => `<div class="rec"><b>${d.text}</b> — ${Math.min(d.prog, d.n)}/${d.n} · ${d.pay} ₽ ${d.got ? '<span class="dim">получено</span>' : d.prog >= d.n ? '<span class="ok">готово</span>' : ''}</div>`).join('');
@@ -1467,6 +1469,10 @@ function openDed() {
   S.ui = { kind: 'ded' };
   showPanel(() => `<h2>Дед</h2>${radioCall('ded', DED_LINES[SAVE.raids % DED_LINES.length], { live: true })}${questHTML('ded')}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
 }
+function openKira() {
+  S.ui = { kind: 'kira' };
+  showPanel(() => `<h2>Кира</h2>${radioCall('kira', KIRA_LINES[SAVE.raids % KIRA_LINES.length], { live: true })}${questHTML('kira')}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
+}
 function dangerHTML(d) { return `<span class="danger" title="Опасность">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= d ? 'on' : ''}"></i>`).join('')}</span> <small class="dim">Опасность: ${DANGER[d].name}</small>`; }
 function storyHTML(k) {
   const s = STORY[k], L = LOCATIONS[s.loc], done = storyDone(k);
@@ -1542,7 +1548,7 @@ function locTasks(loc) {
 }
 function locQuestsHTML(loc) {
   const T = locTasks(loc), F = Object.keys(QUESTS).filter(g => curQuest(g) && qState(g).active && curQuest(g).goal.type === 'fetch' && !questReady(g));
-  return `<div class="lq"><h3>Задания на локации</h3>${T.map(t => `<p class="${t.off ? 'dim' : ''}"><b>${t.name}</b> · ${t.goal}${t.off ? ` <small>не взято, поговори с ${t.who === 'ded' ? 'Дедом' : 'Барахольщиком'}</small>` : ''}</p>`).join('') || '<p class="dim">Заданий здесь нет.</p>'}
+  return `<div class="lq"><h3>Задания на локации</h3>${T.map(t => `<p class="${t.off ? 'dim' : ''}"><b>${t.name}</b> · ${t.goal}${t.off ? ` <small>не взято, поговори с ${GIVER[t.who].by}</small>` : ''}</p>`).join('') || '<p class="dim">Заданий здесь нет.</p>'}
     ${F.length ? `<h3>На подбор <small>на любой локации</small></h3>${F.map(g => `<p><b>${curQuest(g).name}</b> · ${goalText(curQuest(g), qState(g)).replace('Принести в схрон: ', '')}</p>`).join('')}` : ''}</div>`;
 }
 
@@ -1666,12 +1672,12 @@ addEventListener('mousemove', e => {
 
 // ---------- Вызов по рации ----------
 // говорящая голова в экранчике рации: помехи, частота, текст печатается
-const CALLERS = { ded: { name: 'ДЕД', f: '146.500' }, kira: { name: 'КИРА', f: '146.725' }, trader: { name: 'БАРАХОЛЬЩИК', f: '151.825' } };
+const CALLERS = { ded: { name: 'ДЕД', f: '146.500' }, kira: { name: 'КИРА', f: '146.725' }, shmel: { name: 'ШМЕЛЬ', f: '146.725' }, grom: { name: 'ГРОМ', f: '146.725' }, trader: { name: 'БАРАХОЛЬЩИК', f: '151.825' } };
 (function () { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), im = g.createImageData(96, 96);
   for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255 | 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
   g.putImageData(im, 0, 0); document.documentElement.style.setProperty('--noise', `url(${c.toDataURL()})`); })();
 // «Дед: «текст»» → кто и что
-function parseRadio(t) { const m = /^(Дед|Барахольщик|Кира|Рация):\s*«?([\s\S]*?)»?$/.exec(t); return m ? { who: { 'Дед': 'ded', 'Барахольщик': 'trader', 'Кира': 'kira' }[m[1]] || null, text: m[2] } : { who: null, text: t }; }
+function parseRadio(t) { const m = /^(Дед|Барахольщик|Кира|Шмель|Гром|Рация):\s*«?([\s\S]*?)»?$/.exec(t); return m ? { who: { 'Дед': 'ded', 'Барахольщик': 'trader', 'Кира': 'kira', 'Шмель': 'shmel', 'Гром': 'grom' }[m[1]] || null, text: m[2] } : { who: null, text: t }; }
 // live — разговор лицом к лицу: та же рамка, но без помех
 function radioCall(who, text, o = {}) {
   const C = CALLERS[who] || { name: 'ЭФИР', f: '---.---' };
@@ -2076,6 +2082,8 @@ function drawMarkers(sx, sy) {
   if (S.kind === 'base') { baseMarks(sx, sy); rangeMarks(sx, sy); }
   if (S.kind === 'raid') for (const e of S.m.extracts) arrowTo(e.x, e.y, sx, sy, e.cost ? '#e3b341' : '#6fd36f');
   if (S.kind === 'raid') for (const o of S.m.objs) if (o.interact === 'quest') arrowTo(o.x, o.y, sx, sy, '#c89aff');
+  if (S.trap && S.trap.stage < 2) arrowTo(S.trap.o.x, S.trap.o.y, sx, sy, '#c89aff');
+  if (S.prey && !S.prey.dead) arrowTo(S.prey.x, S.prey.y, sx, sy, '#c89aff');
   if (S.hold) arrowTo(S.hold.o.x, S.hold.o.y, sx, sy, '#c89aff');
   if (S.drop && !S.drop.searched) arrowTo(S.drop.x, S.drop.y, sx, sy, '#ff5a4a');
   if (S.storyCont && S.storyCont.items.some(i => ITEMS[i.id].type === 'quest')) arrowTo(S.storyCont.x, S.storyCont.y, sx, sy, '#4ac8ff');
