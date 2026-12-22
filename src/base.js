@@ -274,7 +274,7 @@ function baseMarks(sx, sy) {
   for (const o of S.m.objs) {
     const x = Math.round(o.x - sx), y = Math.round(o.y - sy) + b;
     const bp = o.interact === 'module' && SAVE.modules[o.id] && newBps(o.id).length;
-    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || bp) { const yy = y - (o.interact === 'ded' ? 40 : 42); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
+    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || (o.interact === 'kira' && questMark('kira')) || bp) { const yy = y - (o.interact === 'ded' ? 40 : 42); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
     if (o.interact === 'module' && !bp && canBuild(o.id)) { const yy = y - 40; P(ctx, '#0e160c', x - 4, yy - 1, 9, 10); for (let i = 0; i < 4; i++) P(ctx, '#7ae06a', x - i, yy + i, i * 2 + 1, 1); P(ctx, '#7ae06a', x - 1, yy + 4, 3, 4); }
   }
 }
@@ -324,16 +324,16 @@ function rangeMarks(sx, sy) {
 const STATIONS = [
   ['exit', 'В рейд', () => 'b_gate', () => openRaid()],
   ...[['stash', 'Схрон'], ['workbench', 'Верстак'], ['medstation', 'Медпункт'], ['range', 'Тир'], ['generator', 'Генератор']].map(([id, n]) => [id, n, () => id + (id === 'stash' ? 2 + SAVE.modules[id] : SAVE.modules[id]), () => openModule(id)]),
-  ['ded', 'Дед', () => null, () => openDed()], ['trader', 'Рация', () => 'b_comms', () => openTrader()], ['journal', 'Журнал', () => 'b_desk', () => openSkills()], ['wanted', 'Розыск', () => 'board', () => openWanted()],
+  ['ded', 'Дед', () => null, () => openDed()], ['trader', 'Рация', () => 'b_comms', () => openTrader()], ['kira', 'Кира', () => null, () => openKira()], ['journal', 'Журнал', () => 'b_desk', () => openSkills()], ['wanted', 'Розыск', () => 'board', () => openWanted()],
 ];
 const stationOf = u => u && (u.kind === 'module' ? u.id : { raid: 'exit', skills: 'journal' }[u.kind] || u.kind);
 const _thumb = {};
-function thumb(k) { return _thumb[k] || (_thumb[k] = k === 'ded' ? PORTRAITS.ded : OBJ[k].toDataURL()); }
+function thumb(k) { return _thumb[k] || (_thumb[k] = PORTRAITS[k] || OBJ[k].toDataURL()); }
 function stationBar() {
   const el = $('stations'); if (S.kind !== 'base') { if (el._h) el.innerHTML = el._h = ''; return; }
   const u = S.ui, cur = stationOf(u);
-  const h = STATIONS.map(([id, name, spr]) => {
-    const mark = (id === 'ded' || id === 'trader') && questMark(id) || id === 'journal' && perkMark() || SAVE.modules[id] && newBps(id).length ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
+  const h = STATIONS.filter(([id]) => id !== 'kira' || giverOpen(id)).map(([id, name, spr]) => {
+    const mark = QUESTS[id] && questMark(id) || id === 'journal' && perkMark() || SAVE.modules[id] && newBps(id).length ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
     return `<div class="st${id === 'exit' ? ' raid' : ''}${cur === id ? ' on' : ''}" data-st="${id}"><img src="${thumb(spr() || id)}" alt=""><span>${name}</span>${mark}</div>`;
   }).join('');
   if (el._h !== h) { el._h = h; el.innerHTML = h; }
