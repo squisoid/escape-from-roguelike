@@ -87,6 +87,35 @@ const QUESTS = {
 };
 const GIVER = { ded: { n: 'Дед', to: 'Деду', by: 'Дедом', gen: 'Деда' }, trader: { n: 'Барахольщик', to: 'Барахольщику', by: 'Барахольщиком по рации', gen: 'Барахольщика' } };
 
+// ---------- Что открывается в продаже ----------
+// id задания: товары Барахольщика (TRADER в data.js), на витрине их не видно, пока оно не сдано. Чего здесь нет — продаётся сразу.
+// Не закрывать то, что нужно для построек (PARTS) и для целей «принести»: задания встанут
+const SHOP_OPEN = {
+  stew: ['kedr', 'grenade'],
+  wiring: ['tlight', 'tlight_p', 'comp_p', 'comp_smg'],
+  rivals: ['aps', 'mp133', 'helm1'],
+  caches: ['grip', 'mag_p', 'mag_smg'],
+  iron: ['ak74', 'reddot'],
+  sniper: ['sks', 'comp_r'],
+  gold: ['vest2', 'helm2'],
+  tapes: ['laser', 'laser_p', 'cobra'],
+  jack: ['sup', 'sup_p', 'sup_smg', 'sup_r'],
+  secrets: ['key_city', 'key_port', 'key_rail', 'key_mall', 'key_military'],
+  beacons: ['rpk', 'mag_mg', 'comp_mg'],
+  bosun: ['pack3'],
+  antiques: ['helm3'],
+  owner: ['vest3'],
+  foreman: ['pack2'],
+  cipher: ['pso'],
+  switchman: ['akm', 'extmag', 'comp'],
+  colonel: ['svd', 'mag_r'],
+};
+const SHOP_LOCK = {}; // товар: [кто даёт задание, само задание]
+for (const g in QUESTS) for (const q of QUESTS[g]) for (const id of SHOP_OPEN[q.id] || []) SHOP_LOCK[id] = [g, q];
+// почему товар ещё не продаётся; пусто — продаётся
+function shopLocked(id) { const L = SHOP_LOCK[id]; return L && !qState(L[0]).done[L[1].id] ? `Появится после задания ${GIVER[L[0]].gen} «${L[1].name}»` : ''; }
+const opensText = q => SHOP_OPEN[q.id] ? `<p class="opn">Откроет в продаже: ${SHOP_OPEN[q.id].map(id => ITEMS[id].name).join(', ')}</p>` : '';
+
 // ---------- Состояние ----------
 // SAVE.q[кто] = { done: {id: 1}, cur: id взятого, active, prog }. Раньше хранился номер в списке (i): порядок с тех пор поменялся, номера переводятся в id
 const OLD_ORDER = {
@@ -151,7 +180,7 @@ function storyWhy(k) {
 function questHTML(g) {
   const st = qState(g), q = curQuest(g), Q = QUESTS[g];
   if (!q) return `<p class="ok">Все задания ${GIVER[g].gen} выполнены.</p>`;
-  let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>`;
+  let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>${opensText(q)}`;
   h += !st.active ? `<button data-a="qtake:${g}">Взять задание</button>` : `<button data-a="qdone:${g}" ${questReady(g) ? '' : 'disabled'}>${['fetch', 'story'].includes(q.goal.type) ? 'Сдать' : 'Получить награду'}</button>`;
   if (q.goal.type === 'story' && storyOpen(q.goal.k)) h += `<button data-a="gostory">Открыть карту</button><p class="dim">Рейд отмечен синей меткой на карте.</p>`;
   return h + '</div>';
@@ -172,7 +201,7 @@ function questDone(g) {
   if (q.id === 'kira' && S.kind === 'base') kiraHome(S.m);
   writeSave();
   const nx = curQuest(g);
-  showReward({ name: q.name, who: q.who || g, live: g === 'ded', text: q.done, reward: q.reward, next: nx ? `Следующее задание ${GIVER[g].gen}: «${nx.name}».` : '' });
+  showReward({ name: q.name, who: q.who || g, live: g === 'ded', text: q.done, reward: q.reward, opens: SHOP_OPEN[q.id], next: nx ? `Следующее задание ${GIVER[g].gen}: «${nx.name}».` : '' });
 }
 
 // ---------- Окно награды ----------
@@ -184,7 +213,7 @@ function rewardNext() {
   const r = w.reward; TYPED.delete(w.text); SFX.tone(520, 0.12, 0.08, 'triangle'); setTimeout(() => SFX.tone(780, 0.3, 0.08, 'triangle'), 120);
   showScreen(`<div class="box rwd"><h1 class="ok">КВЕСТ ВЫПОЛНЕН</h1><p class="rwn">«${w.name}»</p>${radioCall(w.who, w.text, { live: w.live })}
     <h3>Твоя награда</h3><div class="rwg">${r.money ? `<div class="rwm"><b>+${r.money} ₽</b><small>на счёт</small></div>` : ''}${(r.items || []).map(([id, n]) => itemCell(Object.assign({ id, n }, rewardExtra(id)))).join('')}</div>
-    ${(r.items || []).length ? '<p class="dim">Вещи лежат в схроне.</p>' : ''}${w.next ? `<p class="rwx">${w.next}</p>` : ''}<button data-a="rwok">Забрать [Пробел]</button></div>`);
+    ${(r.items || []).length ? '<p class="dim">Вещи лежат в схроне.</p>' : ''}${w.opens ? `<h3>Теперь в продаже у Барахольщика</h3><div class="rwg opn">${w.opens.map(id => itemCell(Object.assign({ id, n: 1 }, rewardExtra(id)))).join('')}</div>` : ''}${w.next ? `<p class="rwx">${w.next}</p>` : ''}<button data-a="rwok">Забрать [Пробел]</button></div>`);
 }
 // окно награды закрыто; name — название квеста, next — что показать дальше. Для сюжетных заданий сначала картинка-комикс (comics.js)
 function rewardClosed(name, next) { questComic(name, next); }

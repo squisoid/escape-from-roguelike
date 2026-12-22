@@ -55,9 +55,10 @@
   .ric { position: relative; display: inline-block; width: 24px; height: 22px; margin-right: 4px; vertical-align: middle; }
   .bpk { position: absolute; right: 1px; bottom: 1px; min-width: 12px; padding: 0 1px; background: #2f7a34; color: #eaffd8; font: bold 10px/12px 'PT Mono', monospace; text-align: center; box-shadow: 0 0 0 1px #0e160c; pointer-events: none; } .ric .bpk { right: -3px; bottom: -3px; min-width: 9px; font-size: 8px; line-height: 9px; }
   .rec { padding: 4px 0; font-size: 13px; border-bottom: 1px dashed #2e2f27; } .rec.lock { opacity: .5; } .rec button { padding: 2px 10px; margin-left: 6px; }
+  .rec.fix { display: flex; align-items: center; gap: 8px; } .rec.fix span { margin-left: auto; }
   .loc { border: 1px solid #3a3b31; padding: 6px 10px; margin: 6px 0; cursor: pointer; background: #1d1f1b; } .loc p { margin: 2px 0 0; font-size: 13px; color: var(--dim); }
   .loc.sel { border-color: var(--acc); background: #2a2a1e; }
-  .skill { margin: 6px 0; } .skill .bar { height: 6px; }
+  .skill { margin: 6px 0; } .skill .bar { height: 6px; clear: both; } .skill button { float: right; margin: 0 0 4px 8px; padding: 1px 10px; font-size: 12px; }
   .perks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
   .branch > b { display: block; margin-bottom: 4px; }
   .perk { border: 1px solid #2c3840; padding: 4px 6px; margin-bottom: 4px; font-size: 12px; }
@@ -253,7 +254,8 @@
   .ti .n { position: absolute; right: 3px; bottom: 0; font-size: 12px; color: #ffd36a; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 0 #000; } .ti .n.mg { color: var(--ink); font-size: 11px; }
   .ti .dur { position: absolute; left: 0; right: 0; bottom: 0; } .hd2 .x { padding: 0; font: 12px 'PT Mono', monospace; text-decoration: underline; text-underline-offset: 3px; }
   .tagged .pr { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 3px; font-size: 10px; line-height: 12px; text-align: right; background: #0c0d0bcc; white-space: nowrap; } .tagged .n { left: 3px; right: auto; font-size: 9px; line-height: 12px; color: var(--ink); } .tagged .im { bottom: 13px; } .tagged:not(.big) .im, .tagged.flat .im { top: 4px; } .tagged.t-ammo .im { top: 11px; } .tagged .dur { bottom: 12px; }
-  .tagged.poor .pr { color: #ff8070; } .tagged.sold { opacity: .4; } .tagged .im.rot img { width: calc(var(--h) * var(--c) - 28px); } .tagged .pr i { position: absolute; right: 2px; bottom: 12px; font-size: 9px; }
+  .tagged.poor .pr { color: #ff8070; } .tagged.sold { opacity: .4; }
+  .quest .opn { color: #8fd0e8; } .rwg.opn .cell { width: 96px; } .tagged .im.rot img { width: calc(var(--h) * var(--c) - 28px); } .tagged .pr i { position: absolute; right: 2px; bottom: 12px; font-size: 9px; }
   .rcall.mini + .cols { margin-top: 12px; } @media (max-width: 1199px) { #panel.w3:has(.trade) { --c: 32px; } }
   .cols.trade { grid-template-columns: auto auto auto; } .cols.trade .sc { --lim: max(220px, calc(88vh - 325px)); } .sc[data-sc=shop] { padding-right: 12px; } .cols.trade .sc[data-sc=bag] { --lim: max(130px, calc(88vh - 505px)); padding-right: 12px; } .ph .money { margin: 0 14px 0 auto; }
   .trade > .mine { width: calc(6 * var(--c) + 14px); } .trade .hd2 { flex-wrap: wrap; } .trade > .mine .hd2 { gap: 2px 8px; } .cols .other .hd2 { width: 0; min-width: 100%; box-sizing: border-box; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; } .doll.mini { margin-bottom: 12px; } .tagged:not(.big) .n { left: 1px; bottom: 13px; padding: 0 2px; background: #0c0d0bcc; } .sc h4 { margin: 8px 0 4px; font-size: 12px; font-weight: 400; color: var(--dim); } .sc h4:first-child { margin-top: 0; } .sc > p { width: 0; min-width: 100%; }
@@ -313,14 +315,14 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=95"></script>
-<script src="src/grid.js?v=95"></script>
-<script src="src/art.js?v=95"></script>
-<script src="src/world.js?v=95"></script>
-<script src="src/base.js?v=95"></script>
-<script src="src/music.js?v=95"></script>
-<script src="src/comics.js?v=95"></script>
-<script src="src/quests.js?v=95"></script>
-<script src="src/game.js?v=95"></script>
+<script src="src/data.js?v=102"></script>
+<script src="src/grid.js?v=102"></script>
+<script src="src/art.js?v=102"></script>
+<script src="src/world.js?v=102"></script>
+<script src="src/base.js?v=102"></script>
+<script src="src/music.js?v=102"></script>
+<script src="src/comics.js?v=102"></script>
+<script src="src/quests.js?v=102"></script>
+<script src="src/game.js?v=102"></script>
 </body>
 </html>
