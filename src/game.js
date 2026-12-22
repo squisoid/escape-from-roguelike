@@ -265,7 +265,7 @@ function update(dt) {
   if (S.kind === 'base' && !p.dead) {
     const l = SAVE.modules.medstation;
     if (l && p.hp < p.max) { p.hp = Math.min(p.max, p.hp + 0.5 * l * dt); p.bleed = false; }
-    if (SAVE.hp !== p.hp) { SAVE.hp = p.hp; if ((S.t | 0) !== ((S.t - dt) | 0)) { writeSave(); if (S.ui && S.ui.kind !== 'trader') refreshPanel(); } }
+    if (SAVE.hp !== p.hp) { SAVE.hp = p.hp; if ((S.t | 0) !== ((S.t - dt) | 0)) { writeSave(); if (S.ui && S.ui.kind === 'module' && S.ui.id !== 'stash') medLive(); else if (S.ui && S.ui.kind !== 'trader') refreshPanel(); } }
   }
   if (S.ui && S.ui.cont && dist(p, S.ui.cont) > 34) closePanel();
   if (S.ui && S.ui.kind === 'pay' && dist(p, S.ui.e) > 34) closePanel();
@@ -860,8 +860,8 @@ function finishPrologue() {
 // ---------- Интерфейс: панели ----------
 const TYPE_N = { mod: 'Модуль оружия', weapon: 'Оружие', ammo: 'Патроны', med: 'Медицина', part: 'Материал', valuable: 'Ценность', armor: 'Броня', helmet: 'Шлем', pack: 'Рюкзак', bp: 'Чертёж', key: 'Ключ', quest: 'Сюжетный предмет', throw: 'Граната', money: 'Наличные' };
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-// текст подсказки: описание, характеристики и где предмет нужен
-function tipHTML(it) {
+// характеристики самого предмета, без веса, цены и того, где он нужен
+function itemStats(it) {
   const I = ITEMS[it.id], st = [];
   if (I.type === 'weapon') { const w = WEAPONS[it.id]; st.push(`Урон ${w.dmg}${w.pellets > 1 ? '×' + w.pellets : ''} · ${w.auto ? 'авто' : 'одиночный'}`, `Магазин ${it.mag ?? 0}/${magOf(it)} · ${ITEMS[ammoOf(it)].name}`, 'Слоты: ' + w.slots.map(sl => SLOT_N[sl] + (it.mods && it.mods[sl] ? ': ' + ITEMS[it.mods[sl]].name : '')).join(', ')); }
   if (I.type === 'mod') st.push(...modFx(null, it.id), `Слот: ${SLOT_N[I.slot]}`, 'Класс: ' + I.fits.map(c => CLASS_N[c]).join(', '), 'Подходит: ' + Object.keys(WEAPONS).filter(k => modFits(k, it.id)).map(k => ITEMS[k].name).join(', '), 'Перетащи на оружие, чтобы поставить');
@@ -874,6 +874,11 @@ function tipHTML(it) {
   if (I.type === 'pack') st.push(`+${I.slots} ячеек рюкзака`);
   if (I.type === 'ammo') st.push('Для: ' + Object.keys(WEAPONS).filter(k => WEAPONS[k].ammo === calOf(it.id)).map(k => ITEMS[k].name).join(', '));
   if (I.pen) st.push(`Пробивает ${Math.round(I.pen * 100)}% брони` + (I.dmg ? ` · урон ×${I.dmg}` : ''), 'Перетащи на оружие или [T] в рейде, чтобы зарядить');
+  return st;
+}
+// текст подсказки: описание, характеристики и где предмет нужен
+function tipHTML(it) {
+  const I = ITEMS[it.id], st = itemStats(it);
   if (I.type === 'bp') st.push(SAVE.bp[it.id] ? '✓ Рецепт уже изучен — чертёж можно продать' : `Не изучен. Где изучить: ${MODULES[I.m].name}`);
   const use = [...Object.keys(MODULES).filter(k => MODULES[k].cost.some(c => c[it.id])).map(k => MODULES[k].name), ...RECIPES.filter(r => r.in[it.id]).map(r => 'крафт ' + ITEMS[r.out[0]].name)];
   if (use.length) st.push('Нужно: ' + [...new Set(use)].join(', '));
@@ -1345,33 +1350,6 @@ function stashHTML(up) {
     <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('tobag:')}</div><div class="upg">${up}</div></div>
     <p class="dim">Клик — переложить между схроном и рюкзаком. Снаряжение из схрона надевается в пустой слот, Shift+клик — заменить. Ctrl+клик — одна штука из пачки. Тяни мышью, R — повернуть вещь под курсором, ПКМ — меню.</p>`;
 }
-function openModule(id) {
-  S.ui = { kind: 'module', id };
-  showPanel(() => {
-    const M = MODULES[id], l = SAVE.modules[id];
-    const st = id === 'stash';
-    let h = st ? '' : `<h2>${M.name} <small>ур. ${l}/${M.max}</small></h2><p>${M.desc[l]}</p>`;
-    if (l < M.max) {
-      const cost = M.cost[l], req = M.req[l];
-      h += `<h3>Улучшение до ур. ${l + 1}</h3><p class="dim">${M.desc[l + 1]}</p><div class="req">`
-        + Object.entries(req).map(([k, v]) => `<span class="${SAVE.modules[k] >= v ? 'ok' : 'bad'}">${MODULES[k].name} ур. ${v}</span>`).join('')
-        + Object.entries(cost).map(([k, v]) => { const have = homeCount(k); return `<span class="${have >= v ? 'ok' : 'bad'}"><img src="${ICON[k]}">${ITEMS[k].name} ${have}/${v}</span>`; }).join('')
-        + `</div><button data-a="build:${id}" ${canBuild(id) ? '' : 'disabled'}>Построить</button>`;
-    } else h += '<p class="ok">Максимальный уровень</p>';
-    if (id === 'workbench' && l) h += fixHTML();
-    const rec = RECIPES.filter(r => r.m === id), nbp = rec.filter(r => r.bp).length, kbp = rec.filter(r => r.bp && SAVE.bp[r.bp]).length;
-    const fresh = newBps(id);
-    if (fresh.length) h += `<h3>Неизученные чертежи</h3><p class="dim">${l ? 'Изученный чертёж расходуется, рецепт остаётся навсегда.' : 'Сначала построй: ' + M.name + '.'}</p>` + fresh.map(b =>
-      `<div class="rec"><span class="ric"><img src="${ICON[b]}"></span><b>${ITEMS[ITEMS[b].out].name}</b> <button data-a="study:${b}" ${l ? '' : 'disabled'}>Изучить</button></div>`).join('');
-    if (rec.length) h += `<h3>Крафт (из схрона и рюкзака)${nbp ? ` <small>чертежей изучено: ${kbp}/${nbp} — ищи в сейфах, грузах и у боссов</small>` : ''}</h3>` + rec.map(r => {
-      const known = !r.bp || SAVE.bp[r.bp], open = l >= r.l && known, ok = open && Object.entries(r.in).every(([k, v]) => homeCount(k) >= v);
-      return `<div class="rec ${open ? '' : 'lock'}"><span class="ric"><img src="${ICON[known ? r.out[0] : r.bp]}">${r.bp ? bpTick(r.bp) : ''}</span><b>${ITEMS[r.out[0]].name} x${r.out[1]}</b> ← `
-        + Object.entries(r.in).map(([k, v]) => `<span class="${homeCount(k) >= v ? 'ok' : 'bad'}">${ITEMS[k].name} ${homeCount(k)}/${v}</span>`).join(', ')
-        + (!known ? ` <small>${homeCount(r.bp) ? 'чертёж не изучен' : 'нужен чертёж'}</small>` : l < r.l ? ` <small>нужен ур. ${r.l}</small>` : ` <button data-a="craft:${RECIPES.indexOf(r)}" ${ok ? '' : 'disabled'}>Создать</button>`) + '</div>';
-    }).join('');
-    return st ? `<div class="ph"><h2>${M.name} <small>ур. ${l}/${M.max}</small></h2>${xBtn('E')}</div>${stashHTML(h)}` : h + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`;
-  }, id === 'stash' && 3);
-}
 // ---------- Ремонт брони и шлемов за деньги: на верстаке или через ПКМ по вещи на базе ----------
 const isWorn = it => !!it && !!WORN[slotOf(it)] && it.dur != null && it.dur < ITEMS[it.id].dur;
 const fixCost = it => Math.max(1, Math.ceil(buyPrice(it.id) * FIX_RATE * (1 - it.dur / ITEMS[it.id].dur)));
@@ -1388,13 +1366,6 @@ function fixItems(list) {
   if ((SAVE.money || 0) < cost) { log(`Не хватает денег: ремонт стоит ${cost} ₽`, 'red'); return; }
   SAVE.money -= cost; for (const it of list) it.dur = ITEMS[it.id].dur;
   writeSave(); SFX.reload(); log(`Починено: ${list.length > 1 ? 'вещей — ' + list.length : ITEMS[list[0].id].name}, −${cost} ₽`, 'acc');
-}
-function fixHTML() {
-  const L = wornList(), money = SAVE.money || 0, all = L.reduce((s, e) => s + fixCost(e[0]), 0), btn = (a, c, t) => `<button data-a="fix:${a}" ${money >= c ? '' : 'disabled'}>${t} за ${c} ₽</button>`;
-  return `<h3>Ремонт брони <small>на счету ${money} ₽</small></h3>` + (L.map(([it, where, key]) => {
-    const I = ITEMS[it.id], k = it.dur / I.dur;
-    return `<div class="rec fix"><img src="${iconOf(it)}"><b>${I.name}</b> <small>${where}</small><span class="${k < 0.3 ? 'bad' : ''}">${Math.ceil(it.dur)}/${I.dur}</span>${btn(key, fixCost(it), 'Починить')}</div>`;
-  }).join('') || '<p class="dim">Вся броня и шлемы целы.</p>') + (L.length > 1 ? btn('all', all, 'Починить всё') : '');
 }
 function canBuild(id) {
   const M = MODULES[id], l = SAVE.modules[id]; if (l >= M.max) return false;
@@ -1562,22 +1533,26 @@ function act(a, ev) {
       for (const [id, n] of Object.entries(MODULES[v].cost[SAVE.modules[v]])) homeTake(id, n);
       SAVE.modules[v]++; S.player.max = maxHP(); writeSave(); SFX.pick();
       log(`${MODULES[v].name}: уровень ${SAVE.modules[v]}`, 'acc');
-      rebuildBase(); if (v === 'generator') log('Свет есть! База ожила.', 'radio'); openModule(v); return;
+      rebuildBase(); if (v === 'generator') log('Свет есть! База ожила.', 'radio'); openModule(v, 'up'); return;
     }
     case 'study': {
       if (S.kind !== 'base' || !SAVE.modules[ITEMS[v].m] || SAVE.bp[v] || !homeCount(v)) break;
       homeTake(v, 1); SAVE.bp[v] = 1; writeSave(); SFX.pick(); log(`Рецепт изучен: ${ITEMS[ITEMS[v].out].name}`, 'acc'); break;
     }
     case 'craft': {
-      const r = RECIPES[i];
-      if (SAVE.modules[r.m] < r.l || (r.bp && !SAVE.bp[r.bp])) break;
-      if (!Object.entries(r.in).every(([id, n]) => homeCount(id) >= n)) break;
-      const O = ITEMS[r.out[0]], extra = O.type === 'weapon' ? { mag: 0 } : O.dur ? { dur: O.dur } : null;
-      if (!invAdd(SAVE.stash, r.out[0], r.out[1], stashSlots(), extra)) { log('Схрон полон', 'red'); break; }
-      for (const [id, n] of Object.entries(r.in)) homeTake(id, n);
-      writeSave(); SFX.pick(); log(`Создано: ${ITEMS[r.out[0]].name} x${r.out[1]}`);
+      const r = RECIPES[i], O = ITEMS[r.out[0]], want = Math.min(recMax(r), S.ui && S.ui.q || 1); if (!recOpen(r) || !want) break;
+      let made = 0;
+      for (; made < want; made++) {
+        const extra = O.type === 'weapon' ? { mag: 0 } : O.dur ? { dur: O.dur } : null;
+        if (!invAdd(SAVE.stash, r.out[0], r.out[1], stashSlots(), extra)) { log('Схрон полон', 'red'); break; }
+        for (const [id, n] of Object.entries(r.in)) homeTake(id, n);
+      }
+      if (made) { writeSave(); SFX.pick(); log(`Создано: ${O.name} x${r.out[1] * made}`); S.ui.q = 1; }
       break;
     }
+    case 'mtab': S.ui.tab = v; break;
+    case 'rec': S.ui.sel = i; S.ui.q = 1; break;
+    case 'qty': S.ui.q = clamp((S.ui.q || 1) + i, 1, Math.max(1, recMax(RECIPES[S.ui.sel]))); break;
     case 'fix': { const L = wornList(); fixItems((v === 'all' ? L : L.filter(e => e[2] === v)).map(e => e[0])); break; }
     case 'tobag': {
       const it = SAVE.stash[i]; if (!it) break; const s = wearSlot(it);
