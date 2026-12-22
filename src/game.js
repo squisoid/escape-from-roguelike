@@ -1818,7 +1818,10 @@ function drawCont(c, sx, sy, hl) {
   if (c.type === 'uaz') { if (hl) bracket(x, y - 12); return; }
   if (c.type === 'pile') { if (!c.items.length) return; P(ctx, 'rgba(0,0,0,.3)', x - 4, y - 1, 9, 2); P(ctx, '#5a4a30', x - 4, y - 4, 8, 3); P(ctx, '#7a6440', x - 3, y - 6, 5, 2); P(ctx, '#3d4a2e', x, y - 7, 3, 2); if (hl) bracket(x, y - 4); return; }
   let img;
-  if (c.type === 'body') img = (c.body ? c.body.spr : SPR.player).dead;
+  if (c.type === 'body') { // шлем на голове, пока он лежит в вещах трупа
+    const b = c.body, spr = b ? b.spr : SPR.player, off = b && b.helmet && !c.items.some(it => it && it.id === b.helmet.id);
+    img = (off ? bareHead(spr) : spr).dead;
+  }
   else if (c.type === 'crate') img = c.searched ? OBJ.crateOpen : OBJ.crate;
   else img = OBJ[c.type];
   ctx.drawImage(img, x - (img.width >> 1), y - img.height + 2);
