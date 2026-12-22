@@ -705,7 +705,7 @@ function promptText(it) {
   if (it.kind === 'pay') return `[E] Уехать с проводником: ${it.e.cost} ₽`;
   if (it.kind === 'cont') return (it.c.searched ? '[E] Осмотреть: ' : '[E] Обыскать: ') + it.c.name;
   if (it.kind === 'door') return '[E] Войти в бункер';
-  if (it.kind === 'lock') return invCount(SAVE.backpack, it.o.key) ? `[E] Открыть: ${ITEMS[it.o.key].name}` : `Заперто. Нужен «${ITEMS[it.o.key].name}»`;
+  if (it.kind === 'lock') return invCount(SAVE.backpack, it.o.key) ? `[E] Открыть: ${ITEMS[it.o.key].name} (одноразовый)` : `Заперто. Нужен «${ITEMS[it.o.key].name}»`;
   if (it.kind === 'exit') return '[E] Выход в рейд';
   if (it.kind === 'quest') return questPrompt(it.o);
   if (it.kind === 'friend') return S.friend.stay ? '[E] Кира: за мной' : '[E] Кира: жди здесь';
@@ -732,8 +732,12 @@ function interact() {
   else if (it.kind === 'door') finishPrologue();
   else if (it.kind === 'lock') {
     const o = it.o; if (!invCount(SAVE.backpack, o.key)) { log(`Заперто. Нужен «${ITEMS[o.key].name}»`, 'red'); return; }
-    for (const [tx, ty] of o.doors) { S.m.block[ty * S.m.w + tx] = 0; S.m.ground[ty * S.m.w + tx] = '_'; }
-    S.m.objs.splice(S.m.objs.indexOf(o), 1); SFX.reload(); log('Дверь открыта. Внутри что-то ценное.', 'acc');
+    invTake(SAVE.backpack, o.key, 1); // ключ одноразовый, зато открывает сразу все двери комнаты
+    for (const q of S.m.objs.filter(q => q.interact === 'lock' && q.key === o.key)) {
+      for (const [tx, ty] of q.doors) { S.m.block[ty * S.m.w + tx] = 0; S.m.ground[ty * S.m.w + tx] = '_'; }
+      S.m.objs.splice(S.m.objs.indexOf(q), 1);
+    }
+    SFX.reload(); log('Дверь открыта, ключ сломался в замке. Внутри что-то ценное.', 'acc');
   }
   else if (it.kind === 'exit') openRaid();
   else if (it.kind === 'quest') questUse(it.o);
