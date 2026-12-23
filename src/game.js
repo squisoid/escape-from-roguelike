@@ -830,7 +830,7 @@ function objectiveText() {
 const BRIEF_CPS = 26, BRIEF_LINE = 0.35, BRIEF_START = 0.6, BRIEF_HOLD = 5; // букв в секунду, пауза между строками, пауза до начала
 function briefLines() {
   const sky = [S.m.tod, S.m.rain ? 'дождь' : !S.fogEv && 'ясно', S.fogEv && 'густой туман'].filter(Boolean).join(', '), pe = paidExit();
-  return [S.m.name, sky, 'Выходы: ' + freeExits().map(e => e.name).join(', '), pe && `Машина проводника: ${pe.cost} ₽ наличными`].filter(Boolean);
+  return [S.m.name, sky, 'Выходы:', ...freeExits().map(e => '• ' + e.name), pe && `• Машина проводника: ${pe.cost} ₽ наличными`].filter(Boolean);
 }
 function updateBrief() {
   const el = $('brief'), off = () => el.classList.add('off');
