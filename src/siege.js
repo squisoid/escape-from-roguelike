@@ -64,7 +64,7 @@ function siegeAmmo(armor) {
 function siegeSpawn(W) {
   const m = S.m, G = S.siege, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0);
   let lag = 0, side = 0;
-  for (const k in W.from) { lag = SG_LAG * side++; for (let n = W.from[k], i = 0; n > 0 && i < 400; i++) { // по одному, а не толпой
+  for (const k in W.from) { lag = SG_LAG * side++; for (let n = moreFoes(W.from[k]), i = 0; n > 0 && i < 400; i++) { // по одному, а не толпой
     const [ax, ay, aw, ah] = SIDES[k].at, x = ax + Math.random() * aw | 0, y = ay + Math.random() * ah | 0; if (!seen[y * m.w + x]) continue;
     const e = mkEnemy({ tx: x, ty: y, w: raidGun() }, 'raid');
     e.pathN = 9000; e.lag = lag; lag += 2.5; e.acc *= SG_ACC; siegeGo(e); S.enemies.push(e); G.foes.push(e); n--;
