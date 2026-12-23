@@ -63,7 +63,7 @@ function buildPrologue() {
   blocks(m, 44, 16, 8, 1, 'fence'); blocks(m, 57, 16, 15, 1, 'fence'); blocks(m, 44, 8, 1, 8, 'fence');
   blocks(m, 48, 12, 2, 1, 'barrier'); blocks(m, 58, 13, 2, 1, 'barrier'); blocks(m, 64, 10, 2, 1, 'barrier');
   obj(m, 'firebarrel', 57, 11, { light: { r: 70, c: '255,140,50' } }); obj(m, 'lamp', 57, 15, { light: { r: 80, c: '255,220,150' } });
-  enemy(m, 61, 11, { boss: true, w: 'ak74' }); enemy(m, 47, 10, { w: 'pm' }); enemy(m, 67, 13, { w: 'toz' });
+  enemy(m, 61, 11, { boss: true, w: 'toz', bag: [{ id: 'ak74', n: 1, mag: 30 }, { id: 'a545', n: 60 }] }); /* АК у Бригадира в вещах: достаётся герою */ enemy(m, 47, 10, { w: 'pm' }); enemy(m, 67, 13, { w: 'toz' });
   // склад
   box(m, 28, 17, 16, 12, 'wall'); gap(m, 28, 22, 1, 2); gap(m, 35, 28, 2, 1); gap(m, 43, 20, 1, 2);
   blocks(m, 32, 20, 1, 1, 'wall'); blocks(m, 39, 20, 1, 1, 'wall'); blocks(m, 32, 25, 1, 1, 'wall'); blocks(m, 39, 25, 1, 1, 'wall');
