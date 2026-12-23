@@ -153,6 +153,7 @@ function mkEnemy(e, kind) {
   const w = e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : C ? Object.assign({}, C.mods) : {};
   if (B) Object.assign(c, { bk, bname: B.name, spd: B.spd || 1, acc: B.acc || 1, nades: pro ? 0 : B.nades || 0 });
   if (C) Object.assign(c, { crew: C, bname: C.name, spd: C.spd || 1, acc: C.acc || 1, nades: C.nades || 0 });
+  if (e.bag && pro) c.stash = e.bag.map(i => Object.assign({}, i));
   if (e.pmc) { Object.assign(c, { spr: SPR.pmc, pmc: true, bname: 'ЧВК', bag: [], looted: 0, spd: 1.1, acc: 0.6, pathN: 6000 }); c.max = c.hp = 150; mods.sight = 'reddot'; mods.grip = 'grip'; }
   for (const sl in mods) if (!modFits(w, mods[sl])) { const alt = modAlt(w, mods[sl]); if (alt) mods[sl] = alt; else delete mods[sl]; } // только то, что встаёт на этот ствол
   if (kind === 'raid' && !B) for (const sl of WEAPONS[w].slots) if (Math.random() < DANGER[S.m.danger].mods) { const ok = Object.keys(ITEMS).filter(k => ITEMS[k].slot === sl && modFits(w, k)); if (!ok.length) continue; mods[sl] = ok[Math.random() * ok.length | 0]; }
@@ -611,6 +612,7 @@ function killEnemy(e, mine = true, ally) { // ally — кто из отряда 
   if (e.armor) items.push({ id: e.armor.id, n: 1, dur: e.armor.dur }); if (e.pack) items.push({ id: e.pack, n: 1 });
   if (e.helmet) items.push({ id: e.helmet.id, n: 1, dur: e.helmet.dur });
   if (S.kind === 'raid' && (e.boss || e.pmc)) items.push({ id: 'cash', n: Math.round((e.boss ? 500 : 300) * S.m.danger * (0.7 + Math.random() * 0.6)) }); // у главарей и ЧВК деньги всегда при себе
+  if (e.stash) items.push(...e.stash); // вещи при себе, не в руках
   if (e.pmc) items.push(...e.bag, { id: 'medkit', n: 1 }, { id: 'water', n: 1 });
   S.conts.push({ type: 'body', x: e.x, y: e.y, items, searched: false, name: e.bname || 'Бандит', body: e });
   log(((e.bname || 'Бандит') + ' убит') + (mine ? '!' : ally ? ` (${ally.n})` : ' своей же гранатой'), e.boss ? 'acc' : '');
