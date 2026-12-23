@@ -180,19 +180,21 @@ function questReady(g) {
 }
 function questMark(g) { const q = curQuest(g); return !!q && (!qState(g).active || questReady(g)); }
 function goalText(q, st) {
-  const G = q.goal, p = st ? st.prog : 0;
-  if (G.type === 'siege') return `Отстоять базу: ${p ? 'да' : 'нет'}`;
+  const G = q.goal, p = st ? st.prog : 0, ok = done => done ? ': выполнено' : ''; // у целей без счёта пишем только «выполнено»
+  if (G.type === 'siege') return 'Отстоять базу' + ok(p);
   if (G.type === 'final') return 'Прорваться с отрядом к нашим за мостом';
   if (G.type === 'kill') return `Убить бандитов (${placeOf(G.loc).name}): ${p}/${G.n}`;
   if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${placeOf(G.loc).name}): ${p}/${G.n}`;
   if (G.type === 'hunt') return `${G.text} (${placeOf(G.loc).name}): ${p}/1`;
-  if (G.type === 'extract') return `Выбраться живым с локации ${placeOf(G.loc).name}: ${p ? 'да' : 'нет'}`;
-  if (G.type === 'story') { const s = STORY[G.k]; return `Вынести и отдать Деду «${ITEMS[s.item].name}» (${LOCATIONS[s.loc].name}): ${st && homeCount(s.item) ? 'да' : 'нет'}`; }
-  if (G.type === 'escort' || G.type === 'crew') return `${G.text} (${placeOf(G.loc).name}): ${p ? 'да' : 'нет'}`;
+  if (G.type === 'extract') return `Выбраться живым с локации ${placeOf(G.loc).name}${ok(p)}`;
+  if (G.type === 'story') { const s = STORY[G.k]; return `Вынести и отдать Деду «${ITEMS[s.item].name}» (${LOCATIONS[s.loc].name})${ok(st && homeCount(s.item))}`; }
+  if (G.type === 'escort' || G.type === 'crew') return `${G.text} (${placeOf(G.loc).name})${ok(p)}`;
   if (G.type === 'do') return `${G.text} (${placeOf(G.loc).name}): ${p}/${goalN(q)}`;
-  if (G.type === 'build') return `Построить ${MODULES[G.m].name} ур. ${G.l}: ${SAVE.modules[G.m] >= G.l ? 'да' : 'нет'}`;
+  if (G.type === 'build') return `Построить ${MODULES[G.m].name} ур. ${G.l}${ok(SAVE.modules[G.m] >= G.l)}`;
   return 'Принести на базу: ' + Object.entries(G.items).map(([k, v]) => `${ITEMS[k].name} ${Math.min(homeCount(k), v)}/${v}`).join(', ');
 }
+// коротко, после названия задания: счёт, «выполнено» или сама цель, если считать нечего
+function goalShort(q, st) { const t = goalText(q, st), i = t.lastIndexOf(': '); return i < 0 ? t[0].toLowerCase() + t.slice(1) : t.slice(i + 2); }
 // строка задания в HUD: в рейде — что делать прямо сейчас
 function questLine(g) {
   const q = curQuest(g), st = qState(g), G = q.goal, n = goalN(q);
@@ -204,7 +206,7 @@ function questLine(g) {
   if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? FRIENDS[G.who].wait : 'веди к выходу и береги' : 'найди и поговори');
   if (S.kind === 'raid' && G.type === 'crew') { const n = crewLeft().length; return `• ${q.name}: ` + (n ? `охраны осталось ${n}, ${BOSSES[S.loc].name} нужен живым` : `охраны нет. Уходи, ${BOSSES[S.loc].name} нужен живым`); }
   if (G.hint) return `• ${q.name}: ${G.hint}`;
-  return `• ${q.name}: ${goalText(q, st).split(': ').pop()}`;
+  return `• ${q.name}: ${goalShort(q, st)}`;
 }
 function rewardText(q) { return [q.reward.money ? q.reward.money + ' ₽' : '', ...(q.reward.items || []).map(([k, n]) => `${ITEMS[k].name}${n > 1 ? ' x' + n : ''}`)].filter(Boolean).join(', '); }
 // сюжетный рейд k открыт, пока его задание взято, а предмет ещё не принесён
