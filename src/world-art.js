@@ -1,0 +1,130 @@
+// ---------- Нарисованный мир рейда ----------
+// Картинки из img/world (tools/cut_world.py): 2 точки картинки на пиксель мира. Пока они не загрузились, мир рисуется кодом из art.js.
+const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'firebarrel', 'crate', 'crateOpen', 'toolbox', 'medbag', 'lamp', 'd_tires', 'd_pipes', 'd_transformer', 'tree0', 'tree1', 'tree2', 'spruce0', 'spruce1', 'safe', 'pc', 'jacket0', 'jacket1',
+  'd_haystack', 'd_well', 'd_logs', 'd_dumpster', 'd_kiosk', 'd_sedan', 'd_bollard', 'd_pallets', 'd_sandbags', 'd_wreck', 'd_hedgehog', 'd_container', 'd_signal', 'd_sleepers', 'd_cistern', 'd_cart', 'd_billboard', 'd_vending', 'uaz', 'airdrop', 'fridge', 'dresser', 'cabinet',
+  'ex_car', 'ex_gate', 'ex_fence', 'ex_boat', 'ex_tower', 'ex_metro', 'ex_trail', 'ex_sewer', 'ex_bus', 'ex_bridge', 'ex_door', 'ex_rail', 'ex_heli'];
+const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_side', 'cu_side', 'cr_top', 'cg_top', 'cu_top', 'wall_side', 'wall_top', 'brick_side', 'wood_side'];
+const WTEX = {};
+const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер кэша скрипта — и картинкам, иначе браузер покажет старые
+const loadWorld = (k, f) => { const i = new Image(); i.onload = () => { i.hd = 2; f(i); }; i.src = 'img/world/' + k + '.png?' + WORLD_V; };
+for (const k of WORLD_OBJ) loadWorld(k, i => OBJ[k] = i);
+for (const k of WORLD_TEX) loadWorld(k, i => WTEX[k] = i);
+const worldReady = () => WORLD_TEX.every(k => WTEX[k]);
+const texData = k => WTEX[k].data || (WTEX[k].data = (() => { const i = WTEX[k], c = cnv(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); })());
+
+// ---------- Земля ----------
+const GTEX = { '.': 'g_asphalt', '~': 'g_asphalt', ',': 'g_dirt', '"': 'g_grass', '_': 'g_floor' };
+// вода: ступеньки тона и тонкие гребни волн
+const WATER = ['#142833', '#182e3b', '#1c3543', '#213d4c', '#284756', '#5b7f8c'].map(hx);
+function waterHD(X, Y) {
+  const n = vnoise(X / 26 + vnoise(X / 40, Y / 18) * 3, Y / 8) * .65 + vnoise(X / 9, Y / 4 + 40) * .35;
+  return Math.abs(n - .6) < .012 && vnoise(X / 30 + 9, Y / 30) > .56 ? WATER[5] : WATER[Math.max(0, Math.min(4, n * 7 - 1 | 0))];
+}
+// щебень: камешки в сетке 4x4 точки, свет слева сверху, между ними тень
+function gravelHD(X, Y) {
+  const S = 5; let best = 99, h = 0, bx = 0, by = 0;
+  for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) {
+    const cx = (X / S | 0) + i, cy = (Y / S | 0) + j, k = hash(cx + 999, cy + 333), dx = X - (cx + (k & 15) / 16) * S, dy = Y - (cy + (k >> 4 & 15) / 16) * S, d = dx * dx + dy * dy;
+    if (d < best) { best = d; h = k; bx = dx; by = dy; }
+  }
+  const v = best > 7 ? 38 : 74 + (h >> 8 & 31) - (bx + by) * 5; return [v, v * .96, v * .89];
+}
+// рельсы: шпалы с торцами и две блестящие нитки (g — в точках картинки)
+function railsHD(g, y, W) {
+  for (let x = 0; x < W; x += 13) {
+    const c = ['#3a2c1f', '#33271c', '#41311f'][hash(x, y) % 3], o = hash(x, y + 1) % 3; P(g, 'rgba(0,0,0,.4)', x + 1, y + 3 + o, 7, 28); P(g, '#15110d', x, y + 1 + o, 7, 28); P(g, c, x + 1, y + 2 + o, 5, 26); P(g, 'rgba(255,220,180,.13)', x + 1, y + 2 + o, 1, 26);
+    for (let k = 0; k < 5; k++) P(g, 'rgba(0,0,0,.25)', x + 2 + hash(x, k) % 4, y + 3 + hash(k, x) % 22, 1, 4);
+  }
+  for (const r of [7, 22]) {
+    P(g, 'rgba(0,0,0,.45)', 0, y + r + 4, W, 2); P(g, '#121314', 0, y + r - 1, W, 5); P(g, '#a6abb0', 0, y + r, W, 1); P(g, '#6d6259', 0, y + r + 1, W, 1); P(g, '#4a3b31', 0, y + r + 2, W, 1);
+    for (let x = 0; x < W; x += 13) { P(g, '#5b5f63', x + 2, y + r - 2, 3, 1); P(g, '#2a2c2e', x + 2, y + r + 4, 3, 1); }
+  }
+}
+// пиксели земли, 2 точки на пиксель мира; вода и щебень считаются кодом
+function groundHD(m, seed, a, W) {
+  const w = m.w * T, h = m.h * T, tex = {}; for (const c in GTEX) tex[c] = texData(GTEX[c]);
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const n1 = vnoise(px / 9 + seed % 97, py / 9), n2 = vnoise(px / 9, py / 9 + 300), big = vnoise(px / 60, py / 60 + 70), tone = .9 + vnoise(px / 34 + 50, py / 34) * .2;
+    for (let q = 0; q < 4; q++) {
+      const X = px * 2 + (q & 1), Y = py * 2 + (q >> 1), hh = hash(X + seed, Y);
+      // граница травы и земли — рваная, у бетонного пола и воды — ровная
+      const at = (x, y) => { const c = m.ground[Math.max(0, Math.min(m.h - 1, y / T | 0)) * m.w + Math.max(0, Math.min(m.w - 1, x / T | 0))]; return GPAL_RGB[c] ? c : c === '~' ? '~' : '.'; };
+      let c = at(px, py); if (c !== '_' && c !== 'w') { const d = at(px + (n1 - .5) * 16 + ((hh & 7) - 3.5) * .5, py + (n2 - .5) * 16 + ((hh >> 3 & 7) - 3.5) * .5); if (d !== '_' && d !== 'w') c = d; }
+      const i = (Y * W + X) * 4, t = tex[c];
+      if (t) {
+        const B = c !== '_' && big + (hh & 63) / 640 > .55, j = ((Y + (B ? 71 : 0)) % t.height * t.width + (X + (B ? 113 : 0)) % t.width) * 4; // два сдвига одной плитки: повтор не бросается в глаза
+        a[i] = t.data[j] * tone; a[i + 1] = t.data[j + 1] * tone; a[i + 2] = t.data[j + 2] * tone;
+      } else { const p = c === 'w' ? waterHD(X, Y) : c === '=' ? gravelHD(X, Y) : GPAL_RGB[c][(hh >> 8) & 3]; a[i] = p[0]; a[i + 1] = p[1]; a[i + 2] = p[2]; }
+      a[i + 3] = 255;
+    }
+  }
+}
+
+// ---------- Блоки ----------
+const HD_LINE = '#0f1013', _bhd = {};
+const texMod = (g, k, sx, sy, dx, dy, w, h) => { const t = WTEX[k]; g.drawImage(t, sx % (t.width - w + 1), sy % (t.height - h + 1), w, h, dx, dy, w, h); };
+// клетка блока с учётом соседей: контур и края только там, где блок кончается
+function blockHD(m, b, tx, ty) {
+  const same = (x, y) => { if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; const o = m.block[y * m.w + x]; return o === b || (b === 'door' || o === 'door') && !!BLK[o] && BLK[o].h === BLK[b].h; };
+  const l = !same(tx - 1, ty), r = !same(tx + 1, ty), u = !same(tx, ty - 1), d = !same(tx, ty + 1);
+  const cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, key = [b, ax, ay, +l, +r, +u, +d].join();
+  if (_bhd[key]) return _bhd[key];
+  const F = BLK[b].h * 2, c = cnv(32, 32 + F), g = c.getContext('2d'); c.hd = 2;
+  if (b === 'fence') {
+    g.lineWidth = 1; g.strokeStyle = 'rgba(150,158,164,.6)'; g.beginPath(); for (let x = -64; x < 64; x += 8) { g.moveTo(x, 10); g.lineTo(x + F + 22, F + 32); g.moveTo(x + 32, 10); g.lineTo(x + 32 - F - 22, F + 32); } g.stroke();
+    P(g, '#3f4448', 0, 6, 32, 4); P(g, '#8a9096', 0, 6, 32, 2); P(g, '#5f6469', 0, 28 + F, 32, 3);
+    if (tx % 2 === 0 || l) { P(g, HD_LINE, 0, 3, 6, 29 + F); P(g, '#6a7075', 1, 4, 4, 27 + F); P(g, '#9aa0a5', 1, 4, 1, 27 + F); }
+    return _bhd[key] = c;
+  }
+  if (cont) { // четверти: у края — рама и углы, внутри — рёбра
+    const t = WTEX[b + '_top'], s = WTEX[b + '_side'], x0 = 32 + ax * 32, xs = [l ? 0 : x0, r ? t.width - 16 : x0 + 16];
+    const ys = [u ? 0 : 33, d ? t.height - 16 : 49];
+    for (let i = 0; i < 2; i++) { for (let j = 0; j < 2; j++) g.drawImage(t, xs[i], ys[j], 16, 16, i * 16, j * 16, 16, 16); g.drawImage(s, xs[i], 0, 16, F >> 1, i * 16, 32, 16, F >> 1); g.drawImage(s, xs[i], s.height - (F >> 1), 16, F >> 1, i * 16, 32 + (F >> 1), 16, F >> 1); }
+  } else {
+    texMod(g, 'wall_top', ax * 32 % 224, ay * 32, 0, 0, 32, 32);
+    if (b === 'brick') g.drawImage(WTEX.brick_side, (tx % 5) * 32, 6, 32, F, 0, 32, 32, F);
+    else if (b === 'wood') { P(g, 'rgba(52,38,24,.45)', 0, 0, 32, 32); g.drawImage(WTEX.wood_side, (tx % 6) * 32, 12, 32, F, 0, 32, 32, F); }
+    else { const s = WTEX.wall_side, n = F - 8; g.drawImage(s, ax * 32, 0, 32, n, 0, 32, 32, n); g.drawImage(s, ax * 32, s.height - 8, 32, 8, 0, 32 + n, 32, 8); }
+    if (b === 'barrier') { P(g, 'rgba(255,255,245,.14)', 0, 0, 32, 32 + F); for (let y = 0; y < 7; y++) for (let x = 0; x < 32; x++) if (hash(x + tx * 32, y + 9) % 9) P(g, ((x + y) >> 3) & 1 ? '#9c3a2e' : '#b9b5a6', x, 35 + y, 1, 1); }
+    if (b === 'door') {
+      P(g, HD_LINE, 2, 32, 28, F); P(g, '#4b545a', 4, 34, 24, F - 2); P(g, '#5f6a70', 4, 34, 24, 1); P(g, '#5f6a70', 4, 34, 1, F - 2); P(g, '#363d42', 15, 34, 2, F - 2);
+      for (let y = 38; y < 30 + F; y += 6) { P(g, '#3f474c', 6, y, 8, 1); P(g, '#3f474c', 18, y, 8, 1); } P(g, '#a8adb0', 18, 44, 5, 2); P(g, '#7a4a2c', 5, 28 + F, 4, 3); P(g, '#7a4a2c', 24, 40, 2, 5);
+      for (let x = 0; x < 32; x++) for (let y = 0; y < 4; y++) P(g, ((x + y) >> 2) & 1 ? '#c99a2c' : '#1c1c1c', x, 27 + y, 1, 1);
+    }
+  }
+  P(g, 'rgba(255,255,255,.22)', 0, 30, 32, 1); P(g, 'rgba(0,0,0,.45)', 0, 31, 32, 1);       // ребро крыши
+  const sh = g.createLinearGradient(0, 32, 0, 32 + F); sh.addColorStop(0, 'rgba(0,0,0,.12)'); sh.addColorStop(1, 'rgba(0,0,0,.34)'); g.fillStyle = sh; g.fillRect(0, 32, 32, F);
+  if (u) { P(g, HD_LINE, 0, 0, 32, 1); P(g, 'rgba(255,255,255,.12)', 0, 1, 32, 1); }
+  if (l) { P(g, HD_LINE, 0, 0, 1, 32 + F); P(g, 'rgba(255,255,255,.12)', 1, 1, 1, 30 + F); }
+  if (r) { P(g, HD_LINE, 31, 0, 1, 32 + F); P(g, 'rgba(0,0,0,.25)', 30, 1, 1, 30 + F); }
+  P(g, HD_LINE, 0, 31 + F, 32, 1);
+  return _bhd[key] = c;
+}
+
+// ---------- Объекты заданий ----------
+// У них много состояний, поэтому они остаются кодовыми, но получают ту же плотность: гладкое увеличение вдвое (Scale2x), тёмный контур, свет сверху слева и лёгкая фактура
+// высокие (столб связи, антенна, радиомачта) вдвое больше остальных: рядом с человеком это 5-9 метров
+const Q_TALL = /^q_(tap|ant_on|radio)/;
+function scale2x(src) {
+  const w = src.width, h = src.height, p = new Uint32Array(src.getContext('2d').getImageData(0, 0, w, h).data.buffer), c = cnv(w * 2, h * 2), g = c.getContext('2d'), img = g.createImageData(w * 2, h * 2), out = new Uint32Array(img.data.buffer);
+  const at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : p[y * w + x];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const e = at(x, y), b = at(x, y - 1), d = at(x - 1, y), f = at(x + 1, y), n = at(x, y + 1), k = b !== n && d !== f, o = y * w * 4 + x * 2;
+    out[o] = k && d === b ? d : e; out[o + 1] = k && b === f ? f : e; out[o + w * 2] = k && d === n ? d : e; out[o + w * 2 + 1] = k && n === f ? f : e;
+  }
+  g.putImageData(img, 0, 0); return c;
+}
+function finishHD(src, tall) {
+  src = scale2x(tall ? scale2x(src) : src);
+  const W = src.width + 2, H = src.height + 2, b = cnv(W, H).getContext('2d'); b.drawImage(src, 1, 1); const q = b.getImageData(0, 0, W, H).data;
+  const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && q[(y * W + x) * 4 + 3] > 127;
+  const c = cnv(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), a = img.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    if (!op(x, y)) { if (op(x - 1, y) || op(x + 1, y) || op(x, y - 1) || op(x, y + 1)) { a[i] = 15; a[i + 1] = 16; a[i + 2] = 19; a[i + 3] = 255; } continue; }
+    const hot = Math.max(q[i], q[i + 1], q[i + 2]) > 225, k = hot ? 1 : 1.06 - y / H * .22 + (hash(x, y) % 9 - 4) / 90 + (!op(x, y - 1) || !op(x - 1, y) ? .22 : 0) - (!op(x, y + 1) || !op(x + 1, y) ? .22 : 0); // лампочки и огонь не темним
+    for (let j = 0; j < 3; j++) a[i + j] = q[i + j] * k; a[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0); c.hd = 2; return c;
+}
+for (const k in OBJ) if (/^(q_|extract$)/.test(k) && k !== 'q_rail') OBJ[k] = finishHD(OBJ[k], Q_TALL.test(k));

@@ -156,8 +156,8 @@ const EXIT_KIND = {
 };
 // декор локаций: [спрайт, ширина в клетках]
 const DECOR = {
-  zone: [['d_pipes', 2], ['d_transformer', 1], ['d_tires', 1]], forest: [['d_haystack', 1], ['d_well', 1], ['d_logs', 2]], city: [['d_dumpster', 1], ['d_kiosk', 1], ['d_sedan', 2]],
-  port: [['d_bollard', 1], ['d_pallets', 1], ['d_container', 2]], military: [['d_sandbags', 1], ['d_wreck', 2], ['d_hedgehog', 1]], rail: [['d_signal', 1], ['d_sleepers', 1], ['d_cistern', 2]], mall: [['d_cart', 1], ['d_billboard', 2], ['d_vending', 1]],
+  zone: [['d_pipes', 3], ['d_transformer', 1], ['d_tires', 1]], forest: [['d_haystack', 2], ['d_well', 1], ['d_logs', 3]], city: [['d_dumpster', 2], ['d_kiosk', 2], ['d_sedan', 3]],
+  port: [['d_bollard', 1], ['d_pallets', 1], ['d_container', 4]], military: [['d_sandbags', 2], ['d_wreck', 5], ['d_hedgehog', 1]], rail: [['d_signal', 1], ['d_sleepers', 2], ['d_cistern', 5]], mall: [['d_cart', 1], ['d_billboard', 3], ['d_vending', 1]],
 };
 const GEN = {
   zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket', 'pc'], safe: .08,
