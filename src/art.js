@@ -487,7 +487,7 @@ const GANCH = {"pm":{"muzzle":[63,6],"sight":[30,1],"light":[51,14],"grip":[39,2
 const MAGCUT = { ak74: [[62, 15], [75, 15], [86, 32], [84, 42], [70, 42], [62, 24]], akm: [[63, 16], [77, 16], [88, 34], [87, 46], [74, 46], [63, 26]],
   rpk: [[68, 16], [82, 16], [96, 36], [95, 50], [82, 50], [68, 26]], svd: [[75, 16], [93, 16], [93, 30], [89, 37], [74, 37]], kedr: [[38, 25], [48, 25], [48, 51], [38, 51]] };
 // MODA — точка крепления на картинке модуля (tools/cut_mods.py); у модулей без неё — по старым правилам слота
-const MODA = {"sup":[1,4],"extmag":[3,1],"mag_r":[1,1],"mag_smg":[1,1],"mag_p":[1,1],"mag_mg":[1,1],"sup_p":[1,4],"sup_smg":[1,4],"sup_r":[1,4],"comp_p":[1,3],"comp_smg":[1,3],"comp_mg":[1,4],"comp_r":[1,3],"tlight_p":[9,1],"laser_p":[7,1]};
+const MODA = {"sup":[1,4],"extmag":[3,7],"mag_r":[1,6],"mag_smg":[1,6],"mag_p":[1,4],"mag_mg":[4,6],"sup_p":[1,4],"sup_smg":[1,4],"sup_r":[1,4],"comp_p":[1,3],"comp_smg":[1,3],"comp_mg":[1,4],"comp_r":[1,3],"tlight_p":[9,1],"laser_p":[7,1]};
 // RAIL — боковое крепление на левой стороне ствольной коробки (СВД, АК, РПК — заводская планка, СКС — боковой кронштейн). Стволы нарисованы справа, поэтому кронштейн уходит за коробку, а труба прицела лежит над крышкой
 // у «Кедра» и ружей боковой планки нет: точка подобрана так, чтобы «Кобра» сидела сверху на коробке, низкое крепление спрятано за ней
 // RAILA — точка на картинке прицела, которая ложится на планку; прицелы без неё ставятся сверху, в точку sight
@@ -512,6 +512,9 @@ function gunCanvas(it) {
   }
   for (const sl of ['mag', 'grip', 'light', 'muzzle', 'sight']) if (m[sl]) {
     const im = GIMG[m[sl]], [x, y] = A[sl], w = im.width, h = im.height, side = sl === 'sight' && RAIL[it.id] && RAILA[m[sl]], a = MODA[m[sl]];
+    if (sl === 'mag') { // верх магазина спрятан в шахте: рисуется под стволом
+      g.save(); g.globalCompositeOperation = 'destination-over'; g.drawImage(im, pd + x - a[0], pd + y - a[1]); g.restore(); continue;
+    }
     if (side) { // под картинку ствола
       g.save(); g.globalCompositeOperation = 'destination-over'; g.drawImage(im, pd + RAIL[it.id][0] - side[0], pd + RAIL[it.id][1] - side[1]); g.restore(); continue;
     }
