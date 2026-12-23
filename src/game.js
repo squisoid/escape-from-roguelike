@@ -1965,7 +1965,8 @@ function showDeath(reason) {
 
 // ---------- Камера ----------
 function camera(dt, snap) {
-  scopeView(dt);
+  const wx = mouse.x + S.cam.x, wy = mouse.y + S.cam.y, z0 = zoom; scopeView(dt);
+  if (zoom !== z0) S.holdT = 0.6; else S.holdT = Math.max(0, (S.holdT || 0) - dt); // камера отъезжает или догоняет: точка прицела стоит
   const p = S.player, W = S.m.w * T, H = S.m.h * T;
   const look = 0.25 * modStat(p.weapon, 'look');
   const pad = S.kind === 'base' ? 28 : 0;
@@ -1974,6 +1975,10 @@ function camera(dt, snap) {
   ty = H < VH ? (H - VH) / 2 : clamp(ty, -pad, H - VH + pad);
   const k = snap ? 1 : Math.min(1, dt * 8);
   S.cam.x += (tx - S.cam.x) * k; S.cam.y += (ty - S.cam.y) * k;
+  if (S.holdT > 0 && !snap) { // у края карты кадр упирается сразу, а сдвиг берёт на себя курсор
+    if (W >= VW) S.cam.x = clamp(S.cam.x, 0, W - VW + pad); if (H >= VH) S.cam.y = clamp(S.cam.y, -pad, H - VH + pad);
+    holdPoint(wx - S.cam.x, wy - S.cam.y);
+  }
 }
 
 // ---------- Отрисовка ----------
@@ -2052,7 +2057,7 @@ function render(dt) {
   grade();
   for (const q of S.parts) if (q.k === 'crit') critText(Math.round(q.x - sx), Math.round(q.y - q.z - sy - (0.7 - q.t) * 14));
   drawMarkers(sx, sy);
-  if (!panel && !screenOn) { if (S.scope > 0.35) drawScope(); else drawCrosshair(); }
+  S.lens = null; if (!panel && !screenOn) { if (S.scope > 0.35) drawScope(); else drawCrosshair(); }
   updateHUD(it);
 }
 // виньетка
@@ -2337,6 +2342,7 @@ function scopeView(dt) {
 function drawScope() {
   const p = S.player, w = p.weapon && WEAPONS[p.weapon.id], x = mouse.x, y = mouse.y, u = 1 / DN, k = Math.min(1, (S.scope - 0.35) / 0.5);
   const R = Math.min(VW, VH) * 0.23 * (0.55 + 0.45 * k), M = 1 + (S.scopeX * zoom - 1) * k, q = R / M; // q — сколько карты от центра до края круга
+  S.lens = { x, y, R, M, q };
   const wx = x + S.cx, wy = y + S.cy, hd = w && S.kind !== 'base' && !p.dead && headUnder(wx, wy), hot = hd && seen(hd);
   ctx.save(); ctx.globalAlpha = k; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.clip();
   // за край кадра не вылезаем: у холста там чужие точки
@@ -2362,6 +2368,11 @@ function log(text, cls = '') {
   while ($('log').children.length > 6) $('log').lastChild.remove();
   setTimeout(() => d.classList.add('fade'), 6000); setTimeout(() => d.remove(), 7000);
 }
+// над головой того, кто виден в круге прицела, — с учётом приближения
+function headCss(c, up) {
+  const l = S.lens, x = c.x - S.cx, y = c.y - S.cy; if (!l || Math.hypot(x - l.x, y - 12 - l.y) > l.q) return toCss(c.x, c.y - up);
+  return toCss(S.cx + l.x + (x - l.x) * l.M, S.cy + Math.max(l.y - l.R, l.y + (y - 22 - l.y) * l.M) - up + 22);
+}
 function toCss(wx, wy) { const k = scale / zoom; return { x: (wx - S.cx) * k, y: (wy - S.cy) * k }; }
 function updateHUD(it) {
   if (screenOn) return;
@@ -2382,7 +2393,7 @@ function updateHUD(it) {
   if ($('hotbar').dataset.h !== hb) { $('hotbar').innerHTML = hb; $('hotbar').dataset.h = hb; }
   for (const b of S.bubbles) {
     if (!b.el) { b.el = document.createElement('div'); b.el.className = 'bubble' + (b.boss ? ' boss' : ''); b.el.textContent = b.text; $('hud').appendChild(b.el); }
-    const c = toCss(b.c.x, b.c.y - 28); b.el.style.left = c.x + 'px'; b.el.style.top = c.y + 'px'; b.el.style.opacity = Math.min(1, b.t * 2);
+    const c = headCss(b.c, 28); b.el.style.left = c.x + 'px'; b.el.style.top = c.y + 'px'; b.el.style.opacity = Math.min(1, b.t * 2);
   }
   $('gunN').textContent = w ? ITEMS[w.id].name : 'Без оружия';
   const gi = w ? iconOf(w) : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
@@ -2436,11 +2447,12 @@ let zoom = 1, VW1, VH1;
 const ptr0 = { x: innerWidth / 2, y: innerHeight / 2 }, ptrOff = { x: 0, y: 0 };
 function zoomTo(z) {
   if (z === zoom) return;
-  const w = Math.ceil(VW1 * z), h = Math.ceil(VH1 * z), dx = (w - VW) / 2, dy = (h - VH) / 2, was = zoom, k = scale / z;
+  const w = Math.ceil(VW1 * z), h = Math.ceil(VH1 * z), dx = (w - VW) / 2, dy = (h - VH) / 2, was = zoom;
   VW = w; VH = h; zoom = z; S.cam.x -= dx; S.cam.y -= dy;
-  mouse.x = clamp(mouse.x + dx, 0, VW - 1); mouse.y = clamp(mouse.y + dy, 0, VH - 1); ptrOff.x = mouse.x * k - ptr0.x; ptrOff.y = mouse.y * k - ptr0.y;
+  holdPoint(mouse.x + dx, mouse.y + dy);
   if (was === 1) canvasSize(Math.ceil(VW1 * SCOPE_OUT), Math.ceil(VH1 * SCOPE_OUT)); else if (z === 1) canvasSize(VW, VH); else cssSize();
 }
+function holdPoint(x, y) { const k = scale / zoom; mouse.x = clamp(x, 0, VW - 1); mouse.y = clamp(y, 0, VH - 1); ptrOff.x = mouse.x * k - ptr0.x; ptrOff.y = mouse.y * k - ptr0.y; }
 function pointTo(x, y) {
   const f = S && S.ui ? 0 : Math.exp(-Math.hypot(x - ptr0.x, y - ptr0.y) / (innerWidth * 0.2)), k = scale / zoom; ptr0.x = x; ptr0.y = y; ptrOff.x *= f; ptrOff.y *= f;
   mouse.x = clamp((x + ptrOff.x) / k, 0, VW - 1); mouse.y = clamp((y + ptrOff.y) / k, 0, VH - 1);
