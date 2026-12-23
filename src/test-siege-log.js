@@ -23,3 +23,5 @@
   missionFail = wrap(missionFail, (snap, title, reason) => { if (S.siege) end('поражение: ' + reason); });
   addEventListener('pagehide', () => safe(() => { if (S && S.siege) end('страницу закрыли или обновили'); }));
 }
+// копия сохранения до пересчёта опыта (PR 75): если что-то пропадёт, её можно вернуть
+{ const s = localStorage.getItem('efr-save'), k = 'efr-save-before-138'; if (s && !localStorage.getItem(k) && !JSON.parse(s).slow) localStorage.setItem(k, s); }
