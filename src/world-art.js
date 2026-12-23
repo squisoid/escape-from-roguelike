@@ -5,7 +5,8 @@ const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'firebarrel', 'crate', 'crat
   'ex_car', 'ex_gate', 'ex_fence', 'ex_boat', 'ex_tower', 'ex_metro', 'ex_trail', 'ex_sewer', 'ex_bus', 'ex_bridge', 'ex_door', 'ex_rail', 'ex_heli'];
 const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_side', 'cu_side', 'cr_top', 'cg_top', 'cu_top', 'wall_side', 'wall_top', 'brick_side', 'wood_side'];
 const WTEX = {};
-const loadWorld = (k, f) => { const i = new Image(); i.onload = () => { i.hd = 2; f(i); }; i.src = 'img/world/' + k + '.png'; };
+const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер кэша скрипта — и картинкам, иначе браузер покажет старые
+const loadWorld = (k, f) => { const i = new Image(); i.onload = () => { i.hd = 2; f(i); }; i.src = 'img/world/' + k + '.png?' + WORLD_V; };
 for (const k of WORLD_OBJ) loadWorld(k, i => OBJ[k] = i);
 for (const k of WORLD_TEX) loadWorld(k, i => WTEX[k] = i);
 const worldReady = () => WORLD_TEX.every(k => WTEX[k]);
