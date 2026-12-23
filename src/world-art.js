@@ -16,6 +16,7 @@ const worldReady = () => {
   return !!_wready;
 };
 const texData = k => WTEX[k].data || (WTEX[k].data = (() => { const i = WTEX[k], c = cnv(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); })());
+for (const k of ['w_box0', 'w_box1', 'w_coal', 'w_btr', 'w_logs', 'w_flat']) loadWorld(k, i => OBJ[k] = i); // вагоны, tools/draw_wagons.py
 
 // ---------- Земля ----------
 const GTEX = { '.': 'g_asphalt', '~': 'g_asphalt', ',': 'g_dirt', '"': 'g_grass', '_': 'g_floor' };
