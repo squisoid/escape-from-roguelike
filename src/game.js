@@ -234,9 +234,9 @@ function raidEvent() {
   }
 }
 function spawnDrop() {
-  const pts = S.conts.filter(c => c.type !== 'body' && c.type !== 'pile'); if (!pts.length) return;
+  const pts = S.conts.filter(c => c.type !== 'body' && c.type !== 'pile' && !indoors(S.m, c.x / T | 0, c.y / T | 0)); if (!pts.length) return;
   const b = pts[Math.random() * pts.length | 0]; let x = b.x, y = b.y;
-  for (const [dx, dy] of [[24, 0], [-24, 0], [0, 24], [0, -24]]) if (!solidPx(S.m, b.x + dx, b.y + dy)) { x = b.x + dx; y = b.y + dy; break; }
+  for (const [dx, dy] of [[24, 0], [-24, 0], [0, 24], [0, -24]]) if (!solidPx(S.m, b.x + dx, b.y + dy) && !indoors(S.m, (b.x + dx) / T | 0, (b.y + dy) / T | 0)) { x = b.x + dx; y = b.y + dy; break; }
   const c = { type: 'airdrop', x, y, searched: false, name: CONT_NAMES.airdrop, items: [...rollLoot('airdrop'), ...rollLoot('airdrop')] };
   S.conts.push(c); S.drop = c;
   const l = { x, y: y - 10, r: 70, c: '255,70,50', gy: y, flick: true }; l.poly = lightPoly(l); S.lights.push(l);
