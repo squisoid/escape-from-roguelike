@@ -1450,6 +1450,7 @@ function canBuild(id) {
 }
 // доска розыска: фоторобот босса, награда по опасности локации; SAVE.wanted[loc]: 1 — убит, 2 — награда получена
 const bounty = loc => LOCATIONS[loc].danger * 2500 + BOSSES[loc].hp * 10;
+const bountyMark = () => Object.keys(BOSSES).some(k => (SAVE.wanted || {})[k] === 1); // есть награда, которую ещё не забрали
 const _foto = {}, foto = loc => _foto[loc] || (_foto[loc] = (SPR.bosses[loc] || SPR.boss).front[0].toDataURL());
 function openWanted() {
   S.ui = { kind: 'wanted' }; const W = SAVE.wanted || {};
