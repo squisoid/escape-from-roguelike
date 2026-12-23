@@ -57,7 +57,7 @@ function buildFinal() {
   for (let y = 0; y < H; y++) for (let x = river; x < bank; x++) { const on = y >= ry && y < ry + 4; m.ground[y * W + x] = on ? '_' : 'w'; m.block[y * W + x] = on ? 0 : 'water'; }
   for (let x = river; x < bank; x += 2) for (const y of [ry - 1, ry + 4]) m.block[y * W + x] = 'barrier'; // перила
   for (const [x, y] of [[102, 16], [106, 19], [111, 17], [114, 18]]) blocks(m, x, y, 1, 1, 'barrier');
-  obj(m, 'decor', 108, 16, { spr: 'd_wreck' }); m.block[ry * W + 107] = 'o'; m.objs[m.objs.length - 1].x -= T / 2; obj(m, 'firebarrel', 109, 16, { hidden: true, light: { r: 80, c: '255,120,40' } });
+  obj(m, 'decor', 108, 16, { spr: 'd_wreck' }); blocks(m, 105, 16, 6, 1, 'o'); m.objs[m.objs.length - 1].x -= T / 2; obj(m, 'firebarrel', 109, 16, { hidden: true, light: { r: 80, c: '255,120,40' } });
   // наши
   for (const [x, y] of [[120, 14], [122, 14], [120, 21], [122, 21]]) bags(x, y);
   for (const [x, y] of [[129, 12], [129, 24]]) { obj(m, 'uaz', x, y, {}); blocks(m, x - 1, y, 3, 1, 'o'); }

@@ -215,6 +215,7 @@ function startScene(kind, opt = {}) {
   for (const e of m.enemies) S.enemies.push(mkEnemy(e, kind));
   for (const c of m.conts) S.conts.push(Object.assign({}, c, { searched: false, name: CONT_NAMES[c.type], items: c.items ? c.items.map(i => Object.assign({}, i)) : (c.vault ? rollVault(c.vault) : rollLoot(c.type)).concat(kind === 'raid' && perk('lucky') && Math.random() < 0.4 ? rollLoot(c.type).slice(0, 1) : []) }));
   S.lights = m.lights.concat(m.objs.filter(o => o.light).map(o => ({ x: o.x, y: o.y - (o.type === 'lamp' ? 28 : 10), r: o.light.r, c: o.light.c, flick: o.type === 'firebarrel', gy: o.y - 2 })));
+  for (const o of m.objs) if (o.type === 'lamp') S.lights.push({ x: o.x + 26, y: o.y - 72, r: 15, c: o.light ? o.light.c : '255,220,150', gy: o.y - 72 }); // сам плафон
   for (const e of m.extracts) S.lights.push({ x: e.x, y: e.y - 12, r: 56, c: e.cost ? '227,179,65' : '90,220,90', gy: e.y });
   for (const l of S.lights) l.poly = lightPoly(l);
   S.rain = m.rain ? Array.from({ length: 260 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
@@ -1838,12 +1839,15 @@ function render(dt) {
     const b = m.block[ty * m.w + tx];
     if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = wart ? blockHD(m, b, tx, ty) : blockTex(b, BLK[b].k === 'paint' ? hash(tx, ty) % 7 : (tx * 7 + ty * 13) % 3), h = t.height / (t.hd || 1); ctx.drawImage(wart ? hdSprite(t, DN) : t, tx * T - sx, ty * T + T - h - sy, T, h); }]);
   }
-  const inView = (x, y) => x > sx - 40 && x < sx + VW + 40 && y > sy - 20 && y < sy + VH + 50;
-  for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.k ?? o.y, () => drawObj(o, sx, sy)]);
+  const inView = (x, y) => x > sx - 60 && x < sx + VW + 60 && y > sy - 20 && y < sy + VH + 115; // запас — под высокие вышки, фонари и деревья
+  // высокое (деревья, кузова, вышки) бледнеет, когда за ним кто-то стоит или лежит лут
+  const hid = [S.player, ...S.enemies.filter(e => !e.dead && seen(e)), ...(S.allies || []), ...S.conts.filter(c => !c.searched)].filter(c => inView(c.x, c.y));
+  const veil = (o, w, h) => { const on = h > 26 && hid.some(c => c.y < o.y - 2 && c.y > o.y - h + 6 && Math.abs(c.x - o.x) < w / 2); o.fade = clamp((o.fade ?? 1) + (on ? -4 : 4) * dt, .4, 1); return o.fade; };
+  for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.k ?? o.y, () => { const i = !m.paint && o.type !== 'lamp' && objImg(o); if (i) ctx.globalAlpha = veil(o, i.width / (i.hd || 1) - 8, i.height / (i.hd || 1)); drawObj(o, sx, sy); ctx.globalAlpha = 1; }]);
   // выход: свой спрайт за спиной у точки эвакуации (плоские — люк, вертолётка — под ногами)
   for (const e of m.extracts) if (e.kind !== 'none' && inView(e.x, e.y)) { const img = OBJ['ex_' + e.kind] || OBJ.extract, flat = e.kind === 'heli' || e.kind === 'sewer';
     const k = img.hd || 1, w = img.width / k, h = Math.round(img.height / k);
-    L.push([flat ? e.y - 40 : e.y - 8, () => ctx.drawImage(img.hd ? hdSprite(img, DN) : img, Math.round(e.x - sx - w / 2), Math.round(e.y - sy - h + (flat ? h / 2 + 2 : -4)), Math.round(w * DN) / DN, Math.round(img.height / k * DN) / DN)]); }
+    L.push([flat ? e.y - 40 : e.y - 8, () => { if (!flat) ctx.globalAlpha = veil(e, w - 8, h); ctx.drawImage(img.hd ? hdSprite(img, DN) : img, Math.round(e.x - sx - w / 2), Math.round(e.y - sy - h + (flat ? h / 2 + 2 : -4)), Math.round(w * DN) / DN, Math.round(img.height / k * DN) / DN); ctx.globalAlpha = 1; }]); }
   const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
@@ -1889,17 +1893,19 @@ function grade() {
   if (!_vg || _vg.w !== VW || _vg.h !== VH) { const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.55); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,8,14,.55)'); _vg = { g, w: VW, h: VH }; }
   ctx.fillStyle = _vg.g; ctx.fillRect(0, 0, VW, VH);
 }
+// картинка объекта карты; у модулей, сидящего Деда и дверей она особая — их рисует drawObj
+function objImg(o) {
+  if (o.type === 'tree') return o.v < 3 ? OBJ['tree' + o.v] : OBJ['spruce' + (o.v - 3)];
+  if (o.type === 'barrel') return OBJ['barrel' + (o.v || 0)];
+  if (o.type === 'firebarrel') return o.hidden ? null : OBJ.firebarrel;
+  if (o.type === 'decor') return OBJ[o.fx === 'cat' ? 'b_cat' + ((S.t * 1.5 | 0) % 2) : o.spr];
+  return OBJ[o.type];
+}
 function drawObj(o, sx, sy) {
   const x = Math.round(o.x - sx), y = Math.round(o.y - sy) - (o.z || 0) + (o.id === 'generator' && SAVE.modules.generator && (S.t * 14 | 0) % 3 === 0 ? 1 : 0); // z — висит на стене; генератор дрожит
-  let img = null;
-  if (o.type === 'tree') img = o.v < 3 ? OBJ['tree' + o.v] : OBJ['spruce' + (o.v - 3)];
-  else if (o.type === 'barrel') img = OBJ['barrel' + (o.v || 0)];
-  else if (o.type === 'firebarrel') { if (!o.hidden) img = OBJ.firebarrel; }
-  else if (o.type === 'module') { const l = SAVE.modules[o.id]; img = OBJ[o.id + (o.id === 'stash' ? 2 + l : l)]; }
-  else if (o.sit) { ctx.drawImage(SPR.ded.front[0], 0, 0, 18, 15, x - 9, y - 23 - (OBJ.b_table.hd ? o.sit : 0), 18, 15); return; } // сидит: только верх, ноги под столом
-  else if (o.type === 'decor') img = OBJ[o.fx === 'cat' ? 'b_cat' + ((S.t * 1.5 | 0) % 2) : o.spr];
-  else if (o.type === 'door') return;
-  else img = OBJ[o.type];
+  if (o.type === 'door') return;
+  if (o.sit) { ctx.drawImage(SPR.ded.front[0], 0, 0, 18, 15, x - 9, y - 23 - (OBJ.b_table.hd ? o.sit : 0), 18, 15); return; } // сидит: только верх, ноги под столом
+  const l = o.type === 'module' && SAVE.modules[o.id], img = o.type === 'module' ? OBJ[o.id + (o.id === 'stash' ? 2 + l : l)] : objImg(o);
   if (o.fx === 'bag') { drawBag(o, x, y, img); return; }
   if (img) {
     const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1), sw = o.type === 'tree' ? 14 : o.type === 'lamp' ? 8 : w - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
@@ -1907,7 +1913,7 @@ function drawObj(o, sx, sy) {
     else ctx.drawImage(img, x - (w >> 1), y - h + 1);
     if (o.fx) baseFx(o, x, y, img);
   }
-  if (o.type === 'firebarrel') for (let i = 0; i < 6; i++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 3 + Math.random() * 6 | 0, y - (o.hidden ? 4 : img && img.hd ? 15 : 13) - Math.random() * 7 | 0, 1, 2);
+  if (o.type === 'firebarrel') for (let i = 0; i < 6; i++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 3 + Math.random() * 6 | 0, y - (o.hidden ? 4 : 13) - Math.random() * 7 | 0, 1, 2);
   if (o.type === 'module') { const l = SAVE.modules[o.id], M = MODULES[o.id]; for (let i = 0; i < M.max; i++) P(ctx, i < l ? '#e3b341' : '#3a3a34', x - M.max * 2 + i * 4, y + 3, 3, 2); }
 }
 function drawCont(c, sx, sy, hl) {

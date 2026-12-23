@@ -16,14 +16,30 @@ def cell(sheet, cols, rows, i):
 def objects(path, cols, rows, specs):
     sheet = Image.open(path)
     for i, s in enumerate(specs):
-        if not s: continue
-        name, size = s; im = cut(cell(sheet, cols, rows, i), size)
+        if not s[0]: continue
+        name, size = s; im = cut(cell(sheet, cols, rows, i), round(size * M))
         if name == 'lamp':                                     # столб должен стоять по центру картинки
             a = np.asarray(im)[-6:, :, 3]; xs = np.where(a.any(0))[0]; px = (xs[0] + xs[-1]) / 2
             w = round(2 * max(px, im.width - px)); o = Image.new('RGBA', (w, im.height)); o.paste(im, (round(w / 2 - px), 0)); im = o
         if name.startswith('crate'):                           # ящики армейские: увести жёлтое дерево в оливковый
             a = np.asarray(im).astype(float); a[..., :3] *= (.8, .9, .95); im = Image.fromarray(a.astype('uint8'), 'RGBA')
+        if name == 'ex_bus':                                   # стекло просвечивало фоном: сиреневое — в серо-голубое
+            a = np.asarray(im).astype(int); q = (a[..., 0] - a[..., 1] > 8) & (a[..., 2] - a[..., 1] > 8); a[q, 0] = a[q, 1] * .85; a[q, 2] = a[q, 1] * 1.08; im = Image.fromarray(a.astype('uint8'), 'RGBA')
         save(im, name)
+
+def heli():                                                    # вертолётная площадка: бетон со стен, разметка и огни по углам
+    from PIL import ImageDraw
+    W, H = 208, 176; t = Image.open(os.path.join(OUT, 'wall_top.png')).convert('RGB'); im = Image.new('RGB', (W, H))
+    for y in range(0, H, t.height):
+        for x in range(0, W, t.width): im.paste(t, (x, y))
+    a = np.asarray(im).astype(float) * .72; m = Image.new('L', (W * 4, H * 4)); d = ImageDraw.Draw(m); e = lambda *v: [q * 4 for q in v]
+    d.ellipse(e(26, 10, 182, 166), outline=255, width=20); d.rectangle(e(76, 54, 86, 122), fill=255); d.rectangle(e(122, 54, 132, 122), fill=255); d.rectangle(e(76, 83, 132, 93), fill=255)
+    k = np.asarray(m.resize((W, H), Image.BOX)).astype(float)[..., None] / 255; r = np.random.default_rng(3); k = (k > .5) * (r.random((H, W, 1)) > .14) * (.62 + a.mean(2, keepdims=True) / 400)
+    a = a * (1 - k) + np.array([206, 200, 178]) * k; im = Image.fromarray(a.clip(0, 255).astype('uint8'), 'RGB'); d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, W - 1, H - 1), outline=(15, 16, 19)); d.line((1, 1, W - 2, 1), fill=(150, 152, 146))
+    for x in (6, W - 13):
+        for y in (6, H - 13): d.rectangle((x, y, x + 6, y + 6), fill=(15, 16, 19)); d.rectangle((x + 1, y + 1, x + 5, y + 5), fill=(170, 120, 40)); d.rectangle((x + 2, y + 2, x + 3, y + 3), fill=(255, 224, 130))
+    save(im.convert('RGBA'), 'ex_heli')
 
 def tone(a, rgb, contrast=1.0):                                # средний цвет плитки — в палитру игры
     m = a.reshape(-1, 3).mean(0); return np.clip((a / m - 1) * contrast * np.array(rgb) + np.array(rgb), 0, 255)
@@ -56,15 +72,20 @@ def walls(path):
     a = np.asarray(cell(s, 2, 3, 2).resize((160, 80), Image.BOX)).astype(float); save(img(a * .8), 'brick_side')
     a = np.asarray(cell(s, 2, 3, 3).resize((192, 96), Image.BOX)).astype(float); save(img(a * .95), 'wood_side')
 
-P = [('barrel0', 32), ('barrel1', 32), ('barrel2', 32), ('firebarrel', 32), ('crate', 38), ('crateOpen', 38), ('toolbox', 30), ('medbag', 28), ('lamp', 68), ('d_tires', 46), ('d_pipes', 70), ('d_transformer', 58)]
-F = [('tree0', 88), ('tree1', 88), ('tree2', 84), ('spruce0', 100), ('spruce1', 92), ('safe', 38), ('pc', 46), ('jacket', 32)]
-D1 = [('d_haystack', 48), ('d_well', 56), ('d_logs', 62), ('d_dumpster', 48), ('d_kiosk', 64), ('d_sedan', 86), ('d_bollard', 24), ('d_pallets', 48), ('d_sandbags', 50), ('d_wreck', 92), ('d_hedgehog', 40), ('d_container', 90)]
-D2 = [('d_signal', 78), ('d_sleepers', 48), ('d_cistern', 96), ('d_cart', 34), ('d_billboard', 66), ('d_vending', 54), ('uaz', 86), ('airdrop', 44), ('fridge', 52), ('dresser', 40), ('cabinet', 50), (None, 64)]
+# размеры — в метрах по длинной стороне картинки: человек в игре 23 пикселя на 1,8 м, то есть 12,8 пикселя (25,6 точки) на метр.
+# Мелочь вроде аптечек и колпаков чуть крупнее настоящей, иначе её не видно; деревья взяты невысокие, 5-6 метров
+M = 25.6
+P = [('barrel0', 1.1), ('barrel1', 1.1), ('barrel2', 1.1), ('firebarrel', 1.1), ('crate', 1.3), ('crateOpen', 1.3), ('toolbox', .9), ('medbag', .85), ('lamp', 6.2), ('d_tires', 1.6), ('d_pipes', 3.8), ('d_transformer', 2.3)]
+F = [('tree0', 5.6), ('tree1', 5.4), ('tree2', 5.2), ('spruce0', 6.4), ('spruce1', 6), ('safe', 1.4), ('pc', 1.5), ('jacket', 1)]
+D1 = [('d_haystack', 2.2), ('d_well', 2.2), ('d_logs', 3.8), ('d_dumpster', 1.9), ('d_kiosk', 3), ('d_sedan', 4.2), ('d_bollard', .8), ('d_pallets', 1.4), ('d_sandbags', 2.1), ('d_wreck', 6.6), ('d_hedgehog', 1.4), ('d_container', 5.4)]
+D2 = [('d_signal', 5), ('d_sleepers', 2.5), ('d_cistern', 7), ('d_cart', 1.15), ('d_billboard', 5.2), ('d_vending', 1.95), ('uaz', 4.1), ('airdrop', 1.6), ('fridge', 1.9), ('dresser', 1.3), ('cabinet', 2), (None, 1)]
+E1 = [('ex_car', 4), ('ex_gate', 5.4), ('ex_fence', 6.4), ('ex_boat', 5.4), ('ex_tower', 8.5), ('ex_metro', 5.4)]
+E2 = [('ex_trail', 2.3), ('ex_sewer', 1.7), ('ex_bus', 4.2), ('ex_bridge', 3.8), ('ex_door', 3), ('ex_rail', 2.6)]
 if __name__ == '__main__':
-    # остальные листы — по имени: decor1=… decor2=…
+    # остальные листы — по имени: decor1= decor2= exits1= exits2=
     extra = dict(a.split('=', 1) for a in sys.argv if '=' in a); sys.argv = [a for a in sys.argv if '=' not in a]
-    for k, sp in (('decor1', D1), ('decor2', D2)):
-        if k in extra: objects(extra[k], 4, 3, sp)
+    for k, sp, cols, rows in (('decor1', D1, 4, 3), ('decor2', D2, 4, 3), ('exits1', E1, 3, 2), ('exits2', E2, 3, 2)):
+        if k in extra: objects(extra[k], cols, rows, sp)
     if len(sys.argv) < 4: sys.exit()
-    objects(sys.argv[1], 4, 3, P); ground(sys.argv[2]); walls(sys.argv[3])
+    objects(sys.argv[1], 4, 3, P); ground(sys.argv[2]); walls(sys.argv[3]); heli()
     if len(sys.argv) > 4: objects(sys.argv[4], 4, 2, F)

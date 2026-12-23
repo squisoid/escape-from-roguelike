@@ -1,7 +1,8 @@
 // ---------- Нарисованный мир рейда ----------
 // Картинки из img/world (tools/cut_world.py): 2 точки картинки на пиксель мира. Пока они не загрузились, мир рисуется кодом из art.js.
 const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'firebarrel', 'crate', 'crateOpen', 'toolbox', 'medbag', 'lamp', 'd_tires', 'd_pipes', 'd_transformer', 'tree0', 'tree1', 'tree2', 'spruce0', 'spruce1', 'safe', 'pc', 'jacket',
-  'd_haystack', 'd_well', 'd_logs', 'd_dumpster', 'd_kiosk', 'd_sedan', 'd_bollard', 'd_pallets', 'd_sandbags', 'd_wreck', 'd_hedgehog', 'd_container', 'd_signal', 'd_sleepers', 'd_cistern', 'd_cart', 'd_billboard', 'd_vending', 'uaz', 'airdrop', 'fridge', 'dresser', 'cabinet'];
+  'd_haystack', 'd_well', 'd_logs', 'd_dumpster', 'd_kiosk', 'd_sedan', 'd_bollard', 'd_pallets', 'd_sandbags', 'd_wreck', 'd_hedgehog', 'd_container', 'd_signal', 'd_sleepers', 'd_cistern', 'd_cart', 'd_billboard', 'd_vending', 'uaz', 'airdrop', 'fridge', 'dresser', 'cabinet',
+  'ex_car', 'ex_gate', 'ex_fence', 'ex_boat', 'ex_tower', 'ex_metro', 'ex_trail', 'ex_sewer', 'ex_bus', 'ex_bridge', 'ex_door', 'ex_rail', 'ex_heli'];
 const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_side', 'cu_side', 'cr_top', 'cg_top', 'cu_top', 'wall_side', 'wall_top', 'brick_side', 'wood_side'];
 const WTEX = {};
 const loadWorld = (k, f) => { const i = new Image(); i.onload = () => { i.hd = 2; f(i); }; i.src = 'img/world/' + k + '.png'; };
@@ -101,14 +102,22 @@ function blockHD(m, b, tx, ty) {
 
 // ---------- Объекты заданий ----------
 // У них много состояний, поэтому они остаются кодовыми, но получают ту же плотность: гладкое увеличение вдвое (Scale2x), тёмный контур, свет сверху слева и лёгкая фактура
-function finishHD(src) {
-  const w = src.width, h = src.height, s = src.getContext('2d').getImageData(0, 0, w, h).data, p = new Uint32Array(s.buffer), W = w * 2 + 2, H = h * 2 + 2, out = new Uint32Array(W * H);
+// высокие (столб связи, антенна, радиомачта) вдвое больше остальных: рядом с человеком это 5-9 метров
+const Q_TALL = /^q_(tap|ant_on|radio)/;
+function scale2x(src) {
+  const w = src.width, h = src.height, p = new Uint32Array(src.getContext('2d').getImageData(0, 0, w, h).data.buffer), c = cnv(w * 2, h * 2), g = c.getContext('2d'), img = g.createImageData(w * 2, h * 2), out = new Uint32Array(img.data.buffer);
   const at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : p[y * w + x];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const e = at(x, y), b = at(x, y - 1), d = at(x - 1, y), f = at(x + 1, y), n = at(x, y + 1), k = b !== n && d !== f, o = (y * 2 + 1) * W + x * 2 + 1;
-    out[o] = k && d === b ? d : e; out[o + 1] = k && b === f ? f : e; out[o + W] = k && d === n ? d : e; out[o + W + 1] = k && n === f ? f : e;
+    const e = at(x, y), b = at(x, y - 1), d = at(x - 1, y), f = at(x + 1, y), n = at(x, y + 1), k = b !== n && d !== f, o = y * w * 4 + x * 2;
+    out[o] = k && d === b ? d : e; out[o + 1] = k && b === f ? f : e; out[o + w * 2] = k && d === n ? d : e; out[o + w * 2 + 1] = k && n === f ? f : e;
   }
-  const c = cnv(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), a = img.data, q = new Uint8Array(out.buffer), op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && q[(y * W + x) * 4 + 3] > 127;
+  g.putImageData(img, 0, 0); return c;
+}
+function finishHD(src, tall) {
+  src = scale2x(tall ? scale2x(src) : src);
+  const W = src.width + 2, H = src.height + 2, b = cnv(W, H).getContext('2d'); b.drawImage(src, 1, 1); const q = b.getImageData(0, 0, W, H).data;
+  const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && q[(y * W + x) * 4 + 3] > 127;
+  const c = cnv(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), a = img.data;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = (y * W + x) * 4;
     if (!op(x, y)) { if (op(x - 1, y) || op(x + 1, y) || op(x, y - 1) || op(x, y + 1)) { a[i] = 15; a[i + 1] = 16; a[i + 2] = 19; a[i + 3] = 255; } continue; }
@@ -117,4 +126,4 @@ function finishHD(src) {
   }
   g.putImageData(img, 0, 0); c.hd = 2; return c;
 }
-for (const k in OBJ) if (k.startsWith('q_') && k !== 'q_rail' || k === 'extract') OBJ[k] = finishHD(OBJ[k]);
+for (const k in OBJ) if (/^(q_|extract$)/.test(k) && k !== 'q_rail') OBJ[k] = finishHD(OBJ[k], Q_TALL.test(k));
