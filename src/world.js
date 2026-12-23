@@ -120,6 +120,7 @@ function buildConvoy(seed) {
   m.roads = p.roads.map(q => q.d === 'h' ? { ...q, w: q.w + D } : { ...q, x: q.x + D }); fill(m, 0, 37, D, 4, '.');
   // что было выложено для пролога, герой уже забрал: в ящиках случайное
   m.conts = p.conts.filter(c => c.type !== 'body' && c.type !== 'uaz').map(c => { mv(c); delete c.items; return c; });
+  m.blds = [{ x: D + 28, y: 17, w: 16, h: 12 }, { x: D + 2, y: 3, w: 8, h: 6 }]; // склад и сторожка
   // грузовик съехал с дороги и сгорел, груз вокруг
   obj(m, 'decor', 13, 38, { spr: 'd_truck', solid: false }); blocks(m, 11, 38, 5, 1, 'o');
   obj(m, 'firebarrel', 15, 37, { light: { r: 80, c: '255,120,40' }, hidden: true, fire: true });
@@ -263,6 +264,14 @@ function siteExit(m, e, blds, taken, r) {
   clearRect(m, c[0] - (w >> 1), c[1] - top, w, h); if (pave) fill(m, c[0] - (w >> 1), c[1] - top, w, h, pave);
   return at(mid(c), c[1] * T + 12);
 }
+// деревья и фонари прямо перед выходом закрывали бы его
+function openView(m) {
+  m.objs = m.objs.filter(o => {
+    const hide = (o.type === 'tree' || o.type === 'lamp') && m.extracts.some(e => Math.abs(o.x - e.x) < 44 && o.y > e.y - 4 && o.y < e.y + 84); if (hide) m.block[o.ty * m.w + o.tx] = 0; return !hide;
+  });
+}
+// клетка внутри здания или в его стене
+function indoors(m, x, y) { return (m.blds || []).some(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h); }
 // убрать всё, что стоит в прямоугольнике; контейнеры и широкий декор — целиком
 function clearRect(m, x, y, w, h) {
   const W = m.w, inR = (i, j) => i >= x && i < x + w && j >= y && j < y + h, drop = [];
@@ -360,7 +369,8 @@ function tryRaid(loc, seed) {
     for (let x = bx + 3; x < bx + bw - 3; x += 9) { gap(m, x, by + 10, 3, 1); gap(m, x, by + bh - 11, 3, 1); }
     for (const [x, y, w, h] of [[bx + (bw >> 1) - 2, by, 4, 1], [bx + (bw >> 1) - 2, by + bh - 1, 4, 1], [bx, by + (bh >> 1) - 1, 1, 3], [bx + bw - 1, by + (bh >> 1) - 1, 1, 3]]) gap(m, x, y, w, h);
     for (let x = bx + 2; x < bx + bw - 3; x += 9) for (const y of [by + 3, by + bh - 6]) { loot(x + 2, y); if (r() < .6) loot(x + 4, y + 2); if (r() < .5) enemy(m, x + 3, y + 1); }
-    for (let x = bx + 4; x < bx + bw - 4; x += 8) { obj(m, 'lamp', x, by + (bh >> 1), { light: { r: 70, c: '220,230,255' } }); }
+    for (let x = bx + 4; x < bx + bw - 4; x += 8) { m.lights.push({ x: x * T + 8, y: (by + (bh >> 1)) * T, r: 70, c: '220,230,255', gy: (by + (bh >> 1)) * T }); // свет под потолком: уличным фонарям в здании не место
+      }
     mark(bx - 2, by - 2, bw + 4, bh + 4);
   }
   // дороги
@@ -452,11 +462,9 @@ function tryRaid(loc, seed) {
     if (!q || Math.hypot(q.x - sp.x, q.y - sp.y) < 25) return null;
     moor(m, e, q.x * T - 3, q.y * T + 26, 1);
   }
-  const placedEx = m.extracts.filter(e => e.kind === 'none'), rs = R(seed + 77), blds = mallB ? [...rooms, mallB] : rooms;
+  const placedEx = m.extracts.filter(e => e.kind === 'none'), rs = R(seed + 77), blds = m.blds = mallB ? [...rooms, mallB] : rooms;
   for (const e of m.extracts.filter(e => e.kind !== 'none')) { if (!siteExit(m, e, blds, placedEx, rs)) return null; placedEx.push(e); }
-  m.objs = m.objs.filter(o => { // деревья и фонари перед выходом закрывали бы его
-    const hide = (o.type === 'tree' || o.type === 'lamp') && m.extracts.some(e => Math.abs(o.x - e.x) < 44 && o.y > e.y - 4 && o.y < e.y + 84); if (hide) m.block[o.ty * W + o.tx] = 0; return !hide;
-  });
+  openView(m);
   sp.x = m.start.x / T | 0; sp.y = m.start.y / T | 0;
   // связность
   const seen = reach(m, sp.x, sp.y);
@@ -480,17 +488,21 @@ function tryRaid(loc, seed) {
     const open = reach(m, sp.x, sp.y); if (m.extracts.some(e => !open[Math.floor(e.y / T) * W + Math.floor(e.x / T)])) return null;
   }
   // платный выход: машина проводника там, где она сильнее всего сокращает дорогу от лута до выхода
-  const inRoom = (x, y) => room && x >= room.x - 1 && x <= room.x + room.w && y >= room.y - 1 && y <= room.y + room.h;
   const away = (x, y, q) => Math.hypot(q.x / T - x, q.y / T - y), exD = m.conts.map(c => Math.min(...m.extracts.map(e => away(c.tx, c.ty, e))));
+  // только под открытым небом: сначала места на дороге, потом рядом с ней, потом любые
+  const onRoad = (x, y, d) => m.roads.some(q => x >= q.x - d && x < q.x + q.w + d && y >= q.y - d && y < q.y + q.h + d);
   let car = null, best = 0;
-  for (let y = 6; y < H - 6; y += 2) for (let x = 6; x < W - 6; x += 2) {
-    if (!seen[y * W + x] || inRoom(x, y) || away(x, y, m.start) < 18 || m.extracts.some(e => away(x, y, e) < 16)) continue;
-    let ok = true; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (solidAt(m, x + i, y + j) || m.conts.some(c => c.tx === x + i && c.ty === y + j)) ok = false;
-    const save = ok ? m.conts.reduce((a, c, k) => a + Math.max(0, exD[k] - Math.hypot(c.tx - x, c.ty - y)), 0) : 0;
-    if (save > best) { best = save; car = { x, y }; }
+  for (const near of [0, 4, 99]) {
+    for (let y = 5; y < H - 5; y++) for (let x = 5; x < W - 5; x++) {
+      if (!seen[y * W + x] || near < 99 && !onRoad(x, y, near) || away(x, y, m.start) < 18 || m.extracts.some(e => away(x, y, e) < 16)) continue;
+      let ok = true; for (let j = -1; j <= 1 && ok; j++) for (let i = -2; i <= 2; i++) if (solidAt(m, x + i, y + j) || '=_'.includes(m.ground[(y + j) * W + x + i]) || indoors(m, x + i, y + j) || m.conts.some(c => c.tx === x + i && c.ty === y + j)) { ok = false; break; }
+      const save = ok ? m.conts.reduce((a, c, k) => a + Math.max(0, exD[k] - Math.hypot(c.tx - x, c.ty - y)), 0) : 0;
+      if (save > best) { best = save; car = { x, y }; }
+    }
+    if (car) break;
   }
   if (car) {
-    m.extracts.push({ x: car.x * T + 8, y: car.y * T + 12, name: 'Машина проводника', kind: 'car', cost: 400 + L.danger * 250 });
+    m.extracts.push({ x: car.x * T + 8, y: car.y * T + 12, name: 'Машина проводника', kind: 'car', cost: 400 + L.danger * 250 }); openView(m);
     m.enemies = m.enemies.filter(e => Math.hypot(e.tx - car.x, e.ty - car.y) > 6); // у самой машины никто не стоит
   }
   // дикий ЧВК: ходит по карте, лутает и уходит через выход

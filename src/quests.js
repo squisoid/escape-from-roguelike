@@ -286,11 +286,13 @@ function questForgot(loc) {
 const questNight = loc => Object.keys(QUESTS).some(g => { const q = curQuest(g); return q && qState(g).active && !questReady(g) && q.goal.loc === loc && q.goal.night; });
 // подходящие клетки: достижимые, не в запертой комнате, не у входа и выхода, n штук подальше друг от друга
 // from — точка прошлого шага: новая будет как можно дальше от неё, хотя бы через полкарты
-function questSpots(n, on, from) {
+const Q_OUT = /^q_(tap|ant|radio|jam|fire)/; // столб связи, антенна, мачта и сигнальный огонь — только под открытым небом
+function questSpots(n, on, from, out) {
   const m = S.m, W = m.w, sx = m.start.x / T | 0, sy = m.start.y / T | 0, seen = reach(m, sx, sy), K = m.lockedRoom, C = [];
   for (let y = 2; y < m.h - 2; y++) for (let x = 2; x < W - 2; x++) {
     if (!seen[y * W + x] || Math.hypot(x - sx, y - sy) < 16 || Math.hypot(x - S.player.x / T, y - S.player.y / T) < 7) continue;
     if (K && x >= K.x - 1 && x <= K.x + K.w && y >= K.y - 1 && y <= K.y + K.h) continue;
+    if (out && indoors(m, x, y)) continue;
     if (on === 'rail' ? m.ground[y * W + x] !== '=' : on === 'shore' ? !(y >= m.h - 11 && m.ground[y * W + x] === '_') : false) continue;
     if (!on) { let ok = true; for (let j = -1; j <= 1 && ok; j++) for (let i = -1; i <= 1; i++) if (solidAt(m, x + i, y + j)) { ok = false; break; } if (!ok) continue; }
     if (S.conts.some(c => Math.hypot(c.x / T - x, c.y / T - y) < 2.5) || m.extracts.some(e => Math.hypot(e.x / T - x, e.y / T - y) < 5) || m.objs.some(o => o.interact && Math.hypot(o.x / T - x, o.y / T - y) < 3)) continue;
@@ -300,10 +302,10 @@ function questSpots(n, on, from) {
     let far = QUEST_FAR, F = []; for (; far > 0 && !F.length; far -= 5) F = C.filter(c => Math.hypot(c.x - from.tx, c.y - from.ty) >= far);
     if (F.length) C.splice(0, C.length, ...F);
   }
-  const out = [];
-  for (let gap = 20; out.length < n && gap >= 0; gap -= 4) for (let k = 0; k < 60 && out.length < n && C.length; k++) { const c = C[Math.random() * C.length | 0]; if (!out.includes(c) && out.every(o => Math.hypot(o.x - c.x, o.y - c.y) >= gap)) out.push(c); }
-  if (on && out.length < n) out.push(...questSpots(n - out.length, null, from)); // причалы заняты — куда получится
-  return out;
+  const res = [];
+  for (let gap = 20; res.length < n && gap >= 0; gap -= 4) for (let k = 0; k < 60 && res.length < n && C.length; k++) { const c = C[Math.random() * C.length | 0]; if (!res.includes(c) && res.every(o => Math.hypot(o.x - c.x, o.y - c.y) >= gap)) res.push(c); }
+  if (on && res.length < n) res.push(...questSpots(n - res.length, null, from, out)); // причалы заняты — куда получится
+  return res;
 }
 const QUEST_FAR = 40; // клеток между шагами задания (карта 84×60)
 // у каждой точки бродит хотя бы один бандит, иногда двое; если рядом уже кто-то живёт — хватит его
@@ -331,7 +333,7 @@ function questSetup() {
     if (G.type !== 'do') continue;
     const step = stepOf(q, st);
     if (step.on === 'spot') { spotSetup(g, step, st); continue; }
-    for (const at of questSpots(G.steps ? 1 : goalN(q) - st.prog, step.on)) putQuest(g, step, at);
+    for (const at of questSpots(G.steps ? 1 : goalN(q) - st.prog, step.on, null, Q_OUT.test(step.spr))) putQuest(g, step, at);
   }
 }
 // охрана босса этой локации; если на карте встала не вся — добавить рядом с ним
@@ -402,7 +404,7 @@ function stepDone(o) {
   const g = o.g, q = curQuest(g), st = qState(g); if (!q || !st.active) return;
   st.prog++; if (o.step.id) (st.got = st.got || []).push(o.step.id); SFX.pick(); log(`Задание «${q.name}»: ${st.prog}/${goalN(q)}`, 'acc');
   if (questReady(g)) { log(`Задание «${q.name}» сделано. Выбирайся и вернись к ${GIVER[g].to}`, 'acc'); return; }
-  if (q.goal.steps) { const s = stepOf(q, st); if (s.stay) Object.assign(o, { step: s, spr: s.spr, interact: 'quest' }); else { const [at] = questSpots(1, s.on, o); if (at) putQuest(g, s, at); } }
+  if (q.goal.steps) { const s = stepOf(q, st); if (s.stay) Object.assign(o, { step: s, spr: s.spr, interact: 'quest' }); else { const [at] = questSpots(1, s.on, o, Q_OUT.test(s.spr)); if (at) putQuest(g, s, at); } }
 }
 // бандиты сбегаются на шум: появляются вне поля зрения и идут к точке
 // make — кого создать на клетке { tx, ty }, без него — обычных бандитов; возвращает прибежавших
