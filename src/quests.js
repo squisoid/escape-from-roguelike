@@ -220,7 +220,7 @@ function questHTML(g) {
   const st = qState(g), q = curQuest(g), Q = QUESTS[g];
   if (!q) return `<p class="ok">Все задания ${GIVER[g].gen} выполнены.</p>`;
   let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small>${q.call ? radioCall(q.call[0], q.call[1]) : ''}<p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}${rewardText(q) ? `<p>Награда: ${rewardText(q)}</p>` : ''}${opensText(q)}`;
-  if (specialOpen() === q.goal.type) return h + `<button data-a="gofinal">Собраться и выйти</button></div>`;
+  if (specialOn(q.goal.type)) return h + `<button data-a="gofinal:${q.goal.type}">Собраться и выйти</button></div>`;
   h += !st.active ? `<button data-a="qtake:${g}">Взять задание</button>` : `<button data-a="qdone:${g}" ${questReady(g) ? '' : 'disabled'}>${['fetch', 'story'].includes(q.goal.type) ? 'Сдать' : 'Получить награду'}</button>`;
   if (q.goal.type === 'story' && storyOpen(q.goal.k)) h += `<button data-a="gostory">Открыть карту</button><p class="dim">Рейд отмечен синей меткой на карте.</p>`;
   return h + '</div>';

@@ -1,11 +1,11 @@
-// Оборона базы: задание Киры перед «Прорывом». Двор бункера из пролога, волны врагов с четырёх сторон, герой один, Дед подсказывает по рации, откуда идут.
+// Оборона базы: задание Деда. Двор бункера из пролога, волны врагов с четырёх сторон, герой один, Дед подсказывает по рации, откуда идут.
 // Провал — погиб герой или выломали дверь; сохранение возвращается, как было до выхода (S.siege.snap).
 
-QUESTS.kira.push({ id: 'siege', name: 'Осада', who: 'ded', reward: { money: 8000, items: [['medkit', 2], ['a545bp', 60]] }, goal: { type: 'siege', loc: 'siege' },
-  call: ['ded', 'Сокол, к мониторам! Фонари в лесу, много. Люди Грома нашли бункер и идут за нами. Со всех сторон идут.'],
-  text: 'Шмель ещё хромает, я держу связь, Дед смотрит в камеры. Снаружи будешь ты один. Он скажет, откуда идут. Не подпускай их к двери: выломают, и всё.',
-  give: 'Патроны я сложила у двери. Возьми свои тоже.',
-  done: 'Дверь цела! Я её сам варил, между прочим. Но теперь они знают, где мы. Сидеть тут больше нельзя, сынок. Пора уходить.' });
+// Сразу после спасения Киры: по их следам пришли бандиты
+QUESTS.ded.splice(QUESTS.ded.findIndex(q => q.id === 'kira') + 1, 0, { id: 'siege', name: 'Осада', reward: { money: 5000, items: [['medkit', 2], ['a545', 60]] }, goal: { type: 'siege', loc: 'siege' },
+  text: 'Беда, Сокол. Вас с Кирой от самого Города вели, по следам и пришли. На камерах фонари, со всех сторон. Кира еле на ногах стоит, так что снаружи ты один. Я сяду за камеры и скажу по рации, откуда лезут. К двери не подпускай: выломают, и всё.',
+  give: 'Патроны в ящике у двери. Иди, сынок, я на связи.',
+  done: 'Дверь цела! Сам варил, между прочим. Кто вас выследил, уже никому не расскажет, где мы живём. А следы от Города я песком засыплю, хватит с нас гостей.' });
 MUSIC.TRACKS.siege = 'zone';
 
 // ---------- Карта: пролог, к которому с севера и востока добавлен лес ----------
@@ -38,16 +38,16 @@ const SIDES = {
   w: { t: 'с запада', at: [26, 20, 5, 6], mark: [30, 24] },
   e: { t: 'с востока', at: [81, 18, 4, 9], mark: [82, 24] },
 };
-// from: сторона → сколько; merc — сколько из них наёмники; say — Дед за WARN секунд до появления; gift — после волны Дед подкинет патронов
+// from: сторона → сколько; say — Дед за WARN секунд до появления; gift — после волны Дед подкинет патронов
 const WAVES = [
-  { from: { s: 2 }, merc: 0, say: 'С юга идут, по дороге! Двое.' },
-  { from: { w: 3 }, merc: 0, say: 'Теперь с запада, через дыру в заборе! Трое.', gift: true },
-  { from: { n: 3 }, merc: 1, say: 'С севера, из леса! Обходят бункер, смотри по обе стороны!' },
-  { from: { e: 2, s: 1 }, merc: 1, say: 'С востока двое! И с юга один крадётся, не зевай!', gift: true },
-  { from: { w: 2, n: 2 }, merc: 1, say: 'С запада и с севера разом! Ко мне, к двери!', gift: true },
-  { from: { s: 2, e: 2, w: 1 }, merc: 2, say: 'Последние! С юга, с востока, с запада! Держись, сынок, больше у них никого!' },
+  { from: { s: 3 }, say: 'С юга идут, по дороге! Трое.' },
+  { from: { w: 3 }, say: 'Теперь с запада, через дыру в заборе! Трое.', gift: true },
+  { from: { n: 4 }, say: 'С севера, из леса! Обходят бункер, смотри по обе стороны!' },
+  { from: { e: 3, s: 1 }, say: 'С востока трое! И с юга один крадётся, не зевай!', gift: true },
+  { from: { w: 3, n: 2 }, say: 'С запада и с севера разом! Ко мне, к двери!', gift: true },
+  { from: { s: 2, e: 2, w: 2 }, say: 'Последние! С юга, с востока, с запада! Держись, сынок, больше у них никого!' },
 ];
-const SG_ACC = 2; // герой один против всех, поэтому в дождь и темноте враги мажут чаще
+const SG_ACC = 1.3; // герой один против всех, поэтому в дождь и темноте враги мажут чаще
 const SG_WARN = 7, SG_REST = 14, SG_LAG = 7, SG_MAX = 50; // предупреждение, передышка между волнами, на сколько второе направление позже первого, самое долгое ожидание следующей волны
 function siegeSetup(snap) {
   S.siege = { snap, wave: -1, t: 9, warn: null, door: 100, foes: [], end: false, hitT: 0 }; S.player.aim = Math.PI / 2; siegeAmmo();
@@ -58,15 +58,15 @@ const siegeLeft = () => S.siege.foes.filter(e => !e.dead).length;
 function siegeAmmo(armor) {
   const c = S.conts.find(c => c.type === 'crate' && dist(c, S.m.door) < 60); if (!c) return;
   for (const g of new Set(GUN_SLOTS.map(s => SAVE[s]).filter(Boolean).map(w => WEAPONS[w.id].ammo))) c.items.push({ id: g, n: Math.min(ITEMS[g].stack, 60) });
-  c.items.push({ id: 'grenade', n: 1 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }); if (armor) c.items.push({ id: 'vest3', n: 1, dur: ITEMS.vest3.dur }, { id: 'helm2', n: 1, dur: ITEMS.helm2.dur });
+  c.items.push({ id: 'grenade', n: 1 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }); if (armor) c.items.push({ id: 'vest2', n: 1, dur: ITEMS.vest2.dur }, { id: 'helm1', n: 1, dur: ITEMS.helm1.dur });
   c.searched = false;
 }
 function siegeSpawn(W) {
-  const m = S.m, G = S.siege, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0); let mercs = W.merc;
+  const m = S.m, G = S.siege, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0);
   let lag = 0, side = 0;
   for (const k in W.from) { lag = SG_LAG * side++; for (let n = W.from[k], i = 0; n > 0 && i < 400; i++) { // по одному, а не толпой
     const [ax, ay, aw, ah] = SIDES[k].at, x = ax + Math.random() * aw | 0, y = ay + Math.random() * ah | 0; if (!seen[y * m.w + x]) continue;
-    const pro = mercs-- > 0, e = mkEnemy(pro ? { tx: x, ty: y, w: pick(HUNT.block.crew.w), guard: 'block' } : { tx: x, ty: y, w: raidGun() }, 'raid');
+    const e = mkEnemy({ tx: x, ty: y, w: raidGun() }, 'raid');
     e.pathN = 9000; e.lag = lag; lag += 2.5; e.acc *= SG_ACC; siegeGo(e); S.enemies.push(e); G.foes.push(e); n--;
   } }
 }
@@ -106,12 +106,12 @@ function siegeMarks(sx, sy) {
 
 // ---------- Старт и конец ----------
 function siegeStart() {
-  if (specialOpen() !== 'siege') return;
+  if (!specialOn('siege')) return;
   const snap = JSON.stringify(SAVE); SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); hideScreen(); startScene('raid', { loc: 'siege', snap });
 }
 const siegeFail = reason => missionFail(S.siege.snap, 'БАЗА ПАЛА', reason, 'Живой… Мы ушли через нижний люк, а потом выкурили их дымом. Они вернутся. Давай ещё раз, сынок.', 'siegego');
 function siegeDone() {
-  qState('kira').prog = 1; radioQ.length = 0; const report = raidReport(true, 'бункер').replace('ЭВАКУАЦИЯ', 'БАЗА ОТБИТА').replace('· выход: бункер', `· волн отбито: ${WAVES.length}`).replace('</h1>', '</h1><div class="storyend"><b>Осада</b><p>Поговори с Кирой на базе: там награда и следующее задание.</p></div>');
+  qState('ded').prog = 1; radioQ.length = 0; const report = raidReport(true, 'бункер').replace('ЭВАКУАЦИЯ', 'БАЗА ОТБИТА').replace('· выход: бункер', `· волн отбито: ${WAVES.length}`).replace('</h1>', '</h1><div class="storyend"><b>Осада</b><p>Поговори с Дедом на базе: он ждёт с наградой.</p></div>');
   SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); SAVE.hp = Math.max(1, Math.round(S.player.hp)); bankCash(); arriveBase(); showScreen(report);
 }
-const siegeHTML = () => `<div class="loc sel story"><b>Осада: двор бункера</b>${dangerHTML(4)}<p>${WAVES.length} волн с разных сторон, ты один. Дед следит по камерам и говорит, откуда идут. Север вверху экрана.</p><p class="dim">Проиграешь, если погибнешь или враги выломают дверь. Патроны и бинты лежат в ящике у двери.</p></div>`;
+const siegeHTML = () => `<div class="loc sel story"><b>Осада: двор бункера</b>${dangerHTML(3)}<p>${WAVES.length} волн с разных сторон, ты один. Дед следит по камерам и говорит, откуда идут. Север вверху экрана.</p><p class="dim">Проиграешь, если погибнешь или враги выломают дверь. Патроны и бинты лежат в ящике у двери.</p></div>`;

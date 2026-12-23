@@ -1659,7 +1659,7 @@ function act(a, ev) {
     case 'module': openModule(v); return;
     case 'loc': S.ui.loc = v; S.ui.story = null; S.ui.final = false; break;
     case 'story': S.ui.story = i; S.ui.final = false; break;
-    case 'gofinal': if (!S.ui || S.ui.kind !== 'raid') { closePanel(); openRaid(); } S.ui.story = null; S.ui.final = specialOpen(); break;
+    case 'gofinal': if (!S.ui || S.ui.kind !== 'raid') { closePanel(); openRaid(); } S.ui.story = null; S.ui.final = v; break;
     case 'finalgo': finalStart(); return;
     case 'siegego': siegeStart(); return;
     case 'raid': {

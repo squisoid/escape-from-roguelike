@@ -2,11 +2,12 @@
 // Задание появляется после «Грома». Погиб — всё возвращается, как было до выхода (S.final.snap), прорыв можно начать снова.
 
 QUESTS.kira.push({ id: 'final', name: 'Прорыв', reward: {}, goal: { type: 'final', loc: 'final' },
-  call: [null, 'Сокол, это второй отряд. Слышали, как вы сняли Грома и отбились. Штаб списал нас так же, как вас. Стоим за рекой, у моста. На вашем берегу заслон, к вам не пробиться. Ждём до рассвета.'],
+  call: [null, 'Сокол, это второй отряд. Слышали, как вы сняли Грома. Штаб списал нас так же, как вас. Стоим за рекой, у моста. На вашем берегу заслон, к вам не пробиться. Ждём до рассвета.'],
   text: 'Наши! Живые! До моста рукой подать, но всё забито людьми Грома. Один не пройдёшь, так что идём все: я, Шмель и Дед. Он уже чистит карабин и делает вид, что не волнуется.',
   give: 'Возьми побольше патронов и аптечек. Мы готовы, ждём только тебя.' });
 // взято особое задание со своей картой: 'siege' (siege.js) или 'final'
-const specialOpen = () => { const q = curQuest('kira'); return q && qState('kira').active && !questReady('kira') && ['siege', 'final'].includes(q.goal.type) ? q.goal.type : null; };
+const SPECIAL = { siege: { g: 'ded', name: 'Осада', at: 'left:17%;top:67%' }, final: { g: 'kira', name: 'Прорыв', at: 'left:90%;top:14%' } }; // g — кто даёт, at — где метка на карте района
+const specialOn = t => { const g = SPECIAL[t] && SPECIAL[t].g, q = g && curQuest(g); return !!q && q.goal.type === t && qState(g).active && !questReady(g); };
 
 // ---------- Кто где ----------
 MUSIC.TRACKS.final = 'military';
@@ -185,7 +186,7 @@ function finalMarks(sx, sy) {
 
 // ---------- Старт, провал, победа ----------
 function finalStart() {
-  if (specialOpen() !== 'final') return;
+  if (!specialOn('final')) return;
   const snap = JSON.stringify(SAVE); SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); hideScreen(); startScene('raid', { loc: 'final', snap });
 }
 const finalFail = reason => missionFail(S.final.snap, 'ПРОРЫВ СОРВАЛСЯ', reason, 'Живой? Дышит! Тащите назад, в бункер. Отлежится, и пойдём ещё раз.', 'finalgo');
@@ -211,7 +212,7 @@ function finalScreen(kills, heads, t) {
     <p class="dim">Дальше свободная игра: база, вещи, рейды на все локации, боссы и незакрытые задания остаются с тобой.</p><button data-a="tobase">Вернуться на базу и играть в свободном режиме</button><button data-a="title" class="alt">В главное меню</button></div>`);
 }
 // выбор осады или прорыва на экране рейда (S.ui.final — какое из них выбрано)
-const finalMark = () => { const k = specialOpen(); return k ? `<span class="mk story ${S.ui.final ? 'sel' : ''}" data-a="gofinal" style="${k === 'siege' ? 'left:17%;top:67%' : 'left:90%;top:14%'}"><i></i><b>${k === 'siege' ? 'Осада' : 'Прорыв'}</b></span>` : ''; };
+const finalMark = () => Object.entries(SPECIAL).filter(([t]) => specialOn(t)).map(([t, M]) => `<span class="mk story ${S.ui.final === t ? 'sel' : ''}" data-a="gofinal:${t}" style="${M.at}"><i></i><b>${M.name}</b></span>`).join('');
 const finalHTML = () => `<div class="loc sel story"><b>Финал: Прорыв</b>${dangerHTML(5)}<p>Посёлок, промзона и заслон у моста. С тобой идут Кира с АК, Шмель с пулемётом и Дед с карабином. За мостом ждут наши.</p><p class="dim">Упавшего товарища можно поднять: [E] рядом с ним. Перейти к нашим можно только всем вместе.</p></div>`;
 
 // ---------- Заставка ----------
