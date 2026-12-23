@@ -156,7 +156,7 @@ function updateFinal(dt) {
   if (p.dead) return;
   F.far = Math.max(F.far, p.x / T); S.ambient = S.m.ambient - 0.42 * clamp(F.far / FIN.bank, 0, 1); // светает по мере пути
   const st = FIN_STAGES[F.stage]; if (!st || F.far < st.x || S.t < 1) return;
-  F.stage++; st.say.forEach(s => log(s, 'radio')); if (st.wave) chase(st.wave);
+  F.stage++; st.say.forEach(s => log(s, 'radio')); if (st.wave) chase(moreFoes(st.wave));
 }
 // погоня: наёмники выбегают на дорогу позади, за краем экрана
 function chase(n) {
