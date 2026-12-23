@@ -327,8 +327,14 @@ const EXIT_KIND = {
 // декор локаций: [спрайт, ширина в клетках]
 const DECOR = {
   zone: [['d_pipes', 3], ['d_transformer', 1], ['d_tires', 1]], forest: [['d_haystack', 2], ['d_well', 1], ['d_logs', 3]], city: [['d_dumpster', 2], ['d_kiosk', 2], ['d_sedan', 3]],
-  port: [['d_bollard', 1], ['d_pallets', 1], ['d_container', 4]], military: [['d_sandbags', 2], ['d_wreck', 5], ['d_hedgehog', 1]], rail: [['d_signal', 1], ['d_sleepers', 2], ['d_cistern', 5]], mall: [['d_cart', 1], ['d_billboard', 3], ['d_vending', 1]],
+  port: [['d_bollard', 1], ['d_pallets', 1], ['d_container', 4]], military: [['d_sandbags', 2], ['d_wreck', 5], ['d_hedgehog', 1]], rail: [['d_signal', 1], ['d_sleepers', 2]], mall: [['d_cart', 1], ['d_billboard', 3], ['d_vending', 1]],
 };
+// вагоны на путях: [спрайт, ширина в клетках, чем загораживает]; через пустую платформу видно и можно стрелять
+const WAGONS = [['w_box0', 7, 'o'], ['w_box1', 7, 'o'], ['w_coal', 7, 'o'], ['d_cistern', 6, 'o'], ['w_btr', 7, 'o'], ['w_logs', 7, 'o'], ['w_flat', 7, 'low']];
+function wagon(m, r, x, y) {
+  const [spr, w, b] = WAGONS[r() * WAGONS.length | 0], o = obj(m, 'decor', x, y, { spr, solid: false });
+  o.cells = w; o.x = x * T + w * T / 2; o.y = y * T + 13; blocks(m, x, y, w, 1, b); return w; // колёса на ближнем рельсе
+}
 const GEN = {
   zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket', 'pc'], safe: .08,
     conts: 40, barriers: 26, barrels: 22, trees: 60, exits: ['Ж/Д мост', 'Блокпост', 'Дыра в заборе', 'Канализация'] },
@@ -341,7 +347,7 @@ const GEN = {
   military: { ground: '"', patches: [',', '.'], roadsH: 1, roadsV: 1, bld: [6, 12, 16, 6, 8], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'crate', 'medbag', 'toolbox', 'pc'], safe: .15,
     conts: 16, contCols: ['cg'], barriers: 40, barrels: 10, trees: 90, fence: true, exits: ['КПП', 'Вертолётная площадка', 'Пролом в стене', 'Овраг'] },
   rail: { ground: ',', patches: ['"'], roadsH: 0, roadsV: 1, bld: [4, 8, 12, 6, 9], mats: ['brick', 'wood'], floor: '_', tables: ['crate', 'toolbox', 'toolbox', 'jacket', 'medbag', 'fridge', 'pc'], safe: .08,
-    conts: 6, barriers: 14, barrels: 18, trees: 80, rails: true, exits: ['Депо', 'Сортировочная', 'Пешеходный мост', 'Водокачка'] },
+    conts: 3, barriers: 14, barrels: 18, trees: 80, rails: true, exits: ['Депо', 'Сортировочная', 'Пешеходный мост', 'Водокачка'] },
   mall: { ground: '.', patches: ['"'], roadsH: 1, roadsV: 1, bld: [3, 8, 12, 6, 9], mats: ['brick'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'toolbox', 'crate', 'fridge', 'dresser', 'pc', 'pc'], safe: .14,
     conts: 6, barriers: 20, barrels: 8, trees: 30, cars: 22, mall: true, exits: ['Парковка', 'Погрузочная рампа', 'Служебный выход', 'Остановка'] },
 };
@@ -374,7 +380,8 @@ function tryRaid(loc, seed, story) {
     m.rails = [];
     for (let k = 0; k < 4; k++) {
       const y = 10 + k * 9 + (r() * 3 | 0); fill(m, 0, y, W, 1, '='); m.rails.push({ y }); mark(0, y - 1, W, 3);
-      for (let x = 2 + (r() * 8 | 0); x < W - 9; x += 10 + (r() * 10 | 0)) if (r() < .6) { const len = 6 + (r() * 3 | 0); blocks(m, x, y, len, 1, ['cr', 'cg', 'cu'][r() * 3 | 0]); if (r() < .4) loot(x + len, y, true); x += len; }
+      // один-два состава по 1-2 вагона, края карты свободны: там выходы и проходы между путями
+      for (let x = 10 + (r() * 12 | 0), n = 0; n < 2; n++, x += 14 + (r() * 14 | 0)) for (let q = r() < .4 ? 2 : 1; q > 0 && x < W - 17; q--) { x += wagon(m, r, x, y); if (q === 1 && r() < .4) loot(x, y, true); }
     }
     const py = 10 + 4 * 9 + 2; fill(m, 4, py, W - 8, 2, '_'); mark(4, py, W - 8, 2);
     const bx = 20 + (r() * 30 | 0); box(m, bx, py + 3, 20, 8, 'brick'); gap(m, bx + 9, py + 3, 2, 1); gap(m, bx + 9, py + 10, 2, 1); gap(m, bx, py + 6, 1, 2);
