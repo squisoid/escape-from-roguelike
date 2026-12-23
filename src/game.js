@@ -1937,9 +1937,10 @@ function drawCont(c, sx, sy, hl) {
     img = (off ? bareHead(spr) : spr).dead;
   }
   else if (c.type === 'crate') img = c.searched ? OBJ.crateOpen : OBJ.crate;
+  else if (c.type === 'jacket') img = OBJ['jacket' + (hash(c.x, c.y) & 1)] || OBJ.jacket; // две разные куртки, обе брошены на землю
   else img = OBJ[c.type];
   const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1);
-  if (img.hd) { P(ctx, 'rgba(0,0,0,.3)', x - (w >> 1) + 1, y, w - 1, 3); ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 2, Math.round(w * DN) / DN, Math.round(h * DN) / DN); }
+  if (img.hd) { if (c.type === 'jacket') P(ctx, 'rgba(0,0,0,.25)', x - (w >> 1) + 5, y, w - 10, 2); else P(ctx, 'rgba(0,0,0,.3)', x - (w >> 1) + 1, y, w - 1, 3); ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 2, Math.round(w * DN) / DN, Math.round(h * DN) / DN); }
   else ctx.drawImage(img, x - (w >> 1), y - h + 2);
   if (!c.searched && (S.t * 2 + c.x) % 5 < 0.25) P(ctx, '#fff6c0', x + 3, y - Math.round(h) + 2, 1, 1);
   if (hl) bracket(x, y - (h >> 1));
