@@ -4,6 +4,6 @@ Pixel-art roguelike extraction shooter in the browser. Prologue, raids, loot, ba
 
 **Play:** https://squisoid.github.io/escape-from-roguelike/
 
-Controls: press F1 in the game for the full list (also in the start menu). Basics: WASD move, Shift sprint, LMB shoot, RMB aim, R reload, E search / interact, H heal, Tab inventory.
+Controls and difficulty: press F1 or Esc in the game (also in Settings in the start menu). Basics: WASD move, Shift sprint, LMB shoot, RMB aim, R reload, E search / interact, H heal, Tab inventory.
 
 Runs locally too: open `index.html` in a browser, no build step.
