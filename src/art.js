@@ -235,7 +235,7 @@ function vnoise(x, y) {
   return (v(xi, yi) * (1 - u) + v(xi + 1, yi) * u) * (1 - w) + (v(xi, yi + 1) * (1 - u) + v(xi + 1, yi + 1) * u) * w;
 }
 function renderGround(m, seed) {
-  const W = m.w * T, H = m.h * T, c = cnv(W, H), g = c.getContext('2d'), img = g.createImageData(W, H), a = img.data, r = R(seed), jk = m.paint ? 0 : 0.45; // на базе границы полов ровные
+  let W = m.w * T, H = m.h * T, c = cnv(W, H), g = c.getContext('2d'); const img = g.createImageData(W, H), a = img.data, r = R(seed), jk = m.paint ? 0 : 0.45; // на базе границы полов ровные
   for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
     const h = hash(px + seed, py);
     const jx = ((h & 15) - 7.5) * jk, jy = (((h >> 4) & 15) - 7.5) * jk;
@@ -279,7 +279,10 @@ function renderGround(m, seed) {
     if (rd.d === 'h') { const cy = rd.y * T + rd.h * T / 2 - 1; for (let x = rd.x * T; x < (rd.x + rd.w) * T; x += 16) g.fillRect(x, cy, 8, 1); }
     else { const cx = rd.x * T + rd.w * T / 2 - 1; for (let y = rd.y * T; y < (rd.y + rd.h) * T; y += 16) g.fillRect(cx, y, 1, 8); }
   }
-  if (m.paint) m.paint(g);
+  if (m.paint) { // база: земля вдвое плотнее, но рисуют на ней по-прежнему в пикселях мира (гильзы, кровь)
+    const b = cnv(W * 2, H * 2), q = b.getContext('2d'); q.imageSmoothingEnabled = false; q.scale(2, 2); q.drawImage(c, 0, 0); c = b; g = q;
+    baseFloor(g, m); m.paint(g);
+  }
   // тени от блоков на юг
   for (let ty = 0; ty < m.h - 1; ty++) for (let tx = 0; tx < m.w; tx++) {
     const b = m.block[ty * m.w + tx];
@@ -308,6 +311,7 @@ const BLK = {
 const _blk = {};
 function blockTex(b, v) {
   const key = b + v; if (_blk[key]) return _blk[key];
+  if (BLK[b].k === 'paint') return _blk[key] = wallTex(BLK[b], v);
   const s = BLK[b], h = s.h, c = cnv(16, 16 + h), g = c.getContext('2d'), r = R(v * 97 + b.charCodeAt(0) * 13);
   if (s.k === 'fence') {
     for (let y = 6; y < 16 + h; y++) for (let x = 0; x < 16; x++) if ((x + y) % 4 === 0 || (x - y + 64) % 4 === 0) P(g, 'rgba(140,148,156,.55)', x, y);

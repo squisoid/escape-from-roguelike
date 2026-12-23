@@ -18,6 +18,58 @@ function floorTile(g, ch, x, y, r) {
   if (ch === 'M') { P(g, 'rgba(0,0,0,.3)', x, y, T, 1); P(g, 'rgba(0,0,0,.3)', x, y, 1, T); for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) P(g, 'rgba(190,205,220,.13)', x + 3 + i * 5, y + 3 + j * 5, (i + j) % 2 ? 2 : 1, (i + j) % 2 ? 1 : 2); }
 }
 
+// ---------- Детальные полы и стены: 2 точки на пиксель мира ----------
+// g уже в масштабе 2, поэтому шаг 0.5 — одна точка. h(...) — постоянный «случай» по координатам, узор не зависит от порядка отрисовки
+const D5 = 0.5, h01 = (a, b, k = 0) => (hash(a * 7 + k * 131, b * 13 + k * 17) & 1023) / 1023;
+function speck(g, x, y, w, h, n, seed, cols) { for (let i = 0; i < n; i++) P(g, cols[(h01(i, seed, 3) * cols.length) | 0], x + (h01(i, seed, 1) * w * 2 | 0) / 2, y + (h01(i, seed, 2) * h * 2 | 0) / 2, h01(i, seed, 4) < .3 ? 1 : D5, D5); }
+function baseFloor(g, m) {
+  for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) { const b = m.block[ty * m.w + tx], f = FLOORS[m.ground[ty * m.w + tx]]; if (f && (!b || b === 'o' || b === 'low')) f(g, tx, ty, tx * T, ty * T); }
+}
+const FLOORS = {
+  D: (g, tx, ty, x, y) => { // доски: 4 ряда по 4 точки мира не читаются, поэтому 2 доски на клетку; стыки вразбежку, у каждой доски свой тон
+    for (let k = 0; k < 2; k++) {
+      const row = ty * 2 + k, yy = y + k * 8, off = (h01(row, 1) * 5 | 0), at = Math.floor((tx + off) / 5), tone = .84 + h01(at, row) * .3, c = sh('#5c4632', tone), end = (tx + off) % 5 === 0;
+      P(g, c, x, yy, T, 8); P(g, sh(c, 1.16), x, yy + D5, T, D5); P(g, sh(c, .8), x, yy + 7, T, D5); P(g, '#1f1610', x, yy + 7.5, T, D5);
+      for (let i = 0; i < 5; i++) { const w = 3 + (h01(tx * 5 + i, row, 5) * 9 | 0), px = (h01(tx * 5 + i, row, 6) * (T - w) * 2 | 0) / 2; P(g, sh(c, h01(i, row + tx, 7) < .6 ? .84 : 1.1), x + px, yy + 1.5 + (h01(tx * 5 + i, row, 8) * 10 | 0) / 2, w, D5); }
+      if (h01(tx, row, 9) < .1) { const kx = x + 3 + (h01(tx, row, 10) * 9 | 0); P(g, sh(c, .62), kx, yy + 3, 1.5, 1.5); P(g, sh(c, .45), kx + D5, yy + 3.5, D5, D5); P(g, sh(c, .78), kx - 1, yy + 2.5, 3.5, D5); }
+      if (end) { P(g, '#1f1610', x, yy, D5, 8); P(g, sh(c, 1.14), x + D5, yy + D5, D5, 6.5); for (const n of [-1.5, 1.5]) for (const j of [2, 5]) P(g, '#17110c', x + n, yy + j, D5, D5); }
+    } },
+  K: (g, tx, ty, x, y) => { // кафель шахматкой, фаска, трещины, грязь в швах
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const X = x + i * 8, Y = y + j * 8, a = tx * 2 + i, b = ty * 2 + j, c = sh((i + j) % 2 ? '#66756f' : '#7d8881', .95 + h01(a, b) * .1);
+      P(g, '#39443f', X, Y, 8, 8); P(g, c, X + D5, Y + D5, 7.5, 7.5); P(g, sh(c, 1.14), X + D5, Y + D5, 7.5, D5); P(g, sh(c, 1.08), X + D5, Y + D5, D5, 7.5); P(g, sh(c, .84), X + D5, Y + 7.5, 7.5, D5); P(g, sh(c, .88), X + 7.5, Y + D5, D5, 7.5);
+      if (h01(a, b, 1) < .3) P(g, sh(c, 1.1), X + 2, Y + 2, 1.5, D5); speck(g, X + 1, Y + 1, 6, 6, 3, a * 31 + b, [sh(c, .9), sh(c, 1.05)]);
+      if (h01(a, b, 2) < .035) { let cx = X + 1, cy = Y + 2 + h01(a, b, 3) * 3; for (let k = 0; k < 12; k++) { P(g, '#2f3834', cx, (cy * 2 | 0) / 2, D5, D5); cx += D5; cy += h01(k, a + b, 4) - .4; } }
+      if (h01(a, b, 5) < .015) { P(g, '#4b4a42', X + 4, Y + 4, 4, 4); P(g, '#5a584e', X + 4.5, Y + 4.5, 3, 1); P(g, '#38372f', X + 4, Y + 5.5, D5, 2.5); }
+    } },
+  M: (g, tx, ty, x, y) => { // рифлёный стальной лист, лист 2×2 клетки, заклёпки по углам, ржавчина у шва
+    const c = sh('#454b52', .95 + h01(tx >> 1, ty >> 1) * .1); P(g, c, x, y, T, T);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const X = x + 1.5 + i * 4, Y = y + 1.5 + j * 4, v = (i + j) % 2; for (let k = 0; k < 4; k++) { P(g, sh(c, 1.3), X + k * D5, Y + (v ? k : 3 - k) * D5, D5, D5); P(g, sh(c, .72), X + k * D5, Y + (v ? k : 3 - k) * D5 + D5, D5, D5); } }
+    const L = tx % 2 === 0, U = ty % 2 === 0;
+    if (L) { P(g, '#1d2126', x, y, D5, T); P(g, sh(c, 1.22), x + D5, y, D5, T); } if (U) { P(g, '#1d2126', x, y, T, D5); P(g, sh(c, 1.22), x, y + D5, T, D5); }
+    const rx = L ? 2 : 13, ry = U ? 2 : 13; P(g, c, x + rx - D5, y + ry - D5, 2.5, 2.5); P(g, '#23272c', x + rx, y + ry, 1.5, 1.5); P(g, '#7a828a', x + rx, y + ry, 1, 1);
+    if (h01(tx, ty, 2) < .25) speck(g, x + (L ? 0 : 8), y + (U ? 0 : 8), 8, 5, 9, tx * 9 + ty, ['#5a3d2a', '#4e382b', '#6a4630']); },
+  _: (g, tx, ty, x, y) => { // бетонные плиты 2×2 клетки: поры, трещины, сколы на углах
+    const c = sh('#50545a', .94 + h01(tx >> 1, ty >> 1) * .12); P(g, c, x, y, T, T); speck(g, x, y, T, T, 42, tx * 57 + ty, [sh(c, .9), sh(c, .94), sh(c, 1.07), sh(c, 1.12), sh(c, .82)]);
+    for (let i = 0; i < 2; i++) if (h01(tx, ty, 11 + i) < .4) { const X = x + (h01(tx, ty, 13 + i) * 18 | 0) / 2, Y = y + (h01(tx, ty, 15 + i) * 24 | 0) / 2; P(g, sh(c, .93), X, Y, 6, 2); P(g, sh(c, .93), X + 1, Y - D5, 4, 3); }
+    const L = tx % 2 === 0, U = ty % 2 === 0;
+    if (L) { P(g, '#2b2e32', x, y, D5, T); P(g, sh(c, 1.15), x + D5, y, D5, T); } if (U) { P(g, '#2b2e32', x, y, T, D5); P(g, sh(c, 1.15), x, y + D5, T, D5); }
+    if (L && U && h01(tx, ty, 3) < .35) { P(g, '#33363b', x, y, 2, 1.5); P(g, '#33363b', x, y + 1.5, 1, 1); }
+    if (h01(tx, ty, 4) < .1) { let cx = x + 2, cy = y + 4 + h01(tx, ty, 5) * 6; for (let k = 0; k < 22; k++) { P(g, '#2e3136', cx, (cy * 2 | 0) / 2, D5, D5); P(g, sh(c, 1.12), cx, (cy * 2 | 0) / 2 + D5, D5, D5); cx += D5; cy += h01(k, tx + ty, 6) - .5; } } },
+};
+// блок стены базы: бетон сверху, на лицевой стороне побелка и крашеный низ со сколами
+function wallTex(s, v) {
+  const h = s.h, c = cnv(32, (16 + h) * 2), g = c.getContext('2d'); c.hd = 2; g.scale(2, 2);
+  P(g, s.top, 0, 0, 16, 16); speck(g, 0, 0, 16, 16, 60, v * 91 + h, [sh(s.top, .9), sh(s.top, .95), sh(s.top, 1.07), sh(s.top, .84), sh(s.top, 1.12)]);
+  P(g, sh(s.top, 1.22), 0, 15, 16, D5); P(g, sh(s.top, 1.08), 0, 15.5, 16, D5);
+  const y0 = 16 + (h >> 1) - 1, low = s.low; P(g, s.front, 0, 16, 16, y0 - 16); speck(g, 0, 16, 16, y0 - 16, 26, v * 17 + h, [sh(s.front, .92), sh(s.front, .96), sh(s.front, 1.06)]);
+  P(g, sh(s.front, .72), 0, 16, 16, D5); P(g, sh(s.front, .86), 0, 16.5, 16, D5);
+  for (let i = 0; i < 4; i++) { const x = (h01(i, v, 20) * 31 | 0) / 2, n = 1 + h01(i, v, 21) * (y0 - 19); P(g, sh(s.front, .84), x, 17, D5, n); P(g, sh(s.front, .9), x + D5, 17, D5, n * .6); } // потёки
+  P(g, low, 0, y0, 16, 16 + h - y0); P(g, sh(low, .55), 0, y0, 16, D5); P(g, sh(low, 1.25), 0, y0 + D5, 16, D5); speck(g, 0, y0 + 1, 16, 14 + h - y0, 18, v * 29 + h, [sh(low, .9), sh(low, 1.08), sh(low, .84)]);
+  if (v % 4 === 0) { const x = 2 + v * 2, y = y0 + 3; P(g, '#8b8a7c', x, y, 3, 1.5); P(g, '#8b8a7c', x + 1, y - D5, 1.5, 2.5); P(g, '#5f6058', x, y + 1.5, 2, D5); P(g, sh(low, .6), x + D5, y - 1, 2, D5); } // скол краски
+  P(g, sh(low, .5), 0, 14.5 + h, 16, 1); P(g, 'rgba(0,0,0,.4)', 0, 15.5 + h, 16, D5); return c;
+}
+
 // ---------- Пиксельные надписи ----------
 const CYR = {
   А: '010 101 111 101 101', В: '110 101 110 101 110', Г: '111 100 100 100 100', Д: '01110 01010 01010 11111 10001', Е: '111 100 110 100 111', З: '110 001 010 001 110',
@@ -137,8 +189,13 @@ const TROPHY = { // трофей за каждого убитого босса
 
 // Нарисованные станции (img/base, tools/cut_base.py): 2 точки картинки на пиксель мира. Пока картинка грузится, стоит спрайт из кода
 const _thumb = {}; // картинки для кнопок станций
-const BASE_ART = ['workbench0', 'workbench1', 'workbench2', 'workbench3'];
-for (const k of BASE_ART) { const i = new Image(); i.onload = () => { i.hd = 2; OBJ[k] = i; delete _thumb[k]; }; i.src = 'img/base/' + k + '.png'; }
+const BASE_ART = [...[0, 1, 2, 3].flatMap(l => ['workbench' + l, 'medstation' + l, 'stash' + (l + 2)]), ...[0, 1, 2].flatMap(l => ['generator' + l, 'range' + l]),
+  'b_lathe', 'b_kitchen', 'b_shelf', 'b_crates', 'b_safe', 'b_junk', 'b_tires', 'b_bags', 'b_bags2', 'b_comms', 'b_rack', 'b_mast', 'b_table', 'b_curtain', 'b_barrel0', 'b_barrel1',
+  'b_peg', 'b_guns', 'b_panel', 'b_pipes', 'b_map', 'b_poster', 'b_eyes', 'b_shelfwall', 'board', 'b_sofa', 'b_bunk', 'b_desk', 'b_tv', 'b_stove', 'b_fridge', 'b_gate', 'b_rug0', 'b_rug1', 'b_rug2'];
+Object.assign(OBJ, { b_tires: OBJ.d_tires, b_barrel0: OBJ.barrel0, b_barrel1: OBJ.barrel1, b_bags2: OBJ.b_bags });
+for (const k of BASE_ART) { const i = new Image(); i.onload = () => { i.hd = 2; OBJ[k] = i; delete _thumb[k]; if (k.startsWith('b_rug')) redoGround(); }; i.src = 'img/base/' + k + '.png'; }
+// ковры лежат на земле базы: когда картинка пришла, землю надо перерисовать
+function redoGround() { if (typeof S !== 'undefined' && S && S.kind === 'base') S.ground = renderGround(S.m, S.m.seed); }
 // та же картинка под плотность холста dn: сначала крупно без сглаживания, потом ровно до размера, чтобы пиксели не были разной ширины
 function hdSprite(i, dn) {
   const c = i.fit || (i.fit = {}); if (c[dn]) return c[dn];
@@ -146,6 +203,53 @@ function hdSprite(i, dn) {
   const a = cnv(i.width * n, i.height * n), g = a.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(i, 0, 0, a.width, a.height);
   const o = cnv(w, h), q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(a, 0, 0, w, h); return c[dn] = o;
 }
+
+// ---------- Мелочи базы, нарисованные кодом в той же плотности (2 точки на пиксель мира) ----------
+// w и h в точках; объём задают тона палитры от светлого к тёмному, свет слева сверху
+function mkHD(name, w, h, fn) { const c = cnv(w, h); fn(c.getContext('2d')); const o = outline(c); o.hd = 2; OBJ[name] = o; }
+const ramp = c => [1.4, 1.18, 1, .8, .6].map(f => sh(c, f));
+function ell(g, cx, cy, rx, ry, pal, hit) { // шарик или лепёшка со светом слева сверху; hit — обрезать форму
+  for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+    const u = (x + .5 - cx) / rx, v = (y + .5 - cy) / ry, d = u * u + v * v; if (d > 1 || (hit && !hit(x, y))) continue;
+    const k = -(u * .55 + v * .8) * .8 + Math.sqrt(1 - d) * .45 + (hash(x, y) & 15) / 110; P(g, pal[k > .8 ? 0 : k > .5 ? 1 : k > .1 ? 2 : k > -.3 ? 3 : 4], x, y);
+  }
+}
+function cyl(g, x, y, w, h, pal) { for (let i = 0; i < w; i++) { const u = (i + .5) / w; P(g, pal[u < .12 ? 2 : u < .24 ? 1 : u < .34 ? 0 : u < .48 ? 1 : u < .68 ? 2 : u < .86 ? 3 : 4], x + i, y, 1, h); } } // цилиндр
+(function baseSmallArt() {
+  const wood = ramp('#94613a'), steel = ramp('#7c848c'), brass = ramp('#b8892e'), dark = ramp('#34373c');
+  mkHD('b_stool', 22, 22, g => { for (const x of [2, 17]) { P(g, wood[3], x, 7, 3, 15); P(g, wood[1], x, 7, 1, 15); P(g, wood[4], x + 2, 7, 1, 15); } for (const x of [6, 14]) P(g, wood[4], x, 7, 2, 10); P(g, wood[3], 4, 14, 14, 2); P(g, wood[4], 4, 16, 14, 1);
+    P(g, wood[1], 1, 0, 20, 5); P(g, wood[0], 1, 0, 20, 1); P(g, wood[3], 0, 5, 22, 2); P(g, wood[2], 3, 2, 9, 1); P(g, wood[2], 13, 3, 6, 1); P(g, wood[3], 9, 1, 1, 1); });
+  mkHD('b_chest', 44, 28, g => { const c = ramp('#5b6840'); P(g, c[1], 2, 0, 40, 6); P(g, c[0], 2, 0, 40, 1); P(g, c[2], 1, 6, 42, 5); P(g, c[4], 1, 11, 42, 1); P(g, c[3], 1, 12, 42, 14); P(g, c[2], 3, 13, 38, 10); P(g, c[1], 3, 13, 38, 1); P(g, c[4], 1, 26, 42, 2);
+    for (const x of [7, 34]) { P(g, c[4], x, 1, 3, 26); P(g, c[1], x, 1, 1, 26); } for (const x of [1, 40]) for (const y of [6, 23]) { P(g, steel[2], x, y, 3, 3); P(g, steel[0], x, y, 2, 1); }
+    P(g, brass[2], 19, 8, 6, 8); P(g, brass[0], 19, 8, 6, 1); P(g, brass[4], 19, 15, 6, 1); P(g, '#1c160a', 21, 11, 2, 3); P(g, dark[2], 14, 19, 1, 3); P(g, dark[2], 29, 19, 1, 3); P(g, dark[1], 14, 21, 16, 1); for (const [x, y, w] of [[11, 15, 4], [27, 22, 5], [12, 3, 6], [37, 17, 2]]) P(g, '#6e5534', x, y, w, 1); });
+  mkHD('b_guitar', 24, 58, g => { const b = ramp('#b06a2c'); P(g, dark[2], 9, 0, 6, 7); P(g, dark[0], 9, 0, 6, 1); for (const y of [1, 3, 5]) { P(g, steel[0], 7, y, 2, 1); P(g, steel[1], 15, y, 2, 1); } P(g, wood[4], 10, 7, 4, 24); P(g, wood[3], 10, 7, 1, 24); for (let y = 10; y < 30; y += 3) P(g, brass[1], 10, y, 4, 1);
+    ell(g, 12, 34, 8, 7.5, b); ell(g, 12, 46, 11.5, 11, b); P(g, b[1], 6, 38, 12, 4); P(g, b[3], 16, 37, 3, 5); ell(g, 12, 39.5, 3.4, 3.4, ['#2a1a0e', '#20130a', '#180e07', '#120a05', '#0c0603']); P(g, brass[2], 8, 39, 1, 2); P(g, brass[2], 15, 39, 1, 2);
+    P(g, wood[4], 7, 50, 10, 2); P(g, wood[2], 7, 50, 10, 1); P(g, '#e8dcb8', 11, 7, 1, 43); P(g, '#cdbf98', 13, 7, 1, 43); });
+  mkHD('b_bag', 24, 76, g => { const r = ramp('#8e2f28'); for (let y = 0; y < 14; y += 4) { P(g, steel[1], 11, y, 2, 3); P(g, steel[3], 12, y + 1, 1, 1); } for (let i = 0; i < 6; i++) { P(g, steel[2], 11 - i, 12 + i, 1, 2); P(g, steel[3], 12 + i, 12 + i, 1, 2); }
+    cyl(g, 2, 19, 20, 54, r); P(g, r[1], 4, 18, 16, 1); P(g, r[4], 4, 73, 16, 1); for (const y of [21, 34, 60, 69]) { cyl(g, 2, y, 20, 3, dark); } P(g, steel[1], 15, 35, 2, 1);
+    for (const [x, y, w, c] of [[6, 44, 6, 3], [9, 46, 4, 4], [13, 50, 5, 4], [5, 53, 3, 3], [8, 28, 5, 3], [14, 64, 3, 4]]) P(g, r[c], x, y, w, 1); P(g, '#b9a888', 7, 47, 7, 5); P(g, '#d3c4a4', 7, 47, 7, 1); P(g, '#8f8064', 7, 51, 7, 1); });
+  for (const f of [0, 1]) mkHD('b_cat' + f, 38, 26, g => { const c = ramp('#c9762c'), w = ['#f6ead6', '#eadbc2', '#d8c6aa', '#bda88c', '#9c886e'], st = '#8a4516';
+    if (f) { for (let i = 0; i < 9; i++) { const x = 5 - Math.round(Math.sin(i / 3) * 3); P(g, i > 6 ? w[1] : c[i % 3 === 1 ? 4 : 2], x, 14 - i, 3, 1); P(g, c[1], x, 14 - i, 1, 1); } } else { P(g, c[2], 0, 21, 9, 3); P(g, c[1], 0, 21, 9, 1); P(g, w[1], 0, 21, 2, 3); P(g, st, 4, 21, 1, 3); P(g, st, 7, 21, 1, 3); }
+    ell(g, 15, 18, 12, 7.5, c, (x, y) => y < 25); ell(g, 9, 19, 6.5, 6, c, (x, y) => y < 25); for (const [x, y, h] of [[8, 13, 5], [12, 11, 6], [16, 11, 5], [20, 12, 5]]) { P(g, st, x, y, 1, h); P(g, st, x + 1, y + 1, 1, h - 3); }
+    P(g, w[2], 13, 23, 12, 2); P(g, c[2], 23, 22, 9, 3); P(g, c[1], 23, 22, 9, 1); P(g, w[0], 30, 22, 3, 3); P(g, c[3], 7, 23, 6, 2); P(g, w[1], 12, 23, 2, 2);
+    for (const x of [22, 31]) { P(g, c[2], x, 3, 4, 5); P(g, c[1], x, 1, 2, 3); P(g, '#d98a80', x + 1, 4, 2, 3); } ell(g, 28.5, 11.5, 7.5, 6.8, c); P(g, st, 27, 5, 1, 3); P(g, st, 29, 5, 1, 3); P(g, st, 22, 11, 2, 1); P(g, st, 34, 11, 2, 1); P(g, w[0], 26, 13, 6, 4); P(g, w[2], 27, 17, 4, 1); P(g, '#c8605a', 28, 13, 2, 1); P(g, '#5a2c18', 28, 15, 1, 1); P(g, '#5a2c18', 30, 15, 1, 1);
+    for (const x of [25, 31]) { P(g, '#a8c850', x, 10, 2, 2); P(g, '#101408', x + (x > 30 ? 0 : 1), 10, 1, 2); } });
+  for (const v of [0, 1]) mkHD('b_target' + v, 32, 56, g => { // мишень: центр яблочка там же, где считаются очки (cy в buildBase)
+    for (const x of [6, 23]) { P(g, wood[3], x, 38, 3, 18); P(g, wood[1], x, 38, 1, 18); P(g, wood[4], x + 2, 38, 1, 18); } P(g, wood[4], 7, 48, 18, 2); P(g, wood[2], 7, 48, 18, 1); P(g, '#ded4b2', 2, 0, 28, 40); P(g, '#efe7ca', 2, 0, 28, 1); P(g, '#efe7ca', 2, 0, 1, 40); P(g, '#b8ac88', 29, 1, 1, 39); P(g, '#b8ac88', 2, 39, 28, 1); for (const [x, y] of [[3, 1], [27, 1], [3, 37], [27, 37]]) P(g, steel[3], x, y, 2, 2);
+    const ring = (cx, cy, rs) => rs.forEach(([q, c]) => { for (let y = -q; y < q; y++) for (let x = -q; x < q; x++) if ((x + .5) ** 2 + (y + .5) ** 2 < q * q) P(g, c, cx + x, cy + y); });
+    if (v) { ell(g, 16, 10, 6.5, 7.5, ['#3a3d40', '#34373a', '#2c2f32', '#282a2d', '#232528']); P(g, '#2c2f32', 12, 15, 8, 5); ell(g, 16, 32, 12, 13, ['#3a3d40', '#34373a', '#2c2f32', '#282a2d', '#232528'], (x, y) => y < 39); ring(16, 27, [[8, '#ded4b2'], [7, '#2c2f32'], [5, '#ded4b2'], [4, '#2c2f32'], [2, '#c8352a']]); }
+    else { ring(16, 19, [[13, '#2c2f32'], [11, '#ded4b2'], [9, '#2c2f32'], [7, '#ded4b2'], [5, '#c8352a'], [2, '#f0dfb8']]); }
+    for (const [x, y] of [[8, 9], [21, 22], [13, 31], [24, 12]]) { P(g, '#0c0a08', x, y, 2, 2); P(g, '#f4ecd2', x - 1, y, 1, 1); } P(g, '#c6ba94', 5, 5, 6, 1); P(g, '#c6ba94', 20, 36, 7, 1); });
+  mkHD('b_lamp', 28, 9, g => { P(g, dark[1], 0, 0, 28, 3); P(g, dark[0], 0, 0, 28, 1); P(g, dark[3], 0, 3, 2, 4); P(g, dark[3], 26, 3, 2, 4); P(g, '#fff6d4', 2, 3, 24, 4); P(g, '#ffffff', 2, 4, 24, 1); P(g, '#e8d8a0', 2, 6, 24, 1); });
+  // трофеи боссов на полке, по 11–13 точек
+  mkHD('b_tr_zone', 12, 13, g => { ell(g, 6, 6, 5, 5, brass); for (const [x, y] of [[5, 0], [5, 10], [0, 5], [10, 5], [1, 1], [9, 1], [1, 9], [9, 9]]) P(g, brass[2], x, y, 2, 2); P(g, '#2a2210', 5, 5, 2, 2); P(g, wood[3], 3, 11, 6, 2); });
+  mkHD('b_tr_forest', 12, 14, g => { const b = ramp('#cdbf98'); for (const x of [0, 11]) P(g, b[2], x, 0, 1, 5); P(g, b[1], 2, 1, 1, 4); P(g, b[2], 9, 1, 1, 4); P(g, b[2], 0, 4, 5, 1); P(g, b[2], 7, 4, 5, 1); ell(g, 6, 8, 3.2, 3.6, b); P(g, b[2], 4, 10, 4, 3); P(g, '#1c160e', 4, 7, 1, 2); P(g, '#1c160e', 7, 7, 1, 2); P(g, b[4], 5, 12, 2, 1); });
+  mkHD('b_tr_city', 9, 13, g => { P(g, '#efe9da', 0, 0, 9, 13); P(g, '#c9c1ac', 8, 1, 1, 12); P(g, '#c8352a', 1, 1, 2, 2); P(g, '#c8352a', 6, 10, 2, 2); for (let i = 0; i < 4; i++) { P(g, '#c8352a', 4 - i, 3 + i, i * 2 + 1, 1); P(g, '#a82a22', 4 - i, 9 - i, i * 2 + 1, 1); } });
+  mkHD('b_tr_port', 12, 14, g => { P(g, steel[1], 5, 0, 2, 2); P(g, steel[2], 5, 2, 2, 11); P(g, steel[0], 5, 2, 1, 11); P(g, steel[1], 2, 4, 8, 1); P(g, steel[3], 2, 5, 8, 1); P(g, steel[1], 0, 8, 2, 3); P(g, steel[3], 10, 8, 2, 3); P(g, steel[2], 1, 10, 3, 2); P(g, steel[3], 8, 10, 3, 2); P(g, steel[3], 3, 12, 6, 2); });
+  mkHD('b_tr_military', 11, 14, g => { P(g, '#b0362a', 2, 0, 7, 5); P(g, '#d8b84a', 4, 0, 3, 5); P(g, '#8a241c', 2, 4, 7, 1); ell(g, 5.5, 9, 4.6, 4.6, brass); P(g, brass[0], 5, 6, 1, 6); P(g, brass[0], 3, 8, 5, 1); P(g, '#b0362a', 5, 8, 1, 1); });
+  mkHD('b_tr_rail', 11, 15, g => { P(g, steel[2], 3, 0, 5, 1); P(g, steel[3], 2, 1, 1, 3); P(g, steel[3], 8, 1, 1, 3); P(g, dark[1], 1, 4, 9, 2); ell(g, 5.5, 9, 4, 4, ['#fff0b0', '#ffcf5a', '#ff9a3a', '#e0702a', '#a84a1c']); P(g, dark[2], 1, 6, 1, 6); P(g, dark[2], 9, 6, 1, 6); P(g, dark[1], 1, 12, 9, 3); P(g, dark[0], 1, 12, 9, 1); });
+  mkHD('b_tr_mall', 13, 12, g => { ell(g, 6.5, 7, 6, 5, ramp('#a8842e')); P(g, wood[3], 4, 1, 5, 2); P(g, brass[0], 4, 3, 5, 1); P(g, '#3a2c10', 6, 5, 1, 5); P(g, '#3a2c10', 5, 5, 3, 1); P(g, '#3a2c10', 5, 9, 3, 1); P(g, brass[0], 10, 10, 3, 2); });
+})();
 
 // ---------- Планировка ----------
 // верх: генераторная | мастерская | шлюз | медпункт | тир; середина и низ: схрон, спальня | общий зал | связь
@@ -165,14 +269,14 @@ function buildBase(save) {
   const wall = (spr, tx, ty, w = 1, z = 18, o = {}) => put(spr, tx, ty, w, Object.assign({ solid: false, z, k: ty * T + 1 }, o));
 
   // генераторная
-  mod('generator', 2, 3, 3); wall('b_pipes', 1, 2, 3, 26); wall('b_panel', 6, 2, 1, 17); obj(m, 'barrel', 8, 2, { v: 0 }); obj(m, 'barrel', 8, 3, { v: 1 });
+  mod('generator', 2, 3, 3); wall('b_pipes', 1, 2, 3, 19); wall('b_panel', 6, 2, 1, 17); put('b_barrel0', 7, 2); put('b_barrel1', 8, 2);
   if (!g) put('b_junk', 2, 6, 2, { solid: false });
   // мастерская
-  mod('workbench', 11, 3, 3); wall('b_peg', 11, 2, 3, 19); put('d_tires', 10, 6, 1);
+  mod('workbench', 11, 3, 3); wall('b_peg', 11, 2, 3, 19); put('b_tires', 10, 6, 1).x += 4;
   if (L.workbench >= 2) put('b_lathe', 15, 3, 2); else put('b_junk', 15, 3, 2);
   if (L.workbench >= 3) wall('b_guns', 14, 2, 3, 18); put('b_crates', 15, 6, 2);
   // шлюз с гермодверью
-  wall('b_gate', 18, 2, 4, 15, { interact: 'exit', fx: 'gate' }); m.door = m.objs[m.objs.length - 1]; put('b_bags', 18, 4); put('b_bags', 21, 4);
+  wall('b_gate', 18, 2, 4, 15, { interact: 'exit', fx: 'gate' }); m.door = m.objs[m.objs.length - 1]; put('b_bags', 18, 4).x += 4; put('b_bags', 21, 4).x -= 4;
   m.start = { x: 20 * T, y: 4 * T + 8 };
   // медпункт
   mod('medstation', 24, 3, 3).fx = 'med'; wall('b_eyes', 27, 2, 1, 18); wall('b_lamp', 25, 2, 1, 32);
@@ -180,7 +284,7 @@ function buildBase(save) {
   // тир
   mod('range', 32, 9, 3);
   if (L.range) {
-    put('b_bags', 31, 9); put('b_bags', 35, 9); put('b_bags', 36, 9);
+    put('b_bags', 31, 9).x += 2; put('b_bags2', 35, 9, 2);
     const tgt = (v, tx, ty, o) => { const t = put('b_target' + v, tx, ty, 1, Object.assign({ fx: 'target', cy: v ? 14 : 18, holes: [], solid: false }, o)); t.x0 = t.x; m.targets.push(t); }; // cy — высота яблочка над полом
     m.targets = []; tgt(0, 32, 3); tgt(1, 34, 3); if (L.range > 1) { tgt(1, 36, 4); tgt(0, 33, 6, { move: 26 }); }
     for (let x = 31; x < 37; x++) m.block[9 * m.w + x] = 'low'; // через стойку стреляют
@@ -192,20 +296,22 @@ function buildBase(save) {
   // спальня
   put('b_bunk', 1, 15, 2); put('b_bunk', 4, 15, 2); put('b_desk', 7, 15, 2, { interact: 'journal' }); put('b_chest', 2, 18, 1); put('b_guitar', 5, 18);
   // связь
-  put('b_comms', 32, 14, 3, { interact: 'trader', fx: 'comms' }); put('b_rack', 36, 14, 1, { fx: 'rack' }); put('b_mast', 31, 14); put('b_crates', 35, 17, 2); wall('b_map', 32, 14, 3, 31);
+  put('b_comms', 32, 14, 3, { interact: 'trader', fx: 'comms' }); put('b_rack', 36, 14, 1, { fx: 'rack' }); put('b_mast', 31, 14); put('b_crates', 35, 17, 2); wall('b_map', 35, 14, 1, 17);
   // общий зал: трофеи, розыск, кухня, стол Деда, телевизор
   wall('b_shelfwall', 15, 9, 3, 17, { fx: 'trophy', interact: 'trophy' }); put('board', 28, 9, 2, { interact: 'wanted' });
   put('b_kitchen', 22, 9, 3);
-  put('ded', 13, 13, 1, { sit: true }); put('b_table', 12, 13, 3, { interact: 'ded' }).y += 3; put('b_stool', 11, 14, 1, { solid: false }); put('b_stool', 15, 14, 1, { solid: false });
+  put('ded', 13, 13, 1, { sit: 9 }); put('b_table', 12, 13, 3, { interact: 'ded' }).y += 3; put('b_stool', 11, 14, 1, { solid: false }); put('b_stool', 15, 14, 1, { solid: false });
   put('b_stove', 19, 17, 1, { fx: 'stove' }); put('b_tv', 25, 12, 2, { fx: 'tv' }); put('b_sofa', 24, 17, 3); put('b_fridge', 21, 9); put('b_bag', 15, 18, 1, { fx: 'bag', interact: 'bag', ang: 0, av: 0 });
   put('b_cat0', 27, 14, 1, { solid: false, fx: 'cat', interact: 'cat' });
   // вывески
-  wall('b_sign_work', 10, 9, 3, 26); wall('b_sign_med', 22, 9, 3, 26); wall('b_sign_sleep', 5, 15, 3, 27).x += 12; wall('b_sign_stash', 7, 9, 2, 26);
+  wall('b_sign_work', 10, 9, 3, 26); wall('b_sign_med', 22, 9, 3, 29); wall('b_sign_sleep', 5, 15, 3, 31).x += 12; wall('b_sign_stash', 7, 9, 2, 32);
   wall('b_poster', 3, 15, 1, 18);
 
   m.paint = c => { // разметка и следы на полу
     const rug = (x, y, w, h, a, b, d) => { P(c, 'rgba(0,0,0,.25)', x + 1, y + h, w, 1); P(c, a, x, y, w, h); P(c, b, x + 2, y + 2, w - 4, h - 4); P(c, a, x + 4, y + 4, w - 8, h - 8); for (let i = x + 8; i < x + w - 8; i += 8) { P(c, d, i, y + (h >> 1) - 1, 3, 3); P(c, b, i + 1, y + (h >> 1), 1, 1); } for (let j = y; j < y + h; j += 2) { P(c, d, x - 1, j, 1, 1); P(c, d, x + w, j, 1, 1); } };
-    rug(24 * T, 13 * T + 2, 78, 44, '#6a2a26', '#a8804a', '#d8c08a'); rug(11 * T, 14 * T + 2, 78, 22, '#2e4a44', '#7a8a5a', '#c8b88a'); rug(3 * T, 17 * T, 52, 18, '#3a3a5a', '#7a6a8a', '#b0a0b0');
+    // нарисованный ковёр; h — до какой высоты сжать. Пока картинки нет, ковёр из кода
+    const pic = (k, x, y, h, ...old) => { const i = OBJ[k]; if (!i) return rug(x, y, ...old); const w = Math.round(i.width / i.hd * (h * i.hd / i.height)); P(c, 'rgba(0,0,0,.25)', x + 2, y + h - 1, w - 4, 2); c.drawImage(i, x, y, w, h); };
+    pic('b_rug0', 24 * T, 12 * T + 14, 50, 78, 44, '#6a2a26', '#a8804a', '#d8c08a'); pic('b_rug1', 11 * T + 2, 13 * T + 12, 36, 78, 22, '#2e4a44', '#7a8a5a', '#c8b88a'); pic('b_rug2', 3 * T, 16 * T + 12, 26, 52, 18, '#3a3a5a', '#7a6a8a', '#b0a0b0');
     for (let i = 0; i < 64; i++) for (let j = 0; j < 6; j++) if (((i + j) >> 2) % 2) { P(c, 'rgba(217,166,42,.75)', 18 * T + i, 2 * T + 2 + j); P(c, 'rgba(217,166,42,.75)', 18 * T + i, 8 * T + 9 + j); }
     const st = (s, x, y) => cyr(c, s, x, y, 'rgba(235,222,170,.8)');
     st('^ ВЫХОД ^', 20 * T - (cyrW('^ ВЫХОД ^') >> 1), 6 * T + 6); st('< СХРОН', 10 * T + 4, 12 * T); st('< СПАЛЬНЯ', 10 * T + 4, 17 * T - 2);
@@ -236,15 +342,20 @@ function rebuildBase() {
 // ---------- Анимация и подсказки ----------
 function baseFx(o, x, y, img) { // x — центр, y — низ спрайта
   if (o.fx === 'target') { for (const h of o.holes) P(ctx, h.hot > S.t ? '#ffcf4a' : '#0a0a0a', x + h.x, y - o.cy + h.y, 1, 1); return; }
-  const l = x - (img.width >> 1), t = y - img.height + 1, on = SAVE.modules.generator, q = S.t;
-  if (o.fx === 'gate') { const b = (q * 2 | 0) % 2; for (const dx of [6, 48]) { P(ctx, '#2a2a2a', l + dx, t + 5, 4, 3); P(ctx, b ? '#ff5a3a' : '#7a1a12', l + dx + 1, t + 5, 2, 2); } }
-  else if (o.fx === 'med' && SAVE.modules.medstation > 2) for (let i = 0; i < 12; i++) { const k = (i + (q * 14 | 0)) % 12; P(ctx, '#5af08a', l + 33 + i, t + 7 + (k === 5 ? -3 : k === 6 ? 2 : 0), 1, 1); }
-  else if (o.fx === 'comms' && on) { for (let i = 0; i < 9; i++) P(ctx, '#6af08a', l + 4 + i, t + 6 + Math.round(Math.sin(q * 6 + i * 1.1) * 1.5), 1, 1); for (let j = 0; j < 4; j++) P(ctx, '#3ac86a', l + 29, t + 6 + j * 2, 3 + (hash(j, q * 2 | 0) % 8), 1); }
-  else if (o.fx === 'rack' && on) for (let j = 0; j < 6; j++) for (let i = 0; i < 3; i++) if (hash(i + j * 7, q * 5 | 0) % 3) P(ctx, ['#5ad15a', '#e3b341', '#4ac8ff'][(i + j) % 3], l + 10 + i, t + 4 + j * 5, 1, 1);
-  if (o.fx === 'stove') for (let i = 0; i < 5; i++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], l + 5 + (Math.random() * 7 | 0), t + 26 + (Math.random() * 4 | 0), 1, 2);
-  if (o.fx === 'tv' && on) { const c = hash(q * 3 | 0, 5) % 4; P(ctx, ['#4a7aa8', '#7a9ab8', '#5a8a7a', '#8a8aa0'][c], l + 4, t + 6, 14, 9); P(ctx, '#d8e0e8', l + 9, t + 8, 3, 3); P(ctx, '#2a3a4a', l + 7, t + 11, 7, 4); P(ctx, 'rgba(255,255,255,.25)', l + 4, t + 6 + (q * 9 | 0) % 9, 14, 1); }
-  if (o.fx === 'trophy') Object.keys(TROPHY).forEach((k, i) => { ctx.save(); ctx.translate(l + 2 + i * 6 + (i >> 1), t + 3); if ((SAVE.wanted || {})[k]) TROPHY[k](ctx); else P(ctx, 'rgba(0,0,0,.35)', 0, 5, 5, 2); ctx.restore(); });
-  if (o.fx === 'cat' && S.purr > q) { P(ctx, '#ff7a8a', l + 7, t - 4 - ((S.purr - q) * -3 | 0) % 4, 2, 1); P(ctx, '#ff7a8a', l + 10, t - 4 - ((S.purr - q) * -3 | 0) % 4, 2, 1); P(ctx, '#ff7a8a', l + 7, t - 3 - ((S.purr - q) * -3 | 0) % 4, 5, 1); P(ctx, '#ff7a8a', l + 8, t - 2 - ((S.purr - q) * -3 | 0) % 4, 3, 1); }
+  const hd = img.hd, w = Math.round(img.width / (hd || 1)), h = Math.round(img.height / (hd || 1)), l = x - (w >> 1), t = y - h + 1, on = SAVE.modules.generator, q = S.t;
+  if (o.fx === 'gate') { const b = (q * 2 | 0) % 2; for (const dx of hd ? [2, w - 6] : [6, 48]) { P(ctx, '#2a2a2a', l + dx, t + (hd ? 2 : 5), 4, 3); P(ctx, b ? '#ff5a3a' : '#7a1a12', l + dx + 1, t + (hd ? 2 : 5), 2, 2); } }
+  else if (o.fx === 'med' && SAVE.modules.medstation > 2) { const [mx, my, n] = hd ? [28, 9, 5] : [33, 7, 12]; for (let i = 0; i < n * 2; i++) { const k = (i + (q * 14 | 0)) % (n * 2); if (hd || i % 2 === 0) P(ctx, '#5af08a', l + mx + i / 2, t + my + (k === 4 ? -1.5 : k === 5 ? 1 : 0), 0.5, 0.5); if (!hd) P(ctx, '#5af08a', l + mx + (i >> 1), t + my, 1, 1); } }
+  else if (o.fx === 'comms' && on) {
+    if (hd) { for (let i = 0; i < 10; i++) P(ctx, '#6af08a', l + 11 + i / 2, t + 10.5 + Math.sin(q * 6 + i * 0.9) * 0.8, 0.5, 0.5); for (let j = 0; j < 6; j++) P(ctx, '#3ac86a', l + 25, t + 4.5 + j, 2 + (hash(j, q * 2 | 0) % 14) / 2, 0.5); }
+    else { for (let i = 0; i < 9; i++) P(ctx, '#6af08a', l + 4 + i, t + 6 + Math.round(Math.sin(q * 6 + i * 1.1) * 1.5), 1, 1); for (let j = 0; j < 4; j++) P(ctx, '#3ac86a', l + 29, t + 6 + j * 2, 3 + (hash(j, q * 2 | 0) % 8), 1); } }
+  else if (o.fx === 'rack' && on) for (let j = 0; j < 6; j++) for (let i = 0; i < 3; i++) if (hash(i + j * 7, q * 5 | 0) % 3) { const c = ['#5ad15a', '#e3b341', '#4ac8ff'][(i + j) % 3]; if (hd) P(ctx, c, l + 10 + i, t + [7, 10.5, 14, 17.5, 22, 26.5][j], 0.5, 0.5); else P(ctx, c, l + 10 + i, t + 4 + j * 5, 1, 1); }
+  if (o.fx === 'stove') for (let i = 0; i < 5; i++) { const c = ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0]; if (hd) P(ctx, c, l + 6.5 + (Math.random() * 14 | 0) / 2, t + 29 + (Math.random() * 6 | 0) / 2, 0.5, 1); else P(ctx, c, l + 5 + (Math.random() * 7 | 0), t + 26 + (Math.random() * 4 | 0), 1, 2); }
+  if (o.fx === 'tv' && on) { const c = hash(q * 3 | 0, 5) % 4, X = l + (hd ? 5 : 4), Y = t + (hd ? 12.5 : 6), W = hd ? 10 : 14, H = hd ? 7.5 : 9; P(ctx, ['#4a7aa8', '#7a9ab8', '#5a8a7a', '#8a8aa0'][c], X, Y, W, H); P(ctx, '#d8e0e8', X + W * .36, Y + H * .2, W * .22, H * .34); P(ctx, '#2a3a4a', X + W * .22, Y + H * .55, W * .5, H * .45); P(ctx, 'rgba(255,255,255,.25)', X, Y + (q * 9 % H | 0), W, 0.5); }
+  if (o.fx === 'trophy') Object.keys(TROPHY).forEach((k, i) => {
+    const got = (SAVE.wanted || {})[k], im = OBJ['b_tr_' + k], tx = l + 2 + i * 6 + (i >> 1), ty = hd ? t - 5 : t + 3;
+    if (got && im && im.hd) { const s = hdSprite(im, DN); ctx.drawImage(s, tx + 3 - s.width / DN / 2, t + 3 - s.height / DN, s.width / DN, s.height / DN); return; }
+    ctx.save(); ctx.translate(tx, ty); if (got) TROPHY[k](ctx); else P(ctx, 'rgba(0,0,0,.35)', 0, hd ? 6 : 5, 5, hd ? 1 : 2); ctx.restore(); });
+  if (o.fx === 'cat' && S.purr > q) { const u = t - ((S.purr - q) * -3 | 0) % 4; P(ctx, '#ff7a8a', l + 7, u - 4, 2, 1); P(ctx, '#ff7a8a', l + 10, u - 4, 2, 1); P(ctx, '#ff7a8a', l + 7, u - 3, 5, 1); P(ctx, '#ff7a8a', l + 8, u - 2, 3, 1); }
 }
 function petCat() { S.purr = S.t + 2.5; SFX.tone(520, 0.28, 0.05, 'triangle', 760); setTimeout(() => SFX.tone(60, 1.4, 0.05, 'sawtooth', 52), 320); log('Кот мурчит. Стало спокойнее.'); }
 // груша: висит на цепи, от удара качается (пружина с затуханием); серия — удары без паузы
@@ -264,9 +375,9 @@ function updateBag(p, dt) {
   if (mouse.pressed && !S.ui && !S.heal) { const it = nearestInteract(); if (it && it.o === o) punchBag(o); }
 }
 function drawBag(o, x, y, img) { // построчный сдвиг вместо поворота — пиксели остаются ровными
-  const w = img.width, h = img.height, l = x - (w >> 1), t = y - h + 1, off = j => Math.round(Math.sin(o.ang) * j);
+  const s = img.hd ? hdSprite(img, DN) : img, k = img.hd ? DN : 1, w = s.width / k, h = Math.round(s.height / k), l = x - Math.round(w / 2), t = y - h + 1, off = j => Math.round(Math.sin(o.ang) * j);
   P(ctx, 'rgba(0,0,0,.3)', l + 1 + off(h), y - 1, w - 2, 3);
-  for (let j = 0; j < h; j++) ctx.drawImage(img, 0, j, w, 1, l + off(j), t + j, w, 1);
+  for (let j = 0; j < h; j++) ctx.drawImage(s, 0, j * k, s.width, k, l + off(j), t + j, w, 1);
   if (S.bagN > 1 && S.bagT > S.t) pxText(S.bagN, x, t - 9, S.bagN % 4 ? '#efe6c4' : '#ffcf4a');
 }
 function drawPunch(c, sx, sy) { // оружие за спиной, выпад к груше и кулак
@@ -286,7 +397,7 @@ function baseMarks(sx, sy) {
   for (const o of S.m.objs) {
     const x = Math.round(o.x - sx), y = Math.round(o.y - sy) + b;
     const bp = o.interact === 'module' && SAVE.modules[o.id] && newBps(o.id).length;
-    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || (o.interact === 'kira' && questMark('kira')) || bp) { const im = bp && OBJ[o.id + SAVE.modules[o.id]], yy = y - (o.interact === 'ded' ? 40 : Math.max(42, im && im.hd ? im.height / im.hd + 10 : 0)); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
+    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || (o.interact === 'kira' && questMark('kira')) || bp) { const im = bp && OBJ[o.id + SAVE.modules[o.id]], yy = y - (o.interact === 'ded' ? 46 : o.interact === 'trader' ? 50 : Math.max(42, im && im.hd ? im.height / im.hd + 10 : 0)); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
     if (o.interact === 'module' && !bp && canBuild(o.id)) { const im = OBJ[o.id + SAVE.modules[o.id]], yy = y - Math.max(40, im && im.hd ? im.height / im.hd + 9 : 0); P(ctx, '#0e160c', x - 4, yy - 1, 9, 10); for (let i = 0; i < 4; i++) P(ctx, '#7ae06a', x - i, yy + i, i * 2 + 1, 1); P(ctx, '#7ae06a', x - 1, yy + 4, 3, 4); }
   }
 }

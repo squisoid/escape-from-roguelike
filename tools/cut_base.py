@@ -13,12 +13,11 @@ SHEETS = {
     'generator': (2, 2, [('generator0', 94), ('generator1', 94), ('generator2', 94), ('b_lathe', 66)]),
     'med': (2, 2, [('medstation0', 98), ('medstation1', 98), ('medstation2', 98), ('medstation3', 98)]),
     'range': (2, 2, [('range0', 98), ('range1', 94), ('range2', 94), ('b_kitchen', 94)]),
-    'store': (3, 2, [('b_shelf', 62), ('b_crates', 62), ('b_safe', 34), ('b_junk', 58), ('b_tires', 44), None]),
+    'store': (3, 2, [('b_shelf', 56), ('b_crates', 62), ('b_safe', 34), ('b_junk', 58), ('b_tires', 44), None]),
     'comms': (3, 2, [('b_comms', 96), ('b_rack', 32), ('b_mast', 24), ('b_table', 74), None, ('b_curtain', 44)]),
     'wall': (3, 3, [('b_peg', 64), ('b_guns', 54), ('b_panel', 26), ('b_pipes', 78), ('b_map', 44), ('b_poster', 24), ('b_eyes', 24), ('b_shelfwall', 92), ('board', 62)]),
     'living': (3, 2, [('b_sofa', 94), ('b_bunk', 64), ('b_desk', 64), ('b_tv', 46), ('b_stove', 38), ('b_fridge', 32)]),
     'big': (2, 2, [('stash5', 92), None, None, None]),
-    'small': (3, 2, [('b_stool', 22), ('b_chest', 46), ('b_guitar', 22), ('b_bag', 24), ('b_cat0', 36), ('b_cat1', 36)]),
 }
 # отдельные куски, которые не попадают в сетку: (лист, рамка в точках листа, имя, ширина)
 EXTRA = [('store', (860, 590, 1220, 770), 'b_bags', 48), ('store', (860, 590, 1220, 770), 'b_bags2', 72),
@@ -51,4 +50,5 @@ if __name__ == '__main__':
         if name == 'b_gate':  # створки ниже, чем на листе: стена бункера невысокая. Вынимаем две полосы с петлями, кратные шагу жёлто-чёрной разметки
             a = np.asarray(im); y = [0, 90, 152, 300, 362, a.shape[0]]
             im = Image.fromarray(np.vstack([a[y[0]:y[1]], a[y[2]:y[3]], a[y[4]:y[5]]]))
-        save(fit(im, w), name)
+        out = fit(im, w); save(out, name)
+        if name == 'b_rug1': r, g, b, a = out.split(); save(Image.merge('RGBA', (r, b, g, a)), 'b_rug2')  # третий коврик: тот же, перекрашен в синий
