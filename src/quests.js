@@ -11,7 +11,7 @@
 // id не менять: по ним в сохранении помнится, что сдано. done — слова при сдаче, who — кто их говорит
 const QUESTS = {
   ded: [
-    { id: 'light', name: 'Свет в конце', text: 'Без света мы тут как кроты. Запусти генератор — канистра и провода у тебя в рюкзаке.', goal: { type: 'build', m: 'generator', l: 1 }, reward: { money: 300, items: [['bandage', 3]] },
+    { id: 'light', name: 'Свет в конце', text: 'Без света мы тут как кроты. Запусти генератор — канистра и провода у тебя в рюкзаке.', goal: { type: 'build', m: 'generator', l: 1, hint: 'почини генератор, нужны канистра и 2 провода (в рюкзаке или схроне)' }, reward: { money: 300, items: [['bandage', 3]] },
       done: 'Гудит, родимый! Я уж забыл, как стены выглядят. Держи бинты, пригодятся.' },
     { id: 'scout', name: 'Разведка боем', text: 'Сходи на Окраину, глянь, что там творится, и вернись живым. Мне нужен глаз.', goal: { type: 'extract', loc: 'forest' }, reward: { money: 500, items: [['a9', 40]] },
       done: 'Вернулся на своих двоих, уже хорошо. Глаз у тебя есть, теперь и патроны будут.' },
@@ -203,6 +203,7 @@ function questLine(g) {
   if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? `удержи точку, ${Math.ceil(h.dur - h.t)} с` : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
   if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? FRIENDS[G.who].wait : 'веди к выходу и береги' : 'найди и поговори');
   if (S.kind === 'raid' && G.type === 'crew') { const n = crewLeft().length; return `• ${q.name}: ` + (n ? `охраны осталось ${n}, ${BOSSES[S.loc].name} нужен живым` : `охраны нет. Уходи, ${BOSSES[S.loc].name} нужен живым`); }
+  if (G.hint) return `• ${q.name}: ${G.hint}`;
   return `• ${q.name}: ${goalText(q, st).split(': ').pop()}`;
 }
 function rewardText(q) { return [q.reward.money ? q.reward.money + ' ₽' : '', ...(q.reward.items || []).map(([k, n]) => `${ITEMS[k].name}${n > 1 ? ' x' + n : ''}`)].filter(Boolean).join(', '); }
@@ -229,6 +230,8 @@ function questTake(g) {
   const q = curQuest(g), st = qState(g); if (!q || st.active) return;
   Object.assign(st, { active: true, cur: q.id, prog: 0, got: [] }); questGear(); writeSave(); log(`Взято задание «${q.name}»`, 'acc'); if (q.give) log(`${GIVER[g].n}: «${q.give}»`, 'radio');
 }
+// первое задание Деда берётся само, как только герой на базе: генератор всё равно чинить первым делом
+function firstQuest() { const q = curQuest('ded'); if (q && q.id === 'light') questTake('ded'); }
 const rewardExtra = id => ITEMS[id].type === 'weapon' ? { mag: 0 } : ITEMS[id].dur ? { dur: ITEMS[id].dur } : null;
 function giveReward(r) { SAVE.money = (SAVE.money || 0) + (r.money || 0); for (const [k, n] of r.items || []) giveHome(k, n, rewardExtra(k)); }
 function questDone(g) {

@@ -202,7 +202,7 @@ function startScene(kind, opt = {}) {
     const st = STORY[S.story = opt.story], c = S.conts.filter(c => c.type !== 'body').sort((a, b) => Math.hypot(b.x - m.start.x, b.y - m.start.y) - Math.hypot(a.x - m.start.x, a.y - m.start.y))[0];
     c.items = [{ id: st.item, n: 1 }]; c.name = 'Тайник'; S.storyCont = c; log(st.intro, 'radio');
   }
-  if (kind === 'raid') questSetup(); else if (kind === 'base') questGear();
+  if (kind === 'raid') questSetup(); else if (kind === 'base') { firstQuest(); questGear(); }
   closePanel(); camera(1, true);
 }
 
@@ -391,6 +391,8 @@ const GUN_SLOTS = ['weapon', 'sling', 'pistol'], LONG_SLOTS = ['weapon', 'sling'
 const fitsSlot = (it, s) => slotOf(it) === s || (s === 'sling' && slotOf(it) === 'weapon');
 // куда вещь наденется сама: второй длинный ствол — на свободный ремень
 const wearSlot = it => { const s = slotOf(it); return s === 'weapon' && SAVE.weapon && !SAVE.sling ? 'sling' : s; };
+// пустой слот, в который вещь сама наденется, когда её подбирают или покупают
+const freeSlot = it => { const s = wearSlot(it); return EQUIP.includes(s) && !SAVE[s] ? s : null; };
 // длинные стволы, которые сейчас не в руках, — висят за спиной
 const slung = () => LONG_SLOTS.filter(s => s !== SAVE.hand && SAVE[s]).map(s => SAVE[s]);
 function swapSling() { [SAVE.weapon, SAVE.sling] = [SAVE.sling, SAVE.weapon]; syncHand(); SFX.pick(); }
@@ -820,7 +822,7 @@ function objectiveText() {
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
   if (S.final) return finalText(); if (S.siege) return siegeText();
   const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';
-  if (S.kind === 'base') return (SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') : 'Почини генератор: канистра + 2 провода (в рюкзаке или схроне).') + q;
+  if (S.kind === 'base') return SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') + q : ql; // до генератора на базе одно дело — первое задание Деда
   return 'Найди лут и выберись: ' + freeExits().map(e => e.name).join(' / ') + (paidExit() ? `\nПлатный выход: ${paidExit().cost} ₽ (есть ${cashOn()} ₽)` : '') + q;
 }
 
@@ -1125,9 +1127,11 @@ const soldOut = id => stockLeft(id) <= 0;
 const buyCost = it => buyPrice(it.id) * it.n;
 // почему товар нельзя купить; пусто — можно
 const buyBlock = it => shopLocked(it.id) || (soldOut(it.id) ? 'Нет в наличии — завезут после следующего рейда' : (SAVE.money || 0) < buyCost(it) ? 'Не хватает денег' : '');
-function buy(it, at, loc = 'stash') { // loc — куда: схрон или рюкзак
+function buy(it, at, loc = 'stash', wear) { // loc — куда: схрон или рюкзак, wear — надеть, если слот свободен
   const why = buyBlock(it), I = ITEMS[it.id], cost = buyCost(it), cap = capOf(loc), inv = invOf(loc); if (why) { log(why, 'red'); return; }
-  if (at) { if (!putItem(inv, Object.assign({ id: it.id, n: it.n }, ex(it)), cap, at)) { noRoom(it, loc); return; } }
+  const s = wear && freeSlot(it);
+  if (s) equip(it, inv, s);
+  else if (at) { if (!putItem(inv, Object.assign({ id: it.id, n: it.n }, ex(it)), cap, at)) { noRoom(it, loc); return; } }
   else {
     const was = inv.map(o => Object.assign({}, o)); // влезла только часть — вернуть как было
     if (invAdd(inv, it.id, it.n, cap, ex(it)) < it.n) { inv.splice(0, inv.length, ...was); noRoom(it, loc); return; }
@@ -1377,10 +1381,11 @@ function openLoot(c) {
   showPanel(() => `<div class="ph"><h2>${c.name}</h2>${xBtn('Esc')}</div><div class="cols three"><div data-drop="bag">${dollHTML()}</div><div data-drop="bag">${bagHTML('put:')}</div>
     <div class="other" data-drop="cont"><h3 class="hd2">${c.name} <small>${c.items.length ? c.items.length + ' шт.' : ''}</small></h3><div class="sc" data-sc="cont">${grid(c.items, 'take:', 'cont', NO_CAP)}</div>
       <button data-a="takeall" ${c.items.length ? '' : 'disabled'}>Взять всё [E]</button></div></div>
-    <p class="dim">Клик — переложить: из контейнера в рюкзак и обратно. ПКМ — меню: использовать, надеть, разрядить, выкинуть. Ctrl+клик — одна штука из пачки. Тяни мышью, R — повернуть вещь под курсором.</p>`, 3);
+    <p class="dim">Клик — переложить: из контейнера в рюкзак и обратно; снаряжение надевается само, если слот свободен. ПКМ — меню: использовать, надеть, разрядить, выкинуть. Ctrl+клик — одна штука из пачки. Тяни мышью, R — повернуть вещь под курсором.</p>`, 3);
 }
 function takeItem(c, i) {
-  const it = c.items[i];
+  const it = c.items[i], s = freeSlot(it);
+  if (s) { equipAt(c.items, i, s); SFX.pick(); return true; }
   const add = invAdd(SAVE.backpack, it.id, it.n, bagSlots(), ex(it));
   if (!add) { noRoom(it, 'bag'); return false; }
   it.n -= add; if (it.n <= 0) c.items.splice(i, 1);
@@ -1584,7 +1589,7 @@ function act(a, ev) {
     case 'pay': payExit(); return;
     case 'take': if (S.ui && S.ui.cont) takeItem(S.ui.cont, i); break;
     case 'put': if (ev && ev.shiftKey && S.kind !== 'base') moveItem('bag', i, 'ground'); else moveItem('bag', i, 'cont'); break;
-    case 'takeall': { const c = S.ui && S.ui.cont; if (c) { S.ui.took = true; for (let j = c.items.length - 1; j >= 0; j--) takeItem(c, j); } break; }
+    case 'takeall': { const c = S.ui && S.ui.cont; if (c) { S.ui.took = true; const wear = it => freeSlot(it) ? worth(it) : 0; /* сначала то, что наденется, лучшее первым */ for (const it of [...c.items].reverse().sort((a, b) => wear(b) - wear(a))) takeItem(c, c.items.indexOf(it)); } break; }
     case 'use': {
       const it = SAVE.backpack[i]; if (!it) break;
       if (ev && ev.shiftKey) { if (S.kind === 'base') moveItem('bag', i, 'stash'); else moveItem('bag', i, 'ground'); break; }
@@ -1592,7 +1597,7 @@ function act(a, ev) {
       if (EQUIP.includes(ITEMS[it.id].type)) equipAt(SAVE.backpack, i);
       break;
     }
-    case 'buy': if (SHOP[i]) buy(SHOP[i]); break;
+    case 'buy': if (SHOP[i]) buy(SHOP[i], null, 'stash', true); break;
     case 'sell': sell('stash', i); break;
     case 'sellbag': sell('bag', i); break;
     case 'cat': { const [loc, c] = v.split('-'); FILT[loc] = c; const e = $('panel').querySelector(`[data-sc=${loc}]`); if (e) e.scrollTop = 0; break; }
