@@ -191,6 +191,7 @@ function startScene(kind, opt = {}) {
   for (const e of m.enemies) S.enemies.push(mkEnemy(e, kind));
   for (const c of m.conts) S.conts.push(Object.assign({}, c, { searched: false, name: CONT_NAMES[c.type], items: c.items ? c.items.map(i => Object.assign({}, i)) : (c.vault ? rollVault(c.vault) : rollLoot(c.type)).concat(kind === 'raid' && perk('lucky') && Math.random() < 0.4 ? rollLoot(c.type).slice(0, 1) : []) }));
   S.lights = m.lights.concat(m.objs.filter(o => o.light).map(o => ({ x: o.x, y: o.y - (o.type === 'lamp' ? 28 : 10), r: o.light.r, c: o.light.c, flick: o.type === 'firebarrel', gy: o.y - 2 })));
+  for (const o of m.objs) if (o.type === 'lamp') S.lights.push({ x: o.x + 26, y: o.y - 72, r: 15, c: o.light ? o.light.c : '255,220,150', gy: o.y - 72 }); // сам плафон
   for (const e of m.extracts) S.lights.push({ x: e.x, y: e.y - 12, r: 56, c: e.cost ? '227,179,65' : '90,220,90', gy: e.y });
   for (const l of S.lights) l.poly = lightPoly(l);
   S.rain = m.rain ? Array.from({ length: 260 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
@@ -1833,18 +1834,23 @@ function render(dt) {
   const m = S.m, sx = Math.round(S.cam.x + (S.kx || 0) + (Math.random() - .5) * S.shake), sy = Math.round(S.cam.y + (S.ky || 0) + (Math.random() - .5) * S.shake);
   S.cx = sx; S.cy = sy;
   ctx.fillStyle = '#0a0b0c'; ctx.fillRect(0, 0, VW, VH);
-  ctx.drawImage(S.ground, -sx, -sy, m.w * T, m.h * T);
+  ctx.imageSmoothingEnabled = S.ground.width > m.w * T && DN % 2 === 1; { const q = S.ground.width / (m.w * T); ctx.drawImage(S.ground, sx * q, sy * q, VW * q, VH * q, 0, 0, VW, VH); } ctx.imageSmoothingEnabled = false;
+  const wart = !m.paint && worldReady();
   const L = [];
   const tx0 = Math.max(0, (sx / T | 0) - 1), tx1 = Math.min(m.w - 1, ((sx + VW) / T | 0) + 1), ty0 = Math.max(0, (sy / T | 0) - 1), ty1 = Math.min(m.h - 1, ((sy + VH) / T | 0) + 3);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const b = m.block[ty * m.w + tx];
-    if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = blockTex(b, BLK[b].k === 'paint' ? hash(tx, ty) % 7 : (tx * 7 + ty * 13) % 3), h = t.height / (t.hd || 1); ctx.drawImage(t, tx * T - sx, ty * T + T - h - sy, T, h); drawBlockHoles(tx, ty, tx * T - sx, ty * T + T - h - sy); }]);
+    if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = wart ? blockHD(m, b, tx, ty) : blockTex(b, BLK[b].k === 'paint' ? hash(tx, ty) % 7 : (tx * 7 + ty * 13) % 3), h = t.height / (t.hd || 1); ctx.drawImage(wart ? hdSprite(t, DN) : t, tx * T - sx, ty * T + T - h - sy, T, h); drawBlockHoles(tx, ty, tx * T - sx, ty * T + T - h - sy); }]);
   }
-  const inView = (x, y) => x > sx - 40 && x < sx + VW + 40 && y > sy - 20 && y < sy + VH + 50;
-  for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.k ?? o.y, () => drawObj(o, sx, sy)]);
+  const inView = (x, y) => x > sx - 60 && x < sx + VW + 60 && y > sy - 20 && y < sy + VH + 115; // запас — под высокие вышки, фонари и деревья
+  // высокое (деревья, кузова, вышки) бледнеет, когда за ним кто-то стоит или лежит лут
+  const hid = [S.player, ...S.enemies.filter(e => !e.dead && seen(e)), ...(S.allies || []), ...S.conts.filter(c => !c.searched)].filter(c => inView(c.x, c.y));
+  const veil = (o, w, h) => { const on = h > 26 && hid.some(c => c.y < o.y - 2 && c.y > o.y - h + 6 && Math.abs(c.x - o.x) < w / 2); o.fade = clamp((o.fade ?? 1) + (on ? -4 : 4) * dt, .4, 1); return o.fade; };
+  for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.k ?? o.y, () => { const i = !m.paint && o.type !== 'lamp' && objImg(o); if (i) ctx.globalAlpha = veil(o, i.width / (i.hd || 1) - 8, i.height / (i.hd || 1)); drawObj(o, sx, sy); ctx.globalAlpha = 1; }]);
   // выход: свой спрайт за спиной у точки эвакуации (плоские — люк, вертолётка — под ногами)
   for (const e of m.extracts) if (e.kind !== 'none' && inView(e.x, e.y)) { const img = OBJ['ex_' + e.kind] || OBJ.extract, flat = e.kind === 'heli' || e.kind === 'sewer';
-    L.push([flat ? e.y - 40 : e.y - 8, () => ctx.drawImage(img, Math.round(e.x - sx - img.width / 2), Math.round(e.y - sy - img.height + (flat ? img.height / 2 + 2 : -4)))]); }
+    const k = img.hd || 1, w = img.width / k, h = Math.round(img.height / k);
+    L.push([flat ? e.y - 40 : e.y - 8, () => { if (!flat) ctx.globalAlpha = veil(e, w - 8, h); ctx.drawImage(img.hd ? hdSprite(img, DN) : img, Math.round(e.x - sx - w / 2), Math.round(e.y - sy - h + (flat ? h / 2 + 2 : -4)), Math.round(w * DN) / DN, Math.round(img.height / k * DN) / DN); ctx.globalAlpha = 1; }]); }
   const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
@@ -1911,7 +1917,7 @@ function drawObj(o, sx, sy) {
   const img = objImg(o);
   if (o.fx === 'bag') { drawBag(o, x, y, img); return; }
   if (img) {
-    const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1), sw = o.type === 'tree' ? 14 : w - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
+    const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1), sw = o.type === 'tree' ? 14 : o.type === 'lamp' ? 8 : w - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
     if (o.bh) ctx.drawImage(holedImg(o, img), x - (w >> 1), y - Math.round(h) + 1, Math.round(w * DN) / DN, Math.round(h * DN) / DN);
     else if (img.hd) ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 1, Math.round(w * DN) / DN, Math.round(h * DN) / DN);
     else ctx.drawImage(img, x - (w >> 1), y - h + 1);
@@ -1931,9 +1937,11 @@ function drawCont(c, sx, sy, hl) {
   }
   else if (c.type === 'crate') img = c.searched ? OBJ.crateOpen : OBJ.crate;
   else img = OBJ[c.type];
-  ctx.drawImage(img, x - (img.width >> 1), y - img.height + 2);
-  if (!c.searched && (S.t * 2 + c.x) % 5 < 0.25) P(ctx, '#fff6c0', x + 3, y - img.height + 2, 1, 1);
-  if (hl) bracket(x, y - (img.height >> 1));
+  const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1);
+  if (img.hd) { P(ctx, 'rgba(0,0,0,.3)', x - (w >> 1) + 1, y, w - 1, 3); ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 2, Math.round(w * DN) / DN, Math.round(h * DN) / DN); }
+  else ctx.drawImage(img, x - (w >> 1), y - h + 2);
+  if (!c.searched && (S.t * 2 + c.x) % 5 < 0.25) P(ctx, '#fff6c0', x + 3, y - Math.round(h) + 2, 1, 1);
+  if (hl) bracket(x, y - (h >> 1));
 }
 function bracket(x, y) {
   const k = 9 + (Math.sin(S.t * 6) > 0 ? 1 : 0); ctx.fillStyle = '#f0e0a0';
