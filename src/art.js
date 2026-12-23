@@ -258,24 +258,17 @@ function renderGround(m, seed) {
     const ch = m.ground[ty * m.w + tx], x = tx * T, y = ty * T;
     if (hd < 2 && ch === '_') { P(g, 'rgba(0,0,0,.16)', x, y, T, 1); P(g, 'rgba(0,0,0,.16)', x, y, 1, T); if (r() < .15) P(g, '#6a6d70', x + r() * 14, y + r() * 14, 1, 1); }
     if (hd < 2 && ch === '.' && r() < .1) { let cx = x + r() * 16, cy = y + r() * 16; for (let k = 0; k < 9; k++) { P(g, '#2a2e32', cx | 0, cy | 0); cx += r() * 2 - .7; cy += r() * 2 - 1; } }
-    if (ch === '.' && r() < .04) { g.fillStyle = 'rgba(10,10,12,.28)'; g.beginPath(); g.ellipse(x + 8, y + 8, 4 + r() * 5, 2 + r() * 3, 0, 0, 7); g.fill(); }
+    if (ch === '.' && r() < .03) for (let k = 0, ox = x + 8, oy = y + 8; k < 5; k++) { g.fillStyle = 'rgba(10,10,12,.09)'; g.beginPath(); g.ellipse(ox, oy, 1.5 + r() * 4, 1 + r() * 2, r() * 3, 0, 7); g.fill(); ox += r() * 6 - 3; oy += r() * 4 - 2; } // масляное пятно
     if (hd < 2 && ch === '"' && r() < .55) for (let k = 0; k < 3; k++) { const bx = x + r() * 15 | 0, by = y + r() * 14 | 0; P(g, r() < .5 ? '#4f633f' : '#27331f', bx, by, 1, 2); P(g, '#5a7048', bx + 1, by - 1, 1, 2); }
     if (hd < 2 && ch === ',' && r() < .3) P(g, '#665c4a', x + r() * 15, y + r() * 15, 1, 1);
     if (hd < 2 && ch === 'w' && r() < .5) P(g, '#3a6078', x + r() * 12 | 0, y + r() * 15 | 0, 3 + r() * 3 | 0, 1);
     if (ch === 'w' && !m.lake && ty > 0 && m.ground[(ty - 1) * m.w + tx] !== 'w') { if (hd < 2) P(g, '#8aa8b8', x, y, T, 1); else { P(g, '#6b6f72', x, y, T, 1); P(g, '#3d4246', x, y + 1, T, 4); P(g, '#272b2f', x, y + 4, T, 1.5); P(g, 'rgba(138,168,184,.45)', x, y + 5.5, T, .5); P(g, '#272b2f', x + (tx % 2 ? 15.5 : 7), y + 1, .5, 4); } } // стенка набережной
     if (ch === 'D' || ch === 'K' || ch === 'M') floorTile(g, ch, x, y, r); // полы базы
-    if (ch === '~') {
-      g.fillStyle = '#242e37'; g.beginPath(); g.ellipse(x + 8, y + 8, 7 + r() * 4, 3 + r() * 2, 0, 0, 7); g.fill();
-      P(g, '#4c5f70', x + 4, y + 7, 4, 1); P(g, '#3a4a58', x + 9, y + 9, 3, 1);
-    }
   }
-  if (m.rain) { // мокро: лужи с бликом по верхнему краю, битый бетон, общее затемнение
+  if (m.rain) { // мокро: битый бетон, общее затемнение
     g.fillStyle = 'rgba(8,16,26,.14)'; g.fillRect(0, 0, W, H);
     for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) {
       const ch = m.ground[ty * m.w + tx], x = tx * T, y = ty * T; if (m.block[ty * m.w + tx] || !(ch === '.' || ch === ',' || ch === '_')) continue;
-      if (r() < .07) { const cx = x + 8, cy = y + 8, rx = 5 + r() * 9, ry = 2 + r() * 4;
-        g.fillStyle = '#1b232b'; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill();
-        g.fillStyle = 'rgba(120,145,165,.35)'; g.fillRect(cx - rx * .6 | 0, cy - ry + 1 | 0, rx | 0, 1); P(g, 'rgba(170,190,210,.4)', cx + 2 | 0, cy | 0, 2, 1); }
       if (r() < .05) for (let k = 0; k < 4; k++) { const bx = x + r() * 14 | 0, by = y + r() * 14 | 0; P(g, '#5a5d60', bx, by, 2, 1); P(g, '#3a3d40', bx, by + 1, 2, 1); }
       if (r() < .04) P(g, 'rgba(150,170,190,.25)', x + r() * 14 | 0, y + r() * 15 | 0, 1, 1);
     }
@@ -291,6 +284,7 @@ function renderGround(m, seed) {
     if (rd.d === 'h') { const cy = rd.y * T + rd.h * T / 2 - 1; for (let x = rd.x * T; x < (rd.x + rd.w) * T; x += 16) g.fillRect(x, cy, 8, 1); }
     else { const cx = rd.x * T + rd.w * T / 2 - 1; for (let y = rd.y * T; y < (rd.y + rd.h) * T; y += 16) g.fillRect(cx, y, 1, 8); }
   }
+  if (!m.paint) puddles(g, m, hd);
   if (m.paint) { // база: земля вдвое плотнее, но рисуют на ней по-прежнему в пикселях мира (гильзы, кровь)
     const b = cnv(W * 2, H * 2), q = b.getContext('2d'); q.imageSmoothingEnabled = false; q.scale(2, 2); q.drawImage(c, 0, 0); c = b; g = q;
     baseFloor(g, m); m.paint(g);
