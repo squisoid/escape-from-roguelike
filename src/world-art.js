@@ -9,7 +9,12 @@ const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер 
 const loadWorld = (k, f) => { const i = new Image(); i.onload = () => { i.hd = 2; f(i); }; i.src = 'img/world/' + k + '.png?' + WORLD_V; };
 for (const k of WORLD_OBJ) loadWorld(k, i => OBJ[k] = i);
 for (const k of WORLD_TEX) loadWorld(k, i => WTEX[k] = i);
-const worldReady = () => WORLD_TEX.every(k => WTEX[k]);
+// с диска (file://) браузер не даёт читать точки картинок — тогда земля и стены рисуются кодом, как раньше
+let _wready = null;
+const worldReady = () => {
+  if (_wready == null && WORLD_TEX.every(k => WTEX[k])) try { texData(WORLD_TEX[0]); _wready = true; } catch (e) { _wready = false; }
+  return !!_wready;
+};
 const texData = k => WTEX[k].data || (WTEX[k].data = (() => { const i = WTEX[k], c = cnv(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); })());
 
 // ---------- Земля ----------
@@ -128,3 +133,39 @@ function finishHD(src, tall) {
   g.putImageData(img, 0, 0); c.hd = 2; return c;
 }
 for (const k in OBJ) if (/^(q_|extract$)/.test(k) && k !== 'q_rail') OBJ[k] = finishHD(OBJ[k], Q_TALL.test(k));
+
+// ---------- Тени ----------
+// Тень снимается с самой картинки. У земли она повторяет нижний край предмета и чуть уходит вправо-вниз, а cast кладёт на землю весь силуэт — вправо и назад
+// (свет на картинках слева сверху). Части, висящие высоко над землёй (крона, стрела фонаря), у земли не тенят.
+const SH_L = 2, SH_B = 8;
+function shadeOf(img, cast) {
+  const key = cast ? 'shCast' : 'shFlat'; if (img[key] !== undefined) return img[key];
+  const w = img.width, h = img.height, t = cnv(w, h).getContext('2d'); t.drawImage(img, 0, 0);
+  let d; try { d = t.getImageData(0, 0, w, h).data; } catch (e) { return img[key] = null; } // игра открыта с диска: пикселей не прочитать
+  const W = w + SH_L + (cast ? Math.ceil(h * .42) : 0) + 10, H = h + SH_B, a = new Float32Array(W * H), op = (x, y) => d[(y * w + x) * 4 + 3] > 127, set = (x, y, v) => { if (x >= 0 && y >= 0 && x < W && y < H) { const i = y * W + x; if (a[i] < v) a[i] = v; } };
+  if (cast) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (op(x, y)) { const k = h - 1 - y, X = SH_L + x + k * .42 | 0, Y = h - 1 - k * .24 | 0; set(X, Y, .24); set(X + 1, Y, .24); }
+  const lift = Math.min(h * .5, 34);
+  for (let x = 0; x < w; x++) {
+    let b = h - 1; while (b >= 0 && !op(x, b)) b--; if (b < h - 1 - lift) continue;
+    for (let k = 0; k <= 7; k++) for (let y = b - 7; y <= b + (k * .6 | 0); y++) set(SH_L + x + k, y, k > 5 ? .26 : .42);
+  }
+  const c = cnv(W, H), g = c.getContext('2d'), o = g.createImageData(W, H); // край мягче на одну точку
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if (x + i >= 0 && x + i < W && y + j >= 0 && y + j < H) v += a[(y + j) * W + x + i] * (i || j ? 1 : 2); o.data[(y * W + x) * 4 + 3] = v * 25.5; }
+  g.putImageData(o, 0, 0); c.hd = 2; return img[key] = c;
+}
+// left, top — куда встанет сама картинка, в пикселях мира
+function drawShade(img, left, top, cast) {
+  const s = img.hd && shadeOf(img, cast), k = img.hd || 1;
+  if (s) { const q = hdSprite(s, DN); ctx.drawImage(q, left - SH_L / k, top, q.width / DN, q.height / DN); } else P(ctx, 'rgba(0,0,0,.3)', left + 1, top + Math.round(img.height / k) - 3, img.width / k - 2, 3);
+}
+// тени стен и контейнеров на земле карты: клетка протягивается вправо-вниз, четыре слоя смягчают край. Точки — 2 на пиксель мира
+function blockShade(g, m) {
+  for (const f of [1, .85, .7, .55]) {
+    const c = cnv(m.w * T * 2, m.h * T * 2), q = c.getContext('2d'); q.scale(2, 2);
+    for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) {
+      const b = m.block[ty * m.w + tx]; if (!b || !BLK[b] || b === 'fence') continue;
+      const l = BLK[b].h * .5 * f, e = l * .7, x = tx * T, y = ty * T; q.beginPath(); q.moveTo(x, y); q.lineTo(x + T, y); q.lineTo(x + T + l, y + e); q.lineTo(x + T + l, y + T + e); q.lineTo(x + l, y + T + e); q.lineTo(x, y + T); q.fill();
+    }
+    g.globalAlpha = .11; g.drawImage(c, 0, 0, m.w * T, m.h * T); g.globalAlpha = 1;
+  }
+}
