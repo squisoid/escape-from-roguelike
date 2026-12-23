@@ -129,48 +129,6 @@ function rollVault(loc) {
   return out;
 }
 
-// ---------- Звук (WebAudio, без файлов) ----------
-const SFX = {
-  ac: null, nb: null, ambG: null,
-  init() {
-    if (this.ac) return;
-    try {
-      const a = this.ac = new (window.AudioContext || window.webkitAudioContext)(), n = a.sampleRate;
-      this.nb = a.createBuffer(1, n, n); const d = this.nb.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-      const s = a.createBufferSource(), f = a.createBiquadFilter(); this.ambG = a.createGain();
-      s.buffer = this.nb; s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; this.ambG.gain.value = 0.03;
-      s.connect(f).connect(this.ambG).connect(a.destination); s.start();
-      MUSIC.boot();
-    } catch (e) { this.ac = null; }
-  },
-  noise(dur, freq, vol, type = 'lowpass', q = 1, pan = 0) {
-    const a = this.ac; if (!a || vol < 0.01) return;
-    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-    s.buffer = this.nb; f.type = type; f.frequency.value = freq; f.Q.value = q;
-    g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
-    s.connect(f).connect(g); this.out(g, pan); s.start(0, Math.random() * 0.5); s.stop(a.currentTime + dur);
-  },
-  // вывод с панорамой: pan −1 слева, +1 справа
-  out(node, pan) { const a = this.ac; if (pan && a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); node.connect(p).connect(a.destination); } else node.connect(a.destination); },
-  tone(f0, dur, vol, type = 'sine', f1, pan = 0) {
-    const a = this.ac; if (!a) return;
-    const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, a.currentTime);
-    if (f1) o.frequency.exponentialRampToValueAtTime(f1, a.currentTime + dur);
-    g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
-    o.connect(g); this.out(g, pan); o.start(); o.stop(a.currentTime + dur);
-  },
-  shot(k, vol, pan = 0, muff) { this.noise([0.16, 0.22, 0.35][k], [2400, 1600, 900][k] * (muff ? 0.3 : 1), vol, 'lowpass', 1, pan); this.tone(130, 0.12, vol * 0.6, 'sine', 40, pan); },
-  radio() { this.noise(0.22, 2200, 0.05, 'bandpass', 1.5); this.tone(1400, 0.06, 0.02, 'square'); },
-  step(vol, pan, muff) { this.noise(0.05, muff ? 260 : 650, vol, 'lowpass', 1, pan); },
-  voice(vol, pan) { const f = 150 + Math.random() * 80; this.tone(f, 0.09, vol, 'sawtooth', f * 0.8, pan); setTimeout(() => this.tone(f * 1.15, 0.1, vol, 'sawtooth', f * 0.7, pan), 110); },
-  hit() { this.noise(0.08, 500, 0.3); },
-  click() { this.tone(1800, 0.03, 0.08, 'square'); },
-  key() { this.noise(0.025, 2600 + Math.random() * 900, 0.05, 'bandpass', 2); },
-  pick() { this.tone(600, 0.06, 0.1, 'triangle', 1100); },
-  reload() { this.noise(0.05, 3000, 0.2, 'bandpass', 4); setTimeout(() => this.noise(0.06, 2200, 0.25, 'bandpass', 4), 280); },
-  amb(rain) { if (this.ambG) this.ambG.gain.value = rain ? 0.05 : 0.015; },
-};
-
 // слышимость точки: громкость, панорама, глухо ли из-за стены
 function hear(x, y, R) { const p = S.player, d = Math.hypot(x - p.x, y - p.y); return { v: Math.max(0, 1 - d / R), pan: clamp((x - p.x) / 180, -1, 1), muff: d > 40 && !los(S.m, p.x, p.y - 4, x, y - 4) }; }
 // реплика над головой
@@ -233,6 +191,7 @@ function startScene(kind, opt = {}) {
   for (const e of m.enemies) S.enemies.push(mkEnemy(e, kind));
   for (const c of m.conts) S.conts.push(Object.assign({}, c, { searched: false, name: CONT_NAMES[c.type], items: c.items ? c.items.map(i => Object.assign({}, i)) : (c.vault ? rollVault(c.vault) : rollLoot(c.type)).concat(kind === 'raid' && perk('lucky') && Math.random() < 0.4 ? rollLoot(c.type).slice(0, 1) : []) }));
   S.lights = m.lights.concat(m.objs.filter(o => o.light).map(o => ({ x: o.x, y: o.y - (o.type === 'lamp' ? 28 : 10), r: o.light.r, c: o.light.c, flick: o.type === 'firebarrel', gy: o.y - 2 })));
+  for (const o of m.objs) if (o.type === 'lamp') S.lights.push({ x: o.x + 26, y: o.y - 72, r: 15, c: o.light ? o.light.c : '255,220,150', gy: o.y - 72 }); // сам плафон
   for (const e of m.extracts) S.lights.push({ x: e.x, y: e.y - 12, r: 56, c: e.cost ? '227,179,65' : '90,220,90', gy: e.y });
   for (const l of S.lights) l.poly = lightPoly(l);
   S.rain = m.rain ? Array.from({ length: 260 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
@@ -243,7 +202,7 @@ function startScene(kind, opt = {}) {
     const st = STORY[S.story = opt.story], c = S.conts.filter(c => c.type !== 'body').sort((a, b) => Math.hypot(b.x - m.start.x, b.y - m.start.y) - Math.hypot(a.x - m.start.x, a.y - m.start.y))[0];
     c.items = [{ id: st.item, n: 1 }]; c.name = 'Тайник'; S.storyCont = c; log(st.intro, 'radio');
   }
-  if (kind === 'raid') questSetup(); else if (kind === 'base') questGear();
+  if (kind === 'raid') questSetup(); else if (kind === 'base') { firstQuest(); questGear(); }
   closePanel(); camera(1, true);
 }
 
@@ -275,7 +234,8 @@ function spawnDrop() {
 // ---------- Цикл ----------
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (S && S.slow > 0) { S.slow -= dt; dt *= 0.2; } // короткая задержка кадра на убийстве
   if (S && !screenOn) update(dt);
   if (S) { S.fogDt = dt; render(dt); }
   requestAnimationFrame(frame);
@@ -288,8 +248,8 @@ function update(dt) {
   separate(); updateBullets(dt); updateNades(dt); updateParts(dt);
   for (let i = S.bubbles.length - 1; i >= 0; i--) { const b = S.bubbles[i]; b.t -= dt; if (b.t <= 0 || b.c.dead) { if (b.el) b.el.remove(); S.bubbles.splice(i, 1); } }
   if (S.dropT > 0 && (S.dropT -= dt) <= 0) spawnDrop();
-  if (S.fight && S.fight.t > 0) { S.fight.t -= dt; if (Math.random() < dt * 4) { const h = hear(S.fight.x, S.fight.y, 1400); SFX.shot(Math.random() * 3 | 0, 0.2 * h.v, h.pan, true); } }
-  S.shake = Math.max(0, S.shake - dt * 18); S.flash = Math.max(0, S.flash - dt * 1.5); S.hitT -= dt;
+  if (S.fight && S.fight.t > 0) { S.fight.t -= dt; if (Math.random() < dt * 4) { const h = hear(S.fight.x, S.fight.y, 1400); SFX.shot(['pm', 'ak74', 'mp133'][Math.random() * 3 | 0], { v: h.v * 0.55, pan: h.pan, muff: true }); } }
+  S.shake = Math.max(0, S.shake - dt * 18); { const k = Math.exp(-13 * dt); S.kx = (S.kx || 0) * k; S.ky = (S.ky || 0) * k; } S.flash = Math.max(0, S.flash - dt * 1.5); S.hitT -= dt;
   p.flash -= dt; for (const e of S.enemies) e.flash -= dt;
   if (S.kind === 'raid' && !p.dead) { S.timer -= dt; if (S.timer <= 0 && !S.siege) die('Время рейда вышло. Ты пропал без вести.'); else updateExtract(dt); updateQuest(dt); }
   if (S.final) updateFinal(dt); if (S.siege) updateSiege(dt);
@@ -347,7 +307,7 @@ function updatePlayer(p, dt) {
   if (S.kind === 'base') { updateRange(p, wd); updateBag(p, dt); }
   if (wd && mouse.down && !S.ui && S.kind !== 'base' && p.cool <= 0 && p.reload <= 0 && !S.heal && (wd.auto || mouse.pressed)) {
     if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
-    else { SFX.click(); p.cool = 0.3; startReload(p); }
+    else { SFX.dry(); p.cool = 0.3; startReload(p); }
   }
 }
 function moveChar(c, dx, dy) {
@@ -377,7 +337,8 @@ function startReload(p, want) {
   const cur = ammoOf(w), am = want || (invCount(SAVE.backpack, cur) ? cur : ammoTypes(w).find(k => invCount(SAVE.backpack, k)));
   if (!want && w.mag >= magOf(w)) return;
   if (!am) { log('Нет патронов: ' + ITEMS[WEAPONS[w.id].ammo].name, 'red'); return; }
-  p.reload = p.reloadDur = reloadT(w); p.reloadAmmo = am; SFX.reload();
+  p.reload = p.reloadDur = reloadT(w); p.reloadAmmo = am;
+  SFX.reloadGun(w, p.reload, Math.min(magOf(w) - w.mag, invCount(SAVE.backpack, am)), null, () => p.reload > 0 && p.weapon === w && !p.dead);
 }
 function finishReload(p) {
   if (p.reloadAmmo === 'range') { S.rng.mag = magOf(p.weapon); return; }
@@ -430,6 +391,8 @@ const GUN_SLOTS = ['weapon', 'sling', 'pistol'], LONG_SLOTS = ['weapon', 'sling'
 const fitsSlot = (it, s) => slotOf(it) === s || (s === 'sling' && slotOf(it) === 'weapon');
 // куда вещь наденется сама: второй длинный ствол — на свободный ремень
 const wearSlot = it => { const s = slotOf(it); return s === 'weapon' && SAVE.weapon && !SAVE.sling ? 'sling' : s; };
+// пустой слот, в который вещь сама наденется, когда её подбирают или покупают
+const freeSlot = it => { const s = wearSlot(it); return EQUIP.includes(s) && !SAVE[s] ? s : null; };
 // длинные стволы, которые сейчас не в руках, — висят за спиной
 const slung = () => LONG_SLOTS.filter(s => s !== SAVE.hand && SAVE[s]).map(s => SAVE[s]);
 function swapSling() { [SAVE.weapon, SAVE.sling] = [SAVE.sling, SAVE.weapon]; syncHand(); SFX.pick(); }
@@ -500,13 +463,14 @@ function fire(c, ang, wd, spread) {
   const far = mark ? Math.max(1, Math.hypot(aim.x - ox, aim.y - oy)) : 0, lift = mark ? mark.y - aim.y - 8 : 0; // пуля в голову поднимается к ней: иначе врага у стены спасала бы стена
   for (let i = 0; i < n; i++) {
     const a = ang + (Math.random() - 0.5) * 2 * spread * (slug ? 0.4 : 1), v = 430 * (0.9 + Math.random() * 0.2);
-    S.bullets.push({ aim, mark, far, lift, fly: 0, up: ps.up, x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
+    S.bullets.push({ x0: c.x + Math.cos(ang) * gl, y0: c.y - GUN_Y + Math.sin(ang) * gl, aim, mark, far, lift, fly: 0, up: ps.up, x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
   }
   if (c.team === 0) { S.st.shots++; S.st.pellets += n; gunSt(c.weapon.id).shots++; }
-  if (quiet >= 1) S.parts.push({ k: 'flash', x: c.x + Math.cos(ang) * gl, y: c.y - GUN_Y - ps.up + Math.sin(ang) * gl, t: 0.05, a: ang, z: 0 });
-  S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2 });
-  if (c.team === 0) SFX.shot(wd.snd, 0.45 * quiet); else { c.shotT = S.t + 1.5; const h = hear(c.x, c.y, 900); SFX.shot(wd.snd, 0.4 * h.v * quiet, h.pan, h.muff); }
-  if (c.team === 0) { const kick = wd.kick * modStat(c.weapon, 'kick') * (perk('steady') ? 0.8 : 1); S.shake = Math.min(4, S.shake + kick * (c.ads ? 0.6 : 1)); c.recoil = Math.min(0.07, c.recoil + kick * 0.006 * (wd.auto ? 1.7 : 1) * (c.ads ? 0.5 : 1)); /* очередь раскачивает сильнее одиночных */ alertEnemies(c.x, c.y, 300 * quiet); }
+  muzzleFx(c, c.x + Math.cos(ang) * gl, c.y - GUN_Y - ps.up + Math.sin(ang) * gl, ang, wd, quiet);
+  S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2, ring: 1 });
+  const id = c.weapon && c.weapon.id;
+  if (c === S.player) { SFX.shot(id, null, quiet); if (id === 'mp133') SFX.pump(); } else { if (c.team !== 0) c.shotT = S.t + 1.5; SFX.shot(id, hear(c.x, c.y, 900), quiet); }
+  if (c.team === 0) { const kick = wd.kick * modStat(c.weapon, 'kick') * (perk('steady') ? 0.8 : 1); S.shake = Math.min(5, S.shake + kick * (c.ads ? 0.9 : 1.4)); { const k = kick * (c.ads ? 0.8 : 1.2); kickCam(-Math.cos(ang) * k, -Math.sin(ang) * k); } c.recoil = Math.min(0.07, c.recoil + kick * 0.006 * (wd.auto ? 1.7 : 1) * (c.ads ? 0.5 : 1)); /* очередь раскачивает сильнее одиночных */ alertEnemies(c.x, c.y, 300 * quiet); }
 }
 // ---------- Гранаты ----------
 function throwGrenade() {
@@ -539,10 +503,13 @@ function updateNades(dt) {
 }
 function explode(x, y, own = S.player) {
   const R = 52;
-  S.shake = Math.min(8, S.shake + 7); S.flash = Math.min(0.6, S.flash + 0.3); SFX.shot(2, 0.7); SFX.shot(1, 0.5);
-  S.parts.push({ k: 'flash', x, y: y - 4, t: 0.12, a: 0, z: 0 });
+  S.shake = Math.min(8, S.shake + 7); S.flash = Math.min(0.6, S.flash + 0.3); SFX.boom(hear(x, y, 900)); { const p = S.player, d = Math.max(20, Math.hypot(p.x - x, p.y - y)), k = Math.max(0, 1 - d / 320) * 6; kickCam((p.x - x) / d * k, (p.y - y) / d * k); }
+  S.parts.push({ k: 'flash', cls: 'boom', lr: 130, x, y: y - 4, t: 0.12, a: 0, z: 0 }); boomFx(x, y);
+  const cut = {}; for (let i = 0; i < 26; i++) { // осколки оставляют отметины на том, что рядом
+    const a = i / 26 * 6.283 + Math.random() * 0.2, vx = Math.cos(a), vy = Math.sin(a);
+    for (let d = 4; d < 60; d += 3) if (bulletSolid(S.m, Math.floor((x + vx * d) / T), Math.floor((y + vy * d) / T))) { const q = Math.floor((x + vx * d) / T) + ',' + Math.floor((y + vy * d) / T); if ((cut[q] = (cut[q] || 0) + 1) < 5) bulletImpact({ vx: vx * 400, vy: vy * 400, dmg: 1, team: 1, shrap: 1 }, x + vx * d, y + vy * d, 4 + Math.random() * 8, x + vx * (d - 3), y + vy * (d - 3)); break; }
+  }
   for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 140; S.parts.push({ k: 'spark', x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 40 + Math.random() * 80, t: 0.4 }); }
-  for (let k = 0; k < 18; k++) S.parts.push({ k: 'smoke', c: ['#4a4a46', '#6a6a62', '#2e2e2c'][k % 3], x: x + (Math.random() - .5) * 30, y: y + (Math.random() - .5) * 18, z: Math.random() * 10, t: 1 + Math.random() });
   const g = S.ground.getContext('2d'); g.globalAlpha = 0.5; disc(g, x, y, 9, '#141412'); g.globalAlpha = 0.35; disc(g, x, y, 14, '#1c1c1a'); g.globalAlpha = 1;
   alertEnemies(x, y, 360);
   for (const c of [S.player, ...S.enemies, ...(S.friend ? [S.friend] : []), ...(S.allies || [])]) {
@@ -566,11 +533,13 @@ function updateBullets(dt) {
       const h = b.far ? 8 + b.lift * Math.min(1, (b.fly += Math.hypot(b.vx, b.vy) * dt / steps) / b.far) : 8; // высота пули над землёй
       if (b.shot && rangeHit(b, b.y - b.vy * dt / steps)) { dead = true; break; }
       if (bulletSolid(S.m, Math.floor(b.x / T), Math.floor((b.y + h) / T))) {
-        for (let k = 0; k < 4; k++) S.parts.push({ k: 'spark', x: b.x, y: b.y + h, z: h, vx: -b.vx * .1 + (Math.random() - .5) * 60, vy: -b.vy * .1 + (Math.random() - .5) * 60, vz: 30 + Math.random() * 40, t: 0.25 });
+        bulletImpact(b, b.x, b.y + h, h, b.x - b.vx * dt / steps, b.y + h - b.vy * dt / steps);
         dead = true; break;
       }
       for (const c of targets) if (c.team !== b.team && !c.dead && !pal(c, b) && Math.abs(b.x - c.x) < 5 && b.y > c.y - (c === b.mark ? 22 : 17) && b.y < c.y - 1) { damage(c, b.dmg, b); dead = true; break; }
     }
+    if (b.team !== 0 && !b.whiz && !S.player.dead && Math.hypot(b.x - S.player.x, b.y - S.player.y + 9) < 22) { b.whiz = 1; if (!dead) SFX.whiz(clamp((b.x - S.player.x) / 20, -1, 1)); }
+    if (b.life <= 0 && !b.shot) groundHit(b);
     if (dead) { S.bullets.splice(i, 1); if (b.shot) rangeDone(b.shot); }
   }
 }
@@ -590,6 +559,7 @@ function damage(c, dmg, b) {
   if (c.team === 0) { S.st.taken += real; S.killer = b.src; } else if (b.team === 0) { S.st.hits++; S.st.dmg += real; const g = gunSt(b.gun); g.hits++; g.dmg += real; S.lastGun = b.gun; }
   c.hp -= dmg; c.flash = 0.08; SFX.hit();
   for (let k = 0; k < 6; k++) S.parts.push({ k: 'blood', x: c.x, y: c.y, z: 8, vx: b.vx * .08 + (Math.random() - .5) * 50, vy: b.vy * .08 + (Math.random() - .5) * 30, vz: 20 + Math.random() * 40, t: 0.6 });
+  puff(c.x + b.vx * .01, c.y, 9, '#7a1a1a', 2, 0.3, b.vx * .05, 0.5);
   bloodDecal(S.ground, c.x + b.vx * .02, c.y + b.vy * .02, false);
   if (c.team === 0) {
     S.shake = Math.min(5, S.shake + 3); S.flash = Math.min(0.8, S.flash + 0.4); S.search = null;
@@ -609,7 +579,7 @@ function damage(c, dmg, b) {
 }
 function killEnemy(e, mine = true, ally) { // ally — кто из отряда убил
   e.dead = true; crewKill(e); huntKill(e); const locBoss = e.boss && BOSSES[e.bk]; // босс локации, а не цель задания из HUNT
-  if (mine) { S.kills++; SAVE.kills++; xp('shooting', 8); if (S.kind === 'raid') gainExp(e.boss ? EXP.boss : e.pmc ? EXP.pmc : EXP.kill); if (perk('adren')) S.player.adr = S.t + 4; if (S.lastGun) gunSt(S.lastGun).kills++; if (e.boss) S.st.boss = e.bname; }
+  if (mine) { S.slow = 0.05; S.kills++; SAVE.kills++; xp('shooting', 8); if (S.kind === 'raid') gainExp(e.boss ? EXP.boss : e.pmc ? EXP.pmc : EXP.kill); if (perk('adren')) S.player.adr = S.t + 4; if (S.lastGun) gunSt(S.lastGun).kills++; if (e.boss) S.st.boss = e.bname; }
   bloodDecal(S.ground, e.x, e.y - 3, true);
   const wd = WEAPONS[e.weapon.id];
   const items = [Object.assign({ id: e.weapon.id, n: 1 }, ex(e.weapon)), { id: ammoOf(e.weapon), n: e.weapon.id === 'toz' ? 4 + Math.random() * 5 | 0 : 8 + Math.random() * 16 | 0 }, ...rollLoot('bandit')];
@@ -680,7 +650,7 @@ function updateEnemy(e, dt) {
           fire(e, e.aim, wd, (wd.spread * 1.6 + 0.05 + (e.moving ? 0.04 : 0)) * e.acc); e.weapon.mag--;
           if (wd.auto) { e.burst++; if (e.burst >= 3 + Math.random() * 3) { e.burst = 0; e.cool = 0.6 + Math.random() * 0.6; } else e.cool = wd.rate * 1.4; }
           else e.cool = wd.rate * 2.5 + Math.random() * 0.5;
-        } else { e.reload = wd.reload * modStat(e.weapon, 'rel') * 1.3; if (!e.pmc && Math.random() < .4) bark(e, 'reload'); }
+        } else { e.reload = wd.reload * modStat(e.weapon, 'rel') * 1.3; SFX.reloadGun(e.weapon, e.reload, 4, hear(e.x, e.y, 260), () => e.reload > 0 && !e.dead); if (!e.pmc && Math.random() < .4) bark(e, 'reload'); }
       }
       if (e.nades > 0 && d > 60 && d < 150 && Math.random() < dt * 0.25) { e.nades--; lob(e, p.x + (Math.random() - .5) * 30, p.y + (Math.random() - .5) * 30); bark(e, 'nade'); log(e.bname + ' бросил гранату!', 'red'); }
       e.strafe -= dt;
@@ -753,6 +723,8 @@ function updateParts(dt) {
     const q = S.parts[i]; q.t -= dt;
     if (q.vx != null) { q.x += q.vx * dt; q.y += q.vy * dt; }
     if (q.vz != null) { q.z += q.vz * dt; q.vz -= 260 * dt; if (q.z < 0) { q.z = 0; q.vz *= -0.3; q.vx *= 0.5; q.vy *= 0.5; } }
+    if (q.k === 'puff' || q.k === 'fire') { const f = Math.exp(-5 * dt); q.z += (q.up ?? 7) * dt; q.x += q.dx * dt; q.dx *= f; if (q.dy) { q.y += q.dy * dt; q.dy *= f; } }
+    if (q.ring && q.z === 0) { q.ring = 0; SFX.brass(q.w === 3, hear(q.x, q.y, 160)); }
     if (q.k === 'smoke') { q.z += 12 * dt; q.x += Math.sin(S.t + i) * 4 * dt; }
     if (q.t <= 0) { if (q.k === 'casing') P(S.ground.getContext('2d'), q.c, q.x | 0, q.y | 0, q.w, 1); S.parts.splice(i, 1); } // гильзы остаются на земле
   }
@@ -850,7 +822,7 @@ function objectiveText() {
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
   if (S.final) return finalText(); if (S.siege) return siegeText();
   const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';
-  if (S.kind === 'base') return (SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') : 'Почини генератор: канистра + 2 провода (в рюкзаке или схроне).') + q;
+  if (S.kind === 'base') return SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') + q : ql; // до генератора на базе одно дело — первое задание Деда
   return 'Найди лут и выберись: ' + freeExits().map(e => e.name).join(' / ') + (paidExit() ? `\nПлатный выход: ${paidExit().cost} ₽ (есть ${cashOn()} ₽)` : '') + q;
 }
 
@@ -1155,9 +1127,11 @@ const soldOut = id => stockLeft(id) <= 0;
 const buyCost = it => buyPrice(it.id) * it.n;
 // почему товар нельзя купить; пусто — можно
 const buyBlock = it => shopLocked(it.id) || (soldOut(it.id) ? 'Нет в наличии — завезут после следующего рейда' : (SAVE.money || 0) < buyCost(it) ? 'Не хватает денег' : '');
-function buy(it, at, loc = 'stash') { // loc — куда: схрон или рюкзак
+function buy(it, at, loc = 'stash', wear) { // loc — куда: схрон или рюкзак, wear — надеть, если слот свободен
   const why = buyBlock(it), I = ITEMS[it.id], cost = buyCost(it), cap = capOf(loc), inv = invOf(loc); if (why) { log(why, 'red'); return; }
-  if (at) { if (!putItem(inv, Object.assign({ id: it.id, n: it.n }, ex(it)), cap, at)) { noRoom(it, loc); return; } }
+  const s = wear && freeSlot(it);
+  if (s) equip(it, inv, s);
+  else if (at) { if (!putItem(inv, Object.assign({ id: it.id, n: it.n }, ex(it)), cap, at)) { noRoom(it, loc); return; } }
   else {
     const was = inv.map(o => Object.assign({}, o)); // влезла только часть — вернуть как было
     if (invAdd(inv, it.id, it.n, cap, ex(it)) < it.n) { inv.splice(0, inv.length, ...was); noRoom(it, loc); return; }
@@ -1407,10 +1381,11 @@ function openLoot(c) {
   showPanel(() => `<div class="ph"><h2>${c.name}</h2>${xBtn('Esc')}</div><div class="cols three"><div data-drop="bag">${dollHTML()}</div><div data-drop="bag">${bagHTML('put:')}</div>
     <div class="other" data-drop="cont"><h3 class="hd2">${c.name} <small>${c.items.length ? c.items.length + ' шт.' : ''}</small></h3><div class="sc" data-sc="cont">${grid(c.items, 'take:', 'cont', NO_CAP)}</div>
       <button data-a="takeall" ${c.items.length ? '' : 'disabled'}>Взять всё [E]</button></div></div>
-    <p class="dim">Клик — переложить: из контейнера в рюкзак и обратно. ПКМ — меню: использовать, надеть, разрядить, выкинуть. Ctrl+клик — одна штука из пачки. Тяни мышью, R — повернуть вещь под курсором.</p>`, 3);
+    <p class="dim">Клик — переложить: из контейнера в рюкзак и обратно; снаряжение надевается само, если слот свободен. ПКМ — меню: использовать, надеть, разрядить, выкинуть. Ctrl+клик — одна штука из пачки. Тяни мышью, R — повернуть вещь под курсором.</p>`, 3);
 }
 function takeItem(c, i) {
-  const it = c.items[i];
+  const it = c.items[i], s = freeSlot(it);
+  if (s) { equipAt(c.items, i, s); SFX.pick(); return true; }
   const add = invAdd(SAVE.backpack, it.id, it.n, bagSlots(), ex(it));
   if (!add) { noRoom(it, 'bag'); return false; }
   it.n -= add; if (it.n <= 0) c.items.splice(i, 1);
@@ -1614,7 +1589,7 @@ function act(a, ev) {
     case 'pay': payExit(); return;
     case 'take': if (S.ui && S.ui.cont) takeItem(S.ui.cont, i); break;
     case 'put': if (ev && ev.shiftKey && S.kind !== 'base') moveItem('bag', i, 'ground'); else moveItem('bag', i, 'cont'); break;
-    case 'takeall': { const c = S.ui && S.ui.cont; if (c) { S.ui.took = true; for (let j = c.items.length - 1; j >= 0; j--) takeItem(c, j); } break; }
+    case 'takeall': { const c = S.ui && S.ui.cont; if (c) { S.ui.took = true; const wear = it => freeSlot(it) ? worth(it) : 0; /* сначала то, что наденется, лучшее первым */ for (const it of [...c.items].reverse().sort((a, b) => wear(b) - wear(a))) takeItem(c, c.items.indexOf(it)); } break; }
     case 'use': {
       const it = SAVE.backpack[i]; if (!it) break;
       if (ev && ev.shiftKey) { if (S.kind === 'base') moveItem('bag', i, 'stash'); else moveItem('bag', i, 'ground'); break; }
@@ -1622,7 +1597,7 @@ function act(a, ev) {
       if (EQUIP.includes(ITEMS[it.id].type)) equipAt(SAVE.backpack, i);
       break;
     }
-    case 'buy': if (SHOP[i]) buy(SHOP[i]); break;
+    case 'buy': if (SHOP[i]) buy(SHOP[i], null, 'stash', true); break;
     case 'sell': sell('stash', i); break;
     case 'sellbag': sell('bag', i); break;
     case 'cat': { const [loc, c] = v.split('-'); FILT[loc] = c; const e = $('panel').querySelector(`[data-sc=${loc}]`); if (e) e.scrollTop = 0; break; }
@@ -1806,7 +1781,7 @@ function showTitle(ask) {
       <button data-a="new"${has ? ' class="alt"' : ''}>Новая игра</button>
       ${has ? '' : '<button disabled>Продолжить<small>сохранения пока нет</small></button>'}
       <button data-a="settings" class="alt">Настройки</button>
-      <button data-a="credits" class="alt">Музыка</button>`;
+      <button data-a="credits" class="alt">Музыка и звуки</button>`;
   showScreen(`<div class="tbg"></div><div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p><nav class="tmenu">${menu}</nav></div>`);
   ($('screen').querySelector('[data-a="newdiff:mid"]') || $('screen').querySelector('.tmenu button:not(:disabled)')).focus({ preventScroll: true });
 }
@@ -1861,21 +1836,26 @@ function camera(dt, snap) {
 // видит ли игрок врага
 function seen(e) { const p = S.player, d = dist(e, p); return S.kind === 'base' || e.shotT > S.t || d < 60 || (d < (S.fogEv ? 150 : 300) && los(S.m, p.x, p.y - 4, e.x, e.y - 4)); }
 function render(dt) {
-  const m = S.m, sx = Math.round(S.cam.x + (Math.random() - .5) * S.shake), sy = Math.round(S.cam.y + (Math.random() - .5) * S.shake);
+  const m = S.m, sx = Math.round(S.cam.x + (S.kx || 0) + (Math.random() - .5) * S.shake), sy = Math.round(S.cam.y + (S.ky || 0) + (Math.random() - .5) * S.shake);
   S.cx = sx; S.cy = sy;
   ctx.fillStyle = '#0a0b0c'; ctx.fillRect(0, 0, VW, VH);
-  ctx.drawImage(S.ground, -sx, -sy, m.w * T, m.h * T);
+  ctx.imageSmoothingEnabled = S.ground.width > m.w * T && DN % 2 === 1; { const q = S.ground.width / (m.w * T); ctx.drawImage(S.ground, sx * q, sy * q, VW * q, VH * q, 0, 0, VW, VH); } ctx.imageSmoothingEnabled = false;
+  const wart = !m.paint && worldReady();
   const L = [];
   const tx0 = Math.max(0, (sx / T | 0) - 1), tx1 = Math.min(m.w - 1, ((sx + VW) / T | 0) + 1), ty0 = Math.max(0, (sy / T | 0) - 1), ty1 = Math.min(m.h - 1, ((sy + VH) / T | 0) + 3);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const b = m.block[ty * m.w + tx];
-    if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = blockTex(b, BLK[b].k === 'paint' ? hash(tx, ty) % 7 : (tx * 7 + ty * 13) % 3), h = t.height / (t.hd || 1); ctx.drawImage(t, tx * T - sx, ty * T + T - h - sy, T, h); }]);
+    if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = wart ? blockHD(m, b, tx, ty) : blockTex(b, BLK[b].k === 'paint' ? hash(tx, ty) % 7 : (tx * 7 + ty * 13) % 3), h = t.height / (t.hd || 1); ctx.drawImage(wart ? hdSprite(t, DN) : t, tx * T - sx, ty * T + T - h - sy, T, h); drawBlockHoles(tx, ty, tx * T - sx, ty * T + T - h - sy); }]);
   }
-  const inView = (x, y) => x > sx - 40 && x < sx + VW + 40 && y > sy - 20 && y < sy + VH + 50;
-  for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.k ?? o.y, () => drawObj(o, sx, sy)]);
+  const inView = (x, y) => x > sx - 60 && x < sx + VW + 60 && y > sy - 20 && y < sy + VH + 115; // запас — под высокие вышки, фонари и деревья
+  // высокое (деревья, кузова, вышки) бледнеет, когда за ним кто-то стоит или лежит лут
+  const hid = [S.player, ...S.enemies.filter(e => !e.dead && seen(e)), ...(S.allies || []), ...S.conts.filter(c => !c.searched)].filter(c => inView(c.x, c.y));
+  const veil = (o, w, h) => { const on = h > 26 && hid.some(c => c.y < o.y - 2 && c.y > o.y - h + 6 && Math.abs(c.x - o.x) < w / 2); o.fade = clamp((o.fade ?? 1) + (on ? -4 : 4) * dt, .4, 1); return o.fade; };
+  for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.k ?? o.y, () => { const i = !m.paint && o.type !== 'lamp' && objImg(o); if (i) ctx.globalAlpha = veil(o, i.width / (i.hd || 1) - 8, i.height / (i.hd || 1)); drawObj(o, sx, sy); ctx.globalAlpha = 1; }]);
   // выход: свой спрайт за спиной у точки эвакуации (плоские — люк, вертолётка — под ногами)
   for (const e of m.extracts) if (e.kind !== 'none' && inView(e.x, e.y)) { const img = OBJ['ex_' + e.kind] || OBJ.extract, flat = e.kind === 'heli' || e.kind === 'sewer';
-    L.push([flat ? e.y - 40 : e.y - 8, () => ctx.drawImage(img, Math.round(e.x - sx - img.width / 2), Math.round(e.y - sy - img.height + (flat ? img.height / 2 + 2 : -4)))]); }
+    const k = img.hd || 1, w = img.width / k, h = Math.round(img.height / k);
+    L.push([flat ? e.y - 40 : e.y - 8, () => { if (!flat) ctx.globalAlpha = veil(e, w - 8, h); ctx.drawImage(img.hd ? hdSprite(img, DN) : img, Math.round(e.x - sx - w / 2), Math.round(e.y - sy - h + (flat ? h / 2 + 2 : -4)), Math.round(w * DN) / DN, Math.round(img.height / k * DN) / DN); ctx.globalAlpha = 1; }]); }
   const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
@@ -1888,18 +1868,25 @@ function render(dt) {
   if (!p.dead) ghost(p, sx, sy);
   if (it && it.kind !== 'cont') bracket(it.x - sx, it.y - sy - 10 - (it.o && it.o.z || 0));
   // пули и частицы
-  ctx.strokeStyle = 'rgba(255,225,140,.95)'; ctx.lineWidth = 1; ctx.beginPath();
   // пуля вылетает из нарисованного дула и за 0.15 с сходится с настоящей траекторией (b.up — только для вида)
-  for (const b of S.bullets) { const y = b.y - sy - (b.up = b.up * Math.exp(-15 * dt)); ctx.moveTo(b.x - sx, y); ctx.lineTo(b.x - b.vx * 0.014 - sx, y - b.vy * 0.014); }
-  ctx.stroke();
+  for (const b of S.bullets) b.up *= Math.exp(-15 * dt);
+  for (const [col, lw, len] of [['rgba(255,150,50,.28)', 2.5, 0.026], ['rgba(255,225,140,.95)', 1, 0.016], ['#fffbe6', 1, 0.005]]) { // след: рыжее свечение, трасса, яркая голова
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+    for (const b of S.bullets) { const y = b.y - sy - b.up, l = Math.min(len, ((b.x - b.x0) * b.vx + (b.y - b.y0) * b.vy) / (b.vx * b.vx + b.vy * b.vy)); if (l > 0) { ctx.moveTo(b.x - sx, y); ctx.lineTo(b.x - b.vx * l - sx, y - b.vy * l); } } // хвост не длиннее пути от дула
+    ctx.stroke();
+  }
   for (const q of S.parts) {
     const x = q.x - sx | 0, y = q.y - q.z - sy | 0;
     if (q.k === 'blood') P(ctx, '#7a1a1a', x, y, 1, 1);
     else if (q.k === 'spark') P(ctx, '#ffd27a', x, y, 1, 1);
     else if (q.k === 'casing') P(ctx, q.c, x, y, q.w, 1);
     else if (q.k === 'smoke') { ctx.globalAlpha = Math.min(1, q.t) * 0.6; P(ctx, q.c, x, y, 2, 2); ctx.globalAlpha = 1; }
-    else if (q.k === 'flash') { ctx.save(); ctx.translate(x, y); ctx.rotate(q.a); P(ctx, '#fff6c0', 0, -1, 5, 3); P(ctx, '#ffb040', 5, 0, 3, 1); P(ctx, '#ffb040', 1, -3, 1, 2); P(ctx, '#ffb040', 1, 2, 1, 2); ctx.restore(); }
+    else if (q.k === 'chip') P(ctx, q.c, x, y, 1, 1);
+    else if (q.k === 'glint') { P(ctx, '#ffe9a8', x - 2, y, 5, 1); P(ctx, '#ffe9a8', x, y - 2, 1, 5); P(ctx, '#ffffff', x - 1, y - 1, 3, 3); }
+    else if (q.k === 'puff') { const k = Math.min(1, q.t / q.T), r = Math.round(q.r + (1 - k) * 3); ctx.globalAlpha = q.a * k; disc(ctx, x, y, r, q.c); ctx.globalAlpha = 1; }
+    else if (q.k === 'flash') drawFlash(q, q.x - sx, q.y - sy);
   }
+  drawFire(sx, sy);
   for (const n of S.nades) { const x = n.x - sx | 0, y = n.y - sy | 0; P(ctx, 'rgba(0,0,0,.35)', x - 1, y, 3, 1); P(ctx, '#3a4a2a', x - 1, y - (n.z | 0) - 3, 3, 3); P(ctx, '#8a8f96', x, y - (n.z | 0) - 4, 1, 1); if (n.fuse < 0.6 && (S.t * 12 | 0) % 2) P(ctx, '#ff4a2a', x, y - (n.z | 0) - 2, 1, 1); }
   renderLights(sx, sy);
   renderFog(sx, sy);
@@ -1921,21 +1908,24 @@ function grade() {
   if (!_vg || _vg.w !== VW || _vg.h !== VH) { const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.hypot(VW, VH) * 0.55); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,8,14,.55)'); _vg = { g, w: VW, h: VH }; }
   ctx.fillStyle = _vg.g; ctx.fillRect(0, 0, VW, VH);
 }
+// картинка предмета карты (сидящий Дед и мишени рисуются отдельно)
+function objImg(o) {
+  if (o.type === 'tree') return o.v < 3 ? OBJ['tree' + o.v] : OBJ['spruce' + (o.v - 3)];
+  if (o.type === 'barrel') return OBJ['barrel' + (o.v || 0)];
+  if (o.type === 'firebarrel') return o.hidden ? null : OBJ.firebarrel;
+  if (o.type === 'module') { const l = SAVE.modules[o.id]; return OBJ[o.id + (o.id === 'stash' ? 2 + l : l)]; }
+  if (o.type === 'decor') return OBJ[o.fx === 'cat' ? 'b_cat' + ((S.t * 1.5 | 0) % 2) : o.spr];
+  return o.type === 'door' ? null : OBJ[o.type];
+}
 function drawObj(o, sx, sy) {
   const x = Math.round(o.x - sx), y = Math.round(o.y - sy) - (o.z || 0) + (o.id === 'generator' && SAVE.modules.generator && (S.t * 14 | 0) % 3 === 0 ? 1 : 0); // z — висит на стене; генератор дрожит
-  let img = null;
-  if (o.type === 'tree') img = o.v < 3 ? OBJ['tree' + o.v] : OBJ['spruce' + (o.v - 3)];
-  else if (o.type === 'barrel') img = OBJ['barrel' + (o.v || 0)];
-  else if (o.type === 'firebarrel') { if (!o.hidden) img = OBJ.firebarrel; }
-  else if (o.type === 'module') { const l = SAVE.modules[o.id]; img = OBJ[o.id + (o.id === 'stash' ? 2 + l : l)]; }
-  else if (o.sit) { ctx.drawImage(SPR.ded.front[0], 0, 0, 18, 15, x - 9, y - 23 - (OBJ.b_table.hd ? o.sit : 0), 18, 15); return; } // сидит: только верх, ноги под столом
-  else if (o.type === 'decor') img = OBJ[o.fx === 'cat' ? 'b_cat' + ((S.t * 1.5 | 0) % 2) : o.spr];
-  else if (o.type === 'door') return;
-  else img = OBJ[o.type];
+  if (o.sit) { ctx.drawImage(SPR.ded.front[0], 0, 0, 18, 15, x - 9, y - 23 - (OBJ.b_table.hd ? o.sit : 0), 18, 15); return; } // сидит: только верх, ноги под столом
+  const img = objImg(o);
   if (o.fx === 'bag') { drawBag(o, x, y, img); return; }
   if (img) {
-    const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1), sw = o.type === 'tree' ? 14 : w - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
-    if (img.hd) ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 1, Math.round(w * DN) / DN, Math.round(h * DN) / DN);
+    const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1), sw = o.type === 'tree' ? 14 : o.type === 'lamp' ? 8 : w - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
+    if (o.bh) ctx.drawImage(holedImg(o, img), x - (w >> 1), y - Math.round(h) + 1, Math.round(w * DN) / DN, Math.round(h * DN) / DN);
+    else if (img.hd) ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 1, Math.round(w * DN) / DN, Math.round(h * DN) / DN);
     else ctx.drawImage(img, x - (w >> 1), y - h + 1);
     if (o.fx) baseFx(o, x, y, img);
   }
@@ -1952,10 +1942,13 @@ function drawCont(c, sx, sy, hl) {
     img = (off ? bareHead(spr) : spr).dead;
   }
   else if (c.type === 'crate') img = c.searched ? OBJ.crateOpen : OBJ.crate;
+  else if (c.type === 'jacket') img = OBJ['jacket' + (hash(c.x, c.y) & 1)] || OBJ.jacket; // две разные куртки, обе брошены на землю
   else img = OBJ[c.type];
-  ctx.drawImage(img, x - (img.width >> 1), y - img.height + 2);
-  if (!c.searched && (S.t * 2 + c.x) % 5 < 0.25) P(ctx, '#fff6c0', x + 3, y - img.height + 2, 1, 1);
-  if (hl) bracket(x, y - (img.height >> 1));
+  const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1);
+  if (img.hd) { if (c.type === 'jacket') P(ctx, 'rgba(0,0,0,.25)', x - (w >> 1) + 5, y, w - 10, 2); else P(ctx, 'rgba(0,0,0,.3)', x - (w >> 1) + 1, y, w - 1, 3); ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 2, Math.round(w * DN) / DN, Math.round(h * DN) / DN); }
+  else ctx.drawImage(img, x - (w >> 1), y - h + 2);
+  if (!c.searched && (S.t * 2 + c.x) % 5 < 0.25) P(ctx, '#fff6c0', x + 3, y - Math.round(h) + 2, 1, 1);
+  if (hl) bracket(x, y - (h >> 1));
 }
 function bracket(x, y) {
   const k = 9 + (Math.sin(S.t * 6) > 0 ? 1 : 0); ctx.fillStyle = '#f0e0a0';
@@ -2021,7 +2014,8 @@ const GUN_Y = 10; // высота рук над ногами
 // оружие и обе руки: рукава от плеч до ствола, поверх ствола — кисти
 function drawGun(c, x, y) {
   if (!c.weapon) return;
-  const r = Math.cos(c.aim) >= 0, ca = Math.cos(c.aim), sa = Math.sin(c.aim), s = r ? 1 : -1, p = gunPose(c.weapon, c.aim, c.raise), cy = y - GUN_Y - p.up;
+  const r = Math.cos(c.aim) >= 0, ca = Math.cos(c.aim), sa = Math.sin(c.aim), s = r ? 1 : -1, p = gunPose(c.weapon, c.aim, c.raise), rec = recoilOf(c), cy = y - GUN_Y - p.up;
+  p.hold -= rec; p.f[0] -= rec; // ствол отбрасывает назад
   const at = (u, v) => [x + ca * u - sa * v * s, cy + sa * u + ca * v * s]; // точка в осях ствола → экран
   const L = c.spr.look, white = c.flash > 0, tw = 1.5 * c.raise * Math.abs(ca), sh1 = [x + (tw - 4.5) * s, y - 11], sh2 = [x + (4.5 - tw / 2) * s, y - 11], /* целится — корпус доворачивается */ g = at(p.hold, p.gy);
   // вторая рука не длиннее ARM: на длинном стволе сдвигается по цевью к себе
@@ -2095,7 +2089,7 @@ function renderLights(sx, sy) {
   const hole = (g2, x, y, r, s, col) => { const g = g2.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col ? `rgba(${col},${s})` : `rgba(0,0,0,${s})`); g.addColorStop(1, col ? `rgba(${col},0)` : 'rgba(0,0,0,0)'); g2.fillStyle = g; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.fill(); };
   const vis = l => l.x - sx > -l.r && l.x - sx < VW + l.r && l.y - sy > -l.r && l.y - sy < VH + l.r;
   for (const l of S.lights) if (vis(l)) { lightClip(lctx, l, sx, sy); hole(lctx, l.x - sx, l.y - sy, l.r * (l.flick ? 0.9 + Math.random() * 0.1 : 1), 1); lctx.restore(); }
-  for (const q of S.parts) if (q.k === 'flash') hole(lctx, q.x - sx, q.y - sy, 60, 0.9);
+  for (const q of S.parts) if (q.k === 'flash') hole(lctx, q.x - sx, q.y - sy, q.lr, 0.9);
   const p = S.player;
   if (!p.dead) {
     const px = p.x - sx, py = p.y - 8 - sy;
@@ -2118,7 +2112,7 @@ function renderLights(sx, sy) {
   ctx.drawImage(lcv, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
   for (const l of S.lights) if (vis(l)) { lightClip(ctx, l, sx, sy); hole(ctx, l.x - sx, l.y - sy, l.r * 0.7, 0.2 * (l.flick ? 0.8 + Math.random() * 0.4 : 1), l.c); ctx.restore(); }
-  for (const q of S.parts) if (q.k === 'flash') hole(ctx, q.x - sx, q.y - sy, 40, 0.35, '255,190,90');
+  for (const q of S.parts) if (q.k === 'flash') hole(ctx, q.x - sx, q.y - sy, q.lr * 0.75, 0.4, '255,180,80');
   ctx.globalCompositeOperation = 'source-over';
 }
 function arrowTo(wx, wy, sx, sy, col, label) {

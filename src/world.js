@@ -78,7 +78,7 @@ function buildPrologue() {
   ctr(8, 12, 6, 2, 'cr'); ctr(16, 12, 6, 2, 'cg'); ctr(7, 17, 5, 2, 'cu'); ctr(15, 17, 7, 2, 'cr');
   ctr(9, 22, 4, 2, 'cg'); ctr(18, 22, 6, 2, 'cu'); ctr(7, 27, 5, 2, 'cr'); ctr(16, 27, 5, 2, 'cg');
   m.body = { x: 13 * T + 8, y: 20 * T + 14 };
-  cont(m, 'body', 13, 20, [{ id: 'ak74', n: 1, mag: 30 }, { id: 'a545', n: 60 }, { id: 'bandage', n: 1 }, { id: 'pack1', n: 1 }]);
+  cont(m, 'body', 13, 20, [{ id: 'ak74', n: 1, mag: 30 }, { id: 'a545', n: 60 }, { id: 'a545', n: 60 }, { id: 'a545', n: 30 }, { id: 'bandage', n: 1 }, { id: 'pack1', n: 1 }]);
   enemy(m, 11, 15, { w: 'pm' }); enemy(m, 23, 20, { w: 'pm' }); enemy(m, 14, 25, { w: 'toz' });
   cont(m, 'crate', 24, 15); cont(m, 'toolbox', 6, 24); cont(m, 'jacket', 20, 30);
   obj(m, 'barrel', 14, 15, { v: 2 }); obj(m, 'barrel', 25, 26, { v: 0 }); obj(m, 'firebarrel', 19, 20, { light: { r: 60, c: '255,140,50' } });
@@ -89,7 +89,7 @@ function buildPrologue() {
   // место крушения
   obj(m, 'uaz', 7, 41, { solid: true }); m.block[41 * m.w + 6] = 'o'; m.block[41 * m.w + 8] = 'o';
   m.uaz = { x: 7 * T + 8, y: 42 * T + 6 };
-  cont(m, 'uaz', 7, 42, [{ id: 'a9', n: 24 }, { id: 'bandage', n: 1 }, { id: 'stew', n: 1 }]);
+  cont(m, 'uaz', 7, 42, [{ id: 'a9', n: 24 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 4 }, { id: 'stew', n: 1 }]);
   obj(m, 'firebarrel', 4, 41, { light: { r: 70, c: '255,120,40' }, hidden: true, fire: true });
   m.start = { x: 11 * T + 8, y: 43 * T + 8 };
   // обстановка
@@ -156,8 +156,8 @@ const EXIT_KIND = {
 };
 // декор локаций: [спрайт, ширина в клетках]
 const DECOR = {
-  zone: [['d_pipes', 2], ['d_transformer', 1], ['d_tires', 1]], forest: [['d_haystack', 1], ['d_well', 1], ['d_logs', 2]], city: [['d_dumpster', 1], ['d_kiosk', 1], ['d_sedan', 2]],
-  port: [['d_bollard', 1], ['d_pallets', 1], ['d_container', 2]], military: [['d_sandbags', 1], ['d_wreck', 2], ['d_hedgehog', 1]], rail: [['d_signal', 1], ['d_sleepers', 1], ['d_cistern', 2]], mall: [['d_cart', 1], ['d_billboard', 2], ['d_vending', 1]],
+  zone: [['d_pipes', 3], ['d_transformer', 1], ['d_tires', 1]], forest: [['d_haystack', 2], ['d_well', 1], ['d_logs', 3]], city: [['d_dumpster', 2], ['d_kiosk', 2], ['d_sedan', 3]],
+  port: [['d_bollard', 1], ['d_pallets', 1], ['d_container', 4]], military: [['d_sandbags', 2], ['d_wreck', 5], ['d_hedgehog', 1]], rail: [['d_signal', 1], ['d_sleepers', 2], ['d_cistern', 5]], mall: [['d_cart', 1], ['d_billboard', 3], ['d_vending', 1]],
 };
 const GEN = {
   zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket', 'pc'], safe: .08,

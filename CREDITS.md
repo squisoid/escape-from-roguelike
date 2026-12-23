@@ -12,3 +12,18 @@ All tracks are free to use. CC BY tracks require attribution, which the game sho
 | Mall | Apocalyptic Loop I | RUOK, https://ruok2000.itch.io/ | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://opengameart.org/content/ruok-apocalyptic-loopstracks |
 | Port | Space Graveyard | TinyWorlds | CC0 | https://opengameart.org/content/space-graveyard-ambient-track |
 | Military base | Stay the Course | Kevin MacLeod (incompetech.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.filmmusic.io/song/5048-stay-the-course |
+
+# Sound effects credits
+
+Recordings are cut, level-matched and packed as MP3 into `src/sfx-data.js` by `tools/cut_sfx.py`. The game shows these credits in the main menu ("Музыка и звуки").
+
+| What | Pack | Author | License | Source |
+|---|---|---|---|---|
+| Gunshots (AK-47, SKS, Mosin, Bersa, Walther PPQ, Carl Gustav M45, Benelli Nova, Charles Daly shotgun) | The Free Firearm Sound Library | Ben Jaszczak et al. | CC0 | https://opengameart.org/content/the-free-firearm-sound-library |
+| Rifle reload | Gun reload sounds | SpringySpringo | CC0 | https://opengameart.org/content/gun-reload-sounds |
+| Pistol reload | Handgun reload sound effect | zer0_sol | CC0 | https://opengameart.org/content/handgun-reload-sound-effect |
+| Shotgun shells, rack | Shotgun reload sound effects | zer0_sol | CC0 | https://opengameart.org/content/shotgun-reload-sound-effects |
+| Bullet impacts, dry trigger | 100 CC0 SFX | rubberduck | CC0 | https://opengameart.org/content/100-cc0-sfx |
+| Explosion layer | 25 CC0 bang / firework SFX | rubberduck | CC0 | https://opengameart.org/content/25-cc0-bang-firework-sfx |
+| Shell casings, shotgun pump | Real Foley SFX: "Sound effects by DailySounds (dailysounds.org)" | DailySounds | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://opengameart.org/content/real-foley-sfx-20-recorded-sounds |
+| Explosion | 2 High Quality Explosions | Michel Baradari | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://opengameart.org/content/2-high-quality-explosions |

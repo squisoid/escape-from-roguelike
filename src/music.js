@@ -51,7 +51,7 @@ const MUSIC = {
     if (this.on && this.cur) { if (c.name !== this.cur) this.start(this.cur, 1); else c.el.play().catch(() => {}); }
   },
   creditsHTML() {
-    return `<div class="box"><h1>МУЗЫКА</h1><div class="stats" style="grid-template-columns:1fr">${this.CREDITS.map(([w, t, by, lic]) =>
+    return `<div class="box"><h1>МУЗЫКА И ЗВУКИ</h1><div class="stats" style="grid-template-columns:1fr">${[...this.CREDITS, ...SFX_CREDITS].map(([w, t, by, lic]) =>
       `<div style="display:grid;grid-template-columns:140px 1fr;gap:8px"><span>${w}</span><b style="text-align:left">«${t}» — ${by}, ${lic}</b></div>`).join('')}</div>
       <p class="dim">CC BY: creativecommons.org/licenses/by/4.0 и /by/3.0 · CC0: общественное достояние.</p><button data-a="title">Назад</button></div>`;
   },
