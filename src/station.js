@@ -88,8 +88,8 @@ function openModule(id, tab) {
   const M = MODULES[id], craft = RECIPES.some(r => r.m === id);
   S.ui = { kind: 'module', id, tab: tab || (craft && SAVE.modules[id] ? 'craft' : 'up'), sel: craft ? firstRec(id) : null, q: 1 };
   showPanel(() => {
-    const l = SAVE.modules[id], t = S.ui.tab, worn = id === 'workbench' && l ? wornList().length : 0;
-    const tabs = !craft ? [] : [['craft', 'Крафт', l && newBps(id).length ? '<i>!</i>' : ''], ...(id === 'workbench' ? [['fix', 'Ремонт', worn ? `<span class="cnt">${worn}</span>` : '']] : []), ['up', l ? 'Улучшение' : 'Постройка', canBuild(id) ? '<i class="up">▲</i>' : '']];
+    const l = SAVE.modules[id], t = S.ui.tab, worn = id === 'workbench' && l ? wornList().length : 0, bps = l ? newBps(id).length : 0, cnt = n => n ? `<span class="cnt">${n}</span>` : '';
+    const tabs = !craft ? [] : [['craft', 'Крафт', cnt(bps)], ...(id === 'workbench' ? [['fix', 'Ремонт', cnt(worn)]] : []), ['up', l ? 'Улучшение' : 'Постройка', canBuild(id) ? '<i class="up">▲</i>' : '']];
     return `<div class="stn ${id}"><div class="ph"><span class="mname">${M.name}<small>ур. ${l}/${M.max}</small></span>${tabs.length ? `<div class="itabs">${tabs.map(([k, n, mark]) => `<button data-a="mtab:${k}" class="${t === k ? 'on' : ''}">${n}${mark}</button>`).join('')}</div>` : ''}${t === 'fix' ? `<span class="money"><b>${SAVE.money || 0} ₽</b></span>` : ''}${xBtn('E')}</div>`
       + (id === 'medstation' ? medHTML() : '') + (t === 'craft' ? craftHTML(id) : t === 'fix' ? fixHTML() : levelsHTML(id)) + '</div>';
   }, 3);
