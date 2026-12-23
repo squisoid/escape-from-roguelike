@@ -1087,7 +1087,7 @@ function dollHTML(mini) {
         ? `<i data-a="unmod:${s}-${sl}" data-t="${esc(tipHTML({ id: m, n: 1 }) + '<p>Клик — снять</p>')}"><img src="${ICON[m]}" draggable="false"></i>`
         : `<i data-a="noop" class="empty" data-t="${esc('<b>' + SLOT_N[sl] + '</b><p>Пустой слот. Перетащи сюда модуль.</p>')}">${SLOT_N[sl][0]}</i>`; }).join('')}</div>` : '') + '</div>';
   };
-  return `<div class="doll${mini ? ' mini' : ''}">${mini ? '' : `<div class="fig"><img src="${portrait()}"><div class="vit">${vitHTML()}</div></div>`}${slot('weapon', 'Основное', 1)}${slot('sling', mini ? 'На ремне' : 'На ремне, за спиной', 4)}${slot('pistol', 'Пистолет', 2)}${slot('helmet', 'Шлем')}${slot('armor', 'Броня')}${slot('pack', 'Рюкзак')}</div>`;
+  return `<div class="doll${mini ? ' mini' : ''}">${mini ? '' : `<div class="fig"><img src="${portrait()}"><div class="vit">${vitHTML()}</div></div>`}${slot('weapon', 'Основное', 1)}${slot('sling', mini ? 'На ремне' : 'На ремне, за спиной', 2)}${slot('pistol', 'Пистолет', 3)}${slot('helmet', 'Шлем')}${slot('armor', 'Броня')}${slot('pack', 'Рюкзак')}</div>`;
 }
 function bagHTML(act, loc = 'bag', tag) {
   const kg = carryKg(), max = kgMax(), over = kg > max;
