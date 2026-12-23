@@ -31,25 +31,26 @@ function buildSiege() {
 }
 
 // ---------- Волны ----------
-// откуда: at — прямоугольник появления [x, y, ш, в] в клетках карты, mark — куда показывает стрелка
+// at — откуда входят: [x, y, ш, в], полоса клеток у края карты; out — за сколько клеток до края начинают путь; mark — место, куда показывает стрелка и через которое все идут к двери
 const SIDES = {
-  n: { t: 'с севера', at: [50, 1, 24, 3], mark: [61, 4] },
-  s: { t: 'с юга', at: [50, 39, 8, 4], mark: [54, 40] },
-  w: { t: 'с запада', at: [26, 20, 5, 6], mark: [30, 24] },
-  e: { t: 'с востока', at: [81, 18, 4, 9], mark: [82, 24] },
+  n: { t: 'с севера', at: [50, 0, 22, 1], out: [0, -10], mark: [61, 4] },
+  s: { t: 'с юга', at: [47, 59, 14, 1], out: [0, 6], mark: [54, 40] },
+  w: { t: 'с запада', at: [0, 18, 1, 14], out: [-6, 0], mark: [30, 24] },
+  e: { t: 'с востока', at: [85, 17, 1, 14], out: [10, 0], mark: [80, 24] },
 };
-// from: сторона → сколько; say — Дед за WARN секунд до появления; gift — после волны Дед подкинет патронов
-const SG_NUM = ['', 'Один', 'Двое', 'Трое', 'Четверо', 'Пятеро', 'Шестеро'];
+// from: сторона → сколько на средней сложности; say — слова Деда, из них же игрок узнаёт число; gift — после волны Дед подкинет патронов
+const SG_NUM = ['', 'один', 'двое', 'трое', 'четверо', 'пятеро', 'шестеро', 'семеро', 'восьмеро', 'девятеро', 'десятеро'], sgNum = n => SG_NUM[n] || 'целая толпа', sgCap = s => s[0].toUpperCase() + s.slice(1);
 const WAVES = [
-  { from: { s: 3 }, say: f => `С юга идут, по дороге! ${SG_NUM[f.s]}.` },
-  { from: { w: 3 }, say: f => `Теперь с запада, через дыру в заборе! ${SG_NUM[f.w]}.`, gift: true },
-  { from: { n: 4 }, say: 'С севера, из леса! Обходят бункер, смотри по обе стороны!' },
-  { from: { e: 3, s: 1 }, say: f => `С востока ${SG_NUM[f.e].toLowerCase()}! И с юга ${f.s > 1 ? SG_NUM[f.s].toLowerCase() + ' крадутся' : 'один крадётся'}, не зевай!`, gift: true },
-  { from: { w: 3, n: 2 }, say: 'С запада и с севера разом! Ко мне, к двери!', gift: true },
-  { from: { s: 2, e: 2, w: 2 }, say: 'Последние! С юга, с востока, с запада! Держись, сынок, больше у них никого!' },
+  { from: { s: 4 }, say: f => `С юга идут, по дороге! ${sgCap(sgNum(f.s))}.` },
+  { from: { w: 5 }, say: f => `Теперь с запада, через дыру в заборе! ${sgCap(sgNum(f.w))}.`, gift: true },
+  { from: { n: 6 }, say: f => `С севера, из леса, ${sgNum(f.n)}! Обходят бункер, смотри по обе стороны!`, gift: true },
+  { from: { e: 4, s: 2 }, say: f => `С востока ${sgNum(f.e)}! И с юга ${f.s > 1 ? sgNum(f.s) + ' крадутся' : 'один крадётся'}, не зевай!`, gift: true },
+  { from: { w: 4, n: 4 }, say: f => `С запада ${sgNum(f.w)}, с севера ${sgNum(f.n)}! Ко мне, к двери!`, gift: true },
+  { from: { s: 4, e: 4, w: 4 }, say: () => 'Последние! С юга, с востока, с запада! Держись, сынок, больше у них никого!' },
 ];
-const SG_ACC = 1.3; // герой один против всех, поэтому в дождь и темноте враги мажут чаще
-const SG_WARN = 7, SG_REST = 14, SG_LAG = 7, SG_MAX = 50; // предупреждение, передышка между волнами, на сколько второе направление позже первого, самое долгое ожидание следующей волны
+const SG_ACC = 1.8; // герой один против всех, поэтому в дождь и темноте враги мажут чаще
+const SG_WARN = 9, SG_REST = 12, SG_GAP = 2, SG_LAG = 5, SG_MAX = 60; // сколько горят стрелки, передышка между волнами, промежуток между бойцами, на сколько второе направление позже первого, самое долгое ожидание следующей волны
+const sgMore = n => typeof moreFoes === 'function' ? moreFoes(n) : n; // число врагов по выбранной сложности
 function siegeSetup(snap) {
   S.siege = { snap, wave: -1, t: 9, warn: null, door: 100, foes: [], end: false, hitT: 0 }; S.player.aim = Math.PI / 2; siegeAmmo();
   log('Дед: «Вижу тебя на камере. Стой у двери, скажу, откуда полезут. Север у нас за спиной, за бункером.»', 'radio');
@@ -58,25 +59,46 @@ const siegeLeft = () => S.siege.foes.filter(e => !e.dead).length;
 // патроны к оружию героя в ящик у двери
 function siegeAmmo(armor) {
   const c = S.conts.find(c => c.type === 'crate' && dist(c, S.m.door) < 60); if (!c) return;
-  for (const g of new Set(GUN_SLOTS.map(s => SAVE[s]).filter(Boolean).map(w => WEAPONS[w.id].ammo))) c.items.push({ id: g, n: Math.min(ITEMS[g].stack, 60) });
+  for (const g of new Set(GUN_SLOTS.map(s => SAVE[s]).filter(Boolean).map(w => WEAPONS[w.id].ammo))) c.items.push({ id: g, n: Math.min(ITEMS[g].stack, 60) }, { id: g, n: Math.min(ITEMS[g].stack, 60) });
   c.items.push({ id: 'grenade', n: 1 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }); if (armor) c.items.push({ id: 'vest2', n: 1, dur: ITEMS.vest2.dur }, { id: 'helm1', n: 1, dur: ITEMS.helm1.dur });
   c.searched = false;
 }
+// вся волна начинает путь за краем карты, как только Дед заговорил: край → место под стрелкой → дверь
 function siegeSpawn(W) {
-  const m = S.m, G = S.siege, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0);
-  let lag = 0, side = 0;
-  for (const k in W.from) { lag = SG_LAG * side++; for (let n = W.from[k], i = 0; n > 0 && i < 400; i++) { // по одному, а не толпой
-    const [ax, ay, aw, ah] = SIDES[k].at, x = ax + Math.random() * aw | 0, y = ay + Math.random() * ah | 0; if (!seen[y * m.w + x]) continue;
-    const e = mkEnemy({ tx: x, ty: y, w: raidGun() }, 'raid');
-    e.pathN = 9000; e.lag = lag; lag += 2.5; e.acc *= SG_ACC; siegeGo(e); S.enemies.push(e); G.foes.push(e); n--;
-  } }
+  const m = S.m, G = S.siege, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0); let side = 0;
+  for (const k in W.from) {
+    const { at: [ax, ay, aw, ah], out: [ox, oy] } = SIDES[k]; let lag = SG_LAG * side++;
+    for (let n = W.from[k], i = 0; n > 0 && i < 400; i++) {
+      const x = ax + Math.random() * aw | 0, y = ay + Math.random() * ah | 0; if (!seen[y * m.w + x]) continue;
+      const e = mkEnemy({ tx: x, ty: y, w: raidGun() }, 'raid'), far = lag * SG_SPD / T; // кто идёт позже, начинает дальше
+      Object.assign(e, { pathN: 9000, side: k, way: 'out', gate: { x: e.x, y: e.y }, x: e.x + (ox + Math.sign(ox) * far) * T, y: e.y + (oy + Math.sign(oy) * far) * T, state: 'search' });
+      e.acc *= SG_ACC; e.last = e.gate; e.wait = 0; S.enemies.push(e); G.foes.push(e); lag += SG_GAP; n--;
+    }
+  }
 }
-function siegeGo(e) { Object.assign(e, { state: 'search', last: { x: S.m.door.x + (e.home.x % 5 - 2) * 7, y: S.m.door.y + 6 }, wait: 0 }); } // цель каждого — дверь
+// за краем карты нет ни стен, ни путей: идёт по прямой до своей клетки у края. true — обычный ИИ пока не нужен
+const SG_SPD = 46;
+function siegeWalk(e, dt) {
+  if (e.way !== 'out') return false;
+  const dx = e.gate.x - e.x, dy = e.gate.y - e.y, l = Math.hypot(dx, dy), k = Math.min(l, SG_SPD * dt);
+  if (l > 1) { e.x += dx / l * k; e.y += dy / l * k; e.aim = Math.atan2(dy, dx); e.moving = true; e.anim += dt * 8; return true; }
+  e.way = 'mark'; siegeGo(e); return false;
+}
+// куда идти: сначала место под стрелкой, потом дверь
+function siegeGo(e) {
+  const D = S.m.door, dx = (e.home.x + e.home.y) % 5 - 2, [mx, my] = SIDES[e.side].mark;
+  Object.assign(e, { state: 'search', last: e.way === 'mark' ? { x: mx * T + 8, y: my * T + 12 } : { x: D.x + dx * 7, y: D.y + 6 }, wait: 0, path: null });
+}
 function updateSiege(dt) {
   const G = S.siege, D = S.m.door; if (S.player.dead || G.end) return;
   // кто потерял героя, снова идёт к двери; у двери — ломает
   let hit = 0;
-  for (const e of G.foes) { if (e.dead || e.state === 'combat') continue; if (e.lag > 0) { e.lag -= dt; e.state = 'idle'; e.path = null; continue; } if (dist(e, D) < 34) { hit++; e.wait = 0; e.aim = -Math.PI / 2; } else if (e.state === 'idle' || (e.wait < -1 && dist(e, D) > 40)) siegeGo(e); }
+  for (const e of G.foes) {
+    if (e.dead || e.way === 'out') continue;
+    const M = SIDES[e.side].mark; if (e.way === 'mark' && Math.hypot(e.x - M[0] * T - 8, e.y - M[1] * T - 12) < 45) { e.way = 'door'; if (e.state === 'search') siegeGo(e); }
+    if (e.state === 'combat') continue;
+    if (dist(e, D) < 34) { hit++; e.wait = 0; e.aim = -Math.PI / 2; } else if (e.state === 'idle' || (e.wait < -1 && dist(e, D) > 40)) siegeGo(e);
+  }
   if (hit) {
     G.door -= hit * 2.5 * dt; G.hitT -= dt;
     if (G.hitT <= 0) { G.hitT = 0.7; SFX.noise(0.12, 300, 0.3); for (let i = 0; i < 4; i++) S.parts.push({ k: 'spark', x: D.x + Math.random() * 8 - 4, y: D.y - 4, z: 8, vx: Math.random() * 60 - 30, vy: 20, vz: 40, t: 0.3 }); }
@@ -84,14 +106,16 @@ function updateSiege(dt) {
     if (G.door <= 0) { G.end = true; S.player.dead = true; S.heal = S.search = null; closePanel(); setTimeout(() => siegeFail('Дверь выломали, бункер захвачен.'), 900); return; }
   }
   G.t -= dt; const left = siegeLeft();
-  if (G.warn) { if (G.t <= 0) { siegeSpawn(G.warn); G.warn = null; G.t = SG_MAX; } return; }
+  if (G.warn) { if (G.t <= 0) { G.warn = null; G.t = SG_MAX; } return; }
   if (G.wave >= 0 && !left && !G.rest) { // волна отбита
     G.rest = true; G.t = SG_REST;
     if (G.wave === WAVES.length - 1) { G.end = true; S.m.objs.push({ type: 'door', x: D.x, y: D.y, interact: 'bunker' }); log('Все волны отбиты! Вернись в бункер', 'acc'); radioCut(); log('Дед: «Всё… Никого больше. Отбился! Один! Заходи, открываю.»', 'radio'); return; }
   }
   if (G.wave >= 0 && WAVES[G.wave].gift && G.gift !== G.wave && (G.rest || G.t <= 0)) { G.gift = G.wave; const a = G.wave === 3; siegeAmmo(a); log(`В ящик у двери положили патроны${a ? ', аптечку, целый жилет и шлем' : ' и аптечку'}`, 'acc'); }
-  if (G.t <= 0 && G.wave < WAVES.length - 1) { const B = WAVES[++G.wave], from = {}; for (const k in B.from) from[k] = moreFoes(B.from[k]); // число по сложности — до реплики, чтобы Дед назвал настоящее
-    G.warn = { from }; G.t = SG_WARN; G.rest = false; radioCut(); log(`Дед: «${typeof B.say === 'function' ? B.say(from) : B.say}»`, 'radio'); SFX.tone(660, 0.18, 0.07, 'square'); }
+  if (G.t <= 0 && G.wave < WAVES.length - 1) {
+    const B = WAVES[++G.wave], from = {}; for (const k in B.from) from[k] = sgMore(B.from[k]); // число — до реплики, чтобы Дед назвал настоящее
+    G.warn = { from }; G.t = SG_WARN; G.rest = false; radioCut(); log(`Дед: «${B.say(from)}»`, 'radio'); SFX.tone(660, 0.18, 0.07, 'square'); siegeSpawn(G.warn);
+  }
 }
 function siegeText() {
   const G = S.siege, W = WAVES[G.wave], left = siegeLeft(), dir = W && Object.keys(W.from).map(k => SIDES[k].t).join(', ');
@@ -101,7 +125,7 @@ function siegeText() {
 // стрелки: откуда идёт волна, где дверь; полоса прочности над дверью
 function siegeMarks(sx, sy) {
   const G = S.siege, D = S.m.door; if (G.end) { arrowTo(D.x, D.y, sx, sy, '#6fd36f'); return; }
-  const W = G.warn || (G.t > SG_MAX - 6 && WAVES[G.wave]); if (W) for (const k in W.from) arrowTo(SIDES[k].mark[0] * T, SIDES[k].mark[1] * T, sx, sy, '#ff5a4a');
+  const W = G.warn; if (W) for (const k in W.from) arrowTo(SIDES[k].mark[0] * T, SIDES[k].mark[1] * T, sx, sy, '#ff5a4a');
   const x = Math.round(D.x - sx) - 12, y = Math.round(D.y - sy) - 32; P(ctx, 'rgba(0,0,0,.6)', x - 1, y - 1, 26, 4); P(ctx, G.door < 35 ? '#ff5a4a' : '#e3b341', x, y, Math.ceil(24 * Math.max(0, G.door) / 100), 2);
   if (dist(S.player, D) > 170) arrowTo(D.x, D.y, sx, sy, '#e3b341');
 }
