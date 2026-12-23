@@ -253,6 +253,12 @@ const DAILY = [
   { type: 'extract', n: [1, 1], text: () => 'Выбраться живым с локации «%L»', loc: true, pay: 1500 },
   { type: 'boss', n: [1, 1], text: () => 'Убить босса на локации «%L»', loc: true, pay: 4000 },
 ];
+// сложность: dmg — урон по герою, bleed — шанс кровотечения, foes — сколько врагов
+const DIFF = {
+  easy: { name: 'Лёгкая',  desc: 'Урон по тебе на 40% меньше, кровотечение вдвое реже', dmg: 0.6, bleed: 0.5, foes: 1 },
+  mid:  { name: 'Средняя', desc: 'Так игра и задумана', dmg: 1, bleed: 1, foes: 1 },
+  hard: { name: 'Сложная', desc: 'Урон по тебе на 40% больше, врагов на 20% больше', dmg: 1.4, bleed: 1, foes: 1.2 },
+};
 const DANGER = {
   1: { name: 'Низкая',     w: { pm: 6, toz: 3, kedr: 1 }, boss: 'kedr', mods: 0.03 },
   2: { name: 'Умеренная',  w: { pm: 5, toz: 3, kedr: 2, ak74: 1, mp133: 1 }, boss: 'ak74', mods: 0.07 },

@@ -1,7 +1,7 @@
 // Задания: список, проверка целей и задания-действия в рейде (поставить, запустить, вывести человека).
 
 // goal.type: fetch — принести на базу, kill, boss, extract, build,
-//   final — прорыв с отрядом (final.js),
+//   siege — оборона базы (siege.js), final — прорыв с отрядом (final.js),
 //   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека (FRIENDS[who]) и вывести с собой, hunt — прийти на встречу, отбиться от засады и убить того, кто есть только в этом задании (HUNT[who]), crew — убить охрану босса, а его самого оставить живым и уйти, story — вынести предмет из сюжетного рейда STORY[k] и отдать
 // Шаг: spr/after — спрайт до и после, act — подсказка, work — подпись полосы, t — секунд работы, item — тратится из рюкзака,
 //   on — где стоит (rail — на рельсах, shore — на причале, spot — на местах самой карты, m.spots: { id, x, y, spr, after, act }; какие уже сделаны, помнит st.got), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
@@ -181,6 +181,7 @@ function questReady(g) {
 function questMark(g) { const q = curQuest(g); return !!q && (!qState(g).active || questReady(g)); }
 function goalText(q, st) {
   const G = q.goal, p = st ? st.prog : 0;
+  if (G.type === 'siege') return `Отстоять базу: ${p ? 'да' : 'нет'}`;
   if (G.type === 'final') return 'Прорваться с отрядом к нашим за мостом';
   if (G.type === 'kill') return `Убить бандитов (${placeOf(G.loc).name}): ${p}/${G.n}`;
   if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${placeOf(G.loc).name}): ${p}/${G.n}`;
@@ -220,7 +221,7 @@ function questHTML(g) {
   const st = qState(g), q = curQuest(g), Q = QUESTS[g];
   if (!q) return `<p class="ok">Все задания ${GIVER[g].gen} выполнены.</p>`;
   let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small>${q.call ? radioCall(q.call[0], q.call[1]) : ''}<p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}${rewardText(q) ? `<p>Награда: ${rewardText(q)}</p>` : ''}${opensText(q)}`;
-  if (q.goal.type === 'final' && st.active) return h + `<button data-a="gofinal">Собраться и выйти</button></div>`;
+  if (specialOn(q.goal.type)) return h + `<button data-a="gofinal:${q.goal.type}">Собраться и выйти</button></div>`;
   h += !st.active ? `<button data-a="qtake:${g}">Взять задание</button>` : `<button data-a="qdone:${g}" ${questReady(g) ? '' : 'disabled'}>${['fetch', 'story'].includes(q.goal.type) ? 'Сдать' : 'Получить награду'}</button>`;
   if (q.goal.type === 'story' && storyOpen(q.goal.k)) h += `<button data-a="gostory">Открыть карту</button><p class="dim">Рейд отмечен синей меткой на карте.</p>`;
   return h + '</div>';
@@ -308,7 +309,7 @@ const QUEST_FAR = 40; // клеток между шагами задания (к
 // у каждой точки бродит хотя бы один бандит, иногда двое; если рядом уже кто-то живёт — хватит его
 function questGuard(o) {
   const m = S.m, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0), near = S.enemies.filter(e => !e.dead && !e.pmc && Math.hypot(e.home.x - o.x, e.home.y - o.y) < 6 * T).length;
-  let n = (Math.random() < 0.35 ? 2 : 1) - near; const C = [];
+  let n = moreFoes(Math.random() < 0.35 ? 2 : 1) - near; const C = [];
   for (let y = o.ty - 5; y <= o.ty + 5; y++) for (let x = o.tx - 5; x <= o.tx + 5; x++) { const d = Math.hypot(x - o.tx, y - o.ty); if (inb(m, x, y) && seen[y * m.w + x] && d >= 2 && d <= 5) C.push([x, y]); }
   for (; n > 0 && C.length; n--) { const [x, y] = C.splice(Math.random() * C.length | 0, 1)[0]; S.enemies.push(mkEnemy({ tx: x, ty: y, w: raidGun() }, 'raid')); }
 }
@@ -349,10 +350,10 @@ function huntSetup(who) {
 const trapLeft = () => S.trap.foes.filter(e => !e.dead).length;
 function trapTick(dt) {
   const R = S.trap; if (!R || S.player.dead) return; const B = HUNT[R.who];
-  if (R.stage === 0 && dist(S.player, R.o) < 60) { R.stage = 1; log(B.trap, 'radio'); SFX.tone(160, 0.6, 0.1, 'sawtooth', 80); R.foes = questWave(R.o, B.waves[0], tx => ({ ...tx, w: pick(B.crew.w), guard: R.who })); }
+  if (R.stage === 0 && dist(S.player, R.o) < 60) { R.stage = 1; log(B.trap, 'radio'); SFX.tone(160, 0.6, 0.1, 'sawtooth', 80); R.foes = questWave(R.o, moreFoes(B.waves[0]), tx => ({ ...tx, w: pick(B.crew.w), guard: R.who })); }
   if (R.stage !== 1) return;
   R.t += dt; if (trapLeft() > 1 && R.t < 45) return; // почти отбился или тянет время — выходит главный
-  R.stage = 2; log(B.enter, 'radio'); R.foes.push(...questWave(R.o, B.waves[1], tx => ({ ...tx, w: pick(B.crew.w), guard: R.who })));
+  R.stage = 2; log(B.enter, 'radio'); R.foes.push(...questWave(R.o, moreFoes(B.waves[1]), tx => ({ ...tx, w: pick(B.crew.w), guard: R.who })));
   [S.prey] = questWave(R.o, 1, tx => ({ ...tx, w: B.w, boss: R.who })); R.foes.push(S.prey);
 }
 const pick = a => a[Math.random() * a.length | 0];
@@ -393,7 +394,7 @@ function questUse(o) {
     if (s.loud) alertEnemies(o.x, o.y, s.loud);
     if (s.boom) { S.nades.push({ x: o.x, y: o.y, vx: 0, vy: 0, z: 0, vz: 0, fuse: s.boom, own: S.player, quest: o }); log(`Фитиль горит, ${s.boom} секунд. Отбегай!`, 'red'); }
     if (s.say) log(s.say, 'radio');
-    if (s.wave) questWave(o, s.wave);
+    if (s.wave) questWave(o, moreFoes(s.wave));
     if (s.hold) S.hold = { g: o.g, o, s, t: 0, dur: s.hold, wave: false }; else stepDone(o);
   } };
 }
@@ -420,7 +421,7 @@ const holdJob = () => S.hold && holdNear() ? { t: S.hold.t, dur: S.hold.dur, lab
 function updateQuest(dt) {
   const h = S.hold; quietTick(dt); trapTick(dt);
   if (h && !S.player.dead && holdNear()) {
-    h.t += dt; if (!h.wave && h.t > h.dur * 0.45) { h.wave = true; questWave(h.o, h.s.wave); alertEnemies(h.o.x, h.o.y, 300); }
+    h.t += dt; if (!h.wave && h.t > h.dur * 0.45) { h.wave = true; questWave(h.o, moreFoes(h.s.wave)); alertEnemies(h.o.x, h.o.y, 300); }
     if (h.t >= h.dur) { S.hold = null; if (h.s.end) log(h.s.end, 'radio'); stepDone(h.o); }
   }
   if (S.friend) updateFriend(S.friend, dt);
