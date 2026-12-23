@@ -11,6 +11,9 @@ const QUEST_COMICS = {
   'Условный знак': { img: 'signal', text: 'Три огня на берегу, и три вспышки в ответ с тёмной воды. Впервые за долгое время к вам шли не стрелять, а говорить.' },
 };
 let questComicNext = null; // что показать, когда картинку закроют; null — картинки на экране нет
+// первые мгновения заставка не слушает клавиши и клики: игрок ещё жмёт E на генераторе или стреляет у выхода
+const COMIC_HOLD = 700; let comicAt = 0; // мс; когда заставка появилась
+const comicEarly = () => performance.now() - comicAt < COMIC_HOLD;
 const questComicSrc = c => `img/story/${c.img}.webp`;
 // взятое задание, у которого есть ещё не показанная картинка. Показанные помнит SAVE.comics = { id задания: 1 }
 const comicWaits = g => { const q = curQuest(g); return q && qState(g).active && QUEST_COMICS[q.name] && !(SAVE.comics || {})[q.id] ? q : null; };
@@ -25,7 +28,8 @@ function questComic(next) {
   const q = curQuest(g), c = QUEST_COMICS[q.name];
   // показанной считается закрытая картинка: если игру закрыли посреди неё, она появится снова
   questComicNext = () => { (SAVE.comics = SAVE.comics || {})[q.id] = 1; writeSave(); next(); };
+  comicAt = performance.now();
   showScreen(`<div class="comic" data-a="qcomic"><img src="${questComicSrc(c)}" alt=""><div class="ccap"><p><b class="cname">${q.name}</b>${c.text}</p>
     <div class="cnav"><span></span><button data-a="qcomic">Дальше [Пробел]</button></div></div></div>`);
 }
-function questComicClose() { const f = questComicNext; questComicNext = null; if (f) f(); }
+function questComicClose() { if (comicEarly()) return; const f = questComicNext; questComicNext = null; if (f) f(); }

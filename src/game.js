@@ -1775,9 +1775,9 @@ function act(a, ev) {
     case 'cont': questComic(() => { hideScreen(); startScene('base'); }); return;
     case 'settings': showSettings(showTitle, 'Назад'); return;
     case 'credits': showScreen(MUSIC.creditsHTML()); return;
-    case 'comic': showComic(comicI + 1); return;
+    case 'comic': if (!comicEarly()) showComic(comicI + 1); return;
     case 'qcomic': questComicClose(); return;
-    case 'comicskip': showComic(comicSet.length); return;
+    case 'comicskip': if (!comicEarly()) showComic(comicSet.length); return;
     case 'ctrlok': closeControls(); return;
     case 'start': hideScreen(); tutBegin(true); return;
     case 'retry': SAVE = newSave(); startScene('prologue'); hideScreen(); tutBegin(false); return;
@@ -1899,7 +1899,7 @@ const COMIC = [
 let comicSet = COMIC, comicEnd = null; // какие картинки показываем и что после них
 let comicI = -1; // номер картинки на экране, −1 — комикс закрыт
 function newGame() { SAVE = newSave(); COMIC.forEach((c, i) => { new Image().src = comicSrc(i); }); playComic(COMIC, () => { startScene('prologue'); showControls(() => act('start'), 'Начать'); }); }
-function playComic(list, end) { comicSet = list; comicEnd = end; for (const c of list) TYPED.delete(c.say); showComic(0); }
+function playComic(list, end) { comicSet = list; comicEnd = end; comicAt = performance.now(); for (const c of list) TYPED.delete(c.say); showComic(0); }
 const comicSrc = i => `img/story/${i + 1}.webp`;
 function showComic(i) {
   if (i >= comicSet.length) { comicI = -1; typeSkip(); comicEnd(); return; }
