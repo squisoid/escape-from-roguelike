@@ -137,7 +137,7 @@
   #screen button.alt { background: #26281f; color: var(--ink); border-color: #55533f; } #screen button.dngr { background: #7a2a22; color: #f4dcd0; border-color: #a8483a; }
   /* комикс-завязка */
   .comic { position: absolute; inset: 0; background: #06090c; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .comic img:not(.rscr img) { width: min(100vw, calc((100vh - 210px) * 2.16)); aspect-ratio: 1344 / 622; animation: cfade .7s ease-out; }
+  .comic > canvas { image-rendering: pixelated; } .comic > canvas, .comic img:not(.rscr img) { width: min(100vw, calc((100vh - 210px) * 2.16)); aspect-ratio: 1344 / 622; animation: cfade .7s ease-out; }
   .ccap { width: min(860px, 94vw); min-height: 190px; padding: 14px 0 12px; display: flex; flex-direction: column; } .ccap p { margin: 0; font-size: 16px; line-height: 1.45; } .ccap .rcall { margin: 8px 0; } .ccap .rtext { font-size: 14px; }
   .cnav { display: flex; align-items: center; justify-content: space-between; margin-top: auto; } .cnav button { margin: 0; } .cnav i { display: inline-block; width: 8px; height: 8px; margin: 0 4px; background: #3a3b31; } .cnav i.on { background: var(--acc); }
   .ccap .cname { display: block; margin-bottom: 6px; color: var(--acc); font-size: 18px; }
@@ -340,15 +340,16 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=114"></script>
-<script src="src/grid.js?v=114"></script>
-<script src="src/art.js?v=114"></script>
-<script src="src/world.js?v=114"></script>
-<script src="src/base.js?v=114"></script>
-<script src="src/music.js?v=114"></script>
-<script src="src/comics.js?v=114"></script>
-<script src="src/quests.js?v=114"></script>
-<script src="src/station.js?v=114"></script>
-<script src="src/game.js?v=114"></script>
+<script src="src/data.js?v=115"></script>
+<script src="src/grid.js?v=115"></script>
+<script src="src/art.js?v=115"></script>
+<script src="src/world.js?v=115"></script>
+<script src="src/base.js?v=115"></script>
+<script src="src/music.js?v=115"></script>
+<script src="src/comics.js?v=115"></script>
+<script src="src/quests.js?v=115"></script>
+<script src="src/final.js?v=115"></script>
+<script src="src/station.js?v=115"></script>
+<script src="src/game.js?v=115"></script>
 </body>
 </html>
