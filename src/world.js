@@ -137,6 +137,54 @@ function buildConvoy(seed) {
   return m;
 }
 
+// ================= ОЗЕРО И ЛОДКА =================
+// Глубина озера в пикселях мира: больше нуля — вода, меньше — берег. Озеро — овал с неровным краем, центр у края карты, поэтому вода уходит за край
+function lakeDepth(L, x, y) {
+  return (1 - Math.hypot((x / T - L.cx) / L.rx, (y / T - L.cy) / L.ry)) * L.ry * T + (vnoise(x / 40 + L.n, y / 40) - .5) * 40 + (vnoise(x / 12, y / 12 + L.n) - .5) * 9;
+}
+// лодка — отдельный объект на воде, точка выхода — на берегу у края мостков. dir: 1 — берег справа от лодки, -1 — слева
+function moor(m, e, x, y, dir) {
+  Object.assign(e, { x: x + dir * 13, y: y + 6, kind: 'none' });
+  const o = obj(m, 'decor', 0, 0, { spr: dir > 0 ? 'ex_boat' : 'ex_boat_l', solid: false, flat: true });
+  Object.assign(o, { x: x - dir * 21, y: y + 27, k: y - 4 }); o.tx = o.x / T | 0; o.ty = o.y / T | 0;
+}
+// озеро у края s (0 север, 1 восток, 2 юг, 3 запад): место без построек, дорог и костров, где пропадёт меньше всего лута и врагов
+function placeLake(m, s, e, far) {
+  const W = m.w, H = m.h, dir = s === 1 ? -1 : 1; let best = null;
+  for (const k of [1, .85, .7]) {
+    for (let t = 8; t < (s % 2 ? H : W) - 8; t++) {
+      const L = { cx: s === 1 ? W : s === 3 ? 0 : t, cy: s === 0 ? 1 : s === 2 ? H - 1 : t, rx: 14 * k, ry: 9.5 * k, n: (m.seed + t * 7) % 500 }, cells = [];
+      const y = Math.round((s === 0 ? 5 : s === 2 ? H - 5 : t) * T); let x = L.cx * T + dir; while (x > 0 && x < W * T && lakeDepth(L, x, y) > 0) x += dir;
+      if (x < 6 * T || x > (W - 6) * T || Math.hypot(x / T - m.start.x / T, y / T - m.start.y / T) < far) continue;
+      let cost = 0, ok = true;
+      for (let ty = 0; ty < H && ok; ty++) for (let tx = 0; tx < W; tx++) {
+        const d = lakeDepth(L, tx * T + 8, ty * T + 8), land = tx * T + 8 - x, quay = land * dir > -5 * T && land * dir < 4 * T && ty * T > y - 3 * T && ty * T < y + 6 * T; // quay — у мостков: деревья не заслоняют лодку
+        if (d < -20 && !quay) continue;
+        const b = m.block[ty * W + tx], g = m.ground[ty * W + tx];
+        if (b && b !== 'o' && b !== 'barrier' || g === '.' || g === '~' || g === '_') { ok = false; break; }
+        cells.push([tx, ty, d]);
+      }
+      if (!ok) continue;
+      const hit = new Set(cells.map(c => c[1] * W + c[0])), on = o => hit.has(o.ty * W + o.tx);
+      if (m.objs.some(o => on(o) && o.type === 'firebarrel')) continue;
+      cost = m.conts.filter(on).length * 2 + m.enemies.filter(on).length * 2 + m.objs.filter(o => on(o) && o.type !== 'tree').length;
+      if (!best || cost < best.cost) best = { cost, L, cells, on, x, y };
+    }
+    if (best) break;
+  }
+  if (!best) return false;
+  const wide = o => { const D = o.type === 'decor' && Object.values(DECOR).flat().find(d => d[0] === o.spr); return D ? D[1] : 1; };
+  m.objs = m.objs.filter(o => { // широкий декор убирается целиком, даже если в воде только его край
+    const w = wide(o); let gone = false; for (let i = 0; i < w; i++) gone = gone || best.on({ tx: o.tx + i, ty: o.ty });
+    if (gone && m.block[o.ty * W + o.tx] === 'o') blocks(m, o.tx, o.ty, w, 1, 0); return !gone;
+  });
+  m.conts = m.conts.filter(c => !best.on(c)); m.enemies = m.enemies.filter(q => !best.on(q));
+  for (const [tx, ty, d] of best.cells) { const wet = d > 0; m.block[ty * W + tx] = wet ? 'water' : 0; if (wet) m.ground[ty * W + tx] = 'w'; }
+  m.lake = Object.assign(best.L, { bx: best.x, by: best.y });
+  moor(m, e, best.x, best.y, dir);
+  return true;
+}
+
 // ================= РЕЙД (процедурный) =================
 function buildRaid(loc, seed) {
   if (loc === 'convoy') return buildConvoy(seed);
@@ -183,12 +231,12 @@ function tryRaid(loc, seed) {
   const occ = new Uint8Array(W * H), mark = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(m, i, j)) occ[j * W + i] = 1; };
   const free = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (!inb(m, i, j) || occ[j * W + i] || m.block[j * W + i]) return false; return true; };
   const tables = G.tables, loot = (x, y, out) => { const t = r() < G.safe ? 'safe' : tables[r() * tables.length | 0]; cont(m, out && FURNITURE.includes(t) ? 'jacket' : t, x, y); }; // out — под открытым небом мебели нет
-  const noSide = [], rooms = [];
+  const noSide = [], rooms = [], piers = [];
   // море у порта: нижние ряды — вода с причалами
   if (G.sea) {
     const sy = H - 11; noSide.push(2);
     for (let y = sy; y < H; y++) for (let x = 0; x < W; x++) { m.ground[y * W + x] = 'w'; m.block[y * W + x] = 'water'; }
-    for (let x = 6; x < W - 8; x += 14 + (r() * 6 | 0)) { const len = 4 + r() * 5 | 0; gap(m, x, sy, 3, len, '_'); blocks(m, x, sy, 3, len, 0); mark(x, sy, 3, len); if (r() < .7) loot(x + 1, sy + len - 1, true); }
+    for (let x = 6; x < W - 8; x += 14 + (r() * 6 | 0)) { const len = 4 + r() * 5 | 0; gap(m, x, sy, 3, len, '_'); blocks(m, x, sy, 3, len, 0); mark(x, sy, 3, len); piers.push({ x, y: sy }); if (r() < .7) loot(x + 1, sy + len - 1, true); }
     mark(0, sy, W, H - sy);
     for (let x = 2; x < W - 2; x += 5) if (r() < .5) { obj(m, 'barrel', x, sy - 1, { v: r() * 3 | 0 }); mark(x, sy - 1, 1, 1); }
   }
@@ -301,7 +349,14 @@ function tryRaid(loc, seed) {
   for (const s of exSides) {
     const p = edgePt(s); if (!p) return null;
     const name = G.exits[m.extracts.length + (r() < .5 ? 0 : 2)];
-    m.extracts.push({ x: p.x * T + 8, y: p.y * T + 12, name, kind: EXIT_KIND[name] });
+    m.extracts.push({ x: p.x * T + 8, y: p.y * T + 12, name, kind: EXIT_KIND[name], side: s });
+  }
+  // лодка стоит на воде: в порту — у морского причала, в других местах — на озере
+  for (const e of m.extracts.filter(e => e.kind === 'boat')) {
+    if (!G.sea) { if (!placeLake(m, e.side, e, 30)) return null; continue; }
+    const D = q => Math.min(Math.hypot(q.x - sp.x, q.y - sp.y), ...m.extracts.filter(o => o !== e).map(o => Math.hypot(q.x - o.x / T, q.y - o.y / T))), q = piers.sort((a, b) => D(b) - D(a))[0];
+    if (!q || Math.hypot(q.x - sp.x, q.y - sp.y) < 25) return null;
+    moor(m, e, q.x * T - 3, q.y * T + 26, 1);
   }
   // связность
   const seen = reach(m, sp.x, sp.y);
