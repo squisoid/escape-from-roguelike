@@ -81,7 +81,7 @@ function commsWagon(q, L, hid, sx, sy, dt) {
 }
 // внутри видно весь вагон: туман и темнота над ним рассеиваются (g — слой, из которого вырезают)
 function wagonFog(q, g, sx, sy) {
-  if (!q.cut) return; const b = wagonBox(q); g.fillStyle = `rgba(0,0,0,${q.cut})`; g.fillRect(b.x - sx + 2, b.y - sy + 26, b.w - 4, b.h - 38);
+  if (!q.cut) return; const b = wagonBox(q); g.fillStyle = `rgba(0,0,0,${q.cut})`; g.fillRect(b.x - sx + 2, b.y - sy + 14, b.w - 4, 58);
 }
 
 // ---------- Блоки ----------
