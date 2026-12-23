@@ -202,7 +202,7 @@ function mkEnemy(e, kind) {
     wait: Math.random() * 2, strafe: 0, sdir: 0, last: null, lost: 0, dmgMul: pro ? 0.6 : 0.85, sight: c.sight || (B ? B.sight || 240 : e.pmc ? 260 : 200), spd: c.spd || 1, acc: c.acc || 1, burst: 0, aim: Math.random() * 6 });
 }
 function startScene(kind, opt = {}) {
-  const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : buildRaid(opt.loc, opt.seed);
+  const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : buildRaid(opt.loc, opt.seed);
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
   S = { kind, m, t: 0, bullets: [], nades: [], parts: [], enemies: [], conts: [], cam: { x: 0, y: 0 }, cx: 0, cy: 0, shake: 0, flash: 0, hitT: 0,
     search: null, heal: null, ui: null, objIdx: 0, extractT: 0, bubbles: [], timer: kind === 'raid' ? 12 * 60 : 0, loc: opt.loc, kills: 0, ambient: m.ambient };
@@ -220,7 +220,7 @@ function startScene(kind, opt = {}) {
   S.rain = m.rain ? Array.from({ length: 260 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
   SFX.amb(m.rain);
   MUSIC.scene(kind);
-  if (opt.loc === 'final') finalSetup(opt.snap); else if (kind === 'raid') raidEvent();
+  if (opt.loc === 'final') finalSetup(opt.snap); else if (opt.loc === 'siege') siegeSetup(opt.snap); else if (kind === 'raid') raidEvent();
   if (opt.story != null) { // сюжет: предмет в самом дальнем от старта контейнере
     const st = STORY[S.story = opt.story], c = S.conts.filter(c => c.type !== 'body').sort((a, b) => Math.hypot(b.x - m.start.x, b.y - m.start.y) - Math.hypot(a.x - m.start.x, a.y - m.start.y))[0];
     c.items = [{ id: st.item, n: 1 }]; c.name = 'Тайник'; S.storyCont = c; log(st.intro, 'radio');
@@ -273,8 +273,8 @@ function update(dt) {
   if (S.fight && S.fight.t > 0) { S.fight.t -= dt; if (Math.random() < dt * 4) { const h = hear(S.fight.x, S.fight.y, 1400); SFX.shot(Math.random() * 3 | 0, 0.2 * h.v, h.pan, true); } }
   S.shake = Math.max(0, S.shake - dt * 18); S.flash = Math.max(0, S.flash - dt * 1.5); S.hitT -= dt;
   p.flash -= dt; for (const e of S.enemies) e.flash -= dt;
-  if (S.kind === 'raid' && !p.dead) { S.timer -= dt; if (S.timer <= 0) die('Время рейда вышло. Ты пропал без вести.'); else updateExtract(dt); updateQuest(dt); }
-  if (S.final) updateFinal(dt);
+  if (S.kind === 'raid' && !p.dead) { S.timer -= dt; if (S.timer <= 0 && !S.siege) die('Время рейда вышло. Ты пропал без вести.'); else updateExtract(dt); updateQuest(dt); }
+  if (S.final) updateFinal(dt); if (S.siege) updateSiege(dt);
   if (S.kind === 'prologue') updateObjectives();
   // медпункт: медленное восстановление на базе
   if (S.kind === 'base' && !p.dead) {
@@ -753,7 +753,7 @@ function nearestInteract() {
 function promptText(it) {
   if (it.kind === 'pay') return `[E] Уехать с проводником: ${it.e.cost} ₽`;
   if (it.kind === 'cont') return (it.c.searched ? '[E] Осмотреть: ' : '[E] Обыскать: ') + it.c.name;
-  if (it.kind === 'door') return '[E] Войти в бункер';
+  if (it.kind === 'door' || it.kind === 'bunker') return '[E] Войти в бункер';
   if (it.kind === 'lock') return invCount(SAVE.backpack, it.o.key) ? `[E] Открыть: ${ITEMS[it.o.key].name} (одноразовый)` : `Заперто. Нужен «${ITEMS[it.o.key].name}»`;
   if (it.kind === 'exit') return '[E] Выход в рейд';
   if (it.kind === 'quest') return questPrompt(it.o);
@@ -781,6 +781,7 @@ function interact() {
   if (it.kind === 'cont') { const c = it.c; if (c.searched) openLoot(c); else S.search = { c, t: 0, dur: (SEARCH_T[c.type] || 1.4) * (1 - 0.06 * lvl('search')) * (perk('eye') ? 0.75 : 1) }; }
   else if (it.kind === 'pay') openPay(it.e);
   else if (it.kind === 'door') finishPrologue();
+  else if (it.kind === 'bunker') siegeDone();
   else if (it.kind === 'lock') {
     const o = it.o; if (!invCount(SAVE.backpack, o.key)) { log(`Заперто. Нужен «${ITEMS[o.key].name}»`, 'red'); return; }
     invTake(SAVE.backpack, o.key, 1); // ключ одноразовый, зато открывает сразу все двери комнаты
@@ -827,7 +828,7 @@ function objectiveTarget() {
 }
 function objectiveText() {
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
-  if (S.final) return finalText();
+  if (S.final) return finalText(); if (S.siege) return siegeText();
   const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';
   if (S.kind === 'base') return (SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') : 'Почини генератор: канистра + 2 провода (в рюкзаке или схроне).') + q;
   return 'Найди лут и выберись: ' + freeExits().map(e => e.name).join(' / ') + (paidExit() ? `\nПлатный выход: ${paidExit().cost} ₽ (есть ${cashOn()} ₽)` : '') + q;
@@ -837,7 +838,7 @@ function objectiveText() {
 const BRIEF_CPS = 26, BRIEF_LINE = 0.35, BRIEF_START = 0.6, BRIEF_HOLD = 5; // букв в секунду, пауза между строками, пауза до начала
 function briefLines() {
   const sky = [S.m.tod, S.m.rain ? 'дождь' : !S.fogEv && 'ясно', S.fogEv && 'густой туман'].filter(Boolean).join(', '), pe = paidExit();
-  return [S.m.name, sky, 'Выходы:', ...freeExits().map(e => '• ' + e.name), pe && `• Машина проводника: ${pe.cost} ₽ наличными`].filter(Boolean);
+  return [S.m.name, sky, S.m.extracts.length > 0 && 'Выходы:', ...freeExits().map(e => '• ' + e.name), pe && `• Машина проводника: ${pe.cost} ₽ наличными`].filter(Boolean);
 }
 function updateBrief() {
   const el = $('brief'), off = () => el.classList.add('off');
@@ -1524,10 +1525,10 @@ function openRaid() {
         ${[...Object.entries(LOCATIONS), ...Object.entries(QUEST_PLACES).filter(([k]) => placeOpen(k))].map(([k, L]) => `<span class="mk d${L.danger} ${S.ui.story == null && !S.ui.final && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i>${locTasks(k).length ? '<u>!</u>' : ''}</i><b>${L.name}</b></span>`).join('')}
         ${finalMark()}${STORY.map((s, k) => `<span class="mk story ${storyOpen(k) ? '' : 'lock'} ${storyDone(k) ? 'done' : ''} ${S.ui.story === k ? 'sel' : ''}" data-a="story:${k}" style="left:${s.map.x / 1.92}%;top:${s.map.y / 1.08}%"><i></i><b>${storyOpen(k) || storyDone(k) ? s.name : '???'}</b></span>`).join('')}
       </div>
-      ${S.ui.final ? finalHTML() : S.ui.story != null ? storyHTML(S.ui.story) + (storyOpen(S.ui.story) ? locQuestsHTML(STORY[S.ui.story].loc) : '') : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies}${B ? ` · босс: <b>${B.name}</b> (${ITEMS[B.w].name}) — ${B.desc}` : ''}</p></div>` + locQuestsHTML(S.ui.loc)}`
+      ${S.ui.final ? S.ui.final === 'siege' ? siegeHTML() : finalHTML() : S.ui.story != null ? storyHTML(S.ui.story) + (storyOpen(S.ui.story) ? locQuestsHTML(STORY[S.ui.story].loc) : '') : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies}${B ? ` · босс: <b>${B.name}</b> (${ITEMS[B.w].name}) — ${B.desc}` : ''}</p></div>` + locQuestsHTML(S.ui.loc)}`
       + questForgot(S.ui.story != null ? STORY[S.ui.story].loc : S.ui.loc) + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
       + (SAVE.hp < maxHP() ? `<p class="bad">Здоровье: ${Math.ceil(SAVE.hp)}/${maxHP()}</p>` : '')
-      + `<p class="dim">${S.ui.final ? 'Если прорыв сорвётся, снаряжение вернётся. 12 минут до рассвета.' : 'Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.'}</p>
+      + `<p class="dim">${S.ui.final ? 'Если не выйдет, снаряжение вернётся таким, каким было.' + (S.ui.final === 'final' ? ' 12 минут до рассвета.' : '') : 'Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.'}</p>
       <div class="row"><button data-a="raid" ${S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button></div>`
       + `</div><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('tostash:')}</div>
       <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('tobag:')}</div></div>
@@ -1658,10 +1659,11 @@ function act(a, ev) {
     case 'module': openModule(v); return;
     case 'loc': S.ui.loc = v; S.ui.story = null; S.ui.final = false; break;
     case 'story': S.ui.story = i; S.ui.final = false; break;
-    case 'gofinal': if (S.ui.kind !== 'raid') { closePanel(); openRaid(); } S.ui.story = null; S.ui.final = finalOpen(); break;
+    case 'gofinal': if (!S.ui || S.ui.kind !== 'raid') { closePanel(); openRaid(); } S.ui.story = null; S.ui.final = specialOpen(); break;
     case 'finalgo': finalStart(); return;
+    case 'siegego': siegeStart(); return;
     case 'raid': {
-      if (S.ui.final) { finalStart(); return; }
+      if (S.ui.final) { S.ui.final === 'siege' ? siegeStart() : finalStart(); return; }
       const sk = S.ui.story, st = sk != null && STORY[sk]; if (st && !storyOpen(sk)) break;
       const loc = st ? st.loc : S.ui.loc; SAVE.raids++; SAVE.sold = {}; /* завоз у Барахольщика */ SAVE.hp = Math.max(Math.round(SAVE.hp), 1); writeSave();
       startScene('raid', st ? { loc, seed: st.seed, story: sk } : { loc, seed: Date.now() % 1e9 | 0 });
@@ -1733,6 +1735,7 @@ setInterval(() => { typing = typing.filter(j => { j.n = Math.min(j.full.length, 
 // всплывающий вызов в HUD, сообщения идут очередью
 const radioQ = []; let radioT = 0;
 function radioPop(t) { radioQ.push(t); if (!radioT) radioNext(); }
+function radioCut() { clearTimeout(radioT); radioT = 0; radioQ.length = 0; } // срочное: следующие слова прозвучат сразу, не дожидаясь прежних
 function radioNext() {
   const el = $('rpop'), t = radioQ.shift();
   if (t == null) { el.classList.add('off'); radioT = 0; return; }
@@ -1799,7 +1802,7 @@ function showDeath(reason) {
     showScreen(`<div class="box"><h1 class="bad">ПОГИБ</h1><p>${reason}</p><p class="dim">Пролог начнётся заново.</p><button data-a="retry">Ещё раз</button></div>`);
     return;
   }
-  if (S.final) { finalFail(reason); return; }
+  if (S.final) { finalFail(reason); return; } if (S.siege) { siegeFail(reason); return; }
   const report = raidReport(false, reason);
   SAVE.backpack = []; SAVE.weapon = SAVE.sling = SAVE.pistol = SAVE.armor = SAVE.helmet = SAVE.pack = null; SAVE.hp = Math.round(maxHP() * 0.6);
   // deaths — смерти подряд без эвакуации: со второй Дед даёт «Кедр», если в схроне нет ничего лучше ПМ
@@ -2120,7 +2123,7 @@ function drawMarkers(sx, sy) {
   if (screenOn || S.player.dead) return;
   const t = objectiveTarget(); if (t) arrowTo(t.x, t.y, sx, sy, '#e3b341');
   if (S.kind === 'base') { baseMarks(sx, sy); rangeMarks(sx, sy); }
-  if (S.final) finalMarks(sx, sy);
+  if (S.final) finalMarks(sx, sy); if (S.siege) siegeMarks(sx, sy);
   if (S.kind === 'raid') for (const e of S.m.extracts) arrowTo(e.x, e.y, sx, sy, e.cost ? '#e3b341' : '#6fd36f');
   if (S.kind === 'raid') for (const o of S.m.objs) if (o.interact === 'quest') arrowTo(o.x, o.y, sx, sy, '#c89aff');
   if (S.trap && S.trap.stage < 2) arrowTo(S.trap.o.x, S.trap.o.y, sx, sy, '#c89aff');
@@ -2174,7 +2177,7 @@ function updateHUD(it) {
   const vt = panel && $('panel').querySelector('.vit'); if (vt) { const h = vitHTML(); if (vt.dataset.h !== h) { vt.innerHTML = h; vt.dataset.h = h; } }
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
-  $('tmr').textContent = S.kind === 'raid' ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
+  $('tmr').textContent = S.kind === 'raid' && !S.siege ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
   updateBrief();
   const ex = S.extractT > 0 && !p.dead; $('ext').classList.toggle('hidden', !ex);
   if (ex) {
