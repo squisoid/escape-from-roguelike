@@ -353,7 +353,10 @@ function tryRaid(loc, seed) {
   }
   // лодка стоит на воде: в порту — у морского причала, в других местах — на озере
   for (const e of m.extracts.filter(e => e.kind === 'boat')) {
-    if (!G.sea) { if (!placeLake(m, e.side, e, 30)) return null; continue; }
+    if (!G.sea) { 
+      const other = m.extracts.find(o => o !== e).side, S4 = [e.side, ...[0, 1, 2, 3].filter(s => s !== e.side && s !== side && s !== other)]; // на своём краю места нет — озеро ляжет у свободного
+      if (!S4.some(s => placeLake(m, s, e, 30))) return null; continue;
+    }
     const D = q => Math.min(Math.hypot(q.x - sp.x, q.y - sp.y), ...m.extracts.filter(o => o !== e).map(o => Math.hypot(q.x - o.x / T, q.y - o.y / T))), q = piers.sort((a, b) => D(b) - D(a))[0];
     if (!q || Math.hypot(q.x - sp.x, q.y - sp.y) < 25) return null;
     moor(m, e, q.x * T - 3, q.y * T + 26, 1);
