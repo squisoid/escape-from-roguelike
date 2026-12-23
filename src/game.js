@@ -628,6 +628,7 @@ function turnTo(e, a, dt, k = 8) { let d = a - e.aim; while (d > Math.PI) d -= 2
 function updateEnemy(e, dt) {
   const p = S.allies ? foeOf(e) : S.player, m = S.m;
   e.cool -= dt; e.react -= dt; e.repath -= dt; e.moving = false;
+  if (S.siege && siegeWalk(e, dt)) return;
   if (e.reload > 0) { e.reload -= dt; if (e.reload <= 0) e.weapon.mag = magOf(e.weapon); }
   const d = dist(e, p), toP = Math.atan2(p.y - e.y, p.x - e.x);
   const df = toP - e.aim, fov = Math.abs(Math.atan2(Math.sin(df), Math.cos(df))) < 1.3;
