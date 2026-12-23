@@ -163,7 +163,7 @@ const DECOR = {
 const WAGONS = [['w_box0', 7, 'o'], ['w_box1', 7, 'o'], ['w_coal', 7, 'o'], ['d_cistern', 6, 'o'], ['w_btr', 7, 'o'], ['w_logs', 7, 'o'], ['w_flat', 7, 'low']];
 function wagon(m, r, x, y) {
   const [spr, w, b] = WAGONS[r() * WAGONS.length | 0], o = obj(m, 'decor', x, y, { spr, solid: false });
-  o.x = x * T + w * T / 2; o.y = y * T + 13; blocks(m, x, y, w, 1, b); return w; // колёса на ближнем рельсе
+  o.cells = w; o.x = x * T + w * T / 2; o.y = y * T + 13; blocks(m, x, y, w, 1, b); return w; // колёса на ближнем рельсе
 }
 const GEN = {
   zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket', 'pc'], safe: .08,
