@@ -253,7 +253,7 @@ function update(dt) {
   p.flash -= dt; for (const e of S.enemies) e.flash -= dt;
   if (S.kind === 'raid' && !p.dead) { S.timer -= dt; if (S.timer <= 0 && !S.siege) die('Время рейда вышло. Ты пропал без вести.'); else updateExtract(dt); updateQuest(dt); }
   if (S.final) updateFinal(dt); if (S.siege) updateSiege(dt);
-  if (S.kind === 'prologue') updateObjectives();
+  if (S.kind === 'prologue') { updateTut(dt); if (!tutOn()) updateObjectives(); }
   // медпункт: медленное восстановление на базе
   if (S.kind === 'base' && !p.dead) {
     const l = SAVE.modules.medstation;
@@ -520,7 +520,7 @@ function explode(x, y, own = S.player) {
   }
 }
 function alertEnemies(x, y, r) {
-  for (const e of S.enemies) if (!e.dead && e.state !== 'combat' && !(S.final && e.hold > S.final.far) && Math.hypot(e.x - x, e.y - y) < r) { e.state = 'search'; e.last = { x, y }; e.path = null; e.lost = 0; }
+  for (const e of S.enemies) if (!e.dead && !(tutOn() && e !== S.tut.foe) && /* учебная стрельба не поднимает двор */ e.state !== 'combat' && !(S.final && e.hold > S.final.far) && Math.hypot(e.x - x, e.y - y) < r) { e.state = 'search'; e.last = { x, y }; e.path = null; e.lost = 0; }
 }
 function updateBullets(dt) {
   const targets = [S.player, ...S.enemies]; if (S.friend) targets.push(S.friend); if (S.allies) targets.push(...S.allies);
@@ -814,11 +814,13 @@ function updateObjectives() {
   while (S.objIdx < OBJECTIVES.length - 1 && OBJECTIVES[S.objIdx].done()) { S.objIdx++; log(OBJECTIVES[S.objIdx].radio, 'radio'); }
 }
 function objectiveTarget() {
+  if (tutOn()) return S.tut.cur.pos ? S.tut.cur.pos() : null;
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].pos();
   if (S.kind === 'base' && !SAVE.modules.generator) return S.m.objs.find(o => o.id === 'generator');
   return null;
 }
 function objectiveText() {
+  if (tutOn()) return S.tut.cur.goal;
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
   if (S.final) return finalText(); if (S.siege) return siegeText();
   const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';
@@ -1677,8 +1679,8 @@ function act(a, ev) {
     case 'qcomic': questComicClose(); return;
     case 'comicskip': showComic(comicSet.length); return;
     case 'ctrlok': closeControls(); return;
-    case 'start': hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
-    case 'retry': SAVE = newSave(); startScene('prologue'); hideScreen(); log(OBJECTIVES[0].radio, 'radio'); return;
+    case 'start': hideScreen(); tutBegin(true); return;
+    case 'retry': SAVE = newSave(); startScene('prologue'); hideScreen(); tutBegin(false); return;
     case 'tobase': hideScreen(); startScene('base'); if (!SAVE.modules.generator) log('Дед: «Генераторная слева, через мастерскую. Канистра и провода у тебя в рюкзаке.»', 'radio'); return;
   }
   refreshPanel();
@@ -2209,7 +2211,7 @@ function updateHUD(it) {
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
   $('tmr').textContent = S.kind === 'raid' && !S.siege ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
-  updateBrief();
+  updateBrief(); drawTut();
   const ex = S.extractT > 0 && !p.dead; $('ext').classList.toggle('hidden', !ex);
   if (ex) {
     $('extT').textContent = Math.max(0, EXTRACT_T - S.extractT).toFixed(1); $('extB').style.width = clamp(S.extractT / EXTRACT_T * 100, 0, 100) + '%';
@@ -2243,6 +2245,7 @@ function resize() {
   cv.style.width = VW * k / dpr + 'px'; cv.style.height = VH * k / dpr + 'px'; cv.style.left = cv.style.top = '0px';
 }
 addEventListener('resize', resize); resize();
+$('tut').addEventListener('click', e => { if (e.target.closest('[data-skip]')) tutStop(); });
 $('setBtn').addEventListener('click', e => { e.currentTarget.blur(); openSettings(); });
 addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouse.x = clamp((e.clientX - r.left) / r.width * VW, 0, VW - 1); mouse.y = clamp((e.clientY - r.top) / r.height * VH, 0, VH - 1); });
 cv.addEventListener('mousedown', e => { if (e.button === 0) { mouse.down = true; mouse.pressed = true; SFX.init(); } if (e.button === 2) mouse.aim = true; });
@@ -2271,6 +2274,7 @@ addEventListener('keydown', e => {
   switch (e.code) {
     case 'F1': openSettings(); break;
     case 'KeyE': interact(); break;
+    case 'Backspace': tutStop(); break;
     case 'KeyR': if (panel) { turnHover(); break; } startReload(S.player); break;
     case 'KeyT': switchAmmo(); break;
     case 'KeyH': startHeal(); break;
