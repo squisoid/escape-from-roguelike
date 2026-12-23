@@ -205,7 +205,7 @@ function finalScreen(kills, heads, t) {
     <h3>Прорыв</h3><div class="stats">${row('Время', `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`)}${row('Врагов убито тобой', kills)}${row('Попаданий в голову', heads)}${row('Отряд', 'все живы')}</div>
     <h3>Вся игра</h3><div class="stats">${row('Рейдов', SAVE.raids)}${row('Удачных выходов', SAVE.extracts)}${row('Врагов убито', SAVE.kills)}${row('Уровень', charLvl())}${row('Заданий сдано', `${qn} из ${qa}`)}${row('На счету', `${SAVE.money || 0} ₽`)}</div>
     ${radioCall('kira', 'Частота колонны свободна. Спасибо, что дошёл с нами до конца, Сокол.', { live: true })}
-    <p class="dim">Можно играть дальше: база, рейды и незакрытые задания остались.</p><button data-a="title">В главное меню</button><button data-a="tobase" class="alt">Продолжить играть</button></div>`);
+    <p class="dim">Дальше свободная игра: база, вещи, рейды на все локации, боссы и незакрытые задания остаются с тобой.</p><button data-a="tobase">Вернуться на базу и играть в свободном режиме</button><button data-a="title" class="alt">В главное меню</button></div>`);
 }
 // выбор прорыва на экране рейда
 const finalMark = () => finalOpen() ? `<span class="mk story ${S.ui.final ? 'sel' : ''}" data-a="gofinal" style="left:90%;top:14%"><i></i><b>Прорыв</b></span>` : '';
