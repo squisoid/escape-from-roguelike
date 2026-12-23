@@ -17,7 +17,9 @@ def objects(path, cols, rows, specs):
     sheet = Image.open(path)
     for i, s in enumerate(specs):
         if not s[0]: continue
-        name, size = s; im = cut(cell(sheet, cols, rows, i), round(size * M))
+        name, size = s; src = cell(sheet, cols, rows, i)
+        if name.startswith('jacket'): src = src.resize((src.width, round(src.height * .8)), Image.LANCZOS)   # лежит на земле: приплюснуть
+        im = cut(src, round(size * M))
         if name == 'lamp':                                     # столб должен стоять по центру картинки
             a = np.asarray(im)[-6:, :, 3]; xs = np.where(a.any(0))[0]; px = (xs[0] + xs[-1]) / 2
             w = round(2 * max(px, im.width - px)); o = Image.new('RGBA', (w, im.height)); o.paste(im, (round(w / 2 - px), 0)); im = o
@@ -76,15 +78,16 @@ def walls(path):
 # Мелочь вроде аптечек и колпаков чуть крупнее настоящей, иначе её не видно; деревья взяты невысокие, 5-6 метров
 M = 25.6
 P = [('barrel0', 1.1), ('barrel1', 1.1), ('barrel2', 1.1), ('firebarrel', 1.1), ('crate', 1.3), ('crateOpen', 1.3), ('toolbox', .9), ('medbag', .85), ('lamp', 6.2), ('d_tires', 1.6), ('d_pipes', 3.8), ('d_transformer', 2.3)]
-F = [('tree0', 5.6), ('tree1', 5.4), ('tree2', 5.2), ('spruce0', 6.4), ('spruce1', 6), ('safe', 1.4), ('pc', 1.5), ('jacket', 1)]
+F = [('tree0', 5.6), ('tree1', 5.4), ('tree2', 5.2), (None, 1), (None, 1), ('safe', 1.4), ('pc', 1.5), (None, 1)]
+T2 = [('spruce0', 6.4), ('spruce1', 5.8), ('jacket0', 1.6), ('jacket1', 1.6)]
 D1 = [('d_haystack', 2.2), ('d_well', 2.2), ('d_logs', 3.8), ('d_dumpster', 1.9), ('d_kiosk', 3), ('d_sedan', 4.2), ('d_bollard', .8), ('d_pallets', 1.4), ('d_sandbags', 2.1), ('d_wreck', 6.6), ('d_hedgehog', 1.4), ('d_container', 5.4)]
 D2 = [('d_signal', 5), ('d_sleepers', 2.5), ('d_cistern', 7), ('d_cart', 1.15), ('d_billboard', 5.2), ('d_vending', 1.95), ('uaz', 4.1), ('airdrop', 1.6), ('fridge', 1.9), ('dresser', 1.3), ('cabinet', 2), (None, 1)]
 E1 = [('ex_car', 4), ('ex_gate', 5.4), ('ex_fence', 6.4), ('ex_boat', 5.4), ('ex_tower', 8.5), ('ex_metro', 5.4)]
 E2 = [('ex_trail', 2.3), ('ex_sewer', 1.7), ('ex_bus', 4.2), ('ex_bridge', 3.8), ('ex_door', 3), ('ex_rail', 2.6)]
 if __name__ == '__main__':
-    # остальные листы — по имени: decor1= decor2= exits1= exits2=
+    # остальные листы — по имени: decor1= decor2= exits1= exits2= trees2=
     extra = dict(a.split('=', 1) for a in sys.argv if '=' in a); sys.argv = [a for a in sys.argv if '=' not in a]
-    for k, sp, cols, rows in (('decor1', D1, 4, 3), ('decor2', D2, 4, 3), ('exits1', E1, 3, 2), ('exits2', E2, 3, 2)):
+    for k, sp, cols, rows in (('decor1', D1, 4, 3), ('decor2', D2, 4, 3), ('exits1', E1, 3, 2), ('exits2', E2, 3, 2), ('trees2', T2, 2, 2)):
         if k in extra: objects(extra[k], cols, rows, sp)
     if len(sys.argv) < 4: sys.exit()
     objects(sys.argv[1], 4, 3, P); ground(sys.argv[2]); walls(sys.argv[3]); heli()
