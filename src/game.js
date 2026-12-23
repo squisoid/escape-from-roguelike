@@ -19,7 +19,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function newSave() {
   return { v: 1, prologue: false, stash: [], backpack: [{ id: 'bandage', n: 1 }], weapon: null, pistol: { id: 'pm', mag: 8 }, sling: null, hand: 'pistol', armor: { id: 'vest1', dur: ITEMS.vest1.dur / 2 }, helmet: null, pack: null, money: 0, hp: 100,
     modules: { generator: 0, workbench: 0, medstation: 0, stash: 0, range: 0 },
-    skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 }, raids: 0, kills: 0, extracts: 0, deaths: 0, exp: 0, perks: {}, skillPts: 0, bp: {}, slow: 1, runs: [] };
+    skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 }, raids: 0, kills: 0, extracts: 0, deaths: 0, exp: 0, perks: {}, skillPts: 0, bp: {}, slow: 1, runs: [], locs: { [LOC_FIRST]: 1 } };
 }
 // старые сохранения: модуль, который не встаёт на класс оружия, меняется на модуль того же семейства для этого класса, а если такого нет — снимается в схрон
 function fixMods(s) {
@@ -215,7 +215,7 @@ function startScene(kind, opt = {}) {
     const seen = reach(m, m.start.x / T | 0, m.start.y / T | 0), st = STORY[S.story = opt.story], own = S.conts.find(c => c.story), c = own || S.conts.filter(c => c.type !== 'body' && seen[c.ty * m.w + c.tx]).sort((a, b) => Math.hypot(b.x - m.start.x, b.y - m.start.y) - Math.hypot(a.x - m.start.x, a.y - m.start.y))[0];
     c.items = [{ id: st.item, n: 1 }]; c.name = own ? 'Сейф связиста' : 'Тайник'; S.storyCont = c; log(st.intro, 'radio');
   }
-  if (kind === 'raid') questSetup(); else if (kind === 'base') { firstQuest(); questGear(); }
+  if (kind === 'raid') questSetup(); else if (kind === 'base') { firstQuest(); openLocs(); questGear(); }
   closePanel(); camera(1, true);
 }
 
@@ -1555,7 +1555,7 @@ function openWanted() {
   S.ui = { kind: 'wanted' }; const W = SAVE.wanted || {};
   showPanel(() => `<h2>Разыскиваются <small>награда — за подтверждённую ликвидацию</small></h2><div class="wanted">` + Object.keys(BOSSES).map(k => {
     const B = BOSSES[k], L = LOCATIONS[k], st = W[k] || 0;
-    return `<div class="wcard ${st ? 'dead' : ''}"><div class="foto"><img src="${foto(k)}">${st ? '<i>ЛИКВИДИРОВАН</i>' : ''}</div><b>${B.name}</b><small>${L.name} · ${'★'.repeat(L.danger)}</small><p>${B.desc}</p>
+    return `<div class="wcard ${st ? 'dead' : ''}"><div class="foto"><img src="${foto(k)}">${st ? '<i>ЛИКВИДИРОВАН</i>' : ''}</div><b>${B.name}</b><small>${L.name}${locOpen(k) ? '' : ' (закрыта)'} · ${'★'.repeat(L.danger)}</small><p>${B.desc}</p>
       <p class="pay">${bounty(k)} ₽</p>${st === 1 ? `<button data-a="bounty:${k}">Получить награду</button>` : st === 2 ? '<p class="dim">Награда получена</p>' : ''}</div>`;
   }).join('') + `</div><div class="row"><button data-a="close">Закрыть [E]</button></div>`);
 }
@@ -1610,21 +1610,21 @@ function storyHTML(k) {
 // место из QUEST_PLACES открыто, пока взято его задание
 const placeOpen = k => Object.keys(QUESTS).some(g => { const q = curQuest(g); return q && qState(g).active && q.goal.loc === k && !questReady(g); });
 function openRaid() {
-  S.ui = { kind: 'raid', loc: S.ui && S.ui.loc || 'zone' };
+  S.ui = { kind: 'raid', loc: S.ui && S.ui.loc || LOC_FIRST };
   showPanel(() => {
     const w = SAVE.weapon || SAVE.sling || SAVE.pistol, ammo = GUN_SLOTS.map(s => SAVE[s]).filter(Boolean).reduce((a, x) => a + ammoTypes(x).reduce((b, k) => b + invCount(SAVE.backpack, k), 0), 0);
-    const Ls = placeOf(S.ui.loc), B = BOSSES[S.ui.loc];
+    const Ls = placeOf(S.ui.loc), B = BOSSES[S.ui.loc], shut = S.ui.story == null && !S.ui.final && !locOpen(S.ui.loc);
     return `<div class="ph"><h2>Выход в рейд</h2>${xBtn('E')}</div><div class="cols trade prep"><div><h3>Карта района <small>клик по метке — выбрать, «!» — есть задания</small></h3>
       <div class="rmap"><img src="${REGION_MAP}">
         <span class="mk base" style="left:${32 / 1.92}%;top:${87 / 1.08}%"><i></i><b>База</b></span>
-        ${[...Object.entries(LOCATIONS), ...Object.entries(QUEST_PLACES).filter(([k]) => placeOpen(k))].map(([k, L]) => `<span class="mk d${L.danger} ${S.ui.story == null && !S.ui.final && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i>${locTasks(k).length ? '<u>!</u>' : ''}</i><b>${L.name}</b></span>`).join('')}
+        ${[...Object.entries(LOCATIONS), ...Object.entries(QUEST_PLACES).filter(([k]) => placeOpen(k))].map(([k, L]) => `<span class="mk d${L.danger} ${locOpen(k) ? '' : 'shut'} ${S.ui.story == null && !S.ui.final && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i>${locTasks(k).length ? '<u>!</u>' : ''}</i><b>${L.name}</b></span>`).join('')}
         ${finalMark()}${STORY.map((s, k) => `<span class="mk story ${storyOpen(k) ? '' : 'lock'} ${storyDone(k) ? 'done' : ''} ${S.ui.story === k ? 'sel' : ''}" data-a="story:${k}" style="left:${s.map.x / 1.92}%;top:${s.map.y / 1.08}%"><i>${storyWaits(k) ? '<u>!</u>' : ''}</i><b>${storyOpen(k) || storyDone(k) ? s.name : '???'}</b></span>`).join('')}
       </div>
-      ${S.ui.final ? S.ui.final === 'siege' ? siegeHTML() : finalHTML() : S.ui.story != null ? storyHTML(S.ui.story) + (storyOpen(S.ui.story) ? locQuestsHTML(STORY[S.ui.story].loc) : '') : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies}${B ? ` · босс: <b>${B.name}</b> (${ITEMS[B.w].name}) — ${B.desc}` : ''}</p></div>` + locQuestsHTML(S.ui.loc)}`
+      ${S.ui.final ? S.ui.final === 'siege' ? siegeHTML() : finalHTML() : S.ui.story != null ? storyHTML(S.ui.story) + (storyOpen(S.ui.story) ? locQuestsHTML(STORY[S.ui.story].loc) : '') : shut ? `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p><b class="bad">Пока закрыто.</b> ${locWhy(S.ui.loc)}</p></div>` : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies}${B ? ` · босс: <b>${B.name}</b> (${ITEMS[B.w].name}) — ${B.desc}` : ''}</p></div>` + locQuestsHTML(S.ui.loc)}`
       + questForgot(S.ui.story != null ? STORY[S.ui.story].loc : S.ui.loc) + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
       + (SAVE.hp < maxHP() ? `<p class="bad">Здоровье: ${Math.ceil(SAVE.hp)}/${maxHP()}</p>` : '')
       + `<p class="dim">${S.ui.final ? 'Если не выйдет, снаряжение вернётся таким, каким было.' + (S.ui.final === 'final' ? ' 12 минут до рассвета.' : '') : 'Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.'}</p>
-      <div class="row"><button data-a="raid" ${S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button></div>`
+      <div class="row"><button data-a="raid" ${shut || S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button></div>`
       + `</div><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('tostash:')}</div>
       <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('tobag:')}</div></div>
       <p class="dim">Клик — переложить между схроном и рюкзаком, снаряжение надевается в пустой слот. Ctrl+клик — одна штука из пачки. Тяни мышью (вещь на вещь — поменять местами), R — повернуть вещь под курсором, ПКМ — меню.</p>`;
@@ -1635,8 +1635,8 @@ function openRaid() {
 // события рейда → прогресс заданий
 function daily() {
   const day = new Date().toISOString().slice(0, 10);
-  if (!SAVE.daily || SAVE.daily.day !== day) {
-    const r = R(+day.replace(/-/g, '')), locs = Object.keys(LOCATIONS);
+  if (!SAVE.daily || SAVE.daily.day !== day || SAVE.daily.list.some(d => d.loc && !locOpen(d.loc))) { // только на открытых локациях
+    const r = R(+day.replace(/-/g, '')), locs = Object.keys(LOCATIONS).filter(locOpen);
     SAVE.daily = { day, list: DAILY.slice().sort(() => r() - .5).slice(0, 3).map(d => {
       const n = d.n[0] + (r() * (d.n[1] - d.n[0] + 1) | 0), loc = d.loc ? locs[r() * locs.length | 0] : null;
       return { type: d.type, n, loc, prog: 0, got: false, text: d.text(n).replace('%L', loc ? LOCATIONS[loc].name : ''), pay: d.pay * n + (loc ? LOCATIONS[loc].danger * 200 : 0) };
@@ -1708,7 +1708,7 @@ function act(a, ev) {
     case 'qtake': questTake(v); break;
     case 'qdone': questDone(v); return;
     case 'rwok': rewardOk(); return;
-    case 'gostory': closePanel(); S.ui = { kind: 'raid', loc: 'zone' }; openRaid(); S.ui.story = curQuest('ded').goal.k; break;
+    case 'gostory': closePanel(); openRaid(); S.ui.story = curQuest('ded').goal.k; break;
     case 'bounty': { const W = SAVE.wanted || {}; if (W[v] === 1) { W[v] = 2; SAVE.money = (SAVE.money || 0) + bounty(v); writeSave(); SFX.pick(); log(`Награда за ${BOSSES[v].name}: ${bounty(v)} ₽`, 'acc'); } break; }
     case 'dclaim': { const d = daily().list[i]; if (d && !d.got && d.prog >= d.n) { d.got = true; SAVE.money = (SAVE.money || 0) + d.pay; writeSave(); showReward({ name: d.text, who: 'trader', text: ['Быстро. Люблю, когда быстро.', 'Приятно иметь дело. Приходи завтра.', 'Деньги твои, вопросов нет.'][i % 3], reward: { money: d.pay } }); } return; }
     case 'build': {
@@ -1760,7 +1760,7 @@ function act(a, ev) {
     case 'siegego': siegeStart(); return;
     case 'raid': {
       if (S.ui.final) { S.ui.final === 'siege' ? siegeStart() : finalStart(); return; }
-      const sk = S.ui.story, st = sk != null && STORY[sk]; if (st && !storyOpen(sk)) break;
+      const sk = S.ui.story, st = sk != null && STORY[sk]; if (st ? !storyOpen(sk) : !locOpen(S.ui.loc)) break;
       const loc = st ? st.loc : S.ui.loc; SAVE.raids++; SAVE.sold = {}; /* завоз у Барахольщика */ SAVE.hp = Math.max(Math.round(SAVE.hp), 1); writeSave();
       startScene('raid', st ? { loc, seed: st.seed, story: sk } : { loc, seed: Date.now() % 1e9 | 0 });
       return;
