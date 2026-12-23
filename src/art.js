@@ -293,8 +293,9 @@ function renderGround(m, seed) {
     const b = cnv(W * 2, H * 2), q = b.getContext('2d'); q.imageSmoothingEnabled = false; q.scale(2, 2); q.drawImage(c, 0, 0); c = b; g = q;
     baseFloor(g, m); m.paint(g);
   }
-  // тени от блоков на юг
-  for (let ty = 0; ty < m.h - 1; ty++) for (let tx = 0; tx < m.w; tx++) {
+  // тени от блоков
+  if (hd > 1) blockShade(g, m);
+  else for (let ty = 0; ty < m.h - 1; ty++) for (let tx = 0; tx < m.w; tx++) {
     const b = m.block[ty * m.w + tx];
     if (b && b !== 'o' && b !== 'low' && b !== 'fence' && b !== 'water' && !m.block[(ty + 1) * m.w + tx]) P(g, 'rgba(0,0,0,.3)', tx * T + 3, (ty + 1) * T, T, 4);
   }

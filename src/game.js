@@ -1856,6 +1856,10 @@ function render(dt) {
   for (const e of m.extracts) if (e.kind !== 'none' && inView(e.x, e.y)) { const img = OBJ['ex_' + e.kind] || OBJ.extract, flat = e.kind === 'heli' || e.kind === 'sewer';
     const k = img.hd || 1, w = img.width / k, h = Math.round(img.height / k);
     L.push([flat ? e.y - 40 : e.y - 8, () => { if (!flat) ctx.globalAlpha = veil(e, w - 8, h); ctx.drawImage(img.hd ? hdSprite(img, DN) : img, Math.round(e.x - sx - w / 2), Math.round(e.y - sy - h + (flat ? h / 2 + 2 : -4)), Math.round(w * DN) / DN, Math.round(img.height / k * DN) / DN); ctx.globalAlpha = 1; }]); }
+  // тени — отдельным слоем на земле, до всех предметов: иначе они ложились бы на соседей и на людей
+  for (const o of m.objs) if (!o.z && !o.sit && o.fx !== 'bag' && inView(o.x, o.y)) { const i = objImg(o); if (i) drawShade(i, Math.round(o.x - sx) - (i.width / (i.hd || 1) >> 1), Math.round(o.y - sy) - Math.round(i.height / (i.hd || 1)) + 1, !m.paint); }
+  for (const c of S.conts) if (c.type !== 'pile' && c.type !== 'uaz' && c.type !== 'body' && inView(c.x, c.y)) { const i = contImg(c); if (i.hd) drawShade(i, Math.round(c.x - sx) - (i.width / i.hd >> 1), Math.round(c.y - sy) - Math.round(i.height / i.hd) + 2, c.type !== 'jacket'); }
+  for (const e of m.extracts) if (e.kind !== 'none' && e.kind !== 'heli' && e.kind !== 'sewer' && inView(e.x, e.y)) { const i = OBJ['ex_' + e.kind] || OBJ.extract; if (i.hd) drawShade(i, Math.round(e.x - sx - i.width / i.hd / 2), Math.round(e.y - sy - Math.round(i.height / i.hd) - 4), true); }
   const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
@@ -1923,7 +1927,7 @@ function drawObj(o, sx, sy) {
   const img = objImg(o);
   if (o.fx === 'bag') { drawBag(o, x, y, img); return; }
   if (img) {
-    const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1), sw = o.type === 'tree' ? 14 : o.type === 'lamp' ? 8 : w - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
+    const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1);
     if (o.bh) ctx.drawImage(holedImg(o, img), x - (w >> 1), y - Math.round(h) + 1, Math.round(w * DN) / DN, Math.round(h * DN) / DN);
     else if (img.hd) ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 1, Math.round(w * DN) / DN, Math.round(h * DN) / DN);
     else ctx.drawImage(img, x - (w >> 1), y - h + 1);
@@ -1932,20 +1936,22 @@ function drawObj(o, sx, sy) {
   if (o.type === 'firebarrel') for (let i = 0; i < 6; i++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 3 + Math.random() * 6 | 0, y - (o.hidden ? 4 : 13) - Math.random() * 7 | 0, 1, 2);
   if (o.type === 'module') { const l = SAVE.modules[o.id], M = MODULES[o.id]; for (let i = 0; i < M.max; i++) P(ctx, i < l ? '#e3b341' : '#3a3a34', x - M.max * 2 + i * 4, y + 3, 3, 2); }
 }
+function contImg(c) {
+  if (c.type === 'body') { // шлем на голове, пока он лежит в вещах трупа
+    const b = c.body, spr = b ? b.spr : SPR.player, off = b && b.helmet && !c.items.some(it => it && it.id === b.helmet.id);
+    return (off ? bareHead(spr) : spr).dead;
+  }
+  if (c.type === 'crate') return c.searched ? OBJ.crateOpen : OBJ.crate;
+  if (c.type === 'jacket') return OBJ['jacket' + (hash(c.x, c.y) & 1)] || OBJ.jacket; // две разные куртки, обе брошены на землю
+  return OBJ[c.type];
+}
 function drawCont(c, sx, sy, hl) {
   const x = Math.round(c.x - sx), y = Math.round(c.y - sy);
   if (c.type === 'uaz') { if (hl) bracket(x, y - 12); return; }
   if (c.type === 'pile') { if (!c.items.length) return; P(ctx, 'rgba(0,0,0,.3)', x - 4, y - 1, 9, 2); P(ctx, '#5a4a30', x - 4, y - 4, 8, 3); P(ctx, '#7a6440', x - 3, y - 6, 5, 2); P(ctx, '#3d4a2e', x, y - 7, 3, 2); if (hl) bracket(x, y - 4); return; }
-  let img;
-  if (c.type === 'body') { // шлем на голове, пока он лежит в вещах трупа
-    const b = c.body, spr = b ? b.spr : SPR.player, off = b && b.helmet && !c.items.some(it => it && it.id === b.helmet.id);
-    img = (off ? bareHead(spr) : spr).dead;
-  }
-  else if (c.type === 'crate') img = c.searched ? OBJ.crateOpen : OBJ.crate;
-  else if (c.type === 'jacket') img = OBJ['jacket' + (hash(c.x, c.y) & 1)] || OBJ.jacket; // две разные куртки, обе брошены на землю
-  else img = OBJ[c.type];
+  const img = contImg(c);
   const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1);
-  if (img.hd) { if (c.type === 'jacket') P(ctx, 'rgba(0,0,0,.25)', x - (w >> 1) + 5, y, w - 10, 2); else P(ctx, 'rgba(0,0,0,.3)', x - (w >> 1) + 1, y, w - 1, 3); ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 2, Math.round(w * DN) / DN, Math.round(h * DN) / DN); }
+  if (img.hd) ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 2, Math.round(w * DN) / DN, Math.round(h * DN) / DN);
   else ctx.drawImage(img, x - (w >> 1), y - h + 2);
   if (!c.searched && (S.t * 2 + c.x) % 5 < 0.25) P(ctx, '#fff6c0', x + 3, y - Math.round(h) + 2, 1, 1);
   if (hl) bracket(x, y - (h >> 1));

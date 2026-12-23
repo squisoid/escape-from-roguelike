@@ -13,13 +13,30 @@ def cell(sheet, cols, rows, i):
     c, r = i % cols, i // cols; w, h = sheet.width / cols, sheet.height / rows
     return sheet.crop([round(v) for v in (c * w, r * h, (c + 1) * w, (r + 1) * h)])
 
+def unpink(im):
+    # Край рисунка на листе смешан с пурпурным фоном: простое вычитание оставляет розовую кайму. Здесь для каждой точки у фона берётся самый чистый
+    # сосед, по нему считается доля фона k (пурпур прибавляет красному и синему поровну), и фон вычитается: цвет = (точка - k * фон) / (1 - k)
+    a = np.asarray(im.convert('RGB')).astype(float); h, w, _ = a.shape; R = 9
+    u, v = a[..., 0] - a[..., 1], a[..., 2] - a[..., 1]; bg = (u > 45) & (v > 45); near = (u > 20) & (v > 20)
+    for _ in range(6): n = np.pad(near, 1); near = near | n[:-2, 1:-1] | n[2:, 1:-1] | n[1:-1, :-2] | n[1:-1, 2:]
+    score = np.pad(np.where(bg, 1e9, u + v), R, constant_values=1e9); U, V = np.pad(u, R), np.pad(v, R)
+    best, bu, bv = np.full((h, w), 1e9), u.copy(), v.copy()
+    for dy in range(-R, R + 1):
+        for dx in range(-R, R + 1):
+            if dx * dx + dy * dy > R * R: continue
+            sl = (slice(R + dy, R + dy + h), slice(R + dx, R + dx + w)); q = score[sl] < best
+            best[q] = score[sl][q]; bu[q] = U[sl][q]; bv[q] = V[sl][q]
+    k = np.where(near & ~bg, np.clip(np.minimum(u - bu, v - bv) / 255, 0, 1), 0); bg |= k > .4; k = np.minimum(k, .4)[..., None]
+    a = np.clip((a - k * np.array([255, 0, 255])) / (1 - k), 0, 255); a[bg] = (255, 0, 255)
+    return Image.fromarray(a.astype('uint8'), 'RGB')
+
 def objects(path, cols, rows, specs):
     sheet = Image.open(path)
     for i, s in enumerate(specs):
         if not s[0]: continue
         name, size = s; src = cell(sheet, cols, rows, i)
         if name.startswith('jacket'): src = src.resize((src.width, round(src.height * .8)), Image.LANCZOS)   # лежит на земле: приплюснуть
-        im = cut(src, round(size * M))
+        im = cut(src if name == 'ex_bus' else unpink(src), round(size * M))   # у остановки пурпур просвечивает сквозь стекло, его правит строка ниже
         if name == 'lamp':                                     # столб должен стоять по центру картинки
             a = np.asarray(im)[-6:, :, 3]; xs = np.where(a.any(0))[0]; px = (xs[0] + xs[-1]) / 2
             w = round(2 * max(px, im.width - px)); o = Image.new('RGBA', (w, im.height)); o.paste(im, (round(w / 2 - px), 0)); im = o
