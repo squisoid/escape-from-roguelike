@@ -1553,7 +1553,7 @@ function questEvent(type, info = {}) {
     const q = curQuest(g), st = qState(g); if (!q || !st.active || q.goal.type !== type) continue;
     if (q.goal.loc && q.goal.loc !== info.loc) continue;
     if (st.prog >= goalN(q)) continue;
-    st.prog++; log(`Задание «${q.name}»: ${goalText(q, st).split(': ').pop()}`, 'acc'); if (questReady(g)) log(`Готово: за наградой к ${GIVER[g].to}`, 'acc');
+    st.prog++; log(`Задание «${q.name}»: ${goalShort(q, st)}`, 'acc'); if (questReady(g)) log(`Готово: за наградой к ${GIVER[g].to}`, 'acc');
   }
 }
 // в рейде (loc) видны только задания на подбор и задания этой локации; без loc — все
