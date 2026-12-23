@@ -42,6 +42,36 @@ function putItem(inv, it, cap, at) {
   if (!p) return false;
   setPos(it, p); inv.push(it); return true;
 }
+// ближайшее к (x0, y0) место; внутри освободившегося прямоугольника w0×h0 — в первую очередь, поворот меняется только если иначе никак ближе
+function nearSpot(occ, W, cap, it, x0, y0, w0, h0) {
+  const [a, b] = ITEMS[it.id].size; let best = null, bd = 1e9;
+  for (const r of a === b ? [0] : it.r ? [1, 0] : [0, 1]) {
+    const [w, h] = sizeOf(it, r);
+    for (let y = 0; y < Math.min(gridRows(W, cap), y0 + 30); y++) for (let x = 0; x + w <= W; x++) {
+      const d = Math.abs(x - x0) + Math.abs(y - y0) + (x >= x0 && y >= y0 && x + w <= x0 + w0 && y + h <= y0 + h0 ? 0 : 100);
+      if (d < bd && cellsFree(occ, W, cap, x, y, w, h)) { bd = d; best = { x, y, r }; }
+    }
+  }
+  return best;
+}
+// обмен местами: it из from ложится в inv на первое подходящее место из spots, а всё, что там лежало, уходит туда, где лежал it.
+// Возвращает { at, out: [[вещь, её новое место]] }; null — не хватает места. Сам ничего не двигает
+function swapPlan(it, from, inv, spots, capFrom, cap) {
+  const W = gridW(inv), FW = gridW(from), none = new Set(); tidy(inv, cap, W, it); if (from !== inv) tidy(from, capFrom, FW, it);
+  for (const at of spots) {
+    const [w, h] = sizeOf(it, at.r); if (!cellsFree(none, W, cap, at.x, at.y, w, h)) continue;
+    const out = inv.filter(o => { const [a, b] = sizeOf(o); return o !== it && o.x < at.x + w && at.x < o.x + a && o.y < at.y + h && at.y < o.y + b; });
+    if (!out.length) continue;
+    const occ = new Set(), res = []; for (const o of from) if (o !== it && !out.includes(o)) occupy(occ, FW, o);
+    if (from === inv) eachCell(W, at.x, at.y, w, h, c => { occ.add(c); });
+    for (const o of out.sort((a, b) => area(b) - area(a))) {
+      const p = nearSpot(occ, FW, capFrom, o, it.x || 0, it.y || 0, ...sizeOf(it)); if (!p) break;
+      eachCell(FW, p.x, p.y, ...sizeOf(o, p.r), c => { occ.add(c); }); res.push([o, p]);
+    }
+    if (res.length === out.length) return { at, out: res };
+  }
+  return null;
+}
 // переложить всё плотно, крупное вперёд (group — сперва по разделам); false — не вышло, места не тронуты
 function repack(items, W, cap, group = () => 0) {
   const cl = items.map(it => ({ id: it.id })), occ = new Set();

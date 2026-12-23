@@ -2,13 +2,27 @@
 // Картинки из img/world (tools/cut_world.py): 2 точки картинки на пиксель мира. Пока они не загрузились, мир рисуется кодом из art.js.
 const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'firebarrel', 'crate', 'crateOpen', 'toolbox', 'medbag', 'lamp', 'd_tires', 'd_pipes', 'd_transformer', 'tree0', 'tree1', 'tree2', 'spruce0', 'spruce1', 'safe', 'pc', 'jacket0', 'jacket1',
   'd_haystack', 'd_well', 'd_logs', 'd_dumpster', 'd_kiosk', 'd_sedan', 'd_bollard', 'd_pallets', 'd_sandbags', 'd_wreck', 'd_hedgehog', 'd_container', 'd_signal', 'd_sleepers', 'd_cistern', 'd_cart', 'd_billboard', 'd_vending', 'uaz', 'airdrop', 'fridge', 'dresser', 'cabinet',
-  'ex_car', 'ex_gate', 'ex_fence', 'ex_boat', 'ex_tower', 'ex_metro', 'ex_trail', 'ex_sewer', 'ex_bus', 'ex_bridge', 'ex_door', 'ex_rail', 'ex_heli'];
+  'ex_car', 'ex_gate', 'ex_fence', 'ex_boat', 'ex_tower', 'ex_metro', 'ex_trail', 'ex_sewer', 'ex_bus', 'ex_bridge', 'ex_door', 'ex_rail', 'ex_heli',
+  'q_valve', 'q_valve_on', 'q_panel', 'q_panel_on', 'q_server', 'q_server_on',
+  'q_radio', 'q_radio_gen', 'q_radio_on', 'q_ant', 'q_ant_on', 'q_tap', 'q_tap_on', 'q_jam', 'q_jam_on', 'q_buoy', 'q_buoy_on', 'q_fire', 'q_fire_on', 'q_meet', 'q_charge', 'q_crater']; // tools/draw_quest.py
 const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_side', 'cu_side', 'cr_top', 'cg_top', 'cu_top', 'wall_side', 'wall_top', 'brick_side', 'wood_side'];
 const WTEX = {};
 const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер кэша скрипта — и картинкам, иначе браузер покажет старые
 const loadWorld = (k, f) => { const i = new Image(); i.onload = () => { i.hd = 2; f(i); }; i.src = 'img/world/' + k + '.png?' + WORLD_V; };
-for (const k of WORLD_OBJ) loadWorld(k, i => OBJ[k] = i);
-for (const k of WORLD_TEX) loadWorld(k, i => WTEX[k] = i);
+for (const k of WORLD_OBJ) loadWorld(k, i => { OBJ[k] = i; if (k === 'ex_boat') mirrorBoat(); if (k === 'ex_fence') fencePanel(); });
+function mirrorBoat() { const i = OBJ.ex_boat, c = cnv(i.width, i.height), g = c.getContext('2d'); g.translate(i.width, 0); g.scale(-1, 1); g.drawImage(i, 0, 0); if (i.hd) c.hd = i.hd; OBJ.ex_boat_l = c; } // лодка у левого берега
+mirrorBoat();
+// пролёт забора — правая секция картинки с дырой, такими пролётами забор тянется вдоль края карты
+function fencePanel() { const i = OBJ.ex_fence, hd = i.hd || 1, c = cnv(27 * hd, i.height), g = c.getContext('2d'); if (hd > 1) { g.drawImage(i, 106, 0, 53, 75, 0, 0, 53, 75); g.drawImage(i, 158, 0, 1, 75, 53, 0, 1, 75); } else for (let x = 0; x < 27; x += 9) g.drawImage(i, 0, 0, 9, i.height, x, 0, 9, i.height); if (hd > 1) c.hd = 2; OBJ.fence_panel = c; }
+fencePanel();
+// пролёт моста: настил и перила, от лестницы до края карты
+OBJ.ex_deck = (() => {
+  const c = cnv(40, 92), g = c.getContext('2d'); c.hd = 2; P(g, '#0f1013', 4, 0, 32, 92);
+  for (let y = 0; y < 92; y++) for (let x = 5; x < 35; x++) P(g, y % 18 === 0 ? '#7f8a8c' : y % 18 === 1 ? '#3c4247' : (x + y) % 4 === 0 ? '#70797b' : hash(x >> 2, y >> 2) % 23 === 0 ? '#6d5a4c' : '#596165', x, y, 1, 1);
+  for (const x of [0, 35]) { P(g, '#0f1013', x, 0, 5, 92); P(g, '#5b6468', x + 1, 0, 3, 92); P(g, '#a3adab', x + 1, 0, 1, 92); for (let y = 6; y < 92; y += 18) { P(g, '#0f1013', x, y, 5, 5); P(g, '#8a9594', x + 1, y + 1, 3, 3); } }
+  return c;
+})();
+for (const k of WORLD_TEX) loadWorld(k, i => { WTEX[k] = i; if (k === 'brick_side') OBJ.depot = depotArt(); });
 // с диска (file://) браузер не даёт читать точки картинок — тогда земля и стены рисуются кодом, как раньше
 let _wready = null;
 const worldReady = () => {
@@ -16,6 +30,56 @@ const worldReady = () => {
   return !!_wready;
 };
 const texData = k => WTEX[k].data || (WTEX[k].data = (() => { const i = WTEX[k], c = cnv(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); })());
+for (const k of ['w_box0', 'w_box1', 'w_coal', 'w_btr', 'w_logs', 'w_flat']) loadWorld(k, i => OBJ[k] = i); // вагоны, tools/draw_wagons.py
+
+// ---------- Депо ----------
+// Локомотивное депо: 10 метров по фасаду, левые ворота открыты, в них заходит ветка и виден нос тепловоза; правые закрыты
+function depotArt() {
+  const W = 256, H = 196, c = cnv(W, H), g = c.getContext('2d'), B = WTEX.brick_side, R0 = 54; c.hd = 2;
+  const LN = '#0f1013', box = (x, y, w, h, f) => { P(g, LN, x, y, w, h); P(g, f, x + 1, y + 1, w - 2, h - 2); };
+  // крыша: ржавый профлист, световой фонарь посередине
+  P(g, LN, 0, 8, W, R0); for (let x = 1; x < W - 1; x++) { const k = x % 8; P(g, k === 0 ? '#33363a' : k < 3 ? '#6d7276' : k < 6 ? '#575c60' : '#474b4f', x, 9, 1, R0 - 9); }
+  for (let y = 9; y < R0; y++) for (let x = 1; x < W - 1; x++) { const n = vnoise(x / 13, y / 21 + 5) + (hash(x, y) % 20) / 160; if (n > .7) P(g, n > .84 ? 'rgba(104,58,34,.75)' : 'rgba(118,76,48,.45)', x, y, 1, 1); }
+  for (const y of [24, 40]) { P(g, 'rgba(0,0,0,.4)', 1, y, W - 2, 1); P(g, 'rgba(255,255,255,.12)', 1, y + 1, W - 2, 1); }
+  box(58, 0, 140, 26, '#4a4f53'); P(g, '#7d8386', 59, 1, 138, 3); P(g, '#2b2f33', 59, 4, 138, 1);
+  for (let i = 0; i < 8; i++) { const x = 63 + i * 17; box(x, 7, 13, 15, ['#31464f', '#2a3c45', '#3a525b'][hash(i, 8) % 3]); P(g, 'rgba(190,215,220,.35)', x + 2, 9, 4, 1); P(g, 'rgba(190,215,220,.22)', x + 2, 10, 2, 5); P(g, LN, x + 6, 8, 1, 13); if (i === 2 || i === 5) P(g, '#0d1114', x + 7, 14, 5, 7); }
+  P(g, 'rgba(0,0,0,.45)', 58, 26, 142, 3);
+  // фасад
+  P(g, LN, 0, R0, W, H - R0); if (B) { for (let y = R0 + 8; y < H; y += 60) for (let x = 0; x < W; x += 160) g.drawImage(B, 0, 6, 160, 60, x, y, 160, 60); } else P(g, '#6a3d30', 1, R0 + 8, W - 2, H - R0 - 9);
+  P(g, 'rgba(20,14,12,.25)', 1, R0 + 8, W - 2, H - R0 - 9);
+  const pil = x => { if (B) g.drawImage(B, 20, 6, 14, 60, x, R0 + 8, 14, 60), g.drawImage(B, 20, 6, 14, 60, x, R0 + 68, 14, 60); P(g, 'rgba(255,225,200,.10)', x, R0 + 8, 14, 134); P(g, 'rgba(255,240,220,.3)', x, R0 + 8, 1, 134); P(g, 'rgba(0,0,0,.5)', x + 13, R0 + 8, 2, 134); box(x - 2, H - 16, 18, 16, '#74777a'); P(g, '#94979a', x - 1, H - 15, 16, 2); };
+  // ворота: проём 100x112
+  const gate = x => { box(x - 5, H - 122, 110, 12, '#7d8082'); P(g, '#9b9e9f', x - 4, H - 121, 108, 2); P(g, 'rgba(0,0,0,.35)', x - 4, H - 113, 108, 2); P(g, LN, x, H - 110, 100, 110); };
+  const G1 = 18, G2 = 138; gate(G1); gate(G2);
+  { // открытые: темнота, нос тепловоза, рельсы внутрь
+    const x = G1, y = H - 110; const d = g.createLinearGradient(0, y, 0, H); d.addColorStop(0, '#07080a'); d.addColorStop(.7, '#0d0f12'); d.addColorStop(1, '#24262a'); g.fillStyle = d; g.fillRect(x + 1, y, 98, 110);
+    P(g, '#121b17', x + 25, y + 24, 50, 64); P(g, '#1a2720', x + 27, y + 26, 46, 60); P(g, '#23342a', x + 27, y + 26, 46, 2); P(g, '#0a1013', x + 31, y + 32, 17, 14); P(g, '#0a1013', x + 52, y + 32, 17, 14); P(g, '#2c4048', x + 32, y + 33, 7, 2); P(g, '#2c4048', x + 53, y + 33, 7, 2);
+    P(g, '#7a2a20', x + 27, y + 56, 46, 5); P(g, '#a58a3a', x + 27, y + 61, 46, 2); for (const q of [31, 64]) { P(g, '#0d1210', x + q - 1, y + 66, 7, 7); P(g, '#c9b878', x + q, y + 67, 5, 5); P(g, '#efe6b8', x + q + 1, y + 68, 2, 2); }
+    P(g, '#17191b', x + 23, y + 80, 54, 8); P(g, '#2b2e31', x + 23, y + 80, 54, 1); P(g, '#0c0d0f', x + 46, y + 78, 8, 9);
+    for (let k = 0; k < 3; k++) { P(g, '#1d1712', x + 35, y + 91 + k * 7, 30, 4); P(g, '#2b2119', x + 35, y + 91 + k * 7, 30, 1); }
+    for (const q of [42, 57]) { P(g, '#0c0d0e', x + q - 1, y + 88, 4, 22); P(g, '#4a3b31', x + q, y + 88, 2, 22); P(g, '#83888d', x + q, y + 96, 1, 14); }
+    for (const [lx, s] of [[x - 1, 1], [x + 87, -1]]) { box(lx, y + 2, 14, 108, '#33463b'); P(g, '#48604f', s > 0 ? lx + 1 : lx + 12, y + 3, 1, 106); for (const q of [8, 52, 96]) P(g, '#1d2a23', lx + 1, y + q, 12, 3); P(g, 'rgba(0,0,0,.35)', s > 0 ? lx + 9 : lx + 1, y + 3, 4, 106); } // створки распахнуты
+  }
+  { // закрытые: две створки с раскосами
+    const x = G2, y = H - 110;
+    for (const lx of [x + 1, x + 50]) { box(lx, y + 1, 49, 109, '#3c5245'); for (let i = 1; i < 6; i++) { P(g, 'rgba(0,0,0,.35)', lx + i * 8, y + 2, 1, 107); P(g, 'rgba(255,255,255,.07)', lx + i * 8 + 1, y + 2, 1, 107); }
+      for (const q of [5, 52, 99]) { P(g, '#28382f', lx + 1, y + q, 47, 6); P(g, '#5c7565', lx + 1, y + q, 47, 1); } for (let i = 0; i < 41; i++) { P(g, '#28382f', lx + 4 + i, y + 11 + i, 4, 1); P(g, '#5c7565', lx + 4 + i, y + 11 + i, 1, 1); P(g, '#28382f', lx + 41 - i, y + 58 + i, 4, 1); P(g, '#5c7565', lx + 41 - i, y + 58 + i, 1, 1); } }
+    for (let j = 0; j < 109; j++) for (let i = 1; i < 99; i++) if (vnoise((x + i) / 9, j / 14 + 30) > .76) P(g, 'rgba(110,62,36,.5)', x + i, y + j, 1, 1);
+    P(g, '#9aa0a2', x + 43, y + 62, 3, 9); P(g, '#9aa0a2', x + 54, y + 62, 3, 9); P(g, '#1b1c1e', x + 45, y + 66, 10, 3);
+    for (let i = 0; i < 98; i++) for (let j = 0; j < 5; j++) P(g, ((i + j) >> 2) & 1 ? '#b08a2c' : '#1c1c1c', x + 1 + i, H - 6 + j, 1, 1);
+  }
+  pil(1); pil(121); pil(241);
+  // карниз, вывеска, номера, фонарь над открытыми воротами
+  box(0, R0, W, 9, '#85888a'); P(g, '#a9acad', 1, R0 + 1, W - 2, 2); P(g, 'rgba(0,0,0,.4)', 1, R0 + 9, W - 2, 3);
+  const F = { 'Д': ['01110', '01010', '01010', '01010', '01010', '11111', '10001'], 'Е': ['11111', '10000', '10000', '11110', '10000', '10000', '11111'], 'П': ['11111', '10001', '10001', '10001', '10001', '10001', '10001'], 'О': ['01110', '10001', '10001', '10001', '10001', '10001', '01110'], '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'], '2': ['01110', '10001', '00001', '00110', '01000', '10000', '11111'] };
+  const text = (t, x, y, k, col) => { for (const ch of t) { F[ch].forEach((r, j) => [...r].forEach((b, i) => b === '1' && P(g, col, x + i * k, y + j * k, k, k))); x += 6 * k; } };
+  box(98, R0 + 1, 60, 22, '#24435e'); P(g, '#d5d8d2', 100, R0 + 3, 56, 1); P(g, '#d5d8d2', 100, R0 + 19, 56, 1); text('ДЕПО', 105, R0 + 5, 2, '#e8eae4');
+  for (const [t, x] of [['1', G1 + 44], ['2', G2 + 44]]) { box(x, H - 125, 12, 15, '#d5d2c4'); text(t, x + 4, H - 121, 1, '#22252a'); }
+  P(g, LN, G1 + 70, H - 131, 10, 8); P(g, '#4fae57', G1 + 71, H - 129, 8, 5); P(g, '#b7f0b0', G1 + 73, H - 128, 3, 2);
+  P(g, 'rgba(255,255,255,.14)', 1, R0 + 9, 1, H - R0 - 10); P(g, LN, 0, R0, 1, H - R0); P(g, LN, W - 1, R0, 1, H - R0); P(g, LN, 0, H - 1, G1, 1); P(g, LN, G1 + 100, H - 1, W - G1 - 100, 1);
+  return c;
+}
+OBJ.depot = depotArt();
 
 // ---------- Земля ----------
 const GTEX = { '.': 'g_asphalt', '~': 'g_asphalt', ',': 'g_dirt', '"': 'g_grass', '_': 'g_floor' };
@@ -45,15 +109,51 @@ function railsHD(g, y, W) {
     for (let x = 0; x < W; x += 13) { P(g, '#5b5f63', x + 2, y + r - 2, 3, 1); P(g, '#2a2c2e', x + 2, y + r + 4, 3, 1); }
   }
 }
+// берег озера: тёмный мокрый ил у воды, дальше голая земля; у самого берега вода мельче и светлее. d — глубина из lakeDepth, null — обычная земля
+function shoreHD(d, X, Y, hh, tone) {
+  d += (hh & 7) / 7 - .5;
+  if (d > 0) {
+    const p = waterHD(X, Y), k = d < 5 ? .5 : d < 12 ? .3 : d < 20 ? .13 : 0; // мель ступеньками, как тон воды
+    if (d < 1.2 && vnoise(X / 7, Y / 7) > .45) return [104, 122, 122];
+    return [p[0] + (74 - p[0]) * k, p[1] + (78 - p[1]) * k, p[2] + (62 - p[2]) * k];
+  }
+  if (d < -15 - (hh >> 3 & 7)) return null;
+  const t = texData('g_dirt'), j = (Y % t.height * t.width + X % t.width) * 4, k = tone * (d > -2 ? .5 : d > -6 ? .68 : .88);
+  return [t.data[j] * k, t.data[j + 1] * k, t.data[j + 2] * k];
+}
+// камыш по берегу и кувшинки на мели (g — в пикселях мира); у мостков чисто
+function lakePlants(g, m) {
+  const L = m.lake, r = R(m.seed + 5), near = (x, y) => Math.abs(x - L.bx) < 78 && y > L.by - 34 && y < L.by + 50;
+  for (let y = 4; y < m.h * T; y += 5) for (let x = 2; x < m.w * T; x += 5) {
+    const d = lakeDepth(L, x, y); if (d < -4 || d > 34 || near(x, y)) continue;
+    if (d < 11 && vnoise(x / 26 + 60, y / 26) > .5) for (let k = 0; k < 3; k++) {
+      const bx = x + r() * 5, h = 7 + r() * 8, lean = (r() - .5) * 3, c = ['#4c5a30', '#5d6a38', '#3b4828'][r() * 3 | 0];
+      for (let j = 0; j < h; j += .5) P(g, c, Math.round((bx + lean * (j / h) ** 2) * 2) / 2, y - j, j < h * .6 ? 1 : .5, .5);
+      if (r() < .3) { P(g, '#2a1c12', Math.round((bx + lean) * 2) / 2 - .5, y - h - 3, 2, 4.5); P(g, '#6e4a2c', Math.round((bx + lean) * 2) / 2, y - h - 2.5, 1, 3.5); }
+    } else if (d > 13 && r() < .16 && vnoise(x / 30, y / 30 + 90) > .55) {
+      const w = 2 + r() * 1.5; g.fillStyle = '#16261f'; g.beginPath(); g.ellipse(x, y + .5, w + .5, w * .6 + .5, 0, 0, 7); g.fill();
+      g.fillStyle = r() < .5 ? '#3f5c34' : '#4a6a3b'; g.beginPath(); g.moveTo(x, y); g.ellipse(x, y, w, w * .6, 0, .5, 6); g.fill();
+    }
+  }
+}
+// ветка в депо: щебень, шпалы поперёк хода и две нитки (g — в пикселях мира)
+function drawSpur(g, sp) {
+  const L = spurPath(sp), nx = p => -Math.sin(p.a), ny = p => Math.cos(p.a);
+  const line = (o, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const p of L) g.lineTo(p.x + nx(p) * o, p.y + ny(p) * o); g.stroke(); };
+  for (let i = 3; i < L.length; i += 6.5) { const p = L[i | 0]; g.save(); g.translate(p.x, p.y); g.rotate(p.a); P(g, 'rgba(0,0,0,.4)', -1.2, -7, 3.6, 15); P(g, '#15110d', -1.7, -7.5, 3.5, 14.5); P(g, ['#3a2c1f', '#33271c', '#41311f'][hash(i | 0, 3) % 3], -1.2, -7, 2.5, 13.5); g.restore(); }
+  for (const o of [-3.7, 3.7]) { line(o + .8, 1.6, 'rgba(0,0,0,.45)'); line(o, 2.4, '#121314'); line(o + .3, 1.4, '#4a3b31'); line(o - .4, .6, '#a6abb0'); }
+}
 // пиксели земли, 2 точки на пиксель мира; вода и щебень считаются кодом
 function groundHD(m, seed, a, W) {
   const w = m.w * T, h = m.h * T, tex = {}; for (const c in GTEX) tex[c] = texData(GTEX[c]);
   for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
-    const n1 = vnoise(px / 9 + seed % 97, py / 9), n2 = vnoise(px / 9, py / 9 + 300), big = vnoise(px / 60, py / 60 + 70), tone = .9 + vnoise(px / 34 + 50, py / 34) * .2;
+    const n1 = vnoise(px / 9 + seed % 97, py / 9), n2 = vnoise(px / 9, py / 9 + 300), big = vnoise(px / 60, py / 60 + 70), tone = .9 + vnoise(px / 34 + 50, py / 34) * .2, deep = m.lake ? lakeDepth(m.lake, px, py) : -99;
     for (let q = 0; q < 4; q++) {
       const X = px * 2 + (q & 1), Y = py * 2 + (q >> 1), hh = hash(X + seed, Y);
       // граница травы и земли — рваная, у бетонного пола и воды — ровная
       const at = (x, y) => { const c = m.ground[Math.max(0, Math.min(m.h - 1, y / T | 0)) * m.w + Math.max(0, Math.min(m.w - 1, x / T | 0))]; return GPAL_RGB[c] ? c : c === '~' ? '~' : '.'; };
+      const sh = deep > -24 && shoreHD(deep, X, Y, hh, tone);
+      if (sh) { const i = (Y * W + X) * 4; a[i] = sh[0]; a[i + 1] = sh[1]; a[i + 2] = sh[2]; a[i + 3] = 255; continue; }
       let c = at(px, py); if (c !== '_' && c !== 'w') { const d = at(px + (n1 - .5) * 16 + ((hh & 7) - 3.5) * .5, py + (n2 - .5) * 16 + ((hh >> 3 & 7) - 3.5) * .5); if (d !== '_' && d !== 'w') c = d; }
       const i = (Y * W + X) * 4, t = tex[c];
       if (t) {
@@ -63,6 +163,24 @@ function groundHD(m, seed, a, W) {
       a[i + 3] = 255;
     }
   }
+}
+
+// ---------- Вагон связи ----------
+// q — m.wagon в клетках. Две картинки одна поверх другой: внутренность и корпус с открытой дверью. Герой вошёл — корпус тает; кто-то прошёл позади вагона — бледнеет всё
+for (const k of ['w_comms', 'w_comms_in']) loadWorld(k, i => OBJ[k] = i);
+const wagonBox = q => { const w = 176, h = 84; return { x: q.x * T, y: (q.y + 2) * T + 14 - h, w, h }; }; // место картинки в мире, 2 точки на пиксель
+const inWagon = (q, c) => c.x > q.x * T && c.x < (q.x + q.w) * T && c.y > (q.y + 1) * T && c.y < (q.y + 3) * T - 4;
+function commsWagon(q, L, hid, sx, sy, dt) {
+  const out = OBJ.w_comms, ins = OBJ.w_comms_in; if (!out || !ins) return;
+  const b = wagonBox(q), X = b.x - sx, Y = b.y - sy, to = (v, on) => clamp((v ?? 0) + (on ? 5 : -5) * dt, 0, 1); if (X > VW || X + b.w < 0 || Y > VH || Y + b.h < 0) return;
+  q.cut = to(q.cut, inWagon(q, S.player)); q.dim = to(q.dim, hid.some(c => c.x > b.x && c.x < b.x + b.w && c.y > b.y + 6 && c.y <= (q.y + 1) * T));
+  const put = (img, a) => { if (a <= 0) return; ctx.globalAlpha = a; ctx.drawImage(hdSprite(img, DN), X, Y, b.w, b.h); ctx.globalAlpha = 1; };
+  drawShade(out, X, Y, true);
+  L.push([(q.y + 1) * T + 1, () => put(ins, 1 - q.dim * (1 - q.cut))], [(q.y + 3) * T - 3, () => put(out, (1 - q.cut) * (1 - q.dim * .6))]);
+}
+// внутри видно весь вагон: туман и темнота над ним рассеиваются (g — слой, из которого вырезают)
+function wagonFog(q, g, sx, sy) {
+  if (!q.cut) return; const b = wagonBox(q); g.fillStyle = `rgba(0,0,0,${q.cut})`; g.fillRect(b.x - sx + 2, b.y - sy + 14, b.w - 4, 58);
 }
 
 // ---------- Блоки ----------
@@ -134,6 +252,21 @@ function finishHD(src, tall) {
 }
 for (const k in OBJ) if (/^(q_|extract$)/.test(k) && k !== 'q_rail') OBJ[k] = finishHD(OBJ[k], Q_TALL.test(k));
 
+// Тайник для свёртка: выбитые из стены кирпичи, крестик мелом, вынутые кирпичи на земле. Верхние 28 точек ложатся ровно на лицо стены
+for (const on of [0, 1]) {
+  const c = cnv(64, 38), g = c.getContext('2d'); c.hd = 2;
+  const brick = (x, y, w, col) => { P(g, HD_LINE, x - 1, y - 1, w + 2, 7); P(g, col, x, y, w, 5); P(g, 'rgba(255,225,190,.3)', x, y, w, 1); P(g, 'rgba(0,0,0,.35)', x, y + 4, w, 1); };
+  const rows = [[24, 16], [20, 25], [22, 24], [19, 26]]; // ряды кладки: край дыры идёт ступеньками
+  rows.forEach(([x, w], i) => { const y = 3 + i * 6; P(g, HD_LINE, x - 6, y - 1, w + 12, 7); P(g, ['#9a5a44', '#84493a'][i & 1], x - 5, y, w + 10, 5); P(g, 'rgba(255,225,190,.28)', x - 5, y, w + 10, 1); });
+  rows.forEach(([x, w], i) => P(g, '#050506', x, 3 + i * 6 - (i ? 1 : 0), w, 6));
+  P(g, '#3a221b', 20, 23, 24, 3); P(g, '#5c382c', 20, 25, 24, 1);                       // дно ниши
+  if (on) { P(g, HD_LINE, 23, 9, 19, 15); P(g, '#b8925a', 24, 10, 17, 13); P(g, '#d8b47a', 24, 10, 17, 2); P(g, '#8a6a3e', 24, 21, 17, 2); P(g, '#8a3a2a', 32, 10, 2, 13); P(g, '#8a3a2a', 24, 15, 17, 1); brick(20, 21, 11, '#9a5a44'); }
+  for (let i = 0; i < 11; i++) for (const [x, y] of [[2 + i, 8 + i], [12 - i, 8 + i]]) if (hash(x, y) % 7) P(g, '#ece8dc', x, y, 2, 2); // крестик мелом
+  if (!on) brick(21, 31, 11, '#9a5a44'); brick(35, 32, 11, '#84493a'); brick(38, 27, 11, '#a5624a');
+  for (const [x, y] of [[16, 33], [33, 30], [50, 34], [52, 31], [18, 36]]) P(g, '#7a4a3a', x, y, 2, 1);
+  OBJ['q_cache' + (on ? '_on' : '')] = c;
+}
+
 // ---------- Тени ----------
 // Тень снимается с самой картинки. У земли она повторяет нижний край предмета и чуть уходит вправо-вниз, а cast кладёт на землю весь силуэт — вправо и назад
 // (свет на картинках слева сверху). Части, висящие высоко над землёй (крона, стрела фонаря), у земли не тенят.
@@ -167,5 +300,52 @@ function blockShade(g, m) {
       const l = BLK[b].h * .5 * f, e = l * .7, x = tx * T, y = ty * T; q.beginPath(); q.moveTo(x, y); q.lineTo(x + T, y); q.lineTo(x + T + l, y + e); q.lineTo(x + T + l, y + T + e); q.lineTo(x + l, y + T + e); q.lineTo(x, y + T); q.fill();
     }
     g.globalAlpha = .11; g.drawImage(c, 0, 0, m.w * T, m.h * T); g.globalAlpha = 1;
+  }
+}
+
+// ---------- Лужи ----------
+// Лужа — несколько слившихся пятен с рваным краем, у каждой свои размер и вытянутость. Вода прозрачная: сквозь неё видна земля, сверху отражается серое небо.
+// Рисуем по точкам готовой земли, k точек на пиксель мира. В дождь луж больше; '~' на карте — лужа, которая есть всегда
+const PUD_OK = { '.': 1, ',': 1, '"': 1, '~': 1 }; // не под крышей, не на щебне и не на воде
+function puddles(g, m, k) {
+  const W = m.w * T, H = m.h * T, w = W * k, r = R(m.seed + 77), at = (tx, ty) => m.ground[ty * m.w + tx], wall = b => b && BLK[b] && b !== 'fence';
+  const D = new Float32Array(w * H * k).fill(-9), list = [], area = []; // D — глубина в пикселях мира, меньше нуля — сырой край
+  for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) {
+    const c = at(tx, ty), p = r(), z = r(); if (wall(m.block[ty * m.w + tx]) || c !== '~' && (!m.rain || !(c === '.' && p < .045 || c === ',' && p < .032))) continue;
+    list.push([tx * T + r() * T, ty * T + r() * T, z < .5 ? 3 + r() * 4 : z < .87 ? 7 + r() * 6 : 13 + r() * 9]); // мелкие чаще, большие редко
+  }
+  for (const [x, y, s] of list) {
+    const flat = .42 + r() * .3, tilt = (r() - .5) * .7, blobs = [[0, 0, s]], n = s < 6 ? r() * 2 | 0 : 1 + r() * 3 | 0, sh = r() * 900;
+    for (let i = 0; i < n; i++) { const a = r() * 6.3, d = s * (.6 + r() * .7); blobs.push([Math.cos(a) * d, Math.sin(a) * d, s * (.35 + r() * .45)]); }
+    const R2 = s * 2.4 + 6, x0 = Math.max(0, (x - R2) * k | 0), x1 = Math.min(w, (x + R2) * k | 0), y0 = Math.max(0, (y - R2) * k | 0), y1 = Math.min(H * k, (y + R2) * k | 0);
+    area.push([x0, x1, y0, y1]);
+    for (let Y = y0; Y < y1; Y++) for (let X = x0; X < x1; X++) {
+      const px = X / k, py = Y / k, u = px - x + (vnoise(px / 8 + sh, py / 6) - .5) * s * .9, v = (py - y + (vnoise(px / 8, py / 6 + sh) - .5) * s * .6) / flat - u * tilt;
+      let f = 0; for (const b of blobs) { const q = ((u - b[0]) ** 2 + (v - b[1]) ** 2) / (b[2] * b[2]); if (q < 4) f += (1 - q / 4) ** 2; }
+      const d = (f - .56) * s * .9 + (vnoise(px / 2.5 + sh, py / 2.5) - .5) * 1.6; if (d > D[Y * w + X]) D[Y * w + X] = d;
+    }
+  }
+  const im = g.getImageData(0, 0, w, H * k), a = im.data, done = new Uint8Array(D.length); m.drops = [];
+  for (const [x0, x1, y0, y1] of area) for (let Y = y0; Y < y1; Y++) for (let X = x0; X < x1; X++) {
+    const d = D[Y * w + X]; if (d < -1.8 || done[Y * w + X]) continue; done[Y * w + X] = 1;
+    const px = X / k, py = Y / k, tx = px / T | 0, ty = py / T | 0; if (!PUD_OK[at(tx, ty)] || wall(m.block[ty * m.w + tx]) || m.lake && lakeDepth(m.lake, px, py) > -24) continue;
+    const i = (Y * w + X) * 4;
+    if (d <= 0) { const q = d > -.8 ? .72 : .86; a[i] *= q; a[i + 1] *= q; a[i + 2] *= q; continue; } // мокрая земля вокруг
+    const up = Y > 0 ? D[(Y - 1) * w + X] : 1, dn = Y < H * k - 1 ? D[(Y + 1) * w + X] : 1;
+    const cl = vnoise(px / 24 + 200, py / 3.2), sky = cl < .3 ? .72 : cl < .5 ? .9 : cl < .72 ? 1.06 : 1.3, t = d < .8 ? .1 : d < 1.8 ? .22 : d < 3.2 ? .36 : .5; // отражение облаков ступеньками, у края мельче
+    let e = 1; if (up <= 0) e = .7; else if (dn <= 0) e = 1.3; // берег сверху даёт тень, снизу — блик
+    else if (d > 1.2 && Math.abs(vnoise(px / 9 + 40, py / 1.6) - .5) < .035 && vnoise(px / 12, py / 5 + 90) > .55) e = 1.28; // рябь
+    if (d > 1.8 && hash(X, Y) % 170 === 0) m.drops.push([px, py]);
+    a[i] = (a[i] * .8 * (1 - t) + 98 * sky * t) * e; a[i + 1] = (a[i + 1] * .82 * (1 - t) + 112 * sky * t) * e; a[i + 2] = (a[i + 2] * .88 * (1 - t) + 124 * sky * t) * e;
+  }
+  g.putImageData(im, 0, 0);
+}
+// круги от капель на лужах: у каждой точки свой ритм, кольцо расходится и гаснет
+function drawDrops(sx, sy) {
+  const D = S.m.drops; if (!D || !S.rain.length) return;
+  for (let i = 0; i < D.length; i++) {
+    const x = D[i][0] - sx, y = D[i][1] - sy; if (x < -6 || y < -6 || x > VW + 6 || y > VH + 6) continue;
+    const q = (S.t * .9 + i * .618) % 1.6 / .5; if (q >= 1) continue;
+    ctx.strokeStyle = `rgba(178,196,210,${.5 * (1 - q)})`; ctx.lineWidth = .5; ctx.beginPath(); ctx.ellipse(x, y, .6 + q * 3.4, .4 + q * 1.8, 0, 0, 7); ctx.stroke();
   }
 }

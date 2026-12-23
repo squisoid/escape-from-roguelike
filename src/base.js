@@ -163,7 +163,6 @@ const TROPHY = { // трофей за каждого убитого босса
   mkObj('b_fridge', 16, 30, g => { P(g, '#c4c8bc', 0, 0, 16, 30); P(g, '#e0e4d8', 0, 0, 16, 1); P(g, '#9a9e92', 0, 10, 16, 1); P(g, '#8a8f96', 13, 4, 1, 4); P(g, '#8a8f96', 13, 13, 1, 7); P(g, '#e3b341', 3, 14, 4, 3); P(g, '#c8352a', 6, 19, 3, 3); });
   mkObj('b_stove', 18, 40, g => { P(g, '#3a3d40', 7, 0, 4, 22); P(g, '#55595e', 7, 0, 1, 22); P(g, '#2e3034', 1, 21, 16, 14); P(g, '#4a4e54', 0, 20, 18, 2); P(g, '#ff9a3a', 5, 26, 8, 5); P(g, '#1a1a1a', 7, 26, 1, 5); P(g, '#1a1a1a', 10, 26, 1, 5); P(g, '#1e2024', 2, 35, 2, 5); P(g, '#1e2024', 14, 35, 2, 5); });
   mkObj('b_tv', 26, 26, g => { boxc(g, 0, 17, 26, 9, '#66522f'); P(g, '#5a3a22', 2, 4, 22, 13); P(g, '#7a5232', 2, 4, 22, 1); P(g, '#10141a', 4, 6, 14, 9); P(g, '#c8a24a', 20, 7, 2, 1); P(g, '#c8a24a', 20, 10, 2, 1); P(g, '#8a8f96', 9, 0, 1, 4); P(g, '#8a8f96', 14, 1, 1, 3); });
-  mkObj('b_sofa', 48, 20, g => { P(g, '#7a3a2e', 0, 6, 48, 13); P(g, '#96503e', 4, 0, 40, 8); P(g, '#aa6450', 4, 0, 40, 1); P(g, '#5e2a20', 4, 8, 40, 1); P(g, '#96503e', 0, 5, 5, 13); P(g, '#96503e', 43, 5, 5, 13); P(g, '#5e2a20', 23, 1, 1, 7); P(g, '#4a5a3a', 28, 0, 12, 10); P(g, '#5e704a', 28, 0, 12, 1); P(g, '#2a1a14', 2, 19, 3, 1); P(g, '#2a1a14', 43, 19, 3, 1); });
   mkObj('b_bag', 12, 38, g => { P(g, '#6a6e74', 5, 0, 1, 10); P(g, '#8a2a22', 1, 10, 10, 22); P(g, '#a8402f', 1, 10, 3, 22); P(g, '#1a1a1a', 1, 14, 10, 1); P(g, '#1a1a1a', 1, 27, 10, 1); });
   mkObj('b_hooks', 28, 16, g => { P(g, '#5a4028', 0, 0, 28, 2); P(g, '#4a5a38', 2, 2, 8, 13); P(g, '#5e7048', 2, 2, 2, 13); P(g, '#6a4a30', 12, 2, 6, 11); P(g, '#2e3234', 21, 3, 5, 5); P(g, '#7a9a9a', 22, 5, 3, 2); });
   for (const f of [0, 1]) mkObj('b_cat' + f, 16, 11, g => { P(g, '#c87a34', 2, 5, 10, 5); P(g, '#e09a50', 3, 5, 7, 1); P(g, '#8a4a1a', 5, 5, 1, 3); P(g, '#8a4a1a', 8, 5, 1, 3); P(g, '#c87a34', 9, 2, 5, 5); P(g, '#c87a34', 9, 1, 1, 1); P(g, '#c87a34', 13, 1, 1, 1); P(g, '#1a2a1a', 10, 4, 1, 1); P(g, '#1a2a1a', 12, 4, 1, 1); P(g, '#f0d8c0', 11, 5, 2, 2); if (f) { P(g, '#c87a34', 0, 3, 2, 4); P(g, '#f0d8c0', 0, 2, 2, 1); } else { P(g, '#c87a34', 0, 7, 3, 2); P(g, '#f0d8c0', 0, 6, 1, 2); } });
@@ -191,7 +190,7 @@ const TROPHY = { // трофей за каждого убитого босса
 const _thumb = {}; // картинки для кнопок станций
 const BASE_ART = [...[0, 1, 2, 3].flatMap(l => ['workbench' + l, 'medstation' + l, 'stash' + (l + 2)]), ...[0, 1, 2].flatMap(l => ['generator' + l, 'range' + l]),
   'b_lathe', 'b_kitchen', 'b_shelf', 'b_crates', 'b_safe', 'b_junk', 'b_tires', 'b_bags', 'b_bags2', 'b_comms', 'b_rack', 'b_mast', 'b_table', 'b_curtain', 'b_barrel0', 'b_barrel1',
-  'b_peg', 'b_guns', 'b_panel', 'b_pipes', 'b_map', 'b_poster', 'b_eyes', 'b_shelfwall', 'board', 'b_sofa', 'b_bunk', 'b_desk', 'b_tv', 'b_stove', 'b_fridge', 'b_gate', 'b_rug0', 'b_rug1', 'b_rug2'];
+  'b_peg', 'b_guns', 'b_panel', 'b_pipes', 'b_map', 'b_poster', 'b_eyes', 'b_shelfwall', 'board', 'b_bunk', 'b_desk', 'b_tv', 'b_stove', 'b_fridge', 'b_gate', 'b_rug0', 'b_rug1', 'b_rug2'];
 Object.assign(OBJ, { b_tires: OBJ.d_tires, b_barrel0: OBJ.barrel0, b_barrel1: OBJ.barrel1, b_bags2: OBJ.b_bags });
 for (const k of BASE_ART) { const i = new Image(); i.onload = () => { i.hd = 2; OBJ[k] = i; delete _thumb[k]; if (k.startsWith('b_rug')) redoGround(); }; i.src = 'img/base/' + k + '.png'; }
 // ковры лежат на земле базы: когда картинка пришла, землю надо перерисовать
@@ -219,6 +218,28 @@ function cyl(g, x, y, w, h, pal) { for (let i = 0; i < w; i++) { const u = (i + 
   const wood = ramp('#94613a'), steel = ramp('#7c848c'), brass = ramp('#b8892e'), dark = ramp('#34373c');
   mkHD('b_stool', 22, 22, g => { for (const x of [2, 17]) { P(g, wood[3], x, 7, 3, 15); P(g, wood[1], x, 7, 1, 15); P(g, wood[4], x + 2, 7, 1, 15); } for (const x of [6, 14]) P(g, wood[4], x, 7, 2, 10); P(g, wood[3], 4, 14, 14, 2); P(g, wood[4], 4, 16, 14, 1);
     P(g, wood[1], 1, 0, 20, 5); P(g, wood[0], 1, 0, 20, 1); P(g, wood[3], 0, 5, 22, 2); P(g, wood[2], 3, 2, 9, 1); P(g, wood[2], 13, 3, 6, 1); P(g, wood[3], 9, 1, 1, 1); });
+  // диван спинкой к нам: сидят лицом к телевизору, он у дальней стены
+  mkHD('b_sofa', 96, 57, g => {
+    const c = ['#97504f', '#8a4545', '#7c3c3e', '#64303a', '#431f27'], w = ['#8a8c60', '#777a50', '#646842', '#50543a', '#3c3f2c'], lim = v => Math.max(0, Math.min(4, v)), px = (p, x, y, k) => P(g, sh(p[lim(k)], .97 + (hash(x, y) & 7) / 110), x, y);
+    for (const x of [6, 84]) { P(g, wood[3], x, 52, 6, 4); P(g, wood[1], x, 52, 2, 4); }
+    for (let y = 15; y < 53; y++) for (let x = 1; x < 95; x++) { // подлокотники уходят вперёд: сверху видна их спина, ниже — торец
+      const u = x < 48 ? x : 95 - x, l = x < 48; if (u > 15 || (y < 26 && Math.hypot(u - 9, y - 24) > 9) || (y >= 33 && u < 4)) continue;
+      px(c, x, y, y < 24 ? (u > 11 ? 2 : l ? 0 : 1) : y === 24 ? 4 : u < 2 || y > 30 && u < 5 ? 3 : y > 46 ? 4 : l ? 2 : 3);
+    }
+    const top = x => { const e = Math.min(x - 11, 84 - x), m = Math.abs(x - 47.5); return 1 + (e < 7 ? Math.round(7 - Math.sqrt(49 - (7 - e) * (7 - e))) : 0) + (m < 1 ? 2 : m < 3 ? 1 : 0); };
+    for (let x = 11; x < 85; x++) for (let y = top(x), t = y; y < 53; y++) // валик подушек сверху, под ним гладкая обивка спинки
+      px(c, x, y, y < 11 ? (Math.abs(x - 47.5) < 1 ? 4 : y - t < 1 ? 1 : y - t < 4 ? 0 : y < 9 ? 1 : 2) : y === 11 ? 4 : y === 12 ? 1 : x < 13 ? 1 : x > 82 ? 4 : y > 47 ? (y === 48 ? 4 : 3) : y > 40 ? 3 : 2);
+    for (const x of [35, 60]) for (let y = 13; y < 48; y++) { P(g, c[4], x, y); P(g, c[1], x + 1, y); } // швы
+    for (let x = 14; x < 83; x += 4) { P(g, '#b08a4a', x, 46); P(g, '#5e4420', x + 1, 46); } // обойные гвозди
+    const worn = (x, y, a) => a.forEach(([i, n], j) => { P(g, '#a8805a', x + i, y + j, n); P(g, '#8a6246', x + i + n - 1, y + j); });
+    worn(17, 4, [[1, 4], [0, 4]]); worn(20, 36, [[2, 5], [0, 9], [1, 6]]); worn(41, 18, [[1, 3], [0, 5], [2, 2]]); worn(75, 42, [[0, 6], [2, 3]]);
+    for (let i = 0; i < 6; i++) { P(g, c[4], 24 + i, 19 + i); P(g, c[1], 25 + i, 19 + i); } for (const [x, y] of [[25, 22], [27, 20], [28, 25]]) P(g, '#c8b48a', x, y, 2, 1); // порез, стянутый ниткой
+    for (let x = 62; x < 81; x++) { // плед переброшен через спинку
+      const f = Math.sin((x - 62) * 1.05), b = 32 + Math.round(f * 1.4 + (x - 62) * .3);
+      for (let y = top(x); y < b; y++) px(w, x, y, lim((y < 9 ? 0 : y < 12 ? 1 : 2) + (f > .5 ? -1 : f < -.5 ? 1 : 0) + (x === 80 || y === b - 1 ? 1 : 0)));
+      if (x % 2) P(g, w[1], x, b, 1, 2); P(g, c[4], x, b + (x % 2 ? 2 : 0)); if (x === 80) P(g, c[4], 81, 13, 1, b - 13);
+    }
+  });
   mkHD('b_chest', 44, 28, g => { const c = ramp('#5b6840'); P(g, c[1], 2, 0, 40, 6); P(g, c[0], 2, 0, 40, 1); P(g, c[2], 1, 6, 42, 5); P(g, c[4], 1, 11, 42, 1); P(g, c[3], 1, 12, 42, 14); P(g, c[2], 3, 13, 38, 10); P(g, c[1], 3, 13, 38, 1); P(g, c[4], 1, 26, 42, 2);
     for (const x of [7, 34]) { P(g, c[4], x, 1, 3, 26); P(g, c[1], x, 1, 1, 26); } for (const x of [1, 40]) for (const y of [6, 23]) { P(g, steel[2], x, y, 3, 3); P(g, steel[0], x, y, 2, 1); }
     P(g, brass[2], 19, 8, 6, 8); P(g, brass[0], 19, 8, 6, 1); P(g, brass[4], 19, 15, 6, 1); P(g, '#1c160a', 21, 11, 2, 3); P(g, dark[2], 14, 19, 1, 3); P(g, dark[2], 29, 19, 1, 3); P(g, dark[1], 14, 21, 16, 1); for (const [x, y, w] of [[11, 15, 4], [27, 22, 5], [12, 3, 6], [37, 17, 2]]) P(g, '#6e5534', x, y, w, 1); });
@@ -391,13 +412,13 @@ function drawPunch(c, sx, sy) { // оружие за спиной, выпад к
   if (back) hand(); drawChar(c, lx, ly); if (!back) hand();
   [c.weapon, c.aim, c.punch] = sv;
 }
-// значки: «!» — есть задание или неизученный чертёж, стрелка — хватает деталей на улучшение
+// значки: «!» — есть задание, неизученный чертёж или незабранная награда на доске розыска, стрелка — хватает деталей на улучшение
 function baseMarks(sx, sy) {
   const b = Math.sin(S.t * 4) > 0 ? 1 : 0;
   for (const o of S.m.objs) {
     const x = Math.round(o.x - sx), y = Math.round(o.y - sy) + b;
     const bp = o.interact === 'module' && SAVE.modules[o.id] && newBps(o.id).length;
-    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || (o.interact === 'kira' && questMark('kira')) || bp) { const im = bp && OBJ[o.id + SAVE.modules[o.id]], yy = y - (o.interact === 'ded' ? 46 : o.interact === 'trader' ? 50 : Math.max(42, im && im.hd ? im.height / im.hd + 10 : 0)); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
+    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || (o.interact === 'kira' && questMark('kira')) || (o.interact === 'wanted' && bountyMark()) || bp) { const im = bp && OBJ[o.id + SAVE.modules[o.id]], yy = y - (o.interact === 'ded' ? 46 : o.interact === 'trader' ? 50 : o.interact === 'wanted' ? 38 : Math.max(42, im && im.hd ? im.height / im.hd + 10 : 0)); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
     if (o.interact === 'module' && !bp && canBuild(o.id)) { const im = OBJ[o.id + SAVE.modules[o.id]], yy = y - Math.max(40, im && im.hd ? im.height / im.hd + 9 : 0); P(ctx, '#0e160c', x - 4, yy - 1, 9, 10); for (let i = 0; i < 4; i++) P(ctx, '#7ae06a', x - i, yy + i, i * 2 + 1, 1); P(ctx, '#7ae06a', x - 1, yy + 4, 3, 4); }
   }
 }
@@ -455,7 +476,7 @@ function stationBar() {
   const el = $('stations'); if (S.kind !== 'base') { if (el._h) el.innerHTML = el._h = ''; return; }
   const u = S.ui, cur = stationOf(u);
   const h = STATIONS.filter(([id]) => id !== 'kira' || giverOpen(id)).map(([id, name, spr]) => {
-    const mark = QUESTS[id] && questMark(id) || id === 'journal' && perkMark() || SAVE.modules[id] && newBps(id).length ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
+    const mark = QUESTS[id] && questMark(id) || id === 'journal' && perkMark() || id === 'wanted' && bountyMark() || SAVE.modules[id] && newBps(id).length ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
     return `<div class="st${id === 'exit' ? ' raid' : ''}${cur === id ? ' on' : ''}" data-st="${id}"><img src="${thumb(spr() || id)}" alt=""><span>${name}</span>${mark}</div>`;
   }).join('');
   if (el._h !== h) { el._h = h; el.innerHTML = h; }
