@@ -2,6 +2,8 @@
 // Авторы и лицензии — SFX_CREDITS и CREDITS.md. Пока записи не раскодировались, играет запасной синтез.
 const SFX_CREDITS = [
   ['Выстрелы', 'The Free Firearm Sound Library', 'Ben Jaszczak и команда (opengameart.org)', 'CC0'],
+  ['АК-74, РПК', 'AK-74U', 'duesto (freesound.org/s/157900)', 'CC BY 3.0'],
+  ['АКМ', 'ak 47 - single shot', 'ninebilly (freesound.org/s/520934)', 'CC0'],
   ['Перезарядка', 'Gun reload sounds', 'SpringySpringo, zer0_sol (opengameart.org)', 'CC0'],
   ['Попадания', '100 CC0 SFX, 25 CC0 bang SFX', 'rubberduck (opengameart.org)', 'CC0'],
   ['Гильзы, помпа', 'Real Foley SFX', 'Sound effects by DailySounds (dailysounds.org)', 'CC BY 4.0'],
@@ -9,7 +11,7 @@ const SFX_CREDITS = [
 ];
 // оружие → запись, скорость (ниже 1 — басовитее), громкость. Записан тот же ствол или ближайший по патрону
 const GUN_SND = {
-  pm: ['pm', 1, .8], aps: ['aps', 1, .85], kedr: ['smg', 1.02, .8], ak74: ['ak', 1.05, .9], akm: ['akm', .98, 1], rpk: ['ak', .94, 1],
+  pm: ['pm', 1, .8], aps: ['aps', 1, .85], kedr: ['smg', 1.02, .8], ak74: ['ak', 1, .62], akm: ['akm', 1, .8], rpk: ['ak', .93, .66],
   sks: ['sks', 1, 1], svd: ['svd', 1, 1.15], mp133: ['pump', 1, 1.1], toz: ['dbl', 1, 1.1],
 };
 const SFX = {
@@ -76,9 +78,9 @@ const SFX = {
     const [n, rate, vol] = GUN_SND[id] || GUN_SND.akm, near = h ? h.v : 1, v = (h ? 0.75 * near * near + 0.12 * near : 0.85) * vol, pan = h ? h.pan : 0;
     if (h && near <= 0) return;
     const r = rate * (0.985 + Math.random() * 0.03), name = n + (Math.random() * 2 | 0);
-    const lp = h ? (h.muff ? 900 : 1400 + 14000 * near * near * near) : 0; // чем дальше и глуше, тем меньше верхов
+    const lp = h ? (h.muff ? 1700 : 3500 + 16000 * near * near) : 0; // чем дальше и глуше, тем меньше верхов
     if (quiet < 1) { // глушитель: хлопок без верхов и лязг затвора
-      if (this.play(name, v * 0.5, { rate: r * 1.1, pan, lp: Math.min(lp || 1e5, 1500), cut: 0.09, bus: true })) { this.play('bolt', v * 0.22, { rate: 1.5, pan, lp: lp || 0, cut: 0.12 }); return; }
+      if (this.play(name, v * 0.5, { rate: r * 1.1, pan, lp: Math.min(lp || 1e5, 3200), cut: 0.09, bus: true })) { this.play('bolt', v * 0.22, { rate: 1.5, pan, lp: lp || 0, cut: 0.12 }); return; }
     } else {
       const g = this.play(name, v * Math.min(1.15, quiet), { rate: r, pan, lp, echo: h ? 0.06 + 0.14 * (1 - near) : 0, bus: true });
       if (g) { // очередь: хвост прошлого выстрела гаснет под новым, иначе они сливаются в гул
@@ -97,7 +99,7 @@ const SFX = {
   // пуля попала в предмет: mat — stone, metal, wood, dirt, flesh
   impact(mat, h) {
     if (h.v <= 0 || !this.rare(mat, 0.035)) return;
-    const v = h.v * h.v, o = { pan: h.pan, rate: 0.9 + Math.random() * 0.35, lp: h.muff ? 900 : 0 };
+    const v = h.v * h.v, o = { pan: h.pan, rate: 0.9 + Math.random() * 0.35, lp: h.muff ? 1700 : 0 };
     if (mat === 'dirt') { this.noise(0.07, 700, 0.16 * v, 'lowpass', 1, h.pan); return; }
     const n = { stone: 3, metal: 3, wood: 2, flesh: 2 }[mat], ok = this.play(mat + (Math.random() * n | 0), { stone: .42, metal: .34, wood: .4, flesh: .5 }[mat] * v, o);
     if (!ok || mat === 'stone') this.noise(0.05, 2600, 0.16 * v, 'bandpass', 0.8, h.pan);
@@ -110,7 +112,7 @@ const SFX = {
   pump() { this.play('pumpact', 0.4, { wait: 0.2 }); },
   // перезарядка по ходу полоски: магазин вынут, вставлен, затвор. n — сколько патронов досылают в дробовик; alive() — не прервана ли
   reloadGun(w, dur, n, h, alive = () => true) {
-    const at = (k, name, vol, rate) => setTimeout(() => { if (alive()) this.play(name, vol * (h ? h.v * 0.7 : 1), { rate: rate || 1, pan: h ? h.pan : 0, lp: h && h.muff ? 900 : 0 }); }, k * dur * 1000);
+    const at = (k, name, vol, rate) => setTimeout(() => { if (alive()) this.play(name, vol * (h ? h.v * 0.7 : 1), { rate: rate || 1, pan: h ? h.pan : 0, lp: h && h.muff ? 1700 : 0 }); }, k * dur * 1000);
     const W = WEAPONS[w.id];
     if (W.cls === 'shotgun') {
       const pumpG = w.id === 'mp133', k = Math.max(1, Math.min(n || 1, Math.floor(dur * 0.8 / 0.3)));

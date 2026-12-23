@@ -15,11 +15,13 @@ All tracks are free to use. CC BY tracks require attribution, which the game sho
 
 # Sound effects credits
 
-Recordings are cut, bass-boosted (gunshots only), level-matched and packed as MP3 into `src/sfx-data.js` by `tools/cut_sfx.py`. The game shows these credits in the main menu ("Музыка и звуки").
+Recordings are cut, equalized and compressed (gunshots only), level-matched and packed as MP3 into `src/sfx-data.js` by `tools/cut_sfx.py`. The game shows these credits in the main menu ("Музыка и звуки").
 
 | What | Pack | Author | License | Source |
 |---|---|---|---|---|
-| Gunshots (AK-47, SKS, Mosin, Bersa, Walther PPQ, Carl Gustav M45, Benelli Nova, Charles Daly shotgun) | The Free Firearm Sound Library | Ben Jaszczak et al. | CC0 | https://opengameart.org/content/the-free-firearm-sound-library |
+| Gunshots (SKS, Mosin, Bersa, Walther PPQ, Carl Gustav M45, Benelli Nova, Charles Daly shotgun) | The Free Firearm Sound Library | Ben Jaszczak et al. | CC0 | https://opengameart.org/content/the-free-firearm-sound-library |
+| AK-74 and RPK shots | AK-74U, recorded at a firing range | duesto | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://freesound.org/people/duesto/sounds/157900/ |
+| AKM shots | ak 47 - single shot | ninebilly | CC0 | https://freesound.org/people/ninebilly/sounds/520934/ |
 | Rifle reload | Gun reload sounds | SpringySpringo | CC0 | https://opengameart.org/content/gun-reload-sounds |
 | Pistol reload | Handgun reload sound effect | zer0_sol | CC0 | https://opengameart.org/content/handgun-reload-sound-effect |
 | Shotgun shells, rack | Shotgun reload sound effects | zer0_sol | CC0 | https://opengameart.org/content/shotgun-reload-sound-effects |
