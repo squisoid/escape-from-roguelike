@@ -9,7 +9,12 @@ const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер 
 const loadWorld = (k, f) => { const i = new Image(); i.onload = () => { i.hd = 2; f(i); }; i.src = 'img/world/' + k + '.png?' + WORLD_V; };
 for (const k of WORLD_OBJ) loadWorld(k, i => OBJ[k] = i);
 for (const k of WORLD_TEX) loadWorld(k, i => WTEX[k] = i);
-const worldReady = () => WORLD_TEX.every(k => WTEX[k]);
+// с диска (file://) браузер не даёт читать точки картинок — тогда земля и стены рисуются кодом, как раньше
+let _wready = null;
+const worldReady = () => {
+  if (_wready == null && WORLD_TEX.every(k => WTEX[k])) try { texData(WORLD_TEX[0]); _wready = true; } catch (e) { _wready = false; }
+  return !!_wready;
+};
 const texData = k => WTEX[k].data || (WTEX[k].data = (() => { const i = WTEX[k], c = cnv(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); })());
 
 // ---------- Земля ----------
