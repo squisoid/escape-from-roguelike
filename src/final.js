@@ -242,7 +242,7 @@ const FIN_ART = [
     for (let k = -1; k < 7; k++) { const x = Math.round(k * 40 - off); for (let i = 0; i < 40; i++) { P(g, '#1b2028', x + i, 22 + i, 2, 2); P(g, '#1b2028', x + 40 - i, 22 + i, 2, 2); } P(g, '#222832', x, 20, 3, 46); }
     P(g, '#2a303a', 0, 19, FW, 3); P(g, '#3c434e', 0, 19, FW, 1);
     P(g, '#4a4d50', 0, 62, FW, 30); P(g, '#5c6064', 0, 62, FW, 1); P(g, '#2a2d30', 0, 92, FW, 12); P(g, '#3a3e42', 0, 92, FW, 2); for (let k = -1; k < 8; k++) P(g, '#8a8468', Math.round(k * 34 - t * 46 % 34), 77, 14, 1);
-    const cx = Math.round(16 - t * 3), w = OBJ.d_wreck; g.drawImage(w, cx - 12, 60); for (let i = 0; i < 26; i++) P(g, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], cx - 6 + Math.random() * 22 | 0, 62 - Math.random() * 16 | 0, 1, 2);
+    const cx = Math.round(16 - t * 3), w = OBJ.d_wreck, wk = w.hd || 1; g.drawImage(w, cx - 12, 78 - w.height / wk, w.width / wk, w.height / wk); for (let i = 0; i < 26; i++) P(g, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], cx - 6 + Math.random() * 22 | 0, 62 - Math.random() * 16 | 0, 1, 2);
     for (let i = 0; i < 14; i++) { const q = (t * 9 + i * 5) % 60; g.globalAlpha = 0.35 * (1 - q / 60); disc(g, cx + 4 + q * 0.5 + Math.sin(i) * 4 | 0, 48 - q, 3 + q / 12 | 0, '#15171a'); } g.globalAlpha = 1;
     for (const [k, x, y, s] of [['ded', 78, 76, 0], ['kira', 116, 74, 1], ['shmel', 108, 88, 2], ['hero', 146, 84, 3]]) { const back = k === 'shmel' && t % 3 < 1.4; finChar(k, x + Math.sin(t * 1.3 + s) * 3, y, { moving: true, anim: t * 11 + s, aim: back ? Math.PI : 0.05, raise: back ? 1 : 0 }); if (back && t * 14 % 2 < 1) { P(g, '#fff6c0', x - 19, y - 10, 4, 3); P(g, '#ffb040', x - 22, y - 9, 3, 1); } }
     for (let i = 0; i < 5; i++) { const x = (t * 330 + i * 97) % 340 - 40; P(g, '#ffe18c', x | 0, 58 + (i * 13) % 30, 9, 1); }
@@ -253,7 +253,7 @@ const FIN_ART = [
     for (let x = 0; x < FW; x++) { const v = 6 + vnoise(x / 18, 4) * 12 | 0; P(g, '#1c2430', x, 56 - v, 1, v + 1); }
     P(g, '#3f3a30', 0, 56, FW, 48); for (let i = 0; i < 260; i++) P(g, i % 2 ? '#4b4437' : '#35312a', hash(i, 7) % FW, 57 + hash(i, 8) % 46, 2, 1);
     P(g, '#3b4045', 0, 70, FW, 24); P(g, '#4a4f54', 0, 70, FW, 1); for (let x = 4; x < FW; x += 30) P(g, '#8a8468', x, 81, 14, 1);
-    for (const x of [150, 190]) { const u = OBJ.uaz; g.drawImage(u, x, 66 - u.height); g.globalAlpha = 0.16 + Math.sin(t * 3 + x) * 0.02; g.fillStyle = '#ffe6a8'; g.beginPath(); g.moveTo(x + 2, 56); g.lineTo(x - 70, 78); g.lineTo(x - 50, 92); g.closePath(); g.fill(); g.globalAlpha = 1; }
+    for (const x of [150, 190]) { const u = OBJ.uaz, uk = u.hd || 1; g.drawImage(u, x, 66 - u.height / uk, u.width / uk, u.height / uk); g.globalAlpha = 0.16 + Math.sin(t * 3 + x) * 0.02; g.fillStyle = '#ffe6a8'; g.beginPath(); g.moveTo(x + 2, 56); g.lineTo(x - 70, 78); g.lineTo(x - 50, 92); g.closePath(); g.fill(); g.globalAlpha = 1; }
     const go = Math.min(1, t / 2.5), mv = go < 1; // подходят и останавливаются
     finChar('o1', 152, 75, { aim: Math.PI }); finChar('o2', 172, 72, { aim: Math.PI }); finChar('ded', 46 + go * 26, 76, { moving: mv, anim: t * 7, bare: true }); finChar('kira', 66 + go * 34, 78, { moving: mv, anim: t * 7 + 1, bare: true });
     finChar('hero', 74 + go * 40, 90, { moving: mv, anim: t * 7, bare: true }); finChar('o3', 146 - go * 12, 90, { aim: Math.PI, moving: mv, anim: t * 7, bare: true }); finChar('o4', 184, 90, { aim: Math.PI });

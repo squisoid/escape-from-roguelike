@@ -242,8 +242,9 @@ function vnoise(x, y) {
   return (v(xi, yi) * (1 - u) + v(xi + 1, yi) * u) * (1 - w) + (v(xi, yi + 1) * (1 - u) + v(xi + 1, yi + 1) * u) * w;
 }
 function renderGround(m, seed) {
-  let W = m.w * T, H = m.h * T, c = cnv(W, H), g = c.getContext('2d'); const img = g.createImageData(W, H), a = img.data, r = R(seed), jk = m.paint ? 0 : 0.45; // на базе границы полов ровные
-  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+  const hd = !m.paint && worldReady() ? 2 : 1, W = m.w * T, H = m.h * T; let c = cnv(W * hd, H * hd), g = c.getContext('2d'); const img = g.createImageData(W * hd, H * hd), a = img.data, r = R(seed), jk = m.paint ? 0 : 0.45; // на базе границы полов ровные
+  if (hd > 1) groundHD(m, seed, a, W * hd); // рейд: нарисованная земля
+  else for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
     const h = hash(px + seed, py);
     const jx = ((h & 15) - 7.5) * jk, jy = (((h >> 4) & 15) - 7.5) * jk;
     const tx = Math.max(0, Math.min(m.w - 1, ((px + jx) / T) | 0)), ty = Math.max(0, Math.min(m.h - 1, ((py + jy) / T) | 0));
@@ -252,16 +253,16 @@ function renderGround(m, seed) {
     const col = GPAL_RGB[ch][n < 0.3 ? 3 : n < 0.55 ? 0 : n < 0.8 ? 1 : 2];
     const i = (py * W + px) * 4; a[i] = col[0]; a[i + 1] = col[1]; a[i + 2] = col[2]; a[i + 3] = 255;
   }
-  g.putImageData(img, 0, 0);
+  g.putImageData(img, 0, 0); g.scale(hd, hd); // дальше всё в пикселях мира: следы, кровь и гильзы тоже
   for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) {
     const ch = m.ground[ty * m.w + tx], x = tx * T, y = ty * T;
-    if (ch === '_') { P(g, 'rgba(0,0,0,.16)', x, y, T, 1); P(g, 'rgba(0,0,0,.16)', x, y, 1, T); if (r() < .15) P(g, '#6a6d70', x + r() * 14, y + r() * 14, 1, 1); }
-    if (ch === '.' && r() < .1) { let cx = x + r() * 16, cy = y + r() * 16; for (let k = 0; k < 9; k++) { P(g, '#2a2e32', cx | 0, cy | 0); cx += r() * 2 - .7; cy += r() * 2 - 1; } }
+    if (hd < 2 && ch === '_') { P(g, 'rgba(0,0,0,.16)', x, y, T, 1); P(g, 'rgba(0,0,0,.16)', x, y, 1, T); if (r() < .15) P(g, '#6a6d70', x + r() * 14, y + r() * 14, 1, 1); }
+    if (hd < 2 && ch === '.' && r() < .1) { let cx = x + r() * 16, cy = y + r() * 16; for (let k = 0; k < 9; k++) { P(g, '#2a2e32', cx | 0, cy | 0); cx += r() * 2 - .7; cy += r() * 2 - 1; } }
     if (ch === '.' && r() < .04) { g.fillStyle = 'rgba(10,10,12,.28)'; g.beginPath(); g.ellipse(x + 8, y + 8, 4 + r() * 5, 2 + r() * 3, 0, 0, 7); g.fill(); }
-    if (ch === '"' && r() < .55) for (let k = 0; k < 3; k++) { const bx = x + r() * 15 | 0, by = y + r() * 14 | 0; P(g, r() < .5 ? '#4f633f' : '#27331f', bx, by, 1, 2); P(g, '#5a7048', bx + 1, by - 1, 1, 2); }
-    if (ch === ',' && r() < .3) P(g, '#665c4a', x + r() * 15, y + r() * 15, 1, 1);
-    if (ch === 'w' && r() < .5) P(g, '#3a6078', x + r() * 12 | 0, y + r() * 15 | 0, 3 + r() * 3 | 0, 1);
-    if (ch === 'w' && ty > 0 && m.ground[(ty - 1) * m.w + tx] !== 'w') P(g, '#8aa8b8', x, y, T, 1);
+    if (hd < 2 && ch === '"' && r() < .55) for (let k = 0; k < 3; k++) { const bx = x + r() * 15 | 0, by = y + r() * 14 | 0; P(g, r() < .5 ? '#4f633f' : '#27331f', bx, by, 1, 2); P(g, '#5a7048', bx + 1, by - 1, 1, 2); }
+    if (hd < 2 && ch === ',' && r() < .3) P(g, '#665c4a', x + r() * 15, y + r() * 15, 1, 1);
+    if (hd < 2 && ch === 'w' && r() < .5) P(g, '#3a6078', x + r() * 12 | 0, y + r() * 15 | 0, 3 + r() * 3 | 0, 1);
+    if (ch === 'w' && ty > 0 && m.ground[(ty - 1) * m.w + tx] !== 'w') { if (hd < 2) P(g, '#8aa8b8', x, y, T, 1); else { P(g, '#6b6f72', x, y, T, 1); P(g, '#3d4246', x, y + 1, T, 4); P(g, '#272b2f', x, y + 4, T, 1.5); P(g, 'rgba(138,168,184,.45)', x, y + 5.5, T, .5); P(g, '#272b2f', x + (tx % 2 ? 15.5 : 7), y + 1, .5, 4); } } // стенка набережной
     if (ch === 'D' || ch === 'K' || ch === 'M') floorTile(g, ch, x, y, r); // полы базы
     if (ch === '~') {
       g.fillStyle = '#242e37'; g.beginPath(); g.ellipse(x + 8, y + 8, 7 + r() * 4, 3 + r() * 2, 0, 0, 7); g.fill();
@@ -280,7 +281,8 @@ function renderGround(m, seed) {
     }
   }
   // рельсы: шпалы и две нитки
-  for (const rl of m.rails || []) { const y0 = rl.y * T; for (let x = 0; x < W; x += 5) P(g, '#2e241a', x, y0 + 1, 3, 14); P(g, '#8a8f96', 0, y0 + 4, W, 1); P(g, '#8a8f96', 0, y0 + 11, W, 1); P(g, '#5a5e64', 0, y0 + 5, W, 1); P(g, '#5a5e64', 0, y0 + 12, W, 1); }
+  if (hd > 1) { g.scale(.5, .5); for (const rl of m.rails || []) railsHD(g, rl.y * T * 2, W * 2); g.scale(2, 2); }
+  else for (const rl of m.rails || []) { const y0 = rl.y * T; for (let x = 0; x < W; x += 5) P(g, '#2e241a', x, y0 + 1, 3, 14); P(g, '#8a8f96', 0, y0 + 4, W, 1); P(g, '#8a8f96', 0, y0 + 11, W, 1); P(g, '#5a5e64', 0, y0 + 5, W, 1); P(g, '#5a5e64', 0, y0 + 12, W, 1); }
   for (const rd of m.roads || []) {
     g.fillStyle = 'rgba(160,150,100,.45)';
     if (rd.d === 'h') { const cy = rd.y * T + rd.h * T / 2 - 1; for (let x = rd.x * T; x < (rd.x + rd.w) * T; x += 16) g.fillRect(x, cy, 8, 1); }
