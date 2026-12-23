@@ -159,6 +159,7 @@ const SFX = {
   voice(vol, pan) { const f = 150 + Math.random() * 80; this.tone(f, 0.09, vol, 'sawtooth', f * 0.8, pan); setTimeout(() => this.tone(f * 1.15, 0.1, vol, 'sawtooth', f * 0.7, pan), 110); },
   hit() { this.noise(0.08, 500, 0.3); },
   click() { this.tone(1800, 0.03, 0.08, 'square'); },
+  key() { this.noise(0.025, 2600 + Math.random() * 900, 0.05, 'bandpass', 2); },
   pick() { this.tone(600, 0.06, 0.1, 'triangle', 1100); },
   reload() { this.noise(0.05, 3000, 0.2, 'bandpass', 4); setTimeout(() => this.noise(0.06, 2200, 0.25, 'bandpass', 4), 280); },
   amb(rain) { if (this.ambG) this.ambG.gain.value = rain ? 0.05 : 0.015; },
@@ -825,11 +826,25 @@ function objectiveText() {
   return 'Найди лут и выберись: ' + freeExits().map(e => e.name).join(' / ') + (paidExit() ? `\nПлатный выход: ${paidExit().cost} ₽ (есть ${cashOn()} ₽)` : '') + q;
 }
 
-// сводка при заходе: погода, время, выходы — текстом справа вверху, BRIEF_T секунд
-const BRIEF_T = 10;
-function briefText() {
+// сводка при заходе: титр справа вверху — печатается по буквам, висит BRIEF_HOLD секунд и гаснет
+const BRIEF_CPS = 26, BRIEF_LINE = 0.35, BRIEF_START = 0.6, BRIEF_HOLD = 5; // букв в секунду, пауза между строками, пауза до начала
+function briefLines() {
   const sky = [S.m.tod, S.m.rain ? 'дождь' : !S.fogEv && 'ясно', S.fogEv && 'густой туман'].filter(Boolean).join(', '), pe = paidExit();
-  return `${sky[0].toUpperCase() + sky.slice(1)}\nВыходы: ${freeExits().map(e => e.name).join(', ')}` + (pe ? `\nМашина проводника: ${pe.cost} ₽ наличными` : '');
+  return [S.m.name, sky, 'Выходы: ' + freeExits().map(e => e.name).join(', '), pe && `Машина проводника: ${pe.cost} ₽ наличными`].filter(Boolean);
+}
+function updateBrief() {
+  const el = $('brief'), off = () => el.classList.add('off');
+  if (S.kind !== 'raid' || S.extractT > 0) { if (S.brief) S.brief.done = true; off(); return; } // отсчёт эвакуации важнее сводки
+  const b = S.brief || (S.brief = { L: briefLines(), n: -1 }); if (b.done) return;
+  // сколько букв набрано к этому моменту: at — секунда, когда начинается строка
+  let at = BRIEF_START, n = 0, cur = 0;
+  b.L.forEach((l, i) => { if (S.t >= at) { cur = i; n += Math.min(l.length, Math.floor((S.t - at) * BRIEF_CPS)); } at += l.length / BRIEF_CPS + BRIEF_LINE; });
+  if (S.t > at + BRIEF_HOLD) { b.done = true; off(); return; }
+  if (n === b.n) return;
+  if (n > b.n && n % 2) SFX.key();
+  b.n = n; let left = n; const full = n === b.L.join('').length;
+  el.innerHTML = b.L.map((l, i) => { const k = Math.min(l.length, left); left -= k; return `<div>${l.slice(0, k)}${i === cur ? `<i${full ? ' class="bl"' : ''}></i>` : ''}<u>${l.slice(k)}</u></div>`; }).join('');
+  el.classList.remove('off');
 }
 
 // ---------- Рейд: эвакуация ----------
@@ -2139,9 +2154,7 @@ function updateHUD(it) {
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
   $('tmr').textContent = S.kind === 'raid' ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
-  const br = S.kind === 'raid' && S.t < BRIEF_T && !(S.extractT > 0); // отсчёт эвакуации важнее сводки
-  $('brief').classList.toggle('off', !br);
-  if (br) { const t = briefText(); if ($('brief').textContent !== t) $('brief').textContent = t; }
+  updateBrief();
   const ex = S.extractT > 0 && !p.dead; $('ext').classList.toggle('hidden', !ex);
   if (ex) {
     $('extT').textContent = Math.max(0, EXTRACT_T - S.extractT).toFixed(1); $('extB').style.width = clamp(S.extractT / EXTRACT_T * 100, 0, 100) + '%';

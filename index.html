@@ -205,8 +205,10 @@
   #ext small { display: block; margin-top: 8px; font-size: 14px; color: var(--ink); }
   @keyframes extin { from { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
   @media (max-width: 1120px) { #obj { max-width: calc(50vw - 170px); } } /* узкое окно: задача не заезжает под карту и время */
-  /* сводка при заходе на локацию: под кнопкой музыки, сама гаснет */
-  #brief { position: absolute; right: 12px; top: 54px; max-width: min(340px, calc(50vw - 40px)); text-align: right; font-size: 14px; line-height: 1.5; white-space: pre-line; transition: opacity 1s; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 2px 4px #000; } #brief.off { opacity: 0; }
+  /* сводка при заходе: титр как в боевике, печатается по буквам, висит и гаснет. Ненабранное невидимо, но держит место, чтобы строки не прыгали */
+  #brief { position: absolute; right: 14px; top: 58px; max-width: min(400px, calc(50vw - 40px)); padding-left: 12px; border-left: 2px solid var(--grn); font-size: 15px; line-height: 1.6; letter-spacing: 1px; text-transform: uppercase; color: #cfe8c4; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 8px rgba(140,192,99,.55); } #brief.off { opacity: 0; transition: opacity 1s; }
+  #brief div:first-child { font: 16px/1.7 'Press Start 2P', monospace; letter-spacing: 0; color: #fff; } #brief u { visibility: hidden; text-decoration: none; }
+  #brief i { display: inline-block; width: .6em; height: 1em; margin-right: -.6em; vertical-align: -.12em; background: var(--grn); } #brief i.bl { animation: brbl .8s steps(1) infinite; } @keyframes brbl { 50% { opacity: 0; } }
   #stations { position: absolute; right: 10px; top: 142px; bottom: 88px; display: flex; flex-flow: column wrap-reverse; align-content: flex-start; gap: 4px; pointer-events: none; } #stations:empty { display: none; }
   .st { pointer-events: auto; position: relative; width: 62px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 0 3px; box-sizing: border-box; cursor: pointer; background: rgba(12,13,11,.86); border: 1px solid #3a3b31; box-shadow: 0 0 0 1px #000; }
   .st img { width: 50px; height: 30px; object-fit: contain; image-rendering: pixelated; } .st span { font-size: 10px; line-height: 1; color: var(--dim); }
@@ -343,15 +345,15 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=115"></script>
-<script src="src/grid.js?v=115"></script>
-<script src="src/art.js?v=115"></script>
-<script src="src/world.js?v=115"></script>
-<script src="src/base.js?v=115"></script>
-<script src="src/music.js?v=115"></script>
-<script src="src/comics.js?v=115"></script>
-<script src="src/quests.js?v=115"></script>
-<script src="src/station.js?v=115"></script>
-<script src="src/game.js?v=115"></script>
+<script src="src/data.js?v=116"></script>
+<script src="src/grid.js?v=116"></script>
+<script src="src/art.js?v=116"></script>
+<script src="src/world.js?v=116"></script>
+<script src="src/base.js?v=116"></script>
+<script src="src/music.js?v=116"></script>
+<script src="src/comics.js?v=116"></script>
+<script src="src/quests.js?v=116"></script>
+<script src="src/station.js?v=116"></script>
+<script src="src/game.js?v=116"></script>
 </body>
 </html>
