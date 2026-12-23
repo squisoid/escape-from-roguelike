@@ -1116,10 +1116,18 @@ function attachMod(from, i, w) {
 function detachMod(v, sl2) {
   let w, sl; if (typeof v === 'string') { const [ws, s2] = v.split('-'); w = SAVE[ws]; sl = s2; } else { w = v; sl = sl2; }
   const id = w && w.mods && w.mods[sl]; if (!id) return;
-  const cont = invOf('cont'), dst = cont && cont.includes(w) ? 'cont' : S.kind === 'base' ? 'stash' : 'bag', inv = invOf(dst); // оружие лежит в контейнере или у убитого — модуль остаётся там же
-  if (!putItem(inv, { id, n: 1 }, capOf(dst))) { if (dst === 'stash') { log('Схрон полон', 'red'); return; } dropToGround({ id, n: 1 }); }
-  delete w.mods[sl]; log(`Снят модуль «${ITEMS[id].name}»`);
-  const extra = (w.mag || 0) - magOf(w); if (extra > 0) { w.mag -= extra; invAdd(inv, ammoOf(w), extra, capOf(dst)); }
+  const has = loc => (invOf(loc) || []).includes(w), base = S.kind === 'base';
+  let dst = has('cont') ? 'cont' : has('stash') ? 'stash' : 'bag', where = ''; // модуль остаётся там же, где оружие; надетое — это инвентарь
+  if (!putItem(invOf(dst), { id, n: 1 }, capOf(dst))) {
+    if (!base) dropToGround({ id, n: 1 });
+    else if (dst === 'bag' && putItem(SAVE.stash, { id, n: 1 }, stashSlots())) { dst = 'stash'; where = ' — в рюкзаке нет места, убран в схрон'; }
+    else { log(dst === 'bag' ? 'Нет места ни в рюкзаке, ни в схроне' : 'Схрон полон', 'red'); return; }
+  }
+  delete w.mods[sl]; log(`Снят модуль «${ITEMS[id].name}»${where}`);
+  const extra = (w.mag || 0) - magOf(w); if (extra <= 0) return;
+  // патроны, которые не влезают в обычный магазин, — туда же; остаток не пропадает
+  const am = ammoOf(w), left = extra - invAdd(invOf(dst), am, extra, capOf(dst)); w.mag -= extra;
+  if (left > 0) { if (base) invAdd(SAVE.stash, am, left, NO_CAP); else dropToGround({ id: am, n: left }); }
 }
 // ---------- Торговля ----------
 // сколько покупок осталось до завоза; SAVE.sold[id] — сколько раз уже куплено
