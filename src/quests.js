@@ -293,7 +293,7 @@ function questSpots(n, on, from, out) {
     if (!seen[y * W + x] || Math.hypot(x - sx, y - sy) < 16 || Math.hypot(x - S.player.x / T, y - S.player.y / T) < 7) continue;
     if (K && x >= K.x - 1 && x <= K.x + K.w && y >= K.y - 1 && y <= K.y + K.h) continue;
     if (out && indoors(m, x, y)) continue;
-    if (on === 'rail' ? m.ground[y * W + x] !== '=' : on === 'shore' ? !(y >= m.h - 11 && m.ground[y * W + x] === '_') : false) continue;
+    if (on === 'rail' ? !(m.rails || []).some(q => q.y === y) : on === 'shore' ? !(y >= m.h - 11 && m.ground[y * W + x] === '_') : false) continue;
     if (!on) { let ok = true; for (let j = -1; j <= 1 && ok; j++) for (let i = -1; i <= 1; i++) if (solidAt(m, x + i, y + j)) { ok = false; break; } if (!ok) continue; }
     if (S.conts.some(c => Math.hypot(c.x / T - x, c.y / T - y) < 2.5) || m.extracts.some(e => Math.hypot(e.x / T - x, e.y / T - y) < 5) || m.objs.some(o => o.interact && Math.hypot(o.x / T - x, o.y / T - y) < 3)) continue;
     C.push({ x, y });
