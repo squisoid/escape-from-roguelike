@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>Тестовый старт</title>
+<style>body{background:#121314;color:#ddd;font:18px system-ui;max-width:560px;margin:60px auto;padding:0 16px}button{font:inherit;display:block;width:100%;margin:12px 0;padding:14px;background:#e3b341;border:0;cursor:pointer}</style>
+<h1>Тестовый старт</h1><p>Кнопка заменяет сохранение на этом локальном адресе. Прогресс на сайте игры не меняется.</p>
+<button id="siege">К осаде: база, задание взято, есть снаряжение</button>
+<button id="new">Новая игра с пролога</button>
+<script>
+// только для локальной проверки: готовое сохранение перед осадой
+const done = (...a) => Object.fromEntries(a.map(k => [k, 1]));
+const SIEGE = { v: 1, prologue: true, hand: 'weapon', money: 30000, hp: 100, raids: 14, kills: 60, extracts: 12, deaths: 0, exp: 0, perks: {}, skillPts: 0, bp: {}, story: 2,
+  weapon: { id: 'ak74', mag: 30, mods: {} }, pistol: { id: 'pm', mag: 8 }, sling: null, armor: { id: 'vest2', dur: 60 }, helmet: { id: 'helm1', dur: 30 }, pack: null,
+  backpack: [{ id: 'a545', n: 60 }, { id: 'a545', n: 60 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 3 }, { id: 'grenade', n: 2 }],
+  stash: [{ id: 'a545', n: 60 }, { id: 'a545', n: 60 }, { id: 'medkit', n: 1 }],
+  modules: { generator: 1, workbench: 1, medstation: 1, stash: 1, range: 0 }, skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 },
+  q: { ded: { done: done('light', 'scout', 'ambush', 'bench', 'aid', 'purge', 'pump', 'foreman', 'tracks', 'cipher', 'switchman', 'kira'), cur: 'siege', active: true, prog: 0 } } };
+const go = f => { if (localStorage.getItem('efr-save') && !confirm('Заменить сохранение на этом адресе?')) return; f(); location.href = 'index.html'; };
+document.getElementById('siege').onclick = () => go(() => localStorage.setItem('efr-save', JSON.stringify(SIEGE)));
+document.getElementById('new').onclick = () => go(() => localStorage.removeItem('efr-save'));
+</script></html>
