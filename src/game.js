@@ -216,6 +216,7 @@ function startScene(kind, opt = {}) {
     c.items = [{ id: st.item, n: 1 }]; c.name = own ? 'Сейф связиста' : 'Тайник'; S.storyCont = c; log(st.intro, 'radio');
   }
   if (kind === 'raid') questSetup(); else if (kind === 'base') { firstQuest(); questGear(); }
+  questComicLoad();
   closePanel(); camera(1, true);
 }
 
@@ -901,7 +902,7 @@ function extractDone(e) {
   SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); if (friendNear()) questEvent('escort', { loc: S.loc }); if (crewDone()) questEvent('crew', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
   SAVE.hp = Math.max(1, Math.round(S.player.hp));
   logRun('exit'); bankCash(); arriveBase();
-  showScreen(report);
+  questComic(() => showScreen(report));
 }
 const spent = id => { S.st.ammo[id] = (S.st.ammo[id] || 0) + 1; };
 // журнал рейдов для настройки баланса, в игре не виден: SAVE.runs, последние RUNS_MAX. Звать до bankCash и до потери вещей.
@@ -1716,7 +1717,7 @@ function act(a, ev) {
       for (const [id, n] of Object.entries(MODULES[v].cost[SAVE.modules[v]])) homeTake(id, n);
       SAVE.modules[v]++; S.player.max = maxHP(); writeSave(); SFX.pick();
       log(`${MODULES[v].name}: уровень ${SAVE.modules[v]}`, 'acc');
-      rebuildBase(); if (v === 'generator') log('Свет есть! База ожила.', 'radio'); openModule(v, 'up'); return;
+      rebuildBase(); questComic(() => { hideScreen(); if (v === 'generator') log('Свет есть! База ожила.', 'radio'); openModule(v, 'up'); }); return;
     }
     case 'study': {
       if (S.kind !== 'base' || !SAVE.modules[ITEMS[v].m] || SAVE.bp[v] || !homeCount(v)) break;
@@ -1771,7 +1772,7 @@ function act(a, ev) {
     case 'newdiff': setDiff(v); newGame(); return;
     case 'setdiff': setDiff(v); drawDiff(); return;
     case 'title': showTitle(); return;
-    case 'cont': hideScreen(); startScene('base'); return;
+    case 'cont': questComic(() => { hideScreen(); startScene('base'); }); return;
     case 'settings': showSettings(showTitle, 'Назад'); return;
     case 'credits': showScreen(MUSIC.creditsHTML()); return;
     case 'comic': showComic(comicI + 1); return;
@@ -1780,7 +1781,7 @@ function act(a, ev) {
     case 'ctrlok': closeControls(); return;
     case 'start': hideScreen(); tutBegin(true); return;
     case 'retry': SAVE = newSave(); startScene('prologue'); hideScreen(); tutBegin(false); return;
-    case 'tobase': hideScreen(); startScene('base'); if (!SAVE.modules.generator) log('Дед: «Генераторная слева, через мастерскую. Канистра и провода у тебя в рюкзаке.»', 'radio'); return;
+    case 'tobase': questComic(() => { hideScreen(); startScene('base'); if (!SAVE.modules.generator) log('Дед: «Генераторная слева, через мастерскую. Канистра и провода у тебя в рюкзаке.»', 'radio'); }); return;
   }
   refreshPanel();
 }
