@@ -2,8 +2,6 @@
 // Авторы и лицензии — SFX_CREDITS и CREDITS.md. Пока записи не раскодировались, играет запасной синтез.
 const SFX_CREDITS = [
   ['Выстрелы', 'The Free Firearm Sound Library', 'Ben Jaszczak и команда (opengameart.org)', 'CC0'],
-  ['АК-74, РПК', 'AK-74U', 'duesto (freesound.org/s/157900)', 'CC BY 3.0'],
-  ['АКМ', 'ak 47 - single shot', 'ninebilly (freesound.org/s/520934)', 'CC0'],
   ['Перезарядка', 'Gun reload sounds', 'SpringySpringo, zer0_sol (opengameart.org)', 'CC0'],
   ['Попадания', '100 CC0 SFX, 25 CC0 bang SFX', 'rubberduck (opengameart.org)', 'CC0'],
   ['Гильзы, помпа', 'Real Foley SFX', 'Sound effects by DailySounds (dailysounds.org)', 'CC BY 4.0'],
@@ -11,8 +9,8 @@ const SFX_CREDITS = [
 ];
 // оружие → запись, скорость (ниже 1 — басовитее), громкость. Записан тот же ствол или ближайший по патрону
 const GUN_SND = {
-  pm: ['pm', 1, .8], aps: ['aps', 1, .85], kedr: ['smg', 1.02, .8], ak74: ['ak', 1, .62], akm: ['akm', 1, .8], rpk: ['ak', .93, .66],
-  sks: ['sks', 1, 1], svd: ['svd', 1, 1.15], mp133: ['pump', 1, 1.1], toz: ['dbl', 1, 1.1],
+  pm: ['pm', 1, .75], aps: ['aps', 1, .75], kedr: ['smg', 1, .75], ak74: ['ak', 1, .95], akm: ['akm', 1, 1], rpk: ['ak', .95, 1],
+  sks: ['sks', 1, 1], svd: ['svd', 1, 1.05], mp133: ['pump', 1, 1.05], toz: ['dbl', 1, 1.05],
 };
 const SFX = {
   ac: null, nb: null, ambG: null, buf: {}, bus: null, rev: null, last: {},
@@ -25,8 +23,8 @@ const SFX = {
       s.buffer = this.nb; s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; this.ambG.gain.value = 0.03;
       s.connect(f).connect(this.ambG).connect(a.destination); s.start();
       // выстрелы и взрывы идут через общий ограничитель: очередь из нескольких стволов не хрипит
-      const c = a.createDynamicsCompressor(); c.threshold.value = -8; c.ratio.value = 3; c.attack.value = 0.005; c.release.value = 0.15;
-      this.bus = a.createGain(); this.bus.gain.value = 0.65; this.bus.connect(c).connect(a.destination);
+      const c = a.createDynamicsCompressor(); c.threshold.value = -6; c.ratio.value = 12; c.attack.value = 0.001; c.release.value = 0.15;
+      this.bus = a.createGain(); this.bus.gain.value = 0.72; this.bus.connect(c).connect(a.destination);
       // эхо улицы: затухающий шум вместо записи помещения
       const L = n * 1.3 | 0, ir = a.createBuffer(2, L, n);
       for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < L; i++) { const t = i / L; lp += ((Math.random() * 2 - 1) - lp) * (0.35 - 0.28 * t); q[i] = t < 0.025 ? 0 : lp * Math.pow(1 - t, 3.2); } }
@@ -75,9 +73,9 @@ const SFX = {
   },
   // выстрел: h — слышимость из hear() (нет — стреляет игрок), quiet < 1 — глушитель
   shot(id, h, quiet = 1) {
-    const [n, rate, vol] = GUN_SND[id] || GUN_SND.akm, near = h ? h.v : 1, v = (h ? 0.75 * near * near + 0.12 * near : 0.85) * vol, pan = h ? h.pan : 0;
+    const [n, rate, vol] = GUN_SND[id] || GUN_SND.akm, near = h ? h.v : 1, v = (h ? 0.6 * near * near + 0.12 * near : 0.85) * vol, pan = h ? h.pan : 0;
     if (h && near <= 0) return;
-    const r = rate * (0.985 + Math.random() * 0.03), name = n + (Math.random() * 2 | 0);
+    const r = rate * (0.99 + Math.random() * 0.02), name = n + (Math.random() * 2 | 0);
     const lp = h ? (h.muff ? 1700 : 3500 + 16000 * near * near) : 0; // чем дальше и глуше, тем меньше верхов
     if (quiet < 1) { // глушитель: хлопок без верхов и лязг затвора
       if (this.play(name, v * 0.5, { rate: r * 1.1, pan, lp: Math.min(lp || 1e5, 3200), cut: 0.09, bus: true })) { this.play('bolt', v * 0.22, { rate: 1.5, pan, lp: lp || 0, cut: 0.12 }); return; }
