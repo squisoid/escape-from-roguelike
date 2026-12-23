@@ -7,9 +7,19 @@ const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_s
 const WTEX = {};
 const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер кэша скрипта — и картинкам, иначе браузер покажет старые
 const loadWorld = (k, f) => { const i = new Image(); i.onload = () => { i.hd = 2; f(i); }; i.src = 'img/world/' + k + '.png?' + WORLD_V; };
-for (const k of WORLD_OBJ) loadWorld(k, i => { OBJ[k] = i; if (k === 'ex_boat') mirrorBoat(); });
+for (const k of WORLD_OBJ) loadWorld(k, i => { OBJ[k] = i; if (k === 'ex_boat') mirrorBoat(); if (k === 'ex_fence') fencePanel(); });
 function mirrorBoat() { const i = OBJ.ex_boat, c = cnv(i.width, i.height), g = c.getContext('2d'); g.translate(i.width, 0); g.scale(-1, 1); g.drawImage(i, 0, 0); if (i.hd) c.hd = i.hd; OBJ.ex_boat_l = c; } // лодка у левого берега
 mirrorBoat();
+// пролёт забора — правая секция картинки с дырой, такими пролётами забор тянется вдоль края карты
+function fencePanel() { const i = OBJ.ex_fence, hd = i.hd || 1, c = cnv(27 * hd, i.height), g = c.getContext('2d'); if (hd > 1) { g.drawImage(i, 106, 0, 53, 75, 0, 0, 53, 75); g.drawImage(i, 158, 0, 1, 75, 53, 0, 1, 75); } else for (let x = 0; x < 27; x += 9) g.drawImage(i, 0, 0, 9, i.height, x, 0, 9, i.height); if (hd > 1) c.hd = 2; OBJ.fence_panel = c; }
+fencePanel();
+// пролёт моста: настил и перила, от лестницы до края карты
+OBJ.ex_deck = (() => {
+  const c = cnv(40, 92), g = c.getContext('2d'); c.hd = 2; P(g, '#0f1013', 4, 0, 32, 92);
+  for (let y = 0; y < 92; y++) for (let x = 5; x < 35; x++) P(g, y % 18 === 0 ? '#7f8a8c' : y % 18 === 1 ? '#3c4247' : (x + y) % 4 === 0 ? '#70797b' : hash(x >> 2, y >> 2) % 23 === 0 ? '#6d5a4c' : '#596165', x, y, 1, 1);
+  for (const x of [0, 35]) { P(g, '#0f1013', x, 0, 5, 92); P(g, '#5b6468', x + 1, 0, 3, 92); P(g, '#a3adab', x + 1, 0, 1, 92); for (let y = 6; y < 92; y += 18) { P(g, '#0f1013', x, y, 5, 5); P(g, '#8a9594', x + 1, y + 1, 3, 3); } }
+  return c;
+})();
 for (const k of WORLD_TEX) loadWorld(k, i => WTEX[k] = i);
 // с диска (file://) браузер не даёт читать точки картинок — тогда земля и стены рисуются кодом, как раньше
 let _wready = null;

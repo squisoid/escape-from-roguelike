@@ -185,6 +185,96 @@ function placeLake(m, s, e, far) {
   return true;
 }
 
+// ================= МЕСТА ВЫХОДОВ =================
+// Выход ставится туда, где он уместен: дыра — в забор вдоль края карты, КПП — на конец дороги, дрезина — на рельсы, дверь — в стену здания.
+// blds — здания [{x, y, w, h}], far — сколько клеток до входа не меньше, taken — уже расставленные выходы
+function siteExit(m, e, blds, taken, r) {
+  const W = m.w, H = m.h, k = e.kind, N = e.name, wild = m.block.map(b => b === 'o' || b === 'barrier' || b === 'cr' || b === 'cg' || b === 'cu');
+  const roadsV = m.roads.filter(q => q.d === 'v'), roadsH = m.roads.filter(q => q.d === 'h'), onRoad = (x, y) => m.roads.some(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
+  // прямоугольник без зданий, воды, рельсов, костров, входа и других выходов; деревья, бочки, ящики и контейнеры из него потом убираются
+  const ok = (x, y, w, h, o = {}) => {
+    if (x < 0 || y < 0 || x + w > W || y + h > H) return false;
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const n = j * W + i, b = m.block[n]; if (b && !wild[n] || m.ground[n] === 'w' || m.ground[n] === '=' && !o.rail || !o.road && onRoad(i, j) || !o.edge && blds.some(q => i >= q.x && i < q.x + q.w && j >= q.y && j < q.y + q.h)) return false; }
+    const hit = (px, py) => px / T > x - 1 && px / T < x + w + 1 && py / T > y - 1 && py / T < y + h + 1;
+    return !hit(m.start.x, m.start.y) && !taken.some(q => hit(q.x, q.y)) && !m.objs.some(q => q.type === 'firebarrel' && hit(q.x, q.y));
+  };
+  // из мест-кандидатов [x, y, данные] — случайное, но не ближе 30 клеток к входу и 22 к другому выходу; если таких нет, пороги ниже
+  const pick = C => { for (const f of [1, .8, .65]) { const G = C.filter(c => Math.hypot(c[0] - m.start.x / T, c[1] - m.start.y / T) > 30 * f && taken.every(q => Math.hypot(c[0] - q.x / T, c[1] - q.y / T) > 22 * f)); if (G.length) return G[r() * G.length | 0]; } return null; };
+  const grid = f => { const C = []; for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) { const c = f(x, y); if (c) C.push([x, y, c]); } return C; };
+  const edge = (x, y, d) => Math.min(x, y, W - 1 - x, H - 1 - y) <= d;
+  const at = (x, y) => (Object.assign(e, { x, y }), true), mid = c => c[0] * T + 8;
+
+  if (k === 'fence' || k === 'bridge') { // забор, река или пути — вдоль всего северного края
+    const top = k === 'fence' ? 3 : 5, c = pick(Array.from({ length: W - 16 }, (_, i) => [i + 8, top]).filter(c => !roadsV.some(q => c[0] > q.x - 4 && c[0] < q.x + q.w + 3) && ok(c[0] - 2, 0, 5, top + 2))); if (!c) return false;
+    // вход или другой выход у самого края сдвигается от него внутрь карты
+    for (const q of [m.start, ...taken]) if (q.y < 4 * T) { const x = q.x / T | 0; let y = 4; while (y < 12 && (solidAt(m, x, y) || solidAt(m, x + 1, y) || solidAt(m, x, y + 1))) y++; if (y > 11) return false; q.y = y * T + 10; }
+    clearRect(m, 0, 0, W, 3); clearRect(m, c[0] - 2, 0, 5, top + 2);
+    at(mid(c), k === 'fence' ? 54 : 86);
+    const deco = (spr, x, y) => Object.assign(obj(m, 'decor', 0, 0, { spr, solid: false, flat: true }), { x, y, k: y - 8, tx: Math.max(0, Math.min(W - 1, x / T | 0)), ty: y / T | 0 });
+    if (k === 'fence') {
+      blocks(m, 0, 0, W, 3, 'low');
+      for (let x = e.x + 39; x < W * T; x += 27) deco('fence_panel', x + 13, e.y - 5);
+      for (let x = e.x - 68; x > -27; x -= 27) deco('fence_panel', x + 13, e.y - 5);
+    } else {
+      if (/реку/.test(N)) { m.river = true; fill(m, 0, 0, W, 2, 'w'); blocks(m, 0, 0, W, 2, 'water'); for (const q of roadsV) { blocks(m, q.x, 2, q.w, 1, 'barrier'); q.h -= 3 - q.y; q.y = 3; } }
+      else { fill(m, 0, 1, W, 1, '='); (m.rails = m.rails || []).push({ y: 1 }); }
+      deco('ex_deck', e.x, e.y - 42);
+    }
+    return true;
+  }
+  if (k === 'gate') { // будка слева от дороги, шлагбаум поперёк
+    let C = []; for (const q of roadsV) for (const y of [4, H - 4]) if (y >= q.y && y < q.y + q.h && ok(q.x - 3, y - 3, 6, 5, { road: true })) C.push([q.x, y]);
+    let c = pick(C);
+    if (!c) { // дороги к краю нет — короткий подъезд
+      for (let x = 5; x < W - 6; x++) for (const y of [4, H - 4]) if (ok(x - 3, y < 9 ? 0 : H - 9, 6, 9, { road: true })) C.push([x, y]);
+      if (!(c = pick(C))) return false; const y = c[1] < 9 ? 0 : H - 9; clearRect(m, c[0] - 3, y, 6, 9); road(m, c[0], y, 3, 9, 'v');
+    }
+    clearRect(m, c[0] - 3, c[1] - 3, 6, 5); at(c[0] * T + 4, c[1] * T + 10); blocks(m, c[0] - 2, c[1] - 1, 2, 1, 'low');
+    for (const y of [6, 7, H - 8, H - 7]) for (let i = 0; i < 3; i++) if (m.block[y * W + c[0] + i] === 'wall' && !blds.some(b => c[0] + i >= b.x && c[0] + i < b.x + b.w && y >= b.y && y < b.y + b.h)) m.block[y * W + c[0] + i] = 0; // проезд в стене военной базы
+    return true;
+  }
+  if (k === 'car') { // машина на дороге у края карты; у торгового центра — на стоянке
+    if (/Парковка|рампа/.test(N)) {
+      const ramp = /рампа/.test(N), c = ramp && pick(blds.filter(b => b.w > 11).flatMap(b => Array.from({ length: b.w - 10 }, (_, i) => [b.x + 5 + i, b.y + b.h + 2])).filter(c => ok(c[0] - 4, c[1] - 2, 10, 4, { road: true, edge: true }) && [-1, 0, 1].every(i => m.block[(c[1] - 3) * W + c[0] + i]))) || pick(grid((x, y) => edge(x, y, 9) && ok(x - 5, y - 2, 11, 4)));
+      if (!c) return false; clearRect(m, c[0] - 5, c[1] - 2, 11, 4); fill(m, c[0] - 5, c[1] - 2, 11, 4, '.'); (m.bays = m.bays || []).push({ x: mid(c) - 88, y: (c[1] - 2) * T + 4, n: 3, w: 58, h: 52 }); return at(mid(c), c[1] * T + 14);
+    }
+    const C = roadsH.flatMap(q => [[4, q.y + 1], [W - 5, q.y + 1]]).concat(roadsV.flatMap(q => [[q.x + 1, q.y + 4], [q.x + 1, q.y + q.h - 4]])).filter(c => ok(c[0] - 2, c[1] - 1, 5, 3, { road: true })), c = pick(C); if (!c) return false;
+    clearRect(m, c[0] - 2, c[1] - 1, 5, 3); return at(mid(c), c[1] * T + 14);
+  }
+  if (k === 'door') { // дверь в южной стене здания
+    const c = pick(blds.flatMap(b => Array.from({ length: Math.max(0, b.w - 4) }, (_, i) => [b.x + 2 + i, b.y + b.h])).filter(c => ok(c[0] - 1, c[1], 3, 2, { road: true, edge: true }) && [-1, 0, 1].every(i => { const b = m.block[(c[1] - 1) * W + c[0] + i]; return b && b !== 'door'; }))) || pick(grid((x, y) => edge(x, y, 8) && ok(x - 1, y - 2, 3, 4))); if (!c) return false;
+    clearRect(m, c[0] - 1, c[1], 3, 2); return at(mid(c), c[1] * T + 9); // чуть впереди стены, иначе стена закроет дверь
+  }
+  if (k === 'rail') { // дрезина на путях у края карты
+    const c = pick((m.rails || []).flatMap(q => [3, 4, 5, 6, W - 7, W - 6, W - 5, W - 4].map(x => [x, q.y + 1])).filter(c => ok(c[0] - 2, c[1] - 2, 5, 4, { rail: true, road: true }))); if (!c) return false;
+    clearRect(m, c[0] - 2, c[1] - 2, 5, 4); return at(mid(c), c[1] * T + 4);
+  }
+  if (k === 'sewer') { const c = pick(grid((x, y) => onRoad(x, y) && ok(x - 1, y - 1, 3, 3, { road: true }))); if (!c) return false; clearRect(m, c[0] - 1, c[1] - 1, 3, 3); return at(mid(c), c[1] * T + 10); }
+  if (k === 'bus') { const c = pick(roadsH.flatMap(q => Array.from({ length: W - 8 }, (_, i) => [i + 4, q.y])).filter(c => ok(c[0] - 2, c[1] - 3, 5, 3) && ok(c[0] - 2, c[1], 5, 1, { road: true }))) || pick(roadsV.flatMap(q => Array.from({ length: q.h - 8 }, (_, i) => [[q.x - 3, q.y + 4 + i], [q.x + 5, q.y + 4 + i]]).flat()).filter(c => ok(c[0] - 2, c[1] - 3, 5, 4))) || pick(grid((x, y) => edge(x, y, 8) && ok(x - 2, y - 3, 5, 4))); if (!c) return false; clearRect(m, c[0] - 2, c[1] - 3, 5, 4); fill(m, c[0] - 2, c[1] - 2, 5, 2, '_'); return at(mid(c), c[1] * T + 4); }
+  if (k === 'trail') { // тропа уходит за край карты, указатель стоит у неё
+    const C = grid((x, y) => edge(x, y, 4) && !edge(x, y, 3) && ok(x - 1, y - 2, 4, 4)), c = pick(C); if (!c) return false;
+    const [x, y] = c, d = [y, W - 1 - x, H - 1 - y, x], s = d.indexOf(Math.min(...d)), [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][s]; clearRect(m, x - 1, y - 2, 4, 4);
+    for (let i = -7; i <= d[s]; i++) { const w = Math.round(Math.sin((i + x) / 2.3) * 1.2) * (i < 0 ? 1 : 0), px = x + 1 + dx * i + (dy ? w : 0), py = y + dy * i + (dx ? w + 1 : 0); if (i < 0 && !ok(px, py, 2, 2)) break; if (i >= 0 && !ok(px, py, 1, 1)) continue; clearRect(m, px, py, dy ? 2 : 1, dx ? 2 : 1); fill(m, px, py, dy ? 2 : 1, dx ? 2 : 1, ','); }
+    return at(mid(c), y * T + 12);
+  }
+  // отдельно стоящие: вход в метро на мощёной площадке, вертолётка и вышка на расчищенном месте
+  const [w, h, below, pave] = { metro: [7, 5, 1, '_'], heli: [9, 9, 4, 0], tower: [5, 4, 1, 0] }[k] || [3, 3, 1, 0];
+  const top = h - below - 1, c = pick(grid((x, y) => (k === 'heli' || edge(x, y, 10)) && ok(x - (w >> 1), y - top, w, h))) || pick(grid((x, y) => ok(x - (w >> 1), y - top, w, h))); if (!c) return false;
+  clearRect(m, c[0] - (w >> 1), c[1] - top, w, h); if (pave) fill(m, c[0] - (w >> 1), c[1] - top, w, h, pave);
+  return at(mid(c), c[1] * T + 12);
+}
+// убрать всё, что стоит в прямоугольнике; контейнеры и широкий декор — целиком
+function clearRect(m, x, y, w, h) {
+  const W = m.w, inR = (i, j) => i >= x && i < x + w && j >= y && j < y + h, drop = [];
+  m.objs = m.objs.filter(o => {
+    if (o.spr && /^ex_|^fence_/.test(o.spr)) return true; const D = o.type === 'decor' && Object.values(DECOR).flat().find(d => d[0] === o.spr), n = D ? D[1] : 1, x0 = o.type === 'uaz' ? o.tx - 1 : o.tx, k = o.type === 'uaz' ? 3 : n;
+    let on = false; for (let i = 0; i < k; i++) on = on || inR(x0 + i, o.ty); if (on) for (let i = 0; i < k; i++) if (m.block[o.ty * W + x0 + i] === 'o') m.block[o.ty * W + x0 + i] = 0; return !on;
+  });
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(m, i, j) && /^(c[rgu]|barrier)$/.test(m.block[j * W + i])) drop.push([i, j, m.block[j * W + i]]);
+  while (drop.length) { const [i, j, b] = drop.pop(); if (!inb(m, i, j) || m.block[j * W + i] !== b) continue; m.block[j * W + i] = 0; drop.push([i + 1, j, b], [i - 1, j, b], [i, j + 1, b], [i, j - 1, b]); }
+  m.conts = m.conts.filter(c => !inR(c.tx, c.ty)); m.enemies = m.enemies.filter(e => !inR(e.tx, e.ty));
+}
+
 // ================= РЕЙД (процедурный) =================
 function buildRaid(loc, seed) {
   if (loc === 'convoy') return buildConvoy(seed);
@@ -231,7 +321,7 @@ function tryRaid(loc, seed) {
   const occ = new Uint8Array(W * H), mark = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(m, i, j)) occ[j * W + i] = 1; };
   const free = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (!inb(m, i, j) || occ[j * W + i] || m.block[j * W + i]) return false; return true; };
   const tables = G.tables, loot = (x, y, out) => { const t = r() < G.safe ? 'safe' : tables[r() * tables.length | 0]; cont(m, out && FURNITURE.includes(t) ? 'jacket' : t, x, y); }; // out — под открытым небом мебели нет
-  const noSide = [], rooms = [], piers = [];
+  const noSide = [], rooms = [], piers = []; let mallB = null;
   // море у порта: нижние ряды — вода с причалами
   if (G.sea) {
     const sy = H - 11; noSide.push(2);
@@ -264,7 +354,7 @@ function tryRaid(loc, seed) {
   // торговый центр: большое здание с секциями-магазинами
   if (G.mall) {
     const bw = 44, bh = 26, bx = (W - bw) >> 1, by = 12;
-    box(m, bx, by, bw, bh, 'brick');
+    box(m, bx, by, bw, bh, 'brick'); mallB = { x: bx, y: by, w: bw, h: bh };
     for (let x = bx + 9; x < bx + bw - 4; x += 9) { blocks(m, x, by + 1, 1, 9, 'wall'); blocks(m, x, by + bh - 10, 1, 9, 'wall'); }
     blocks(m, bx + 1, by + 10, bw - 2, 1, 'wall'); blocks(m, bx + 1, by + bh - 11, bw - 2, 1, 'wall');
     for (let x = bx + 3; x < bx + bw - 3; x += 9) { gap(m, x, by + 10, 3, 1); gap(m, x, by + bh - 11, 3, 1); }
@@ -348,7 +438,8 @@ function tryRaid(loc, seed) {
   const exSides = [(side + 2) % 4, (side + 1 + (r() < .5 ? 0 : 2)) % 4].map(s => noSide.includes(s) ? (s + 1) % 4 === side ? (s + 3) % 4 : (s + 1) % 4 : s);
   for (const s of exSides) {
     const p = edgePt(s); if (!p) return null;
-    const name = G.exits[m.extracts.length + (r() < .5 ? 0 : 2)];
+    let name = G.exits[m.extracts.length + (r() < .5 ? 0 : 2)];
+    if (name === 'Мост через реку' && m.extracts[0].kind === 'fence') name = 'Метро'; // забор и река занимают один и тот же край
     m.extracts.push({ x: p.x * T + 8, y: p.y * T + 12, name, kind: EXIT_KIND[name], side: s });
   }
   // лодка стоит на воде: в порту — у морского причала, в других местах — на озере
@@ -361,6 +452,12 @@ function tryRaid(loc, seed) {
     if (!q || Math.hypot(q.x - sp.x, q.y - sp.y) < 25) return null;
     moor(m, e, q.x * T - 3, q.y * T + 26, 1);
   }
+  const placedEx = m.extracts.filter(e => e.kind === 'none'), rs = R(seed + 77), blds = mallB ? [...rooms, mallB] : rooms;
+  for (const e of m.extracts.filter(e => e.kind !== 'none')) { if (!siteExit(m, e, blds, placedEx, rs)) return null; placedEx.push(e); }
+  m.objs = m.objs.filter(o => { // деревья и фонари перед выходом закрывали бы его
+    const hide = (o.type === 'tree' || o.type === 'lamp') && m.extracts.some(e => Math.abs(o.x - e.x) < 44 && o.y > e.y - 4 && o.y < e.y + 84); if (hide) m.block[o.ty * W + o.tx] = 0; return !hide;
+  });
+  sp.x = m.start.x / T | 0; sp.y = m.start.y / T | 0;
   // связность
   const seen = reach(m, sp.x, sp.y);
   for (const e of m.extracts) if (!seen[Math.floor(e.y / T) * W + Math.floor(e.x / T)]) return null;
@@ -370,7 +467,7 @@ function tryRaid(loc, seed) {
   const D = DANGER[L.danger], pool = Object.entries(D.w), sum = pool.reduce((a, x) => a + x[1], 0);
   m.enemies.forEach(e => { let q = r() * sum; e.w = pool.find(x => (q -= x[1]) < 0)[0]; });
   // запертая комната: двери на замке, внутри сейфы; открывается ключом этой локации
-  const okR = rooms.filter(q => seen[(q.y + 1) * W + q.x + 1] || seen[(q.y + (q.h >> 1)) * W + q.x + (q.w >> 1)]), room = okR[r() * okR.length | 0];
+  const okR = rooms.filter(q => !(sp.x >= q.x && sp.x < q.x + q.w && sp.y >= q.y && sp.y < q.y + q.h) && (seen[(q.y + 1) * W + q.x + 1] || seen[(q.y + (q.h >> 1)) * W + q.x + (q.w >> 1)])), room = okR[r() * okR.length | 0];
   if (room) {
     const inside = (tx, ty) => tx > room.x && tx < room.x + room.w - 1 && ty > room.y && ty < room.y + room.h - 1;
     m.enemies = m.enemies.filter(e => !inside(e.tx, e.ty));
