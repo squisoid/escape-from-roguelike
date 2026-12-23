@@ -78,7 +78,7 @@ function buildPrologue() {
   ctr(8, 12, 6, 2, 'cr'); ctr(16, 12, 6, 2, 'cg'); ctr(7, 17, 5, 2, 'cu'); ctr(15, 17, 7, 2, 'cr');
   ctr(9, 22, 4, 2, 'cg'); ctr(18, 22, 6, 2, 'cu'); ctr(7, 27, 5, 2, 'cr'); ctr(16, 27, 5, 2, 'cg');
   m.body = { x: 13 * T + 8, y: 20 * T + 14 };
-  cont(m, 'body', 13, 20, [{ id: 'ak74', n: 1, mag: 30 }, { id: 'a545', n: 60 }, { id: 'a545', n: 60 }, { id: 'a545', n: 30 }, { id: 'bandage', n: 1 }, { id: 'pack1', n: 1 }]);
+  cont(m, 'body', 13, 20, [{ id: 'kedr', n: 1, mag: 20 }, { id: 'a9', n: 50 }, { id: 'a9', n: 50 }, { id: 'a9', n: 50 }, { id: 'bandage', n: 1 }, { id: 'pack1', n: 1 }]);
   enemy(m, 11, 15, { w: 'pm' }); enemy(m, 23, 20, { w: 'pm' }); enemy(m, 14, 25, { w: 'toz' });
   cont(m, 'crate', 24, 15); cont(m, 'toolbox', 6, 24); cont(m, 'jacket', 20, 30);
   obj(m, 'barrel', 14, 15, { v: 2 }); obj(m, 'barrel', 25, 26, { v: 0 }); obj(m, 'firebarrel', 19, 20, { light: { r: 60, c: '255,140,50' } });
@@ -88,8 +88,8 @@ function buildPrologue() {
   enemy(m, 10, 10, { w: 'pm' });
   // место крушения
   obj(m, 'uaz', 7, 41, { solid: true }); m.block[41 * m.w + 6] = 'o'; m.block[41 * m.w + 8] = 'o';
-  m.uaz = { x: 7 * T + 8, y: 42 * T + 6 };
-  cont(m, 'uaz', 7, 42, [{ id: 'a9', n: 24 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 4 }, { id: 'stew', n: 1 }]);
+  m.uaz = { x: 7 * T + 8, y: 41 * T + 4 };
+  cont(m, 'uaz', 7, 42, [{ id: 'a9', n: 24 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 4 }, { id: 'stew', n: 1 }]); m.conts[m.conts.length - 1].y = 42 * T - 1; // добыча в кузове, а не на земле перед ним
   obj(m, 'firebarrel', 4, 41, { light: { r: 70, c: '255,120,40' }, hidden: true, fire: true });
   m.start = { x: 11 * T + 8, y: 43 * T + 8 };
   // обстановка
