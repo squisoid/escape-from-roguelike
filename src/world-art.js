@@ -16,7 +16,7 @@ const worldReady = () => {
   return !!_wready;
 };
 const texData = k => WTEX[k].data || (WTEX[k].data = (() => { const i = WTEX[k], c = cnv(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); })());
-for (const k of ['w_box0', 'w_box1', 'w_coal', 'w_btr', 'w_logs', 'w_flat', 'w_comms', 'w_comms_in']) loadWorld(k, i => OBJ[k] = i); // вагоны, tools/draw_wagons.py
+for (const k of ['w_box0', 'w_box1', 'w_coal', 'w_btr', 'w_logs', 'w_flat']) loadWorld(k, i => OBJ[k] = i); // вагоны, tools/draw_wagons.py
 
 // ---------- Земля ----------
 const GTEX = { '.': 'g_asphalt', '~': 'g_asphalt', ',': 'g_dirt', '"': 'g_grass', '_': 'g_floor' };
@@ -173,6 +173,7 @@ function blockShade(g, m) {
 
 // ---------- Вагон связи ----------
 // q — m.wagon в клетках. Две картинки одна поверх другой: внутренность и корпус с открытой дверью. Герой вошёл — корпус тает; кто-то прошёл позади вагона — бледнеет всё
+for (const k of ['w_comms', 'w_comms_in']) loadWorld(k, i => OBJ[k] = i);
 const wagonBox = q => { const w = 176, h = 84; return { x: q.x * T, y: (q.y + 2) * T + 14 - h, w, h }; }; // место картинки в мире, 2 точки на пиксель
 const inWagon = (q, c) => c.x > q.x * T && c.x < (q.x + q.w) * T && c.y > (q.y + 1) * T && c.y < (q.y + 3) * T - 4;
 function commsWagon(q, L, hid, sx, sy, dt) {
