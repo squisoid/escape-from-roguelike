@@ -196,6 +196,7 @@ function siteExit(m, e, blds, taken, r) {
   // прямоугольник без зданий, воды, рельсов, костров, входа и других выходов; деревья, бочки, ящики и контейнеры из него потом убираются
   const ok = (x, y, w, h, o = {}) => {
     if (x < 0 || y < 0 || x + w > W || y + h > H) return false;
+    const V = m.wagon; if (V && x < V.x + V.w + 2 && x + w > V.x - 2 && y < V.y + V.h + 2 && y + h > V.y - 2) return false; // вагон связи из сюжетного рейда
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const n = j * W + i, b = m.block[n]; if (b && !wild[n] || m.ground[n] === 'w' || m.ground[n] === '=' && !o.rail || !o.road && onRoad(i, j) || !o.edge && blds.some(q => i >= q.x && i < q.x + q.w && j >= q.y && j < q.y + q.h)) return false; }
     const hit = (px, py) => px / T > x - 1 && px / T < x + w + 1 && py / T > y - 1 && py / T < y + h + 1;
     return !hit(m.start.x, m.start.y) && !taken.some(q => hit(q.x, q.y)) && !m.objs.some(q => q.type === 'firebarrel' && hit(q.x, q.y));
@@ -483,7 +484,7 @@ function tryRaid(loc, seed) {
     if (!q || Math.hypot(q.x - sp.x, q.y - sp.y) < 25) return null;
     moor(m, e, q.x * T - 3, q.y * T + 26, 1);
   }
-  const placedEx = m.extracts.filter(e => e.kind === 'none'), rs = R(seed + 77), blds = m.blds = mallB ? [...rooms, mallB] : [...rooms];
+  const placedEx = m.extracts.filter(e => e.kind === 'none'), rs = R(seed + 77), blds = m.blds = [...rooms, mallB, m.wagon].filter(Boolean);
   for (const e of m.extracts.filter(e => e.kind !== 'none')) { if (!siteExit(m, e, blds, placedEx, rs)) return null; placedEx.push(e); }
   openView(m);
   sp.x = m.start.x / T | 0; sp.y = m.start.y / T | 0;
