@@ -462,10 +462,11 @@ function tryRaid(loc, seed) {
     if (!q || Math.hypot(q.x - sp.x, q.y - sp.y) < 25) return null;
     moor(m, e, q.x * T - 3, q.y * T + 26, 1);
   }
-  const placedEx = m.extracts.filter(e => e.kind === 'none'), rs = R(seed + 77), blds = m.blds = mallB ? [...rooms, mallB] : rooms;
+  const placedEx = m.extracts.filter(e => e.kind === 'none'), rs = R(seed + 77), blds = m.blds = mallB ? [...rooms, mallB] : [...rooms];
   for (const e of m.extracts.filter(e => e.kind !== 'none')) { if (!siteExit(m, e, blds, placedEx, rs)) return null; placedEx.push(e); }
   openView(m);
   sp.x = m.start.x / T | 0; sp.y = m.start.y / T | 0;
+  for (let k = rooms.length - 1; k >= 0; k--) { const q = rooms[k]; if (sp.x >= q.x && sp.x < q.x + q.w && sp.y >= q.y && sp.y < q.y + q.h) rooms.splice(k, 1); } // здание, где появился герой, не запирается
   // связность
   const seen = reach(m, sp.x, sp.y);
   for (const e of m.extracts) if (!seen[Math.floor(e.y / T) * W + Math.floor(e.x / T)]) return null;
@@ -475,7 +476,7 @@ function tryRaid(loc, seed) {
   const D = DANGER[L.danger], pool = Object.entries(D.w), sum = pool.reduce((a, x) => a + x[1], 0);
   m.enemies.forEach(e => { let q = r() * sum; e.w = pool.find(x => (q -= x[1]) < 0)[0]; });
   // запертая комната: двери на замке, внутри сейфы; открывается ключом этой локации
-  const okR = rooms.filter(q => !(sp.x >= q.x && sp.x < q.x + q.w && sp.y >= q.y && sp.y < q.y + q.h) && (seen[(q.y + 1) * W + q.x + 1] || seen[(q.y + (q.h >> 1)) * W + q.x + (q.w >> 1)])), room = okR[r() * okR.length | 0];
+  const okR = rooms.filter(q => seen[(q.y + 1) * W + q.x + 1] || seen[(q.y + (q.h >> 1)) * W + q.x + (q.w >> 1)]), room = okR[r() * okR.length | 0];
   if (room) {
     const inside = (tx, ty) => tx > room.x && tx < room.x + room.w - 1 && ty > room.y && ty < room.y + room.h - 1;
     m.enemies = m.enemies.filter(e => !inside(e.tx, e.ty));
