@@ -7,7 +7,19 @@ const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_s
 const WTEX = {};
 const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер кэша скрипта — и картинкам, иначе браузер покажет старые
 const loadWorld = (k, f) => { const i = new Image(); i.onload = () => { i.hd = 2; f(i); }; i.src = 'img/world/' + k + '.png?' + WORLD_V; };
-for (const k of WORLD_OBJ) loadWorld(k, i => OBJ[k] = i);
+for (const k of WORLD_OBJ) loadWorld(k, i => { OBJ[k] = i; if (k === 'ex_boat') mirrorBoat(); if (k === 'ex_fence') fencePanel(); });
+function mirrorBoat() { const i = OBJ.ex_boat, c = cnv(i.width, i.height), g = c.getContext('2d'); g.translate(i.width, 0); g.scale(-1, 1); g.drawImage(i, 0, 0); if (i.hd) c.hd = i.hd; OBJ.ex_boat_l = c; } // лодка у левого берега
+mirrorBoat();
+// пролёт забора — правая секция картинки с дырой, такими пролётами забор тянется вдоль края карты
+function fencePanel() { const i = OBJ.ex_fence, hd = i.hd || 1, c = cnv(27 * hd, i.height), g = c.getContext('2d'); if (hd > 1) { g.drawImage(i, 106, 0, 53, 75, 0, 0, 53, 75); g.drawImage(i, 158, 0, 1, 75, 53, 0, 1, 75); } else for (let x = 0; x < 27; x += 9) g.drawImage(i, 0, 0, 9, i.height, x, 0, 9, i.height); if (hd > 1) c.hd = 2; OBJ.fence_panel = c; }
+fencePanel();
+// пролёт моста: настил и перила, от лестницы до края карты
+OBJ.ex_deck = (() => {
+  const c = cnv(40, 92), g = c.getContext('2d'); c.hd = 2; P(g, '#0f1013', 4, 0, 32, 92);
+  for (let y = 0; y < 92; y++) for (let x = 5; x < 35; x++) P(g, y % 18 === 0 ? '#7f8a8c' : y % 18 === 1 ? '#3c4247' : (x + y) % 4 === 0 ? '#70797b' : hash(x >> 2, y >> 2) % 23 === 0 ? '#6d5a4c' : '#596165', x, y, 1, 1);
+  for (const x of [0, 35]) { P(g, '#0f1013', x, 0, 5, 92); P(g, '#5b6468', x + 1, 0, 3, 92); P(g, '#a3adab', x + 1, 0, 1, 92); for (let y = 6; y < 92; y += 18) { P(g, '#0f1013', x, y, 5, 5); P(g, '#8a9594', x + 1, y + 1, 3, 3); } }
+  return c;
+})();
 for (const k of WORLD_TEX) loadWorld(k, i => WTEX[k] = i);
 // с диска (file://) браузер не даёт читать точки картинок — тогда земля и стены рисуются кодом, как раньше
 let _wready = null;
@@ -45,15 +57,44 @@ function railsHD(g, y, W) {
     for (let x = 0; x < W; x += 13) { P(g, '#5b5f63', x + 2, y + r - 2, 3, 1); P(g, '#2a2c2e', x + 2, y + r + 4, 3, 1); }
   }
 }
+// берег озера: тёмный мокрый ил у воды, дальше голая земля; у самого берега вода мельче и светлее. d — глубина из lakeDepth, null — обычная земля
+function shoreHD(d, X, Y, hh, tone) {
+  d += (hh & 7) / 7 - .5;
+  if (d > 0) {
+    const p = waterHD(X, Y), k = d < 5 ? .5 : d < 12 ? .3 : d < 20 ? .13 : 0; // мель ступеньками, как тон воды
+    if (d < 1.2 && vnoise(X / 7, Y / 7) > .45) return [104, 122, 122];
+    return [p[0] + (74 - p[0]) * k, p[1] + (78 - p[1]) * k, p[2] + (62 - p[2]) * k];
+  }
+  if (d < -15 - (hh >> 3 & 7)) return null;
+  const t = texData('g_dirt'), j = (Y % t.height * t.width + X % t.width) * 4, k = tone * (d > -2 ? .5 : d > -6 ? .68 : .88);
+  return [t.data[j] * k, t.data[j + 1] * k, t.data[j + 2] * k];
+}
+// камыш по берегу и кувшинки на мели (g — в пикселях мира); у мостков чисто
+function lakePlants(g, m) {
+  const L = m.lake, r = R(m.seed + 5), near = (x, y) => Math.abs(x - L.bx) < 78 && y > L.by - 34 && y < L.by + 50;
+  for (let y = 4; y < m.h * T; y += 5) for (let x = 2; x < m.w * T; x += 5) {
+    const d = lakeDepth(L, x, y); if (d < -4 || d > 34 || near(x, y)) continue;
+    if (d < 11 && vnoise(x / 26 + 60, y / 26) > .5) for (let k = 0; k < 3; k++) {
+      const bx = x + r() * 5, h = 7 + r() * 8, lean = (r() - .5) * 3, c = ['#4c5a30', '#5d6a38', '#3b4828'][r() * 3 | 0];
+      for (let j = 0; j < h; j += .5) P(g, c, Math.round((bx + lean * (j / h) ** 2) * 2) / 2, y - j, j < h * .6 ? 1 : .5, .5);
+      if (r() < .3) { P(g, '#2a1c12', Math.round((bx + lean) * 2) / 2 - .5, y - h - 3, 2, 4.5); P(g, '#6e4a2c', Math.round((bx + lean) * 2) / 2, y - h - 2.5, 1, 3.5); }
+    } else if (d > 13 && r() < .16 && vnoise(x / 30, y / 30 + 90) > .55) {
+      const w = 2 + r() * 1.5; g.fillStyle = '#16261f'; g.beginPath(); g.ellipse(x, y + .5, w + .5, w * .6 + .5, 0, 0, 7); g.fill();
+      g.fillStyle = r() < .5 ? '#3f5c34' : '#4a6a3b'; g.beginPath(); g.moveTo(x, y); g.ellipse(x, y, w, w * .6, 0, .5, 6); g.fill();
+    }
+  }
+}
 // пиксели земли, 2 точки на пиксель мира; вода и щебень считаются кодом
 function groundHD(m, seed, a, W) {
   const w = m.w * T, h = m.h * T, tex = {}; for (const c in GTEX) tex[c] = texData(GTEX[c]);
   for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
-    const n1 = vnoise(px / 9 + seed % 97, py / 9), n2 = vnoise(px / 9, py / 9 + 300), big = vnoise(px / 60, py / 60 + 70), tone = .9 + vnoise(px / 34 + 50, py / 34) * .2;
+    const n1 = vnoise(px / 9 + seed % 97, py / 9), n2 = vnoise(px / 9, py / 9 + 300), big = vnoise(px / 60, py / 60 + 70), tone = .9 + vnoise(px / 34 + 50, py / 34) * .2, deep = m.lake ? lakeDepth(m.lake, px, py) : -99;
     for (let q = 0; q < 4; q++) {
       const X = px * 2 + (q & 1), Y = py * 2 + (q >> 1), hh = hash(X + seed, Y);
       // граница травы и земли — рваная, у бетонного пола и воды — ровная
       const at = (x, y) => { const c = m.ground[Math.max(0, Math.min(m.h - 1, y / T | 0)) * m.w + Math.max(0, Math.min(m.w - 1, x / T | 0))]; return GPAL_RGB[c] ? c : c === '~' ? '~' : '.'; };
+      const sh = deep > -24 && shoreHD(deep, X, Y, hh, tone);
+      if (sh) { const i = (Y * W + X) * 4; a[i] = sh[0]; a[i + 1] = sh[1]; a[i + 2] = sh[2]; a[i + 3] = 255; continue; }
       let c = at(px, py); if (c !== '_' && c !== 'w') { const d = at(px + (n1 - .5) * 16 + ((hh & 7) - 3.5) * .5, py + (n2 - .5) * 16 + ((hh >> 3 & 7) - 3.5) * .5); if (d !== '_' && d !== 'w') c = d; }
       const i = (Y * W + X) * 4, t = tex[c];
       if (t) {
