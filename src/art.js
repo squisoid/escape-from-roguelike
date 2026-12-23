@@ -258,36 +258,34 @@ function renderGround(m, seed) {
     const ch = m.ground[ty * m.w + tx], x = tx * T, y = ty * T;
     if (hd < 2 && ch === '_') { P(g, 'rgba(0,0,0,.16)', x, y, T, 1); P(g, 'rgba(0,0,0,.16)', x, y, 1, T); if (r() < .15) P(g, '#6a6d70', x + r() * 14, y + r() * 14, 1, 1); }
     if (hd < 2 && ch === '.' && r() < .1) { let cx = x + r() * 16, cy = y + r() * 16; for (let k = 0; k < 9; k++) { P(g, '#2a2e32', cx | 0, cy | 0); cx += r() * 2 - .7; cy += r() * 2 - 1; } }
-    if (ch === '.' && r() < .04) { g.fillStyle = 'rgba(10,10,12,.28)'; g.beginPath(); g.ellipse(x + 8, y + 8, 4 + r() * 5, 2 + r() * 3, 0, 0, 7); g.fill(); }
+    if (ch === '.' && r() < .03) for (let k = 0, ox = x + 8, oy = y + 8; k < 5; k++) { g.fillStyle = 'rgba(10,10,12,.09)'; g.beginPath(); g.ellipse(ox, oy, 1.5 + r() * 4, 1 + r() * 2, r() * 3, 0, 7); g.fill(); ox += r() * 6 - 3; oy += r() * 4 - 2; } // масляное пятно
     if (hd < 2 && ch === '"' && r() < .55) for (let k = 0; k < 3; k++) { const bx = x + r() * 15 | 0, by = y + r() * 14 | 0; P(g, r() < .5 ? '#4f633f' : '#27331f', bx, by, 1, 2); P(g, '#5a7048', bx + 1, by - 1, 1, 2); }
     if (hd < 2 && ch === ',' && r() < .3) P(g, '#665c4a', x + r() * 15, y + r() * 15, 1, 1);
     if (hd < 2 && ch === 'w' && r() < .5) P(g, '#3a6078', x + r() * 12 | 0, y + r() * 15 | 0, 3 + r() * 3 | 0, 1);
-    if (ch === 'w' && ty > 0 && m.ground[(ty - 1) * m.w + tx] !== 'w') { if (hd < 2) P(g, '#8aa8b8', x, y, T, 1); else { P(g, '#6b6f72', x, y, T, 1); P(g, '#3d4246', x, y + 1, T, 4); P(g, '#272b2f', x, y + 4, T, 1.5); P(g, 'rgba(138,168,184,.45)', x, y + 5.5, T, .5); P(g, '#272b2f', x + (tx % 2 ? 15.5 : 7), y + 1, .5, 4); } } // стенка набережной
+    if (ch === 'w' && !m.lake && ty > 0 && m.ground[(ty - 1) * m.w + tx] !== 'w') { if (hd < 2) P(g, '#8aa8b8', x, y, T, 1); else { P(g, '#6b6f72', x, y, T, 1); P(g, '#3d4246', x, y + 1, T, 4); P(g, '#272b2f', x, y + 4, T, 1.5); P(g, 'rgba(138,168,184,.45)', x, y + 5.5, T, .5); P(g, '#272b2f', x + (tx % 2 ? 15.5 : 7), y + 1, .5, 4); } } // стенка набережной
     if (ch === 'D' || ch === 'K' || ch === 'M') floorTile(g, ch, x, y, r); // полы базы
-    if (ch === '~') {
-      g.fillStyle = '#242e37'; g.beginPath(); g.ellipse(x + 8, y + 8, 7 + r() * 4, 3 + r() * 2, 0, 0, 7); g.fill();
-      P(g, '#4c5f70', x + 4, y + 7, 4, 1); P(g, '#3a4a58', x + 9, y + 9, 3, 1);
-    }
   }
-  if (m.rain) { // мокро: лужи с бликом по верхнему краю, битый бетон, общее затемнение
+  if (m.rain) { // мокро: битый бетон, общее затемнение
     g.fillStyle = 'rgba(8,16,26,.14)'; g.fillRect(0, 0, W, H);
     for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) {
       const ch = m.ground[ty * m.w + tx], x = tx * T, y = ty * T; if (m.block[ty * m.w + tx] || !(ch === '.' || ch === ',' || ch === '_')) continue;
-      if (r() < .07) { const cx = x + 8, cy = y + 8, rx = 5 + r() * 9, ry = 2 + r() * 4;
-        g.fillStyle = '#1b232b'; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill();
-        g.fillStyle = 'rgba(120,145,165,.35)'; g.fillRect(cx - rx * .6 | 0, cy - ry + 1 | 0, rx | 0, 1); P(g, 'rgba(170,190,210,.4)', cx + 2 | 0, cy | 0, 2, 1); }
       if (r() < .05) for (let k = 0; k < 4; k++) { const bx = x + r() * 14 | 0, by = y + r() * 14 | 0; P(g, '#5a5d60', bx, by, 2, 1); P(g, '#3a3d40', bx, by + 1, 2, 1); }
       if (r() < .04) P(g, 'rgba(150,170,190,.25)', x + r() * 14 | 0, y + r() * 15 | 0, 1, 1);
     }
   }
+  if (hd > 1 && m.lake) lakePlants(g, m);
   // рельсы: шпалы и две нитки
+  for (const sp of m.spurs || []) drawSpur(g, sp);
   if (hd > 1) { g.scale(.5, .5); for (const rl of m.rails || []) railsHD(g, rl.y * T * 2, W * 2); g.scale(2, 2); }
   else for (const rl of m.rails || []) { const y0 = rl.y * T; for (let x = 0; x < W; x += 5) P(g, '#2e241a', x, y0 + 1, 3, 14); P(g, '#8a8f96', 0, y0 + 4, W, 1); P(g, '#8a8f96', 0, y0 + 11, W, 1); P(g, '#5a5e64', 0, y0 + 5, W, 1); P(g, '#5a5e64', 0, y0 + 12, W, 1); }
+  for (const b of m.bays || []) for (let i = 0; i <= b.n; i++) { P(g, 'rgba(190,188,170,.5)', b.x + i * b.w, b.y, 1.5, b.h); if (i < b.n) P(g, 'rgba(190,188,170,.5)', b.x + i * b.w, b.y, b.w, 1.5); } // разметка стоянки
+  if (m.river) { P(g, '#83888a', 0, 2 * T - 3, W, 1); P(g, '#54595c', 0, 2 * T - 2, W, 4); P(g, '#272b2f', 0, 2 * T + 2, W, 1); for (let x = 0; x < W; x += 12) P(g, '#33383b', x, 2 * T - 2, .5, 4); } // гранит набережной
   for (const rd of m.roads || []) {
     g.fillStyle = 'rgba(160,150,100,.45)';
     if (rd.d === 'h') { const cy = rd.y * T + rd.h * T / 2 - 1; for (let x = rd.x * T; x < (rd.x + rd.w) * T; x += 16) g.fillRect(x, cy, 8, 1); }
     else { const cx = rd.x * T + rd.w * T / 2 - 1; for (let y = rd.y * T; y < (rd.y + rd.h) * T; y += 16) g.fillRect(cx, y, 1, 8); }
   }
+  if (!m.paint) puddles(g, m, hd);
   if (m.paint) { // база: земля вдвое плотнее, но рисуют на ней по-прежнему в пикселях мира (гильзы, кровь)
     const b = cnv(W * 2, H * 2), q = b.getContext('2d'); q.imageSmoothingEnabled = false; q.scale(2, 2); q.drawImage(c, 0, 0); c = b; g = q;
     baseFloor(g, m); m.paint(g);
@@ -464,7 +462,6 @@ function mkObj(name, w, h, fn, out = true) { const c = cnv(w, h), g = c.getConte
   for (const on of [0, 1]) {
     const s = on ? '_on' : '';
     mkObj('q_valve' + s, 22, 18, g => { P(g, '#5a6a70', 0, 11, 22, 5); P(g, '#7a8a90', 0, 11, 22, 1); P(g, '#3a464c', 3, 10, 2, 7); P(g, '#3a464c', 17, 10, 2, 7); P(g, '#5a6a70', 10, 6, 2, 5); disc(g, 10, 4, 4, on ? '#4aa06a' : '#c8352a'); disc(g, 10, 4, 2, '#1e2224'); P(g, on ? '#4aa06a' : '#c8352a', 7, 4, 8, 1); P(g, on ? '#4aa06a' : '#c8352a', 10, 1, 1, 7); if (on) { P(g, '#8ac8e8', 5, 16, 3, 2); P(g, '#8ac8e8', 14, 16, 2, 2); } });
-    mkObj('q_cache' + s, 16, 12, g => { P(g, '#6a4a3a', 0, 2, 16, 10); for (let y = 4; y < 12; y += 3) P(g, '#4a3228', 0, y, 16, 1); for (let x = 3; x < 16; x += 5) P(g, '#4a3228', x, 2, 1, 10); if (on) { P(g, '#b8925a', 4, 5, 8, 5); P(g, '#8a3a2a', 7, 5, 1, 5); } else P(g, '#0c0a08', 4, 5, 8, 5); P(g, '#e8e4d8', 1, 0, 2, 1); P(g, '#e8e4d8', 13, 0, 2, 1); });
     mkObj('q_buoy' + s, 12, 30, g => { P(g, '#c84a3a', 3, 10, 6, 20); P(g, '#e8e4d8', 3, 15, 6, 4); P(g, '#e8e4d8', 3, 24, 6, 3); P(g, '#2a2c2e', 1, 28, 10, 2); P(g, '#2a2c2e', 2, 9, 8, 1); P(g, on ? '#c8f4ff' : '#3a4448', 3, 3, 6, 6); P(g, '#2a2c2e', 5, 3, 1, 6); P(g, '#2a2c2e', 2, 1, 8, 2); });
     mkObj('q_panel' + s, 14, 24, g => { P(g, '#6a7076', 0, 0, 14, 20); P(g, '#8a9096', 0, 0, 14, 1); P(g, '#2a2e32', 2, 3, 10, 13); for (let y = 5; y < 14; y += 4) { P(g, on ? '#5ad15a' : '#7a2a22', 4, y, 2, 2); P(g, '#b0b4b8', 8, on ? y : y + 1, 2, 2); } P(g, '#e3b341', 5, 17, 4, 2); P(g, '#4a4e52', 3, 20, 2, 4); P(g, '#4a4e52', 9, 20, 2, 4); });
     mkObj('q_server' + s, 18, 28, g => { P(g, '#24282e', 0, 0, 18, 28); P(g, '#40464e', 0, 0, 18, 1); for (let y = 3; y < 25; y += 5) { P(g, '#363c44', 2, y, 14, 4); P(g, on ? '#4ac8ff' : '#5a2a22', 3, y + 1, 2, 1); P(g, on ? '#5ad15a' : '#2a2a2a', 6, y + 1, 1, 1); P(g, '#14161a', 9, y + 1, 6, 2); } });

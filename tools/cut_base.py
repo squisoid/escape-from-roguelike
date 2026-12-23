@@ -16,7 +16,7 @@ SHEETS = {
     'store': (3, 2, [('b_shelf', 56), ('b_crates', 62), ('b_safe', 34), ('b_junk', 58), ('b_tires', 44), None]),
     'comms': (3, 2, [('b_comms', 96), ('b_rack', 32), ('b_mast', 24), ('b_table', 74), None, ('b_curtain', 44)]),
     'wall': (3, 3, [('b_peg', 64), ('b_guns', 54), ('b_panel', 26), ('b_pipes', 78), ('b_map', 44), ('b_poster', 24), ('b_eyes', 24), ('b_shelfwall', 92), ('board', 62)]),
-    'living': (3, 2, [('b_sofa', 94), ('b_bunk', 64), ('b_desk', 64), ('b_tv', 46), ('b_stove', 38), ('b_fridge', 32)]),
+    'living': (3, 2, [None, ('b_bunk', 64), ('b_desk', 64), ('b_tv', 46), ('b_stove', 38), ('b_fridge', 32)]),
     'big': (2, 2, [('stash5', 92), None, None, None]),
 }
 # отдельные куски, которые не попадают в сетку: (лист, рамка в точках листа, имя, ширина)

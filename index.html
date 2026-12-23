@@ -97,7 +97,9 @@
   .islots { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } @media (max-width: 700px) { .islots { grid-template-columns: 1fr; } }
   .islot h3 { margin-top: 10px; } .icur { display: flex; align-items: center; gap: 10px; min-height: 36px; } .icur img { width: 32px; height: 32px; image-rendering: pixelated; } .icur span { flex: 1; } .icur small { font-size: 11px; }
   .iopt { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; margin-top: 6px; } .iopt .cell small { display: block; font-size: 10px; line-height: 1.2; margin-top: 2px; } .iopt .cell b { font-size: 11px; font-weight: 600; }
-  .over { outline: 2px dashed var(--acc); outline-offset: 2px; }
+  .over { outline: 2px dashed var(--acc); outline-offset: 2px; } .over.no { outline-color: var(--red); } .slot.over.no { border-color: var(--red); }
+  .slot.fresh { animation: fresh .9s ease-out; } @keyframes fresh { from { background: var(--grn); border-color: var(--grn); } }
+  #dnote { position: fixed; z-index: 26; pointer-events: none; padding: 4px 9px; max-width: 340px; font-size: 14px; color: var(--grn); background: #0c0d0bf2; border: 1px solid var(--grn); } #dnote.bad { color: #ff8a78; border-color: var(--red); }
   .cell[draggable] { cursor: grab; }
   .tabs { display: flex; gap: 6px; margin: 4px 0 8px; } .tabs button { background: #2a2b24; color: var(--dim); } .tabs button.on { background: var(--acc); color: #111; }
   .wanted { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
@@ -172,6 +174,7 @@
   /* рисованные иконки: не растягивать, длинные стволы — шире */
   .cell img, .slot img, .hk img, .rec img, #panel img { object-fit: contain; }
   img.hd { image-rendering: auto; } img[src^="img/items/"] { image-rendering: auto !important; object-fit: contain; }
+  #hotbar i { width: 7px; } /* оружие | лечение | граната */
   .hk.w { width: 72px; } .hk.w img { width: 64px; height: 28px; }
   /* вызов по рации: экранчик с говорящей головой, помехи, частота */
   #qfail { position: absolute; left: 50%; top: 26%; transform: translate(-50%, -50%); text-align: center; padding: 14px 26px; background: rgba(20,6,5,.88); border: 2px solid var(--red); } #qfail b { display: block; font: 22px 'Press Start 2P', monospace; color: #ff6a5a; margin-bottom: 8px; }
@@ -196,8 +199,10 @@
   .rtext::after { content: '▌'; color: #8cc063; animation: pulse .8s steps(2) infinite; margin-left: 2px; }
   .rcall.live { border-color: #5a4a30; } .rcall.live .rscr img { filter: none; animation: none; } .rcall.live .nz { display: none; } .rcall.live .rhead { color: var(--dim); } .rcall.live .rhead b { color: var(--acc); } .rcall.live .rtext { color: var(--ink); }
   .rcall.mini { margin: 0; padding: 6px; } .rcall.mini .rscr { width: 64px; height: 64px; border-width: 2px; border-radius: 5px; } .rcall.mini .rtext { font-size: 13px; }
-  /* вызов по рации: по центру, под персонажем — эвакуация выше центра, панель HUD внизу */
-  #rpop { position: absolute; left: 50%; top: calc(50% + 100px); width: min(460px, 90vw); transform: translateX(-50%); transition: opacity .4s, transform .4s; } #rpop.off { opacity: 0; transform: translate(-50%, 8px); }
+  /* вызов по рации: внизу по центру, над панелью HUD, чтобы не закрывать героя и врагов рядом */
+  #rpop { position: absolute; left: 50%; bottom: 76px; width: min(460px, 90vw); transform: translateX(-50%); transition: opacity .4s, transform .4s; } #rpop.off { opacity: 0; transform: translate(-50%, 8px); }
+  @media (min-width: 1660px) { #rpop { bottom: 10px; } } /* широкое окно: место между слотами и оружием свободно, рация в самом низу */
+  .rkey { position: absolute; right: 8px; bottom: 6px; font-size: 12px; color: #7aa07a; } .rkey kbd { font-size: 9px; padding: 4px 5px 3px; min-width: 0; margin: 0 3px; } #rpop .rbody { padding-bottom: 20px; } body:has(#panel:not(.hidden)) .rkey { visibility: hidden; } /* при открытом окне E закрывает окно */
   @keyframes rnz { 33% { transform: translate(17px, -23px); } 66% { transform: translate(-29px, 11px); } }
   @keyframes rjit { 0%, 91%, 95% { transform: none; } 92% { transform: translateX(3px) skewX(-4deg); } 94% { transform: translateX(-2px); opacity: .8; } }
   /* отсчёт эвакуации: по центру, чуть выше героя, чтобы не закрывать его и врагов рядом */
@@ -213,6 +218,12 @@
   #brief { position: absolute; right: 14px; top: 58px; max-width: min(400px, calc(50vw - 40px)); padding-left: 12px; border-left: 2px solid var(--grn); font-size: 15px; line-height: 1.6; letter-spacing: 1px; text-transform: uppercase; color: #cfe8c4; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 8px rgba(140,192,99,.55); } #brief.off { opacity: 0; transition: opacity 1s; }
   #brief div:first-child { font: 16px/1.7 'Press Start 2P', monospace; letter-spacing: 0; color: #fff; } #brief u { visibility: hidden; text-decoration: none; }
   #brief i { display: inline-block; width: .6em; height: 1em; margin-right: -.6em; vertical-align: -.12em; background: var(--grn); } #brief i.bl { animation: brbl .8s steps(1) infinite; } @keyframes brbl { 50% { opacity: 0; } }
+  /* обучение в прологе: карточка с клавишами под картой и временем */
+  #tut { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); width: min(430px, 90vw); padding: 8px 12px 10px; background: rgba(12,13,11,.92); border: 1px solid var(--acc); box-shadow: 0 0 0 1px #000; }
+  #tut header { display: flex; align-items: center; justify-content: space-between; min-height: 20px; margin-bottom: 6px; } #tut header b { font: 10px 'Press Start 2P', monospace; color: var(--acc); }
+  #tut button { pointer-events: auto; margin: 0; padding: 3px 8px; font: 12px 'PT Mono', monospace; background: #26281f; color: var(--dim); box-shadow: none; } #tut button:hover { color: var(--ink); }
+  .tk { display: flex; align-items: center; gap: 12px; margin: 7px 0; } .tk span { display: flex; gap: 4px; flex: none; min-width: 64px; } #tut p { margin: 0; font-size: 16px; line-height: 1.3; } #tut small { display: block; margin-top: 8px; font-size: 13px; color: var(--dim); } #tut .tok { color: var(--grn); padding: 6px 0; }
+  @media (max-width: 1240px) { #tut { left: auto; right: 10px; transform: none; width: min(400px, calc(50vw - 10px)); } } /* узкое окно: не заезжать на задачу слева */
   #stations { position: absolute; right: 10px; top: 142px; bottom: 88px; display: flex; flex-flow: column wrap-reverse; align-content: flex-start; gap: 4px; pointer-events: none; } #stations:empty { display: none; }
   .st { pointer-events: auto; position: relative; width: 62px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 0 3px; box-sizing: border-box; cursor: pointer; background: rgba(12,13,11,.86); border: 1px solid #3a3b31; box-shadow: 0 0 0 1px #000; }
   .st img { width: 50px; height: 30px; object-fit: contain; image-rendering: pixelated; } .st span { font-size: 10px; line-height: 1; color: var(--dim); }
@@ -231,8 +242,8 @@
   .itabs button i { color: var(--red); font-style: normal; } .x { padding: 6px 0; white-space: nowrap; }
   .itabs kbd, .x kbd, .slot kbd { font-size: 8px; padding: 3px 4px 2px; min-width: 0; margin-left: 5px; box-shadow: none; color: var(--dim); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; }
-  .cols.three { grid-template-columns: 340px auto auto; grid-template-rows: auto 1fr; row-gap: 12px; } .cols.three > div:nth-child(2), .cols.three .other { grid-row: span 2; } #panel .upg h3, #panel .prep h3 { margin-top: 0; } .cols > div { min-width: 0; }
-  #panel.w3 > p { width: 0; min-width: 100%; }
+  .cols.three { grid-template-columns: 340px auto auto; grid-template-rows: auto 1fr; row-gap: 12px; } .cols.three > div:nth-child(2), .cols.three .other { grid-row: span 2; } #panel .prep h3 { margin-top: 0; } .cols > div { min-width: 0; }
+  #panel.w3 > p, .stash .tabbox p.dim { width: 0; min-width: 100%; }
   .cols .other { border-left: 1px solid var(--line); padding-left: 20px; }
   .cols .sc { --lim: max(270px, calc(88vh - 210px)); overflow-y: auto; max-height: var(--lim); scrollbar-width: thin; scrollbar-color: #55533f transparent; padding: 2px; margin: 0 -2px; } .cols.three .sc { --lim: max(270px, calc(88vh - 190px)); }
   /* схрон и витрина держат размер, какой бы раздел ни был открыт; --rows — рядов в схроне, --warn — место под строку «Не помещается» */
@@ -270,6 +281,7 @@
   .cats { display: flex; gap: 2px; margin: 0 0 8px; max-width: calc(100% - 12px); } .cats button { flex: 1 1 0; min-width: 0; height: 30px; margin: 0; padding: 2px; display: flex; align-items: center; justify-content: center; font: 11px 'PT Mono', monospace; color: var(--dim); background: #1b1d18; border: 1px solid #3a3b31; box-shadow: none; }
   .cats img { max-width: 100%; width: 24px; height: 22px; image-rendering: pixelated; } .cats img.hd { width: 100%; image-rendering: auto; } .cats .none { opacity: .35; } .cats .on { color: var(--acc); border-color: var(--acc); background: #2c2d24; }
   .tmark { background: rgba(140,192,99,.35); box-shadow: inset 0 0 0 2px var(--grn); pointer-events: none; } .tmark.bad { background: rgba(208,80,63,.35); box-shadow: inset 0 0 0 2px var(--red); }
+  .tmark.swap { background: rgba(224,170,70,.35); box-shadow: inset 0 0 0 2px #e0aa46; } .tmark.away { background: none; box-shadow: none; border: 2px dashed #e0aa46; box-sizing: border-box; }
   #ghost { position: fixed; z-index: 25; pointer-events: none; width: calc(var(--w) * var(--c)); height: calc(var(--h) * var(--c)); opacity: .85; filter: drop-shadow(0 4px 4px #000); }
   .t-weapon { --t: #b5683a; } .t-ammo { --t: #a88a3e; } .t-med { --t: #b8473a; } .t-part { --t: #77796a; } .t-valuable { --t: #e3b341; } .t-armor, .t-helmet, .t-pack { --t: #6fa45e; }
   .t-mod { --t: #5f8f98; } .t-key { --t: #d8c070; } .t-bp { --t: #4a7ac0; } .t-quest { --t: #4ac8ff; } .t-throw { --t: #8c9a3c; } .t-money { --t: #5f9a5c; }
@@ -299,7 +311,7 @@
   .doll.mini .slot > img { position: static; width: 100%; height: 30px; margin: 0; } .doll.mini .slot > small { font-size: 9px; } .doll.mini .slot > .dim { font-size: 10px; }
   @media (max-width: 1270px) { .cols.three { grid-template-columns: 340px auto; grid-template-rows: auto auto 1fr; } .cols.three > div:nth-child(2) { grid-row: 2; } .cols.three .other { grid-area: 1 / 2 / span 3; } .cols.three .sc { --lim: 9999px; } }
   /* станции базы: верстак, медпункт, тир, генератор */
-  .stn { --sh: min(640px, max(300px, calc(88vh - 150px))); width: min(980px, calc(98vw - 40px)); } .stn.workbench { min-height: calc(var(--sh) + 58px); } .stn.medstation { min-height: min(500px, 80vh); } /* высота одна на всех вкладках */ .mname { font: 12px 'Press Start 2P', monospace; color: var(--acc); white-space: nowrap; margin-right: 18px; align-self: center; } .mname small { color: var(--dim); font: 13px 'PT Mono', monospace; margin-left: 6px; }
+  .stn { --sh: min(640px, max(300px, calc(88vh - 150px))); width: min(980px, calc(98vw - 40px)); } .stn.workbench { min-height: calc(var(--sh) + 58px); } .stn.medstation { min-height: min(500px, 80vh); } .stn.stash { width: auto; } .tabbox { display: grid; } .tabbox > div { grid-area: 1 / 1; min-width: 0; } .tabbox > .off { visibility: hidden; } @media (max-width: 1270px) { .tabbox > .off { display: none; } } /* высота одна на всех вкладках */ .mname { font: 12px 'Press Start 2P', monospace; color: var(--acc); white-space: nowrap; margin-right: 18px; align-self: center; } .mname small { color: var(--dim); font: 13px 'PT Mono', monospace; margin-left: 6px; }
   .ph .mname + .itabs { margin-left: 0; margin-right: auto; border-left: 1px solid #33342b; } .itabs button .cnt { color: #111; background: var(--acc); padding: 1px 4px; margin-left: 6px; font: bold 11px 'PT Mono', monospace; } .itabs button i.up { color: var(--grn); margin-left: 6px; }
   .med { display: flex; align-items: center; gap: 14px; padding: 10px 14px; margin-bottom: 14px; background: #1b1d18; border: 1px solid #3a3b31; border-left: 3px solid #b8473a; } .med .bar { flex: 1; height: 12px; margin: 0; } .med .bar i { background: #b8473a; } .med b { font-weight: 400; } .med small { color: var(--dim); min-width: 210px; text-align: right; } .med small.ok { color: var(--grn); }
   .craft { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; } .craft .sc { height: var(--sh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #55533f transparent; padding-right: 8px; } .med + .craft .sc { height: auto; }
@@ -315,7 +327,7 @@
   .rpic { position: relative; height: 128px; display: flex; align-items: center; justify-content: center; background: radial-gradient(#34362a, #141512 72%); border: 1px solid #3a3b31; border-bottom: 2px solid var(--t); } .rpic img { width: 84%; height: 96px; image-rendering: pixelated; } .rpic img.hd { image-rendering: auto; } .rpic b { position: absolute; right: 8px; bottom: 6px; font-size: 18px; font-weight: 400; } .rpic.lock img { filter: brightness(.6) grayscale(.6); }
   .rd ul { margin: 4px 0 0; padding-left: 16px; color: #c8c0a0; }
   .ing { display: flex; align-items: center; gap: 10px; padding: 4px 8px; margin-bottom: 4px; background: #1b1d18; border: 1px solid #33342b; border-left: 3px solid var(--grn); } .ing.no { border-left-color: var(--red); } .ing img { width: 28px; height: 28px; image-rendering: pixelated; } .ing span { flex: 1; } .ing small { display: block; color: var(--dim); font-size: 11px; } .ing[data-a] { cursor: pointer; } .ing[data-a]:hover { background: #2a2a1e; }
-  .rgo { margin-top: auto; padding-top: 12px; } .rgo .row { margin: 0; flex-wrap: nowrap; align-items: center; } .rgo button { margin: 0; padding: 12px 8px; } .rgo .main { flex: 1; } .rgo p:first-child { margin-top: 0; }
+  .rgo { margin-top: auto; padding: 12px 0; position: sticky; bottom: -1px; z-index: 1; background: #14150f; } /* кнопка видна и в невысоком окне */ .rgo .row { margin: 0; flex-wrap: nowrap; align-items: center; } .rgo button { margin: 0; padding: 12px 8px; } .rgo .main { flex: 1; } .rgo p:first-child { margin-top: 0; }
   .qty { display: flex; align-items: center; margin-right: 10px; border: 1px solid #55533f; } .qty button { background: #26281f; color: var(--ink); box-shadow: none; width: 32px; } .qty button:disabled { color: #5a594c; } .qty b { min-width: 34px; text-align: center; font-size: 16px; font-weight: 400; }
   .fixs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .fx { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 12px; padding: 10px; background: #1b1d18; border: 1px solid #3a3b31; } .fx > img { grid-row: span 3; width: 64px; height: 72px; image-rendering: pixelated; } .fx > img.hd { image-rendering: auto; } .fx small { color: var(--dim); } .fx > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; } .fx .bar { height: 8px; margin: 0; } .fx button { margin: 0; } .fx b { font-weight: 400; } .fx b.pay { color: var(--acc); font-size: 15px; }
   .fixall { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); } .fixall button { margin: 0; padding: 12px 16px; } .empty0 { padding: 60px 0; text-align: center; color: var(--dim); }
@@ -338,6 +350,7 @@
   <div id="stat"><div class="row"><b class="ic hp">✚</b><div class="bar"><i id="hpB"></i></div><span id="hpN"></span></div><div class="row"><b class="ic">»</b><div class="bar thin"><i id="stB"></i></div></div><div id="needs" class="lbl"></div></div>
   <div id="gun"><img id="gunI" alt=""><div><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div></div>
   <button id="setBtn" title="Настройки (F1)" aria-label="Настройки">⚙</button>
+  <div id="tut" class="hidden"></div>
   <div id="topr"><span id="loc"></span><span id="tmr"></span></div>
   <div id="brief" class="off"></div>
   <div id="ext" class="hidden"><b>ЭВАКУАЦИЯ</b><strong id="extT"></strong><div class="ebar"><i id="extB"></i></div><small id="extN"></small></div>
@@ -351,21 +364,23 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
-<script src="src/data.js?v=139"></script>
-<script src="src/grid.js?v=139"></script>
-<script src="src/art.js?v=139"></script>
-<script src="src/world.js?v=139"></script>
-<script src="src/base.js?v=139"></script>
-<script src="src/world-art.js?v=139"></script>
-<script src="src/music.js?v=139"></script>
-<script src="src/comics.js?v=139"></script>
-<script src="src/quests.js?v=139"></script>
-<script src="src/siege.js?v=139"></script>
-<script src="src/final.js?v=139"></script>
-<script src="src/station.js?v=139"></script>
-<script src="src/sfx-data.js?v=139"></script>
-<script src="src/sfx.js?v=139"></script>
-<script src="src/impact.js?v=139"></script>
-<script src="src/game.js?v=139"></script>
+<div id="dnote" class="hidden"></div>
+<script src="src/data.js?v=172"></script>
+<script src="src/grid.js?v=172"></script>
+<script src="src/art.js?v=172"></script>
+<script src="src/world.js?v=172"></script>
+<script src="src/base.js?v=172"></script>
+<script src="src/world-art.js?v=172"></script>
+<script src="src/music.js?v=172"></script>
+<script src="src/comics.js?v=172"></script>
+<script src="src/quests.js?v=172"></script>
+<script src="src/siege.js?v=172"></script>
+<script src="src/final.js?v=172"></script>
+<script src="src/station.js?v=172"></script>
+<script src="src/sfx-data.js?v=172"></script>
+<script src="src/sfx.js?v=172"></script>
+<script src="src/impact.js?v=172"></script>
+<script src="src/tutorial.js?v=172"></script>
+<script src="src/game.js?v=172"></script>
 </body>
 </html>
