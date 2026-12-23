@@ -34,6 +34,12 @@ function loadSave() {
   try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.sling = s.sling || null; s.exp = s.exp || 0; s.perks = s.perks || {}; s.skillPts = s.skillPts || 0; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; fixMods(s); return s; } } catch (e) { }
   return newSave();
 }
+// сложность хранится отдельно от сохранения: миссии с откатом возвращают SAVE целиком, а выбор игрока должен остаться
+let diffId = DIFF[localStorage.getItem('efr_diff')] ? localStorage.getItem('efr_diff') : 'mid';
+const diff = () => DIFF[diffId];
+function setDiff(id) { diffId = id; localStorage.setItem('efr_diff', id); }
+// сколько врагов вместо n; дробная часть — шанс на ещё одного
+const moreFoes = n => { const x = n * diff().foes; return Math.floor(x) + (Math.random() < x % 1 ? 1 : 0); };
 function writeSave() { localStorage.setItem('efr-save', JSON.stringify(SAVE)); }
 const lvl = s => Math.min(10, Math.floor(Math.sqrt(SAVE.skills[s] / 25)));
 function xp(s, n) {
@@ -201,6 +207,17 @@ function mkEnemy(e, kind) {
   return Object.assign(c, { weapon: Object.assign({ id: w, mag: magOf({ id: w, mods }), mods }, ap ? { ammo: ap } : {}), boss: !!e.boss, home: { x: c.x, y: c.y }, state: 'idle', path: null, repath: 0, react: 0,
     wait: Math.random() * 2, strafe: 0, sdir: 0, last: null, lost: 0, dmgMul: pro ? 0.6 : 0.85, sight: c.sight || (B ? B.sight || 240 : e.pmc ? 260 : 200), spd: c.spd || 1, acc: c.acc || 1, burst: 0, aim: Math.random() * 6 });
 }
+// добавка врагов на карту: каждый новый стоит рядом с кем-то из своих, с тем же оружием
+function addFoes(m) {
+  let n = moreFoes(m.enemies.length) - m.enemies.length; if (n <= 0) return;
+  const sx = m.start.x / T | 0, sy = m.start.y / T | 0, seen = reach(m, sx, sy), src = m.enemies.filter(e => !e.boss && !e.pmc).sort(() => Math.random() - 0.5);
+  for (const e of src) {
+    if (n <= 0) break; const C = [], d0 = Math.min(18, Math.hypot(e.tx - sx, e.ty - sy));
+    for (let y = e.ty - 3; y <= e.ty + 3; y++) for (let x = e.tx - 3; x <= e.tx + 3; x++) if (inb(m, x, y) && seen[y * m.w + x] && Math.hypot(x - sx, y - sy) >= d0 && !m.enemies.some(o => o.tx === x && o.ty === y)) C.push([x, y]);
+    if (!C.length) continue;
+    const [tx, ty] = C[Math.random() * C.length | 0]; m.enemies.push(Object.assign({}, e, { tx, ty })); n--;
+  }
+}
 function startScene(kind, opt = {}) {
   const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : buildRaid(opt.loc, opt.seed);
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
@@ -212,6 +229,7 @@ function startScene(kind, opt = {}) {
   S.st = { shots: 0, pellets: 0, hits: 0, dmg: 0, taken: 0, absorbed: 0, heals: 0, heads: 0, searched: 0, dist: 0, gun: {}, skills: Object.assign({}, SAVE.skills), value0: gearValue(), exp0: SAVE.exp };
   const p = S.player = mkChar(m.start.x, m.start.y, SPR.player, 0);
   p.max = maxHP(); p.hp = Math.min(SAVE.hp, p.max); p.weapon = null; syncHand(); p.stam = stamMax(); p.bleed = false; p.food = p.water = 100; p.recoil = 0;
+  if (kind !== 'base') addFoes(m);
   for (const e of m.enemies) S.enemies.push(mkEnemy(e, kind));
   for (const c of m.conts) S.conts.push(Object.assign({}, c, { searched: false, name: CONT_NAMES[c.type], items: c.items ? c.items.map(i => Object.assign({}, i)) : (c.vault ? rollVault(c.vault) : rollLoot(c.type)).concat(kind === 'raid' && perk('lucky') && Math.random() < 0.4 ? rollLoot(c.type).slice(0, 1) : []) }));
   S.lights = m.lights.concat(m.objs.filter(o => o.light).map(o => ({ x: o.x, y: o.y - (o.type === 'lamp' ? 28 : 10), r: o.light.r, c: o.light.c, flick: o.type === 'firebarrel', gy: o.y - 2 })));
@@ -559,6 +577,7 @@ function updateBullets(dt) {
 function damage(c, dmg, b) {
   if (c === S.friend) { friendHit(c, b); return; }
   if (c.ally) { allyHit(c, dmg, b); return; }
+  if (c.team === 0) dmg *= diff().dmg;
   // попадание в голову — только пулей; взрыв бьёт по корпусу
   const head = b.gun !== 'grenade' && (c.team === 0 ? Math.random() < HEAD.foe : headshot(c, b)), part = head ? 'helmet' : 'armor';
   const arm = c.team === 0 ? SAVE[part] : c[part]; if (head) dmg *= c.team === 0 ? HEAD.foeDmg : HEAD.crit;
@@ -576,7 +595,7 @@ function damage(c, dmg, b) {
     S.shake = Math.min(5, S.shake + 3); S.flash = Math.min(0.8, S.flash + 0.4); S.search = null;
     xp('vitality', dmg / 5);
     const tough = perk('tough') ? 0.5 : 1;
-    if (!c.bleed && Math.random() < (arm && arm.dur > 0 ? 0.15 : 0.3) * tough) { c.bleed = true; log('Кровотечение! [H] — бинт', 'red'); }
+    if (!c.bleed && Math.random() < (arm && arm.dur > 0 ? 0.15 : 0.3) * tough * diff().bleed) { c.bleed = true; log('Кровотечение! [H] — бинт', 'red'); }
     if (dmg >= 12 && Math.random() < 0.1 * tough) { if (Math.random() < .5) { if (!c.leg) { c.leg = true; log('Перелом ноги! Хромаешь, бег недоступен. Нужна шина', 'red'); } } else if (!c.arm) { c.arm = true; log('Ранена рука! Разброс больше. Нужна шина', 'red'); } }
     if (c.hp <= 0 && S.kind === 'raid' && perk('second') && !S.second) { S.second = true; c.hp = 25; c.bleed = false; log('Второе дыхание! Последний шанс — уходи.', 'acc'); }
     if (c.hp <= 0) die('Убит в перестрелке.');
@@ -1668,11 +1687,13 @@ function act(a, ev) {
       return;
     }
     // экраны
-    case 'new': if (SAVE.prologue) showTitle(true); else newGame(); return;
-    case 'newok': newGame(); return;
+    case 'new': showTitle(SAVE.prologue ? 'wipe' : 'diff'); return;
+    case 'newok': showTitle('diff'); return;
+    case 'newdiff': setDiff(v); newGame(); return;
+    case 'setdiff': setDiff(v); drawDiff(); return;
     case 'title': showTitle(); return;
     case 'cont': hideScreen(); startScene('base'); return;
-    case 'ctrl': showControls(showTitle, 'Назад'); return;
+    case 'settings': showSettings(showTitle, 'Назад'); return;
     case 'credits': showScreen(MUSIC.creditsHTML()); return;
     case 'comic': showComic(comicI + 1); return;
     case 'qcomic': questComicClose(); return;
@@ -1743,7 +1764,7 @@ function radioNext() {
 // ---------- Экраны ----------
 function showScreen(html) { screenOn = true; $('screen').innerHTML = html; typeIn($('screen')); $('screen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
 function hideScreen() { screenOn = false; $('screen').classList.add('hidden'); $('hud').classList.remove('hidden'); }
-// все действия с клавишами: пункт «Управление» в меню, перед прологом, в игре по F1
+// все действия с клавишами: в настройках и перед прологом
 const CONTROLS = [
   ['Движение и бой', [
     ['W A S D', 'идти'], ['Shift', 'бежать, тратит выносливость'], ['Мышь', 'целиться; курсор на голове врага — крит'], ['ЛКМ', 'стрелять'], ['ПКМ', 'держать: точный прицел'],
@@ -1752,29 +1773,38 @@ const CONTROLS = [
     ['1', 'основное оружие'], ['2', 'пистолет'], ['4', 'оружие на ремне, за спиной'], ['Q', 'следующее оружие по кругу'], ['3', 'аптечка'], ['H', 'лечиться тем, что нужнее: бинт, аптечка, шина']]],
   ['Мир и меню', [
     ['E', 'обыскать, открыть, поговорить'], ['F', 'забрать весь лут'], ['Tab', 'рюкзак и снаряжение'], ['J', 'задания'], ['K', 'навыки и перки'],
-    ['M', 'музыка вкл/выкл'], ['Esc', 'закрыть окно'], ['F1', 'этот экран']]],
+    ['M', 'музыка вкл/выкл'], ['Esc', 'закрыть окно или открыть настройки'], ['F1', 'настройки: клавиши и сложность']]],
   ['Вещи в рюкзаке', [
     ['ЛКМ', 'надеть или использовать'], ['Shift ЛКМ', 'в рейде выкинуть; в схроне надеть с заменой'], ['Ctrl ЛКМ', 'взять одну штуку из пачки'], ['ПКМ', 'меню: осмотреть, взять часть, разрядить'], ['Тянуть', 'переложить или надеть на слот'], ['R', 'повернуть вещь под курсором или пока тянешь']]],
 ];
 let ctrlNext = null; // что открыть после экрана управления
-function showControls(next, btn = 'Дальше') {
+function showControls(next, btn = 'Дальше', title = 'УПРАВЛЕНИЕ', top = '') {
   ctrlNext = next;
-  showScreen(`<div class="box ctrls"><h1>УПРАВЛЕНИЕ</h1><div class="cgrid">${CONTROLS.map(([t, L]) => `<section><h3>${t}</h3>${L.map(([k, d]) =>
+  showScreen(`<div class="box ctrls${top ? ' set' : ''}"><h1>${title}</h1>${top}<div class="cgrid">${CONTROLS.map(([t, L]) => `<section><h3>${t}</h3>${L.map(([k, d]) =>
     `<div class="ck"><span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</span><p>${d}</p></div>`).join('')}</section>`).join('')}</div>
     <button data-a="ctrlok">${btn}</button></div>`);
 }
+// настройки: сложность и клавиши; из меню, в игре по F1, Esc или кнопке ⚙
+function showSettings(next, btn) { showControls(next, btn, 'НАСТРОЙКИ', '<div id="diff"></div>'); drawDiff(); }
+function drawDiff() {
+  $('diff').innerHTML = `<h3>Сложность</h3><div class="dgrid">${Object.entries(DIFF).map(([id, D]) => `<button data-a="setdiff:${id}" class="${id === diffId ? 'on' : 'alt'}" aria-pressed="${id === diffId}">${D.name}<small>${D.desc}</small></button>`).join('')}</div>
+    <p class="dim">Урон меняется сразу${S.kind === 'base' ? '' : ', число врагов — со следующего выхода'}.</p>`;
+}
+function openSettings() { if (screenOn || !S || S.player.dead) return; closePanel(); showSettings(hideScreen, 'Вернуться в игру'); }
 function closeControls() { const f = ctrlNext; ctrlNext = null; if (f) f(); }
-// стартовый экран; ask — переспросить, прежде чем новая игра затрёт сохранение
+// стартовый экран; ask: 'wipe' — переспросить, прежде чем новая игра затрёт сохранение, 'diff' — выбор сложности новой игры
 function showTitle(ask) {
-  const has = SAVE.prologue, menu = ask === true
+  const has = SAVE.prologue, menu = ask === 'diff'
+    ? `<p class="tnote">Выбери сложность. Её можно поменять в настройках в любой момент.</p>${Object.entries(DIFF).map(([id, D]) => `<button data-a="newdiff:${id}"${id === 'mid' ? '' : ' class="alt"'}>${D.name}<small>${D.desc}</small></button>`).join('')}<button data-a="title" class="alt">Назад</button>`
+    : ask === 'wipe'
     ? `<p class="tnote">Начать заново? База, схрон, деньги и навыки пропадут.</p><button data-a="title">Назад</button><button data-a="newok" class="dngr">Стереть и начать</button>`
     : `${has ? `<button data-a="cont">Продолжить<small>уровень ${charLvl()} · ${SAVE.money} ₽ · рейдов: ${SAVE.raids}${SAVE.finished ? ' · игра пройдена' : ''}</small></button>` : ''}
       <button data-a="new"${has ? ' class="alt"' : ''}>Новая игра</button>
       ${has ? '' : '<button disabled>Продолжить<small>сохранения пока нет</small></button>'}
-      <button data-a="ctrl" class="alt">Управление</button>
+      <button data-a="settings" class="alt">Настройки</button>
       <button data-a="credits" class="alt">Музыка</button>`;
   showScreen(`<div class="tbg"></div><div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p><nav class="tmenu">${menu}</nav></div>`);
-  $('screen').querySelector('.tmenu button:not(:disabled)').focus({ preventScroll: true });
+  ($('screen').querySelector('[data-a="newdiff:mid"]') || $('screen').querySelector('.tmenu button:not(:disabled)')).focus({ preventScroll: true });
 }
 // завязка пролога: три картинки с подписями, листаются кликом, Enter или пробелом, Esc пропускает
 const COMIC = [
@@ -2209,6 +2239,7 @@ function resize() {
   cv.style.width = VW * k / dpr + 'px'; cv.style.height = VH * k / dpr + 'px'; cv.style.left = cv.style.top = '0px';
 }
 addEventListener('resize', resize); resize();
+$('setBtn').addEventListener('click', e => { e.currentTarget.blur(); openSettings(); });
 addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouse.x = clamp((e.clientX - r.left) / r.width * VW, 0, VW - 1); mouse.y = clamp((e.clientY - r.top) / r.height * VH, 0, VH - 1); });
 cv.addEventListener('mousedown', e => { if (e.button === 0) { mouse.down = true; mouse.pressed = true; SFX.init(); } if (e.button === 2) mouse.aim = true; });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.aim = false; });
@@ -2234,7 +2265,7 @@ addEventListener('keydown', e => {
   if (e.repeat || screenOn || !S) return;
   SFX.init();
   switch (e.code) {
-    case 'F1': closePanel(); showControls(hideScreen, 'Вернуться в игру'); break;
+    case 'F1': openSettings(); break;
     case 'KeyE': interact(); break;
     case 'KeyR': if (panel) { turnHover(); break; } startReload(S.player); break;
     case 'KeyT': switchAmmo(); break;
@@ -2248,7 +2279,7 @@ addEventListener('keydown', e => {
     case 'KeyF': if (S.ui && S.ui.kind === 'loot') act('takeall'); break;
     case 'Tab': S.ui && S.ui.kind === 'inv' ? closePanel() : openInv(); break;
     case 'KeyJ': case 'KeyK': { const t = e.code === 'KeyJ' ? 'quest' : 'skills'; S.ui && S.ui.kind === 'inv' && S.ui.tab === t ? closePanel() : openInv(t); break; }
-    case 'Escape': closeMenu(); if (S.ui && S.ui.insp) { inspBack(); refreshPanel(); } else closePanel(); break;
+    case 'Escape': { const menuOpen = !$('cmenu').classList.contains('hidden'); closeMenu(); if (S.ui && S.ui.insp) { inspBack(); refreshPanel(); } else if (S.ui) closePanel(); else if (!menuOpen) openSettings(); break; }
   }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
