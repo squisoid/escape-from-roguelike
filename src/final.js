@@ -192,14 +192,14 @@ function finalStart() {
 const finalFail = reason => missionFail(S.final.snap, 'ПРОРЫВ СОРВАЛСЯ', reason, 'Живой? Дышит! Тащите назад, в бункер. Отлежится, и пойдём ещё раз.', 'finalgo');
 // провал особого задания: сохранение как до выхода, again — действие кнопки «Ещё раз»
 function missionFail(snap, title, reason, ded, again) {
-  const k = S.kills; radioQ.length = 0; SAVE = JSON.parse(snap); writeSave();
+  const k = S.kills; radioQ.length = 0; SAVE = JSON.parse(snap); SAVE.raids++; logRun('fail'); SAVE.raids--; writeSave();
   showScreen(`<div class="box"><h1 class="bad">${title}</h1><p>${reason} Врагов убито: ${k}.</p>${radioCall('ded', ded, { live: true })}
     <p class="dim">Снаряжение и рюкзак вернулись такими, какими были до выхода.</p><button data-a="${again}">Ещё раз</button><button data-a="tobase" class="alt">На базу</button></div>`);
 }
 function finalDone() {
   radioQ.length = 0; const st = qState('kira'), p = S.player; st.done.final = 1; Object.assign(st, { active: false, cur: null, prog: 0 });
   SAVE.finished = 1; SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.quest); SAVE.hp = Math.max(1, Math.round(p.hp));
-  const heads = S.st.heads, kills = S.kills, t = 12 * 60 - S.timer; bankCash(); arriveBase(); MUSIC.scene('base');
+  const heads = S.st.heads, kills = S.kills, t = 12 * 60 - S.timer; logRun('win'); bankCash(); arriveBase(); MUSIC.scene('base');
   const list = FINALE.map(c => Object.assign({}, c)); if (qState('ded').done.falcon) list[2].text += ' Кейс уже у командира: за колонну ответят.';
   playComic(list, () => finalScreen(kills, heads, t));
 }

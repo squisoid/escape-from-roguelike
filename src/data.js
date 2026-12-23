@@ -143,6 +143,7 @@ const modFits = (w, m) => WEAPONS[w].slots.includes(ITEMS[m].slot) && ITEMS[m].f
 const modAlt = (w, m) => Object.keys(ITEMS).find(k => ITEMS[k].fam && ITEMS[k].fam === ITEMS[m].fam && modFits(w, k));
 
 // [id, мин, макс, вес]
+// [предмет, от, до, вес]; предмет null — ничего не выпало
 const LOOT = {
   crate:   [['a9', 8, 16, 3], ['a545', 10, 30, 2], ['a12', 4, 8, 2], ['powder', 1, 2, 2], ['bandage', 1, 2, 2], ['stew', 1, 1, 2], ['tape', 1, 1, 1], ['vest1', 1, 1, 0.4], ['helm1', 1, 1, 0.4], ['pack1', 1, 1, 0.5], ['a762', 10, 20, 1.5], ['grenade', 1, 2, 0.8], ['reddot', 1, 1, 0.3], ['grip', 1, 1, 0.3], ['tlight', 1, 1, 0.3], ['comp', 1, 1, 0.3], ['cobra', 1, 1, 0.2], ['laser', 1, 1, 0.3], ['extmag', 1, 1, 0.2], ['mag_p', 1, 1, 0.25], ['mag_smg', 1, 1, 0.2], ['comp_p', 1, 1, 0.2], ['comp_smg', 1, 1, 0.15], ['tlight_p', 1, 1, 0.2], ['laser_p', 1, 1, 0.15], ['mp133', 1, 1, 0.15], ['aps', 1, 1, 0.15]],
   toolbox: [['bolts', 2, 5, 4], ['wires', 1, 2, 3], ['tape', 1, 2, 3], ['battery', 1, 1, 1], ['powder', 1, 1, 1], ['helm0', 1, 1, 0.5]],
@@ -150,7 +151,7 @@ const LOOT = {
   jacket:  [['a9', 4, 10, 2], ['chain', 1, 1, 1], ['alcohol', 1, 1, 1], ['stew', 1, 1, 2], ['water', 1, 1, 2], ['wires', 1, 1, 1], ['tape', 1, 1, 1]],
   safe:    [['gpu', 1, 1, 2], ['chain', 1, 2, 3], ['battery', 1, 1, 1], ['vest2', 1, 1, 0.6], ['helm2', 1, 1, 0.4], ['helm4', 1, 1, 0.12], ['pack2', 1, 1, 0.6], ['sup', 1, 1, 0.5], ['sup_r', 1, 1, 0.3], ['sup_p', 1, 1, 0.3], ['mag_r', 1, 1, 0.3], ['mag_mg', 1, 1, 0.2], ['pso', 1, 1, 0.4], ['vest3', 1, 1, 0.2], ['pack3', 1, 1, 0.2], ['svd', 1, 1, 0.1], ...Object.keys(KEYS).map(k => ['key_' + k, 1, 1, 0.12])],
   airdrop: [['akm', 1, 1, 1], ['vest2', 1, 1, 1], ['helm3', 1, 1, 0.6], ['helm4', 1, 1, 0.35], ['pso', 1, 1, 1], ['sup', 1, 1, 1], ['sup_smg', 1, 1, 0.6], ['comp_mg', 1, 1, 0.6], ['comp_r', 1, 1, 0.6], ['mag_mg', 1, 1, 0.5], ['mag_r', 1, 1, 0.5], ['gpu', 1, 2, 1.5], ['medkit', 1, 2, 2], ['a762', 30, 40, 2], ['grenade', 2, 3, 1.5], ['pack2', 1, 1, 0.7], ['svd', 1, 1, 0.6], ['rpk', 1, 1, 0.6], ['vest3', 1, 1, 0.5], ['pack3', 1, 1, 0.5]],
-  bandit:  [['bandage', 1, 1, 2], ['stew', 1, 1, 2], ['chain', 1, 1, 0.5], ['alcohol', 1, 1, 1], ['bolts', 1, 2, 1], ['powder', 1, 1, 1], ['tlight', 1, 1, 0.2], ['comp', 1, 1, 0.1], ['comp_p', 1, 1, 0.1], ['mag_p', 1, 1, 0.15], ['laser', 1, 1, 0.1], ['grip', 1, 1, 0.15], ['grenade', 1, 1, 0.4]],
+  bandit:  [[null, 0, 0, 2.3], ['bandage', 1, 1, 1], ['stew', 1, 1, 1], ['chain', 1, 1, 0.5], ['alcohol', 1, 1, 1], ['bolts', 1, 2, 1], ['powder', 1, 1, 1], ['tlight', 1, 1, 0.2], ['comp', 1, 1, 0.1], ['comp_p', 1, 1, 0.1], ['mag_p', 1, 1, 0.15], ['laser', 1, 1, 0.1], ['grip', 1, 1, 0.15], ['grenade', 1, 1, 0.4]],
 };
 
 const CONT_NAMES = { airdrop: 'Груз с самолёта', crate: 'Военный ящик', toolbox: 'Ящик с инструментами', medbag: 'Медсумка', jacket: 'Куртка', safe: 'Сейф', cabinet: 'Шкаф', fridge: 'Холодильник', dresser: 'Комод', pc: 'Компьютер', uaz: 'Разбитый УАЗ', body: 'Тело' };
@@ -349,7 +350,7 @@ LOOT.medbag.push(['tourniquet', 1, 2, 2], ['analgin', 1, 2, 2], ['stim', 1, 1, 0
 LOOT.jacket.push(['cigs', 1, 4, 2], ['lighter', 1, 1, 1], ['coins', 1, 4, 1], ['choco', 1, 1, 1.2], ['analgin', 1, 1, 0.6], ['phone', 1, 1, 0.5], ['watch', 1, 1, 0.4], ['ring', 1, 1, 0.25], ['medal', 1, 1, 0.12]);
 LOOT.safe.push(['ring', 1, 2, 1.2], ['coins', 3, 10, 1.5], ['watch', 1, 1, 1], ['medal', 1, 2, 0.8], ['hdd', 1, 1, 0.8], ['icon', 1, 1, 0.35], ['stim', 1, 1, 0.3]);
 LOOT.airdrop.push(['stim', 1, 2, 1.2], ['repkit', 1, 1, 1], ['galety', 2, 3, 1]);
-LOOT.bandit.push(['cigs', 1, 3, 1.5], ['lighter', 1, 1, 0.5], ['coins', 1, 3, 0.4], ['galety', 1, 1, 0.6], ['tourniquet', 1, 1, 0.5], ['analgin', 1, 1, 0.4], ['energy', 1, 1, 0.4], ['watch', 1, 1, 0.12], ['phone', 1, 1, 0.15]);
+LOOT.bandit.push(['cigs', 1, 3, 1.5], ['lighter', 1, 1, 0.5], ['coins', 1, 3, 0.4], ['galety', 1, 1, 0.3], ['tourniquet', 1, 1, 0.5], ['analgin', 1, 1, 0.4], ['energy', 1, 1, 0.4], ['watch', 1, 1, 0.12], ['phone', 1, 1, 0.15]);
 // мебель в домах: еда, вещи хозяев, электроника
 Object.assign(LOOT, {
   fridge:  [['stew', 1, 2, 2], ['water', 1, 2, 3], ['milk', 1, 1, 2], ['energy', 1, 2, 2], ['choco', 1, 2, 2], ['galety', 1, 1, 1], ['alcohol', 1, 1, 0.8]],
@@ -476,5 +477,6 @@ const PERK_TREE = [
   ] },
 ];
 const PERKS = Object.fromEntries(PERK_TREE.flatMap(b => b.perks.map((p, i) => [p.id, Object.assign(p, { branch: b.name, tier: i, prev: i ? b.perks[i - 1].id : null })])));
-// опыт персонажа: уровень L нужен 80·L·(L+1)/2 опыта
+// опыт персонажа: уровень L требует EXP_LVL·L·(L+1)/2 опыта, навык уровня L — SKILL_EXP·L² (стрельба набирается быстрее прочих, поэтому ей нужно больше)
+const EXP_LVL = 160, SKILL_EXP = { shooting: 50, endurance: 37.5, strength: 37.5, search: 37.5, vitality: 37.5 };
 const EXP = { kill: 15, pmc: 40, boss: 120, search: 3, extract: 60, quest: 50 };
