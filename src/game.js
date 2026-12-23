@@ -1196,22 +1196,50 @@ function dropPlan(it, src, loc, at, cx, cy) {
   if (cellsFree(occ, W, cap, at.x, at.y, ...sizeOf(it, at.r))) return { ok: true };
   if (src === 'shop') return { ok: false };
   const from = invOf(src), hit = o && o !== it;
-  if (!from) return hit && fitsSlot(o, src.slice(5)) && wornFits(it, inv, o, cap) ? { ok: true, wear: k } : { ok: false }; // надетое — на вещь для того же слота
+  if (!from) return hit && fitsSlot(o, src.slice(5)) && wornFits(it, inv, o, cap) ? { ok: true, wear: k } : { ok: false, why: !hit ? '' : fitsSlot(o, src.slice(5)) ? `Нет места, чтобы снять ${T.name}` : `${ITEMS[o.id].name} сюда не надеть` }; // надетое — на вещь для того же слота
   // место занято — поменять местами. На крупную вещь ложимся в её угол, на мелкую — как держим
   const spots = !hit ? [at] : area(o) >= area(it) ? [{ x: o.x, y: o.y, r: at.r }, at] : [at, { x: o.x, y: o.y, r: at.r }];
-  const swap = swapPlan(it, from, inv, spots, capOf(src), cap); return { ok: !!swap, swap };
+  const swap = swapPlan(it, from, inv, spots, capOf(src), cap); return { ok: !!swap, swap, why: swap ? '' : hit ? 'Не хватает места для обмена' : '' };
 }
-// влезет ли снятая вещь it в inv, если вещь o оттуда надеть; рюкзак equip проверяет сам
+// влезет ли снятая вещь it в inv, если вещь o оттуда надеть
 function wornFits(it, inv, o, cap) {
-  if (ITEMS[it.id].type === 'pack') return true;
+  if (ITEMS[it.id].type === 'pack') { // вместимость сменится вместе с рюкзаком: примерка на копиях
+    const own = inv === SAVE.backpack, L = SAVE.backpack.filter(q => q !== o).map(q => Object.assign({}, q)); if (own) L.push({ id: it.id, n: 1 });
+    return fitAll(L, BAG_W, bagSlots() - ITEMS[it.id].slots + ITEMS[o.id].slots) && (own || !!findSpot(tidy(inv, cap, gridW(inv), o).occ, gridW(inv), cap, it));
+  }
   return !!findSpot(tidy(inv, cap, gridW(inv), o).occ, gridW(inv), cap, it);
+}
+// что будет, если отпустить предмет над слотом s: ok — встанет, why — подсказка у курсора
+const SLOT_FOR = { weapon: 'основное оружие', sling: 'длинное оружие', pistol: 'пистолет', helmet: 'шлем', armor: 'броня', pack: 'рюкзак' };
+function slotPlan(it, src, s) {
+  const o = SAVE[s], T = ITEMS[it.id].type, N = ITEMS[it.id].name, no = why => ({ ok: false, why });
+  if (src === 'slot:' + s) return { ok: true };
+  if (src === 'shop') return no('Сначала купи: перетащи в схрон или рюкзак');
+  if (o && WEAPONS[o.id] && T === 'mod') return modFits(o.id, it.id) ? { ok: true, why: 'Поставить на ' + ITEMS[o.id].name } : no(`Не ставится на ${ITEMS[o.id].name}`);
+  if (o && WEAPONS[o.id] && T === 'ammo') return calOf(it.id) === WEAPONS[o.id].ammo ? { ok: true, why: 'Зарядить ' + ITEMS[o.id].name } : no(`Не те патроны для ${ITEMS[o.id].name}`);
+  if (!fitsSlot(it, s) || (src.startsWith('slot:') && !LONG_SLOTS.includes(src.slice(5)))) return no(`Здесь только ${SLOT_FOR[s]}` + (EQUIP.includes(slotOf(it)) ? `. ${N} — в слот «${SLOT_FOR[slotOf(it)]}»` : ''));
+  if (!o) return { ok: true, why: 'Надеть: ' + N };
+  if (!src.startsWith('slot:') && !wornFits(o, invOf(src), it, capOf(src))) {
+    if (s === 'pack') return no('Сначала разгрузи рюкзак: вещи не влезут');
+    if (S.kind === 'base') { const [w, h] = sizeOf(o, 0); return no(`Нет места ${w}×${h}, чтобы снять ${ITEMS[o.id].name}`); }
+    return { ok: true, why: `Нет места: ${ITEMS[o.id].name} упадёт на землю` };
+  }
+  return { ok: true, why: `Заменить ${ITEMS[o.id].name} на ${N}` };
+}
+// подсказка у курсора: что произойдёт или почему нельзя; ms — сама исчезнет
+let noteT = 0;
+function dragNote(text, bad, ms) {
+  const n = $('dnote'); clearTimeout(noteT); n.className = text ? (bad ? 'bad' : '') : 'hidden'; if (!text) return;
+  n.textContent = text; const b = n.getBoundingClientRect(), x = drag ? drag.x : ptr.x, y = drag ? drag.y : ptr.y;
+  n.style.left = clamp(x + 18, 4, innerWidth - b.width - 4) + 'px'; n.style.top = clamp(y + 26, 4, innerHeight - b.height - 4) + 'px';
+  if (ms) noteT = setTimeout(() => n.classList.add('hidden'), ms);
 }
 function dropAt(it, src, i, loc, at, cx, cy) {
   const p = dropPlan(it, src, loc, at, cx, cy), inv = invOf(loc), from = invOf(src);
   if (src === 'shop') { if (p.ok || buyBlock(it)) buy(it, p.merge ? null : at, loc); return; }
   if (!p.ok) return;
   if (p.load != null && from) { moveItem(src, i, `load:${loc}|${p.load}`); return; }
-  if (p.wear != null) { equipAt(inv, p.wear, src.slice(5)); SFX.pick(); return; }
+  if (p.wear != null) { equipAt(inv, p.wear, src.slice(5)); return; }
   if (p.swap) {
     if (from !== inv) { from.splice(i, 1); inv.push(it); for (const [o] of p.swap.out) { inv.splice(inv.indexOf(o), 1); from.push(o); } }
     setPos(it, p.swap.at); for (const [o, to] of p.swap.out) setPos(o, to);
@@ -1248,7 +1276,7 @@ function moveItem(src, i, dst) {
 // перетаскивание мышью: предмет едет за курсором, [R] — повернуть, под ним видно, влезает ли
 let drag = null, dragged = false; // dragged — только что тащили: следующий click не считать кликом
 const dragOK = () => { const q = invOf(drag.src); return drag.src.startsWith('slot:') ? SAVE[drag.src.slice(5)] === drag.ref : q && q[drag.i] === drag.ref; };
-function dragEnd() { if (drag && drag.el) drag.el.remove(); drag = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); document.querySelectorAll('.tmark').forEach(x => x.remove()); }
+function dragEnd() { dragNote(''); if (drag && drag.el) drag.el.remove(); drag = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over', 'no')); document.querySelectorAll('.tmark').forEach(x => x.remove()); }
 $('panel').addEventListener('mousedown', e => {
   dragged = false; const c = e.button === 0 && e.target.closest('[data-src]'); if (!c) return;
   const [src, i] = c.dataset.src.split('|'), ref = src.startsWith('slot:') ? SAVE[src.slice(5)] : (invOf(src) || [])[+i]; if (!ref) return;
@@ -1264,8 +1292,8 @@ function dragShow() {
   drag.el.className = area(drag.ref) > 1 ? 'big' : '';
   if (drag.elR !== drag.r) { drag.el.innerHTML = itemImg(drag.ref, drag.r); drag.elR = drag.r; }
   drag.el.style.cssText = `--c:${px}px;--w:${w};--h:${h};left:${drag.x - drag.gx * px}px;top:${drag.y - drag.gy * px}px`;
-  document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); document.querySelectorAll('.tmark').forEach(x => x.remove());
-  drag.to = null;
+  document.querySelectorAll('.over').forEach(x => x.classList.remove('over', 'no')); document.querySelectorAll('.tmark').forEach(x => x.remove());
+  drag.to = null; let say = null;
   const t = document.elementFromPoint(drag.x, drag.y), g = t && t.closest('.tg[data-drop]'), d = t && t.closest('[data-drop]');
   if (g) {
     const b = g.getBoundingClientRect(), fx = (drag.x - b.left) / px, fy = (drag.y - b.top) / px, loc = g.dataset.drop;
@@ -1275,8 +1303,13 @@ function dragShow() {
     mark(g, !p.ok ? ' bad' : p.swap || p.wear != null ? ' swap' : '', to.x, to.y, o ? sizeOf(o) : [w, h]);
     const home = p.swap && $('panel').querySelector(`.tg[data-drop="${drag.src}"]`); // куда уйдут вещи, с которыми меняемся
     if (home) for (const [q, s] of p.swap.out) mark(home, ' away', s.x, s.y, sizeOf(q, s.r));
-    drag.to = { loc, at, cx, cy };
-  } else if (d) { d.classList.add('over'); drag.to = { drop: d.dataset.drop }; }
+    drag.to = { loc, at, cx, cy }; say = p;
+  } else if (d) {
+    const s = d.dataset.drop; if (s.startsWith('slot:')) say = slotPlan(drag.ref, drag.src, s.slice(5));
+    d.classList.add('over'); if (say && !say.ok) d.classList.add('no'); drag.to = { drop: s };
+  }
+  if (say && !say.ok) drag.to.no = say.why;
+  dragNote(say && say.why, say && !say.ok);
 }
 addEventListener('mousemove', e => {
   if (!drag) return;
@@ -1290,8 +1323,15 @@ addEventListener('mouseup', e => {
   dragged = true; setTimeout(() => dragged = false); // click приходит сразу за mouseup
   if (panel && dragOK() && drag.to) {
     const { src, i, ref, to } = drag; dragEnd();
-    if (to.loc) dropAt(ref, src, i, to.loc, to.at, to.cx, to.cy); else moveItem(src, i, to.drop);
+    const at = [to.drop, src].find(x => x && x.startsWith('slot:')), slot = at && at.slice(5), was = slot && SAVE[slot];
+    if (to.no) dragNote(to.no, true, 2500);
+    else if (to.loc) dropAt(ref, src, i, to.loc, to.at, to.cx, to.cy); else moveItem(src, i, to.drop);
     if (S.kind === 'base') writeSave(); refreshPanel();
+    const o = slot && SAVE[slot]; // одинаковые вещи на вид не отличить — замену видно по вспышке слота и подписи
+    if (o && o !== was) {
+      const I = ITEMS[o.id]; SFX.pick(); dragNote(`Надето: ${I.name}${WEAPONS[o.id] ? ` · ${o.mag || 0}/${magOf(o)}` : I.dur ? ` · ${Math.ceil(o.dur)}/${I.dur}` : ''}`, false, 1800);
+      const el = $('panel').querySelector(`.slot[data-drop="slot:${slot}"]`); if (el) el.classList.add('fresh');
+    }
   } else dragEnd();
 });
 addEventListener('blur', dragEnd);

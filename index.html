@@ -97,7 +97,9 @@
   .islots { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } @media (max-width: 700px) { .islots { grid-template-columns: 1fr; } }
   .islot h3 { margin-top: 10px; } .icur { display: flex; align-items: center; gap: 10px; min-height: 36px; } .icur img { width: 32px; height: 32px; image-rendering: pixelated; } .icur span { flex: 1; } .icur small { font-size: 11px; }
   .iopt { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; margin-top: 6px; } .iopt .cell small { display: block; font-size: 10px; line-height: 1.2; margin-top: 2px; } .iopt .cell b { font-size: 11px; font-weight: 600; }
-  .over { outline: 2px dashed var(--acc); outline-offset: 2px; }
+  .over { outline: 2px dashed var(--acc); outline-offset: 2px; } .over.no { outline-color: var(--red); } .slot.over.no { border-color: var(--red); }
+  .slot.fresh { animation: fresh .9s ease-out; } @keyframes fresh { from { background: var(--grn); border-color: var(--grn); } }
+  #dnote { position: fixed; z-index: 26; pointer-events: none; padding: 4px 9px; max-width: 340px; font-size: 14px; color: var(--grn); background: #0c0d0bf2; border: 1px solid var(--grn); } #dnote.bad { color: #ff8a78; border-color: var(--red); }
   .cell[draggable] { cursor: grab; }
   .tabs { display: flex; gap: 6px; margin: 4px 0 8px; } .tabs button { background: #2a2b24; color: var(--dim); } .tabs button.on { background: var(--acc); color: #111; }
   .wanted { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
@@ -354,23 +356,24 @@
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
+<div id="dnote" class="hidden"></div>
 <script>/* ТОЛЬКО ТЕСТОВАЯ СБОРКА: копия сохранения до пересчёта опыта (PR 75): если что-то пропадёт, её можно вернуть */ { const s = localStorage.getItem('efr-save'), k = 'efr-save-before-138'; if (s && !localStorage.getItem(k) && !JSON.parse(s).slow) localStorage.setItem(k, s); }</script>
-<script src="src/data.js?v=139"></script>
-<script src="src/grid.js?v=139"></script>
-<script src="src/art.js?v=139"></script>
-<script src="src/world.js?v=139"></script>
-<script src="src/base.js?v=139"></script>
-<script src="src/world-art.js?v=139"></script>
-<script src="src/music.js?v=139"></script>
-<script src="src/comics.js?v=139"></script>
-<script src="src/quests.js?v=139"></script>
-<script src="src/siege.js?v=139"></script>
-<script src="src/final.js?v=139"></script>
-<script src="src/station.js?v=139"></script>
-<script src="src/sfx-data.js?v=139"></script>
-<script src="src/sfx.js?v=139"></script>
-<script src="src/impact.js?v=139"></script>
-<script src="src/game.js?v=139"></script>
-<script src="src/test-siege-log.js?v=139"></script>
+<script src="src/data.js?v=149"></script>
+<script src="src/grid.js?v=149"></script>
+<script src="src/art.js?v=149"></script>
+<script src="src/world.js?v=149"></script>
+<script src="src/base.js?v=149"></script>
+<script src="src/world-art.js?v=149"></script>
+<script src="src/music.js?v=149"></script>
+<script src="src/comics.js?v=149"></script>
+<script src="src/quests.js?v=149"></script>
+<script src="src/siege.js?v=149"></script>
+<script src="src/final.js?v=149"></script>
+<script src="src/station.js?v=149"></script>
+<script src="src/sfx-data.js?v=149"></script>
+<script src="src/sfx.js?v=149"></script>
+<script src="src/impact.js?v=149"></script>
+<script src="src/game.js?v=149"></script>
+<script src="src/test-siege-log.js?v=149"></script>
 </body>
 </html>
