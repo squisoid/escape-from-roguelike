@@ -166,6 +166,15 @@ function wagon(m, r, x, y) {
   const [spr, w, b] = WAGONS[r() * WAGONS.length | 0], o = obj(m, 'decor', x, y, { spr, solid: false });
   o.cells = w; o.x = x * T + w * T / 2; o.y = y * T + 13; blocks(m, x, y, w, 1, b); return w; // колёса на ближнем рельсе
 }
+// вагон связи («Позывной «Сокол»»): 11 клеток на 3 — задняя стена, проход внутри, рельсы с лесенкой к двери. Рисует его commsWagon() в world-art.js
+const WAGON_W = 11, WAGON_DOOR = 7; // дверь — клетки 7 и 8 от левого края
+function commsWagonAt(m, x, y) { // y — ряд рельсов
+  m.wagon = { x, y: y - 2, w: WAGON_W, h: 3 };
+  blocks(m, x, y - 2, WAGON_W, 3, 'o'); blocks(m, x + 1, y - 1, WAGON_W - 2, 1, 0); blocks(m, x + WAGON_DOOR, y, 2, 1, 0);
+  cont(m, 'safe', x + 1, y - 1); Object.assign(m.conts[m.conts.length - 1], { x: x * T + 26, y: y * T - 14, story: true });
+  m.lights.push({ x: (x + WAGON_DOOR + 1) * T, y: y * T - 8, r: 44, c: '255,205,130', gy: y * T - 8 }); // свет из двери
+  for (const dx of [1, 9]) enemy(m, x + dx, y + 2); // двое сторожат снаружи
+}
 const GEN = {
   zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket', 'pc'], safe: .08,
     conts: 40, barriers: 26, barrels: 22, trees: 60, exits: ['Ж/Д мост', 'Блокпост', 'Дыра в заборе', 'Канализация'] },
@@ -208,11 +217,13 @@ function tryRaid(loc, seed, story) {
   }
   // ж/д станция: пути с вагонами и перрон
   if (G.rails) {
-    m.rails = [];
+    m.rails = []; const wk = story ? 1 + (r() * 2 | 0) : -1; // путь, на котором стоит вагон связи: один из средних
     for (let k = 0; k < 4; k++) {
       const y = 10 + k * 9 + (r() * 3 | 0); fill(m, 0, y, W, 1, '='); m.rails.push({ y }); mark(0, y - 1, W, 3);
+      if (k === wk) { const x = 22 + (r() * 22 | 0); commsWagonAt(m, x, y); mark(x - 1, y - 3, WAGON_W + 2, 6); }
+      const past = x => k === wk && x + 8 > m.wagon.x && x < m.wagon.x + WAGON_W + 1 ? m.wagon.x + WAGON_W + 1 : x; // состав обходит вагон связи
       // один-два состава по 1-2 вагона, края карты свободны: там выходы и проходы между путями
-      for (let x = 10 + (r() * 12 | 0), n = 0; n < 2; n++, x += 14 + (r() * 14 | 0)) for (let q = r() < .4 ? 2 : 1; q > 0 && x < W - 17; q--) { x += wagon(m, r, x, y); if (q === 1 && r() < .4) loot(x, y, true); }
+      for (let x = 10 + (r() * 12 | 0), n = 0; n < 2; n++, x += 14 + (r() * 14 | 0)) for (let q = r() < .4 ? 2 : 1; q > 0 && (x = past(x)) < W - 17; q--) { x += wagon(m, r, x, y); if (q === 1 && r() < .4) loot(x, y, true); }
     }
     const py = 10 + 4 * 9 + 2; fill(m, 4, py, W - 8, 2, '_'); mark(4, py, W - 8, 2);
     const bx = 20 + (r() * 30 | 0); box(m, bx, py + 3, 20, 8, 'brick'); gap(m, bx + 9, py + 3, 2, 1); gap(m, bx + 9, py + 10, 2, 1); gap(m, bx, py + 6, 1, 2);
@@ -314,6 +325,7 @@ function tryRaid(loc, seed, story) {
   // связность
   const seen = reach(m, sp.x, sp.y);
   for (const e of m.extracts) if (!seen[Math.floor(e.y / T) * W + Math.floor(e.x / T)]) return null;
+  if (m.wagon && (!seen[(m.wagon.y + 1) * W + m.wagon.x + 1] || Math.hypot(m.wagon.x + 5 - sp.x, m.wagon.y - sp.y) < 24)) return null; // до вагона связи надо дойти, и не с первых шагов
   m.conts = m.conts.filter(c => seen[c.ty * W + c.tx]);
   m.enemies = m.enemies.filter(e => seen[e.ty * W + e.tx] && Math.hypot(e.tx - sp.x, e.ty - sp.y) > 18);
   // оружие бандитов — по рейтингу опасности карты
