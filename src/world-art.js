@@ -165,6 +165,24 @@ function groundHD(m, seed, a, W) {
   }
 }
 
+// ---------- Вагон связи ----------
+// q — m.wagon в клетках. Две картинки одна поверх другой: внутренность и корпус с открытой дверью. Герой вошёл — корпус тает; кто-то прошёл позади вагона — бледнеет всё
+for (const k of ['w_comms', 'w_comms_in']) loadWorld(k, i => OBJ[k] = i);
+const wagonBox = q => { const w = 176, h = 84; return { x: q.x * T, y: (q.y + 2) * T + 14 - h, w, h }; }; // место картинки в мире, 2 точки на пиксель
+const inWagon = (q, c) => c.x > q.x * T && c.x < (q.x + q.w) * T && c.y > (q.y + 1) * T && c.y < (q.y + 3) * T - 4;
+function commsWagon(q, L, hid, sx, sy, dt) {
+  const out = OBJ.w_comms, ins = OBJ.w_comms_in; if (!out || !ins) return;
+  const b = wagonBox(q), X = b.x - sx, Y = b.y - sy, to = (v, on) => clamp((v ?? 0) + (on ? 5 : -5) * dt, 0, 1); if (X > VW || X + b.w < 0 || Y > VH || Y + b.h < 0) return;
+  q.cut = to(q.cut, inWagon(q, S.player)); q.dim = to(q.dim, hid.some(c => c.x > b.x && c.x < b.x + b.w && c.y > b.y + 6 && c.y <= (q.y + 1) * T));
+  const put = (img, a) => { if (a <= 0) return; ctx.globalAlpha = a; ctx.drawImage(hdSprite(img, DN), X, Y, b.w, b.h); ctx.globalAlpha = 1; };
+  drawShade(out, X, Y, true);
+  L.push([(q.y + 1) * T + 1, () => put(ins, 1 - q.dim * (1 - q.cut))], [(q.y + 3) * T - 3, () => put(out, (1 - q.cut) * (1 - q.dim * .6))]);
+}
+// внутри видно весь вагон: туман и темнота над ним рассеиваются (g — слой, из которого вырезают)
+function wagonFog(q, g, sx, sy) {
+  if (!q.cut) return; const b = wagonBox(q); g.fillStyle = `rgba(0,0,0,${q.cut})`; g.fillRect(b.x - sx + 2, b.y - sy + 14, b.w - 4, 58);
+}
+
 // ---------- Блоки ----------
 const HD_LINE = '#0f1013', _bhd = {};
 const texMod = (g, k, sx, sy, dx, dy, w, h) => { const t = WTEX[k]; g.drawImage(t, sx % (t.width - w + 1), sy % (t.height - h + 1), w, h, dx, dy, w, h); };
