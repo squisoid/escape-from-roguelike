@@ -349,6 +349,7 @@ function questGuard(o) {
 function raidGun() { const D = Object.entries(DANGER[S.m.danger].w); let r = Math.random() * D.reduce((a, x) => a + x[1], 0); return D.find(v => (r -= v[1]) < 0)[0]; }
 function putQuest(g, step, at) {
   const o = { type: 'decor', spr: step.spr, x: at.x * T + 8, y: at.y * T + (at.wall ? 6 : 13), tx: at.x, ty: at.y, interact: 'quest', g, step }; if (step.flat) o.z = 2; // у стены — вплотную к ней
+  if (at.wall) o.k = at.y * T + 1; // рисуется сразу после стены: кто подошёл вплотную, тот всегда спереди
   S.m.objs.push(o); questGuard(o); if (at.wall ? !step.flat : !step.on && !step.escort) S.m.block[at.y * S.m.w + at.x] = 'o'; return o;
 }
 // шаги на заданных местах карты: сделанные в прошлых рейдах остаются на виду, но уже пустые
