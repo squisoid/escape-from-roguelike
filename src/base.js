@@ -378,7 +378,19 @@ function baseFx(o, x, y, img) { // x — центр, y — низ спрайта
     ctx.save(); ctx.translate(tx, ty); if (got) TROPHY[k](ctx); else P(ctx, 'rgba(0,0,0,.35)', 0, hd ? 6 : 5, 5, hd ? 1 : 2); ctx.restore(); });
   if (o.fx === 'cat' && S.purr > q) { const u = t - ((S.purr - q) * -3 | 0) % 4; P(ctx, '#ff7a8a', l + 7, u - 4, 2, 1); P(ctx, '#ff7a8a', l + 10, u - 4, 2, 1); P(ctx, '#ff7a8a', l + 7, u - 3, 5, 1); P(ctx, '#ff7a8a', l + 8, u - 2, 3, 1); }
 }
-function petCat() { S.purr = S.t + 2.5; SFX.tone(520, 0.28, 0.05, 'triangle', 760); setTimeout(() => SFX.tone(60, 1.4, 0.05, 'sawtooth', 52), 320); log('Кот мурчит. Стало спокойнее.'); }
+const CAT_HEAL = 5; // здоровья за одно поглаживание
+function petCat() {
+  const p = S.player, was = p.hp; p.hp = Math.min(p.max, p.hp + CAT_HEAL);
+  const got = Math.ceil(p.hp) - Math.ceil(was); // столько же прибавится в цифрах на экране
+  if (p.hp > was) { SAVE.hp = p.hp; writeSave(); }
+  S.purr = S.t + 2.5; SFX.tone(520, 0.28, 0.05, 'triangle', 760); setTimeout(() => SFX.tone(60, 1.4, 0.05, 'sawtooth', 52), 320);
+  if (got > 0) healPop(p, got);
+  log(got > 0 ? `Кот мурчит. Здоровье +${got}.` : 'Кот мурчит. Стало спокойнее.', got > 0 ? 'acc' : '');
+}
+function healPop(c, n) { // зелёное «+5» всплывает над головой
+  const d = document.createElement('div'), at = toCss(c.x, c.y - 42); d.className = 'healpop'; d.textContent = '+' + n;
+  d.style.left = at.x + 'px'; d.style.top = at.y + 'px'; d.onanimationend = () => d.remove(); $('hud').appendChild(d);
+}
 // груша: висит на цепи, от удара качается (пружина с затуханием); серия — удары без паузы
 function punchBag(o) {
   const p = S.player; if ((p.punchCd || 0) > S.t) return;
