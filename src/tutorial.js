@@ -1,95 +1,118 @@
 'use strict';
-// Обучение в прологе: пока бандиты далеко, по одному действию за раз, следующий шаг — когда получился предыдущий.
-// После обучения те же карточки дают короткие советы по случаю (TIPS), каждый один раз за пролог.
+// Пролог: порядок событий у места аварии (часовой спиной, засада по пути к Борису, двое на шум) и обучение поверх них.
+// Карточка обучения (CARDS) показывает клавиши для того, что нужно сделать прямо сейчас; между ними — короткие советы (TIPS), каждый один раз.
+// События идут и без обучения: пропуск убирает только карточки и обязательное ранение.
 
 // клавиша действия — из списка управления, чтобы подсказки не разошлись с настройками
 const keyOf = what => CONTROLS.flatMap(c => c[1]).find(r => r[1].startsWith(what))[0];
-const TUT_HP = 80, TUT_MAG = 3; // с чем герой приходит в себя: есть что перевязать и что дозарядить
-let tutKnown = new Set(), tutSkip = false; // пройденные шаги и отказ от обучения: после смерти не повторяем
+let tutKnown = new Set(), tutSkip = false; // показанные карточки и отказ от обучения: после смерти не повторяем
 
+// ---------- События ----------
+const PRO = { guard: [19, 39], ambush: [14, 25], yard: [[11, 15], [23, 20], [14, 25]] }; // часовой на дороге правее УАЗа; засада; кто стоит во дворе на карте (в прологе вместо них засада и двое бегущих)
+const proFoes = m => m.enemies.filter(e => !PRO.yard.some(([x, y]) => e.tx === x && e.ty === y));
+function proFoe(tx, ty, o) { const e = mkEnemy({ tx, ty, w: 'pm' }, 'prologue'); Object.assign(e, o); S.enemies.push(e); return e; }
+function proSetup() {
+  S.pro = { calm: true, guard: proFoe(...PRO.guard, { hp: 1, max: 1, blind: true, aim: 0 }), // calm — пока бой учебный, шум не поднимает остальных бандитов
+    ambush: proFoe(...PRO.ambush, { still: true, aim: Math.PI / 2, sight: 170 }), run: null };
+}
+// двое бегут на шум: из-за края экрана, с разных сторон
+function proRunners() {
+  const p = S.player, m = S.m, ok = reach(m, p.x / T | 0, (p.y - 2) / T | 0), C = [];
+  for (let ty = 1; ty < m.h - 1; ty++) for (let tx = 1; tx < m.w - 1; tx++) {
+    const dx = Math.abs(tx * T + 8 - p.x), dy = Math.abs(ty * T + 12 - p.y); if (!ok[ty * m.w + tx] || m.ground[ty * m.w + tx] === '_' || (dx < VW * 0.63 + 12 && dy < VH * 0.63 + 40)) continue; // камера сдвигается за прицелом на восьмую часть кадра
+    C.push({ tx, ty, d: Math.hypot(dx, dy) });
+  }
+  C.sort((a, b) => a.d - b.d); const a = C[0], b = C.find(c => Math.hypot(c.tx - a.tx, c.ty - a.ty) > 8) || C[1];
+  return [a, b].map(c => proFoe(c.tx, c.ty, { hp: 40, max: 40, spd: 1.5, acc: 1.3, dmgMul: 0.45, pathN: 6000 }));
+}
+// первый выстрел из засады ранит всегда: на этом показываем лечение
+function proWound(e) {
+  const p = S.player, a = Math.atan2(p.y - e.y, p.x - e.x);
+  damage(p, 1, { vx: Math.cos(a) * 400, vy: Math.sin(a) * 400, team: 1, src: e, gun: 'pm' });
+  p.hp = Math.min(p.hp, p.max * 0.65); if (!p.bleed) { p.bleed = true; log(`Кровотечение! [${keyOf('лечиться')}] — бинт`, 'red'); }
+  S.pro.wound = true; Object.assign(e, { sure: false, acc: 2.4, dmgMul: 0.25 }); // дальше мажет: дать время перевязаться
+}
+function updatePro(dt) {
+  const P0 = S.pro, p = S.player, e = P0 && P0.ambush; if (!P0 || p.dead) return;
+  if (!e.dead) {
+    if (e.state === 'idle' && dist(e, p) < 150 && los(S.m, e.x, e.y - 2, p.x, p.y - 2)) { e.state = 'combat'; e.react = 0.35; e.last = { x: p.x, y: p.y }; } // с какой стороны ни подойди
+    if (e.sure) {
+      if (P0.hitT == null && e.shotT > S.t) P0.hitT = dist(e, p) / 430;
+      else if (P0.hitT != null && (P0.hitT -= dt) <= 0) proWound(e);
+      if (e.hp < e.max && (P0.sureT = (P0.sureT || 0) + dt) > 3) e.sure = false; // выстрелить так и не смог
+    }
+  }
+  if (P0.wound && !S.st.heals && !tutSkip) p.hp = Math.max(p.hp, 30); // пока учимся лечиться, не умираем
+  if (!P0.run && hasItem('kedr') && !S.ui) P0.run = proRunners();
+  if (P0.run && P0.calm) {
+    for (const r of P0.run) if (!r.dead && r.state !== 'combat') { r.state = 'search'; r.last = { x: p.x, y: p.y }; }
+    if (P0.run.every(r => r.dead)) P0.calm = false;
+  }
+}
+
+// ---------- Обучение ----------
 const uazCont = () => S.conts.find(c => c.type === 'uaz');
-const tutFoe = () => S.tut.foe;
-// goal — строка задачи, keys — [клавиши, что делают], note — мелкая строка, start — при начале шага, pos — куда ведёт стрелка
-const TUT = [
-  { id: 'move', goal: 'Осмотрись: пройдись вокруг', keys: () => [[keyOf('идти'), 'идти']], note: 'W — вверх, S — вниз, A — влево, D — вправо', done: t => t.walk > 70 },
-  { id: 'run', goal: 'Попробуй пробежаться', keys: () => [[keyOf('бежать'), 'держи на ходу, чтобы бежать']], note: 'Бег тратит выносливость: это нижняя полоска слева внизу', done: t => t.run > 0.7 },
-  { id: 'search', every: true, goal: 'Обыщи разбитый УАЗ', keys: () => uazCont().searched ? [[keyOf('обыскать'), 'забрать всё, что внутри']] : [[keyOf('обыскать'), 'обыскать: подойди к машине вплотную']],
-    note: 'К цели всегда ведёт жёлтая стрелка', pos: () => S.m.uaz, start: () => { radioCut(); $('rpop').classList.add('off'); }, // клавиша обыска ещё и закрывает рацию: первое нажатие должно открыть машину
-    done: () => uazCont().searched && !uazCont().items.some(i => i.id === 'a9' || i.id === 'bandage') },
-  { id: 'heal', goal: 'Перевяжи рану', keys: () => [[keyOf('лечиться'), 'лечиться'], [keyOf('аптечка'), 'аптечка: для тяжёлых ран']], note: 'Здоровье — красная полоска слева внизу. Если пошла кровь, тоже перевяжись',
-    start: () => closePanel(), done: () => S.st.heals > 0 || S.player.hp >= S.player.max || !invCount(SAVE.backpack, 'bandage') && !invCount(SAVE.backpack, 'medkit') },
-  { id: 'reload', goal: 'Перезаряди пистолет', keys: () => [[keyOf('перезарядить'), 'перезарядить']], note: 'Справа внизу: сколько патронов в магазине и сколько в запасе', start: () => closePanel(),
-    done: () => { const w = S.player.weapon; return !w || w.mag >= magOf(w) || !ammoTypes(w).some(k => invCount(SAVE.backpack, k)); } },
-  { id: 'shoot', goal: 'Подстрели бандита', pos: () => tutFoe(), done: () => tutFoe().dead,
-    keys: () => { const w = S.player.weapon; return w && !w.mag ? [[keyOf('перезарядить'), 'магазин пуст, перезаряди']] : [['Мышь', 'наведи прицел на бандита'], ['ПКМ', 'держи правую кнопку: точнее'], ['ЛКМ', 'левая кнопка: стрелять']]; },
-    note: 'Попадание в голову бьёт вдвое сильнее', start: () => { S.tut.foe = tutScout(); log('Дед: «Сокол, к машине кто-то идёт. Он один. Подпусти поближе и стреляй.»', 'radio'); } },
+const lowMag = () => { const w = S.player.weapon; return w && S.player.reload <= 0 && w.mag <= magOf(w) / 4 && invCount(SAVE.backpack, ammoOf(w)) > 0; };
+const reloadRow = () => [keyOf('перезарядить'), 'магазин почти пуст, перезаряди'];
+// when — пора показать, done — получилось; goal — задача вместо обычной (стрелки тогда нет)
+const CARDS = [
+  { id: 'heal', goal: 'Тебя ранили! Перевяжись', when: () => S.pro.wound, done: () => S.st.heals > 0 && !S.player.bleed || !['bandage', 'medkit'].some(k => invCount(SAVE.backpack, k)), keys: () => [[keyOf('лечиться'), 'перевязаться'], [keyOf('аптечка'), 'аптечка: для тяжёлых ран']],
+    note: 'Отойди за контейнер: пока лечишься, стрелять нельзя. Здоровье — красная полоска слева внизу' },
+  { id: 'move', goal: 'Осмотрись: пройдись вокруг', when: () => S.objIdx === 0, done: t => t.walk > 70, keys: () => [[keyOf('идти'), 'идти'], [keyOf('бежать'), 'держи на ходу, чтобы бежать']], note: 'W — вверх, S — вниз, A — влево, D — вправо' },
+  { id: 'search', when: () => S.objIdx === 0, done: () => S.objIdx > 0, start: () => { radioCut(); $('rpop').classList.add('off'); }, // клавиша обыска ещё и закрывает рацию: первое нажатие должно открыть машину
+    keys: () => !S.ui ? [[keyOf('обыскать'), 'обыскать: подойди вплотную']] : uazCont().items.length ? [[keyOf('обыскать'), 'забрать всё']] : [[keyOf('обыскать'), 'закрыть']], note: 'К цели ведёт жёлтая стрелка' },
+  { id: 'shoot', when: () => S.objIdx === 1, done: () => S.pro.guard.dead, keys: () => [lowMag() ? reloadRow() : ['Мышь', 'наведи прицел на бандита'], ['ПКМ', 'держи правую кнопку: прицелиться'], ['ЛКМ', 'левая кнопка: выстрелить']], note: 'Он стоит спиной и не слышит. Подойди поближе, чтобы пуля долетела' },
+  { id: 'gun', when: () => S.pro.run && S.pro.calm, done: () => SAVE.hand === 'weapon' && S.tut.burst > 0.5, keys: () => SAVE.hand !== 'weapon' ? [[keyOf('основное оружие'), 'взять «Кедр» в руки'], [keyOf('пистолет'), 'вернуться к пистолету']] : [lowMag() ? reloadRow() : ['ЛКМ', 'держи: бьёт очередью']], note: 'На тебя бегут двое. Стреляй из-за угла контейнера' },
 ];
+const CARD_N = ['move', 'search', 'shoot', 'heal', 'gun']; // порядок для счётчика
 const foeNear = () => S.enemies.some(e => !e.dead && e.state === 'combat' && dist(e, S.player) < 300 && seen(e));
 // советы по случаю, первые важнее; t — сколько секунд висит, если совет не выполнили
 const TIPS = [
   { id: 'heal', t: 12, when: () => (S.player.bleed || S.player.hp < S.player.max * 0.5) && !S.heal && ['bandage', 'medkit'].some(k => invCount(SAVE.backpack, k)), keys: () => [[keyOf('лечиться'), S.player.bleed ? 'остановить кровь' : 'подлечиться']], note: 'Сначала спрячься: пока лечишься, стрелять нельзя' },
-  { id: 'gun', t: 20, when: () => SAVE.weapon && SAVE.hand !== 'weapon', keys: () => [[keyOf('основное оружие'), 'взять автомат в руки'], [keyOf('пистолет'), 'вернуться к пистолету']] },
-  { id: 'reload', t: 8, when: () => { const w = S.player.weapon; return w && S.player.reload <= 0 && w.mag <= magOf(w) / 4 && invCount(SAVE.backpack, ammoOf(w)); }, keys: () => [[keyOf('перезарядить'), 'перезарядить']], note: 'Лучше за укрытием, до того как магазин опустеет' },
+  { id: 'reload', t: 10, when: lowMag, keys: () => [[keyOf('перезарядить'), 'перезарядить']], note: 'Справа внизу: сколько патронов в магазине и сколько в запасе' },
   { id: 'cover', t: 9, when: foeNear, keep: true, text: 'Прячься за стенами и контейнерами: пули их не пробивают. Выглянул, выстрелил, спрятался.' },
   { id: 'nade', t: 10, when: () => invCount(SAVE.backpack, 'grenade') > 0, keys: () => [[keyOf('бросить гранату'), 'бросить гранату туда, где прицел']], note: 'Взрыв через 2 секунды, задевает и тебя' },
-  { id: 'bag', t: 12, when: () => SAVE.weapon && !foeNear(), keys: () => [[keyOf('рюкзак'), 'рюкзак и снаряжение'], [keyOf('настройки'), 'все клавиши и сложность']] },
+  { id: 'bag', t: 12, when: () => S.objIdx > 3 && !foeNear(), keys: () => [[keyOf('рюкзак'), 'рюкзак и снаряжение'], [keyOf('настройки'), 'все клавиши и сложность']] },
 ];
-
-// бандит для первого боя: выходит из-за края экрана, видит недалеко, стреляет плохо и слабо
-function tutScout() {
-  const p = S.player, m = S.m, far = VW / 2 * 1.25 + 16, ok = reach(m, p.x / T | 0, (p.y - 2) / T | 0); let best = null;
-  for (let ty = 37; ty < 44; ty++) for (let tx = 1; tx < 60; tx++) { // дорога и обочина у места аварии
-    const d = Math.abs(tx * T + 8 - p.x); if (d < far || !ok[ty * m.w + tx]) continue;
-    const k = d + Math.abs(ty - 39) * 8; if (!best || k < best.k) best = { tx, ty, k };
-  }
-  const e = mkEnemy({ tx: best ? best.tx : 40, ty: best ? best.ty : 39, w: 'pm' }, 'prologue');
-  Object.assign(e, { hp: 40, max: 40, spd: 1.5, sight: 130, acc: 2.2, dmgMul: 0.3, pathN: 6000 }); S.enemies.push(e); return e;
-}
 
 // fresh — новая игра, иначе повтор после смерти
 function tutBegin(fresh) {
   if (fresh) { tutKnown = new Set(); tutSkip = false; }
-  const T0 = S.tut = { on: false, walk: 0, run: 0, seen: new Set(), okT: 0 };
-  T0.steps = tutSkip || tutKnown.has('shoot') ? [] : TUT.filter(s => s.every || !tutKnown.has(s.id));
-  if (!T0.steps.length) { log(OBJECTIVES[0].radio, 'radio'); return; }
-  T0.on = true; T0.x = S.player.x; T0.y = S.player.y;
-  if (T0.steps.some(s => s.id === 'heal')) S.player.hp = Math.min(S.player.hp, TUT_HP);
-  if (T0.steps.some(s => s.id === 'reload') && SAVE.pistol) SAVE.pistol.mag = Math.min(SAVE.pistol.mag, TUT_MAG);
-  if (T0.steps[0].id === 'move') log('Дед: «Сокол, приём! Живой? Бандиты далеко, время есть. Проверь, целы ли ноги.»', 'radio');
-  tutNext();
+  S.tut = { cur: null, tip: null, walk: 0, burst: 0, x: S.player.x, y: S.player.y, seen: new Set(), okT: 0 };
+  S.pro.ambush.sure = !tutSkip && !tutKnown.has('heal');
+  if (tutSkip || tutKnown.has('move')) log(OBJECTIVES[0].radio, 'radio');
+  else log('Дед: «Сокол, приём! Живой? Проверь, целы ли ноги, и осмотри машину.»', 'radio');
+  tutPick();
 }
-const tutOn = () => !!(S.tut && S.tut.on);
-function tutNext() { const s = S.tut.cur = S.tut.steps.shift(); if (!s) { S.tut.on = false; return; } if (s.start) s.start(); }
-// пропуск: герой цел и заряжен, как если бы обучения не было
+const tutOn = () => !!(S.tut && S.tut.cur && !tutSkip);
+function tutPick() {
+  const t = S.tut, c = tutSkip ? null : CARDS.find(c => !tutKnown.has(c.id) && c.when() && !c.done(t)) || null;
+  if (c !== t.cur) { t.cur = c; if (c) { t.tip = null; if (c.start) c.start(); } }
+}
 function tutStop() {
   if (!tutOn() || S.player.dead) return;
-  const T0 = S.tut; tutSkip = true; T0.on = false; T0.cur = null; T0.okT = 0;
-  if (!S.st.heals && !T0.foe) S.player.hp = S.player.max;
-  if (SAVE.pistol && !T0.foe) SAVE.pistol.mag = Math.max(SAVE.pistol.mag, magOf(SAVE.pistol));
-  radioCut(); if (!OBJECTIVES[0].done()) log(OBJECTIVES[0].radio, 'radio'); SFX.click();
+  tutSkip = true; S.tut.cur = S.tut.tip = null; S.pro.ambush.sure = false; SFX.click();
+  if (S.objIdx === 0) { radioCut(); log(OBJECTIVES[0].radio, 'radio'); }
 }
 function updateTut(dt) {
-  const T0 = S.tut, p = S.player; if (!T0 || p.dead) return;
-  if (T0.okT > 0) { T0.okT -= dt; if (T0.okT <= 0 && T0.on) tutNext(); return; }
-  if (T0.on) {
-    T0.walk += Math.hypot(p.x - T0.x, p.y - T0.y); T0.x = p.x; T0.y = p.y; if (p.sprint) T0.run += dt;
-    const e = T0.foe; if (e && !e.dead && e.state !== 'combat') { e.state = 'search'; e.last = { x: p.x, y: p.y }; } // идёт к герою, где бы тот ни был
-    if (T0.cur.done(T0)) { tutKnown.add(T0.cur.id); T0.okT = 0.9; SFX.tone(880, 0.12, 0.05, 'triangle', 1320); }
-    return;
-  }
-  if (tutSkip) return;
-  const c = T0.tip;
-  if (S.ui) { if (S.ui.kind === 'inv') { T0.seen.add('bag'); if (c && c.id === 'bag') T0.tip = null; } return; } // окно закрывает карточку: время совета не идёт
-  if (c) { T0.tipT -= dt; if (T0.tipT <= 0 || (!c.keep && !c.when())) T0.tip = null; else return; }
-  const n = TIPS.find(t => !T0.seen.has(t.id) && t.when()); if (n) { T0.seen.add(n.id); T0.tip = n; T0.tipT = n.t; }
+  const t = S.tut, p = S.player; if (!t || tutSkip || p.dead) return;
+  t.walk += Math.hypot(p.x - t.x, p.y - t.y); t.x = p.x; t.y = p.y;
+  if (SAVE.hand === 'weapon' && mouse.down && !S.ui && p.reload <= 0 && p.weapon.mag) t.burst += dt;
+  if (t.okT > 0) { t.okT -= dt; if (t.okT > 0 && !(S.pro.wound && t.cur.id !== 'heal' && !tutKnown.has('heal'))) return; t.okT = 0; tutPick(); return; }
+  if (t.cur && t.cur.done(t)) { tutKnown.add(t.cur.id); t.okT = 0.9; SFX.tone(880, 0.12, 0.05, 'triangle', 1320); return; }
+  tutPick(); if (t.cur) return;
+  const c = t.tip;
+  if (S.ui) { if (S.ui.kind === 'inv') { t.seen.add('bag'); if (c && c.id === 'bag') t.tip = null; } return; } // окно закрывает карточку: время совета не идёт
+  if (c) { t.tipT -= dt; if (t.tipT <= 0 || (!c.keep && !c.when())) t.tip = null; else return; }
+  const n = TIPS.find(x => !t.seen.has(x.id) && x.when()); if (n) { t.seen.add(n.id); t.tip = n; t.tipT = n.t; }
 }
-// карточка вверху по центру
+// карточка вверху по центру; когда открыто окно — внизу, поверх него
 function drawTut() {
-  const T0 = S.tut, el = $('tut'), c = T0 && !S.player.dead && (T0.on ? T0.cur : !tutSkip && T0.tip); let h = '';
+  const t = S.tut, el = $('tut'), on = tutOn(), c = t && !S.player.dead && !tutSkip && (t.cur || (S.ui ? null : t.tip)); let h = '';
   if (c) {
-    const ok = T0.on && T0.okT > 0, rows = c.keys ? c.keys() : [];
-    h = `<header>${T0.on ? `<b>ОБУЧЕНИЕ ${TUT.indexOf(c) + 1}/${TUT.length}</b><button data-skip>Пропустить [Backspace]</button>` : '<b>СОВЕТ</b>'}</header>`
-      + (ok ? '<p class="tok">✓ Получилось</p>' : rows.map(([k, d]) => `<div class="tk"><span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</span><p>${d}</p></div>`).join('') + (c.text ? `<p>${c.text}</p>` : '') + (c.note ? `<small>${c.note}</small>` : ''));
+    const rows = c.keys ? c.keys() : [];
+    h = `<header>${on ? `<b>ОБУЧЕНИЕ ${CARD_N.indexOf(c.id) + 1}/${CARD_N.length}</b><button data-skip>Пропустить [Backspace]</button>` : '<b>СОВЕТ</b>'}</header>`
+      + (on && t.okT > 0 ? '<p class="tok">✓ Получилось</p>' : rows.map(([k, d]) => `<div class="tk"><span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</span><p>${d}</p></div>`).join('') + (c.text ? `<p>${c.text}</p>` : '') + (c.note && !S.ui ? `<small>${c.note}</small>` : ''));
   }
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.classList.toggle('hidden', !h); }
 }

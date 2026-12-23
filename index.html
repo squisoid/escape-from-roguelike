@@ -219,9 +219,10 @@
   #brief div:first-child { font: 16px/1.7 'Press Start 2P', monospace; letter-spacing: 0; color: #fff; } #brief u { visibility: hidden; text-decoration: none; }
   #brief i { display: inline-block; width: .6em; height: 1em; margin-right: -.6em; vertical-align: -.12em; background: var(--grn); } #brief i.bl { animation: brbl .8s steps(1) infinite; } @keyframes brbl { 50% { opacity: 0; } }
   /* обучение в прологе: карточка с клавишами под картой и временем */
-  #tut { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); width: min(430px, 90vw); padding: 8px 12px 10px; background: rgba(12,13,11,.92); border: 1px solid var(--acc); box-shadow: 0 0 0 1px #000; }
+  #tut { position: fixed; pointer-events: none; left: 50%; top: 52px; transform: translateX(-50%); width: min(430px, 90vw); padding: 8px 12px 10px; background: rgba(12,13,11,.92); border: 1px solid var(--acc); box-shadow: 0 0 0 1px #000; }
   #tut header { display: flex; align-items: center; justify-content: space-between; min-height: 20px; margin-bottom: 6px; } #tut header b { font: 10px 'Press Start 2P', monospace; color: var(--acc); }
   #tut button { pointer-events: auto; margin: 0; padding: 3px 8px; font: 12px 'PT Mono', monospace; background: #26281f; color: var(--dim); box-shadow: none; } #tut button:hover { color: var(--ink); }
+  body:has(#panel:not(.hidden)) #tut { top: auto; bottom: 6px; } /* открыто окно: карточка внизу, поверх него */ body:has(#screen:not(.hidden)) #tut { display: none; }
   .tk { display: flex; align-items: center; gap: 12px; margin: 7px 0; } .tk span { display: flex; gap: 4px; flex: none; min-width: 64px; } #tut p { margin: 0; font-size: 16px; line-height: 1.3; } #tut small { display: block; margin-top: 8px; font-size: 13px; color: var(--dim); } #tut .tok { color: var(--grn); padding: 6px 0; }
   @media (max-width: 1240px) { #tut { left: auto; right: 10px; transform: none; width: min(400px, calc(50vw - 10px)); } } /* узкое окно: не заезжать на задачу слева */
   #stations { position: absolute; right: 10px; top: 142px; bottom: 88px; display: flex; flex-flow: column wrap-reverse; align-content: flex-start; gap: 4px; pointer-events: none; } #stations:empty { display: none; }
@@ -350,7 +351,6 @@
   <div id="stat"><div class="row"><b class="ic hp">✚</b><div class="bar"><i id="hpB"></i></div><span id="hpN"></span></div><div class="row"><b class="ic">»</b><div class="bar thin"><i id="stB"></i></div></div><div id="needs" class="lbl"></div></div>
   <div id="gun"><img id="gunI" alt=""><div><div id="gunN"></div><div id="ammo"><b id="mag"></b> / <span id="res"></span></div><div id="gunS"></div></div></div>
   <button id="setBtn" title="Настройки (F1)" aria-label="Настройки">⚙</button>
-  <div id="tut" class="hidden"></div>
   <div id="topr"><span id="loc"></span><span id="tmr"></span></div>
   <div id="brief" class="off"></div>
   <div id="ext" class="hidden"><b>ЭВАКУАЦИЯ</b><strong id="extT"></strong><div class="ebar"><i id="extB"></i></div><small id="extN"></small></div>
@@ -361,26 +361,27 @@
   <div id="stations"></div>
 </div>
 <div id="panel" class="hidden"></div>
+<div id="tut" class="hidden"></div>
 <div id="screen" class="hidden"></div>
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
-<script src="src/data.js?v=172"></script>
-<script src="src/grid.js?v=172"></script>
-<script src="src/art.js?v=172"></script>
-<script src="src/world.js?v=172"></script>
-<script src="src/base.js?v=172"></script>
-<script src="src/world-art.js?v=172"></script>
-<script src="src/music.js?v=172"></script>
-<script src="src/comics.js?v=172"></script>
-<script src="src/quests.js?v=172"></script>
-<script src="src/siege.js?v=172"></script>
-<script src="src/final.js?v=172"></script>
-<script src="src/station.js?v=172"></script>
-<script src="src/sfx-data.js?v=172"></script>
-<script src="src/sfx.js?v=172"></script>
-<script src="src/impact.js?v=172"></script>
-<script src="src/tutorial.js?v=172"></script>
-<script src="src/game.js?v=172"></script>
+<script src="src/data.js?v=173"></script>
+<script src="src/grid.js?v=173"></script>
+<script src="src/art.js?v=173"></script>
+<script src="src/world.js?v=173"></script>
+<script src="src/base.js?v=173"></script>
+<script src="src/world-art.js?v=173"></script>
+<script src="src/music.js?v=173"></script>
+<script src="src/comics.js?v=173"></script>
+<script src="src/quests.js?v=173"></script>
+<script src="src/siege.js?v=173"></script>
+<script src="src/final.js?v=173"></script>
+<script src="src/station.js?v=173"></script>
+<script src="src/sfx-data.js?v=173"></script>
+<script src="src/sfx.js?v=173"></script>
+<script src="src/impact.js?v=173"></script>
+<script src="src/tutorial.js?v=173"></script>
+<script src="src/game.js?v=173"></script>
 </body>
 </html>
