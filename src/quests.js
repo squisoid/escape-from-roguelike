@@ -1,7 +1,7 @@
 // Задания: список, проверка целей и задания-действия в рейде (поставить, запустить, вывести человека).
 
 // goal.type: fetch — принести на базу, kill, boss, extract, build,
-//   final — прорыв с отрядом (final.js),
+//   siege — оборона базы (siege.js), final — прорыв с отрядом (final.js),
 //   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека (FRIENDS[who]) и вывести с собой, hunt — прийти на встречу, отбиться от засады и убить того, кто есть только в этом задании (HUNT[who]), crew — убить охрану босса, а его самого оставить живым и уйти, story — вынести предмет из сюжетного рейда STORY[k] и отдать
 // Шаг: spr/after — спрайт до и после, act — подсказка, work — подпись полосы, t — секунд работы, item — тратится из рюкзака,
 //   on — где стоит (rail — на рельсах, shore — на причале, spot — на местах самой карты, m.spots: { id, x, y, spr, after, act }; какие уже сделаны, помнит st.got), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
@@ -181,6 +181,7 @@ function questReady(g) {
 function questMark(g) { const q = curQuest(g); return !!q && (!qState(g).active || questReady(g)); }
 function goalText(q, st) {
   const G = q.goal, p = st ? st.prog : 0;
+  if (G.type === 'siege') return `Отстоять базу: ${p ? 'да' : 'нет'}`;
   if (G.type === 'final') return 'Прорваться с отрядом к нашим за мостом';
   if (G.type === 'kill') return `Убить бандитов (${placeOf(G.loc).name}): ${p}/${G.n}`;
   if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${placeOf(G.loc).name}): ${p}/${G.n}`;
@@ -219,7 +220,7 @@ function questHTML(g) {
   const st = qState(g), q = curQuest(g), Q = QUESTS[g];
   if (!q) return `<p class="ok">Все задания ${GIVER[g].gen} выполнены.</p>`;
   let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small>${q.call ? radioCall(q.call[0], q.call[1]) : ''}<p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}${rewardText(q) ? `<p>Награда: ${rewardText(q)}</p>` : ''}${opensText(q)}`;
-  if (q.goal.type === 'final' && st.active) return h + `<button data-a="gofinal">Собраться и выйти</button></div>`;
+  if (specialOn(q.goal.type)) return h + `<button data-a="gofinal:${q.goal.type}">Собраться и выйти</button></div>`;
   h += !st.active ? `<button data-a="qtake:${g}">Взять задание</button>` : `<button data-a="qdone:${g}" ${questReady(g) ? '' : 'disabled'}>${['fetch', 'story'].includes(q.goal.type) ? 'Сдать' : 'Получить награду'}</button>`;
   if (q.goal.type === 'story' && storyOpen(q.goal.k)) h += `<button data-a="gostory">Открыть карту</button><p class="dim">Рейд отмечен синей меткой на карте.</p>`;
   return h + '</div>';
