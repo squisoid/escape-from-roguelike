@@ -1,10 +1,11 @@
 // ---------- Дома с верхом ----------
 // Снаружи дом целый: фасад, верхние этажи, крыша. Герой вошёл — верх тает. С улицы крыша прорезана только там, куда падает взгляд через двери и окна.
-// Включается полем floors в профиле карты (GEN в world.js): [сколько этажей у кирпичных, сколько у бетонных], по два числа — от и до.
+// Включается полями в профиле карты (GEN в world.js): floors — сколько этажей, от и до, у домов из каждого материала; look — вид построек:
+// city — жилые дома, village — деревенские, plant — цеха, ware — склады из профлиста, barrack — казармы, station — вокзал и пристанционные дома.
 // Картинка занимает место дома на карте и выходит за его северную стену всего на up пикселей, поэтому улицу позади почти не закрывает.
 const FLOOR_H = 32;                                   // этаж, пикселей мира: 2,5 метра
-const WIN_OF = { winb: 'brick', winw: 'wall' };       // клетка-окно: пройти нельзя, взгляд, свет и пули проходят
-const isWin = b => b === 'winb' || b === 'winw';
+const WIN_OF = { winb: 'brick', winw: 'wall', wind: 'wood' };       // клетка-окно: пройти нельзя, взгляд, свет и пули проходят
+const isWin = b => !!WIN_OF[b], WIN_FOR = { brick: 'winb', wall: 'winw', wood: 'wind' };
 for (const k in WIN_OF) BLK[k] = Object.assign({}, BLK[WIN_OF[k]]);
 const H_SIDE = 10, H_TOP = 16;                        // поля картинки вокруг дома: козырьки боковых дверей, трубы и антенны
 
@@ -14,8 +15,9 @@ function winCols(w) { const C = []; for (let c = 1; c <= (w - 1) / 2; c += 2) { 
 function makeHouses(m, G) {
   if (!G.floors) return;
   const W = m.w, r = R(m.seed + 991), at = (x, y) => m.block[y * W + x], K = m.lockedRoom;
-  m.houses = m.blds.map((b, i) => {
-    const mat = at(b.x, b.y), [lo, hi] = G.floors[mat === 'wall' ? 1 : 0], fl = Math.min(lo + r() * (hi - lo + 1) | 0, b.h >> 1), q = { x: b.x, y: b.y, w: b.w, h: b.h, mat, fl, up: [0, 14, 20, 28][fl], n: m.seed % 9973 + i * 131, doors: [], cut: 0 };
+  const big = Math.max(...m.blds.map(b => b.w)); // самое длинное здание станции — вокзал
+  m.houses = m.blds.filter(b => b !== m.wagon && !b.open).map((b, i) => {
+    const mat = at(b.x, b.y), hall = G.look === 'station' && b.w === big, [lo, hi] = hall ? [2, 2] : G.floors[mat], fl = Math.min(lo + r() * (hi - lo + 1) | 0, b.h >> 1), q = { x: b.x, y: b.y, w: b.w, h: b.h, mat, fl, up: [0, 14, 20, 28][fl], n: m.seed % 9973 + i * 131, look: G.look, main: hall, doors: [], cut: 0 };
     // двери — просветы и запертые створки в стенах: сторона 0 север, 1 восток, 2 юг, 3 запад; a — первая клетка вдоль стены, n — длина
     for (const s of [0, 1, 2, 3]) for (let a = 1, L = s % 2 ? b.h : b.w; a < L; a++) {
       const p = k => s % 2 ? at(s === 1 ? b.x + b.w - 1 : b.x, b.y + k) : at(b.x + k, s ? b.y + b.h - 1 : b.y), hole = k => k < L - 1 && (!p(k) || p(k) === 'door');
@@ -23,10 +25,10 @@ function makeHouses(m, G) {
     }
     if (b === K) return q; // в запертый дом не заглянуть: окна заколочены
     const win = (s, max, p) => { // настоящие окна: не у двери, снаружи свободно
-      const C = s % 2 ? Array.from({ length: b.h - 4 }, (_, i) => i + 2) : winCols(b.w), ok = C.filter(a => !q.doors.some(d => d.s === s && a >= d.a - 1 && a <= d.a + d.n)); let n = 0;
-      while (n < max && ok.length && r() < p) { const a = ok.splice(r() * ok.length | 0, 1)[0], x = s % 2 ? (s === 1 ? b.x + b.w - 1 : b.x) : b.x + a, y = s % 2 ? b.y + a : s ? b.y + b.h - 1 : b.y; m.block[y * W + x] = mat === 'wall' ? 'winw' : 'winb'; n++; }
+      const C = s % 2 ? Array.from({ length: b.h - 4 }, (_, i) => i + 2) : winCols(b.w), ok = C.filter(a => !q.doors.some(d => d.s === s && a >= d.a - 1 && a <= d.a + d.n) && !(s === 2 && m.extracts.some(e => Math.abs(e.x / T - b.x - a - .5) < 2.5 && Math.abs(e.y / T - b.y - b.h) < 2))); let n = 0; // дверь служебного выхода стоит у стены
+      while (n < max && ok.length && r() < p) { const a = ok.splice(r() * ok.length | 0, 1)[0], x = s % 2 ? (s === 1 ? b.x + b.w - 1 : b.x) : b.x + a, y = s % 2 ? b.y + a : s ? b.y + b.h - 1 : b.y; m.block[y * W + x] = WIN_FOR[mat]; n++; }
     };
-    win(2, b.w > 9 ? 2 : 1, .85); win(0, 1, .7); win(1, 1, .45); win(3, 1, .45);
+    win(2, b.w > 14 ? 3 : b.w > 9 ? 2 : 1, .85); win(0, 1, .7); win(1, 1, .45); win(3, 1, .45);
     return q;
   });
 }
@@ -38,9 +40,10 @@ function roofed(x, y) { const q = houseAt(x, y); return !!q && q !== houseAt(S.p
 // ---------- Картинка дома ----------
 // 2 точки на пиксель мира. Снизу фасад по этажам, над ним крыша
 const SIGN_F = { 'П': 'F999999', 'Р': 'E99E888', 'О': '6999996', 'Д': '75555F9', 'У': '9997116', 'К': '9ACCAA9', 'Т': 'F666666', 'Ы': '999DBBD', 'Х': '9966699', 'Л': '7555559', 'Е': 'F88E88F', 'Б': 'F88E99E', 'В': 'E99E99E', 'Ь': '888E99E', 'Н': '999F999', 'И': '99BFD99', 'Г': 'F888888' }; // буквы 4x7, строка — шестнадцатеричная цифра
+Object.assign(SIGN_F, { 'З': 'E11611E', 'А': '699F999', 'С': '6988896', 'Ц': '99999F1', 'М': '9FF9999', '1': '2622227', '2': '691248F', '3': 'E11711E', '4': '999F111', ' ': '0000000' });
 const SHOP_SIGNS = [['ПРОДУКТЫ', '#2c5a3c'], ['ХЛЕБ', '#7a3a22'], ['ОБУВЬ', '#2a4766'], ['КНИГИ', '#5a2c3c']];
 function houseArt(q, lock) {
-  const W = q.w * 32, H = (q.h * T + q.up) * 2, F = q.fl * FLOOR_H * 2, RH = H - F, c = cnv(W + H_SIDE * 4, H + H_TOP * 2), g = c.getContext('2d'), r = R(q.n), LN = HD_LINE, brick = q.mat === 'brick'; c.hd = 2;
+  const W = q.w * 32, H = (q.h * T + q.up) * 2, F = q.fl * FLOOR_H * 2, RH = H - F, c = cnv(W + H_SIDE * 4, H + H_TOP * 2), g = c.getContext('2d'), r = R(q.n), LN = HD_LINE, brick = q.mat === 'brick', wood = q.mat === 'wood', look = q.look; c.hd = 2;
   g.translate(H_SIDE * 2, H_TOP * 2);
   const box = (x, y, w, h, f) => { P(g, LN, x, y, w, h); P(g, f, x + 1, y + 1, w - 2, h - 2); };
   const tile = (k, col, sx, sy, x, y, w, h) => { // залить кусок текстурой; пока её нет — ровным цветом
@@ -48,16 +51,17 @@ function houseArt(q, lock) {
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); for (let j = y - sy; j < y + h; j += t.height) for (let i = x - sx; i < x + w; i += t.width) g.drawImage(t, i, j); g.restore();
   };
   // --- крыша
-  const slate = brick && q.fl === 1; // у одноэтажных кирпичных — двускатная, из шифера; у остальных плоская, под рубероидом
+  const slate = look === 'village' || wood || look === 'ware' || look === 'barrack' || look === 'plant' || brick && q.fl === 1; // у одноэтажных кирпичных — двускатная, из шифера; у остальных плоская, под рубероидом
   if (slate) {
-    const rust = r() < .5, A = rust ? '#6e4636' : '#6c7072', mid = RH * .42 | 0; P(g, LN, 0, 0, W, RH + 6);
+    const rust = r() < .5, dig = look === 'plant' || look === 'ware' || look === 'barrack', A = look === 'barrack' ? '#4c5b45' : look === 'plant' ? (rust ? '#6a5548' : '#5d6468') : look === 'ware' ? ['#4f6470', '#6e4a3a', '#69706f'][q.n % 3] : look === 'village' ? ['#6e4636', '#6c7072', '#4c6350', '#7c3f33'][q.n % 4] : rust ? '#6e4636' : '#6c7072', mid = RH * .42 | 0; P(g, LN, 0, 0, W, RH + 6);
     for (let y = 1; y < RH + 4; y++) { const back = y < mid, d = back ? .62 : 1.04 - (y - mid) / (RH - mid) * .2; for (let x = 1; x < W - 1; x += 2) { const k = x % 10, v = k < 2 ? .72 : k < 5 ? 1.12 : k < 7 ? 1 : .86; P(g, sh(A, v * d * (1 + (hash(x + q.n, y >> 1) % 9 - 4) / 90)), x, y, 2, 1); } }
     for (let y = mid + 18; y < RH; y += 22) { P(g, 'rgba(0,0,0,.38)', 1, y, W - 2, 1); P(g, 'rgba(255,255,255,.12)', 1, y + 1, W - 2, 1); }
     for (let y = 1; y < RH + 4; y++) for (let x = 1; x < W - 1; x++) { const n = vnoise((x + q.n) / 17, y / 12); if (n > .72) P(g, n > .82 ? 'rgba(58,70,40,.5)' : 'rgba(40,46,32,.28)', x, y, 1, 1); } // мох
     box(0, mid - 3, W, 7, sh(A, .9)); P(g, sh(A, 1.4), 1, mid - 2, W - 2, 2);
     for (let i = 0; i < 2; i++) { const x = 12 + r() * (W - 60) | 0, y = mid + 10 + r() * Math.max(1, RH - mid - 34) | 0; P(g, '#0b0c0e', x, y, 13, 9); P(g, '#3b2c1e', x, y + 3, 13, 2); P(g, sh(A, 1.3), x - 1, y + 9, 15, 1); } // выбитые листы
-    P(g, 'rgba(0,0,0,.45)', 1, RH + 3, W - 2, 1); 
-    const cx = W * (.2 + r() * .55) | 0; box(cx, mid - 26, 20, 30, '#6d4034'); tile('brick_side', '#6d4034', cx, 8, cx + 1, mid - 25, 18, 28); P(g, 'rgba(0,0,0,.3)', cx + 13, mid - 25, 6, 28); box(cx - 2, mid - 30, 24, 7, '#8b8d8e'); P(g, '#101113', cx + 4, mid - 28, 12, 3);
+    P(g, 'rgba(0,0,0,.45)', 1, RH + 3, W - 2, 1);
+    if (dig) roofTop(g, q, W, RH, mid, A, r, box); else {
+    const cx = W * (.2 + r() * .55) | 0; box(cx, mid - 26, 20, 30, '#6d4034'); tile('brick_side', '#6d4034', cx, 8, cx + 1, mid - 25, 18, 28); P(g, 'rgba(0,0,0,.3)', cx + 13, mid - 25, 6, 28); box(cx - 2, mid - 30, 24, 7, '#8b8d8e'); P(g, '#101113', cx + 4, mid - 28, 12, 3); }
   } else {
     P(g, LN, 0, 0, W, RH); tile('g_asphalt', '#3c4044', q.n % 90, q.n % 70, 7, 7, W - 14, RH - 10); P(g, 'rgba(78,74,66,.30)', 7, 7, W - 14, RH - 10);
     for (let y = 30; y < RH - 8; y += 26) { P(g, 'rgba(0,0,0,.30)', 7, y, W - 14, 1); P(g, 'rgba(255,255,255,.07)', 7, y + 1, W - 14, 1); } // полосы рубероида
@@ -77,10 +81,11 @@ function houseArt(q, lock) {
   // --- фасад
   const y0 = RH, open = cl => q.doors.some(d => d.s === 2 && cl >= d.a && cl < d.a + d.n), row = q.y + q.h - 1, real = cl => isWin(S.m.block[row * S.m.w + q.x + cl]), cols = winCols(q.w);
   P(g, LN, 0, y0, W, F);
-  if (brick) tile('brick_side', '#6d4034', q.n % 40, 6, 1, y0 + 1, W - 2, F - 2); else tile('wall_side', '#54585b', 0, 0, 1, y0 + 1, W - 2, F - 2);
+  if (brick) tile('brick_side', '#6d4034', q.n % 40, 6, 1, y0 + 1, W - 2, F - 2); else if (wood) woodWall(g, q, W, y0, F, tile); else if (look === 'ware') siding(g, q, W, y0, F); else tile('wall_side', '#54585b', 0, 0, 1, y0 + 1, W - 2, F - 2);
   if (brick) P(g, 'rgba(20,14,12,.16)', 1, y0, W - 2, F);
-  for (let k = 1; k < q.fl; k++) { const y = y0 + k * 64 - 2; if (brick) { P(g, 'rgba(0,0,0,.35)', 1, y + 5, W - 2, 2); P(g, '#7d6a5e', 1, y, W - 2, 5); P(g, '#a08c7c', 1, y, W - 2, 1); } else { P(g, 'rgba(0,0,0,.55)', 1, y, W - 2, 2); P(g, 'rgba(255,255,255,.1)', 1, y + 2, W - 2, 1); } }
-  if (!brick) for (let x = 64; x < W - 20; x += 64) { P(g, 'rgba(0,0,0,.5)', x - 1, y0 + 1, 2, F - 2); P(g, 'rgba(255,255,255,.09)', x + 1, y0 + 1, 1, F - 2); }
+  for (let k = 1; k < q.fl; k++) { if (look === 'ware') break; const y = y0 + k * 64 - 2; if (brick) { P(g, 'rgba(0,0,0,.35)', 1, y + 5, W - 2, 2); P(g, '#7d6a5e', 1, y, W - 2, 5); P(g, '#a08c7c', 1, y, W - 2, 1); } else { P(g, 'rgba(0,0,0,.55)', 1, y, W - 2, 2); P(g, 'rgba(255,255,255,.1)', 1, y + 2, W - 2, 1); } }
+  if (look === 'barrack') plaster(g, q, W, y0, F);
+  if (!brick && !wood && look !== 'ware' && look !== 'barrack') for (let x = 64; x < W - 20; x += 64) { P(g, 'rgba(0,0,0,.5)', x - 1, y0 + 1, 2, F - 2); P(g, 'rgba(255,255,255,.09)', x + 1, y0 + 1, 1, F - 2); }
   for (let x = 1; x < W - 1; x++) { const L = vnoise((x + q.n) / 7, 3) * 46 | 0; if (L > 22) P(g, 'rgba(8,10,12,.16)', x, y0 + 6, 1, L); } // подтёки из-под крыши
   { const h = 14, y = H - h; tile('wall_side', '#54585b', 11, 40, 1, y, W - 2, h - 1); P(g, 'rgba(0,0,0,.28)', 1, y, W - 2, h - 1); P(g, 'rgba(255,255,255,.2)', 1, y, W - 2, 1); } // цоколь
   // окно: x, y — левый верхний угол проёма 24×34. kind: glass — стекло, broken — разбито, board — заколочено, open — настоящее, без стекла
@@ -91,12 +96,15 @@ function houseArt(q, lock) {
     if (kind === 'broken') { for (const [a, b, w, h] of [[3, 13, 3, 6], [3, 26, 7, 6], [15, 28, 6, 4], [19, 13, 2, 9]]) { P(g, '#3b525d', x + a, y + b, w, h); P(g, 'rgba(190,212,220,.5)', x + a, y + b, w, 1); } }
     if (kind === 'open') { P(g, '#15191d', x + 1, y + 18, 22, 15); for (const [a, b, w, h] of [[1, 27, 3, 6], [4, 30, 4, 3], [20, 24, 3, 9], [1, 1, 3, 5], [18, 1, 5, 3]]) { P(g, '#5d7a86', x + a, y + b, w, h); P(g, 'rgba(214,232,238,.7)', x + a, y + b, w, 1); } }
     if (kind === 'board') for (let k = 0; k < 4; k++) { const Y = y + 1 + k * 8, d = hash(x + k, y) % 3 - 1; for (let i = 0; i < 28; i++) { const yy = Y + (i * d >> 4); P(g, LN, x - 2 + i, yy - 1, 1, 8); P(g, ['#7a5f42', '#6b5239', '#84694a'][hash(k, x) % 3], x - 2 + i, yy, 1, 6); P(g, 'rgba(255,225,180,.2)', x - 2 + i, yy, 1, 1); } P(g, '#1c1510', x + 1, Y + 2, 1, 1); P(g, '#1c1510', x + 22, Y + 2, 1, 1); }
+    if (look === 'village' || wood) carved(g, x, y, q.n);
     box(x - 5, y + 35, 34, 5, brick ? '#9a958a' : '#8a8f90'); P(g, 'rgba(255,255,255,.3)', x - 4, y + 36, 32, 1); P(g, 'rgba(0,0,0,.3)', x - 4, y + 40, 32, 2);
   };
-  const balc = q.fl > 1 && r() < .6 ? cols.filter((_, i) => i % 2 === (q.n & 1)) : [];
+  const balc = look === 'city' && q.fl > 1 && r() < .6 ? cols.filter((_, i) => i % 2 === (q.n & 1)) : [];
+  if (look === 'plant') for (const cl of cols) if (cl + 1 < q.w - 1) bandWindow(g, cl * 32 - 6, y0 + 16, 44, (q.fl - 1) * 64 - 26, r, box);
   for (let k = 0; k < q.fl; k++) for (const cl of cols) {
     const x = cl * 32 + 4, y = y0 + k * 64 + 10, low = k === q.fl - 1, t = r();
     if (low) { if (!open(cl)) window_(x, y, real(cl) ? 'open' : 'board'); continue; }
+    if (look === 'plant') continue; if (look === 'ware') { slit(g, x, y + 2, r, box); continue; }
     window_(x, y, t < .5 ? 'glass' : t < .85 ? 'broken' : 'board');
     if (balc.includes(cl)) { // балкон
       const X = x - 8, Y = y + 20, col = ['#4f6068', '#5c6a4c', '#75583f'][hash(cl, k + q.n) % 3]; P(g, 'rgba(0,0,0,.4)', X + 3, Y + 26, 40, 8); box(X, Y, 40, 22, col); P(g, 'rgba(255,255,255,.25)', X + 1, Y + 1, 38, 2); for (let i = 4; i < 38; i += 5) { P(g, 'rgba(0,0,0,.3)', X + i, Y + 3, 1, 18); P(g, 'rgba(255,255,255,.09)', X + i + 1, Y + 3, 1, 18); } box(X - 1, Y + 21, 42, 6, '#8d9090');
@@ -109,14 +117,15 @@ function houseArt(q, lock) {
     if (lock) { for (const i of [0, 1]) { const X = x + i * (w / 2); box(X, y, w / 2, h, '#4b545a'); P(g, '#69757c', X + 1, y + 1, w / 2 - 2, 1); P(g, '#5b666c', X + 4, y + 6, w / 2 - 8, 16); P(g, '#3f474c', X + 4, y + 26, w / 2 - 8, 20); } P(g, '#c9a94a', x + w / 2 - 5, y + 26, 10, 9); P(g, '#5e4c18', x + w / 2 - 1, y + 29, 2, 4); P(g, '#aeb2b3', x + w / 2 - 4, y + 21, 8, 2); for (let i = 1; i < w - 1; i++) for (let j = 0; j < 5; j++) P(g, (i + j) >> 2 & 1 ? '#c99a2c' : '#1c1c1c', x + i, H - 7 + j, 1, 1); }
     else { const s = g.createLinearGradient(0, y, 0, H); s.addColorStop(0, '#050607'); s.addColorStop(.6, '#0d1013'); s.addColorStop(1, '#2a2f34'); g.fillStyle = s; g.fillRect(x + 1, y + 1, w - 2, h - 1); }
     box(x - 9, y - 12, w + 18, 9, '#74787a'); P(g, '#a3a8a9', x - 8, y - 11, w + 16, 2); P(g, 'rgba(0,0,0,.45)', x - 6, y - 3, w + 12, 4);
-    if (!lock && !q.sign && r() < .5) { // вывеска
-      const [t, col] = SHOP_SIGNS[q.n % SHOP_SIGNS.length], tw = t.length * 10 + 8, X = clamp(x + w / 2 - tw / 2, 4, W - tw - 4) | 0, Y = y - 32; q.sign = 1; box(X, Y, tw, 21, col); P(g, 'rgba(255,255,255,.25)', X + 2, Y + 2, tw - 4, 1);
+    const S0 = signOf(q); if (S0 && !lock && !q.sign && (look !== 'city' || r() < .5)) { // вывеска
+      const [t, col] = S0, tw = t.length * 10 + 8, X = clamp(x + w / 2 - tw / 2, 4, W - tw - 4) | 0, Y = y - 32; q.sign = 1; box(X, Y, tw, 21, col); P(g, 'rgba(255,255,255,.25)', X + 2, Y + 2, tw - 4, 1);
       [...t].forEach((ch, i) => [...SIGN_F[ch]].forEach((hxd, j) => { for (let b = 0; b < 4; b++) if (parseInt(hxd, 16) >> (3 - b) & 1) P(g, hash(i * 9 + b, j) % 11 ? '#e4e0cf' : '#8f8c7e', X + 5 + i * 10 + b * 2, Y + 4 + j * 2, 2, 2); }));
     }
   }
   // карниз, водосток, края
   if (!slate) { tile('wall_top', '#85877f', 20, 10, 1, y0 - 6, W - 2, 8); P(g, LN, 0, y0 - 7, W, 1); P(g, 'rgba(255,255,255,.25)', 1, y0 - 6, W - 2, 1); P(g, LN, 0, y0 + 2, W, 1); P(g, 'rgba(0,0,0,.35)', 1, y0 + 3, W - 2, 4); } else P(g, 'rgba(0,0,0,.4)', 1, y0 + 6, W - 2, 6);
-  { const x = r() < .5 ? 6 : W - 13; box(x, y0 + 4, 7, F - 8, '#6c7274'); P(g, '#969c9d', x + 1, y0 + 5, 2, F - 10); for (let y = y0 + 20; y < H - 10; y += 40) P(g, LN, x - 1, y, 9, 2); }
+  if (look === 'barrack' || look === 'station' && q.main) emblem(g, q, W, y0, F, box);
+  if (look !== 'village' && !wood && look !== 'ware') { const x = r() < .5 ? 6 : W - 13; box(x, y0 + 4, 7, F - 8, '#6c7274'); P(g, '#969c9d', x + 1, y0 + 5, 2, F - 10); for (let y = y0 + 20; y < H - 10; y += 40) P(g, LN, x - 1, y, 9, 2); }
   P(g, 'rgba(255,255,255,.12)', 1, y0 + 3, 1, F - 4); P(g, 'rgba(0,0,0,.28)', W - 4, y0 + 3, 3, F - 4); P(g, LN, 0, 0, 1, H); P(g, LN, W - 1, 0, 1, H); P(g, LN, 0, H - 1, W, 1);
   // двери в боковых стенах с улицы не видны: над ними торчит козырёк
   for (const d of q.doors) if (d.s % 2) {
@@ -124,6 +133,57 @@ function houseArt(q, lock) {
     if (lock) for (let i = 1; i < 15; i++) for (let j = 0; j < 5; j++) P(g, (i + j) >> 2 & 1 ? '#c99a2c' : '#1c1c1c', x + i, y + h + j, 1, 1);
   }
   return c;
+}
+
+// ---------- Детали по виду построек ----------
+const SIGNS_OF = { plant: q => ['ЦЕХ ' + (1 + q.n % 4), '#3c4a54'], ware: q => ['СКЛАД ' + (1 + q.n % 4), '#2f4152'], barrack: q => q.w > 12 && ['КАЗАРМА', '#6a2a24'], station: q => q.main && ['ВОКЗАЛ', '#24435e'], city: q => SHOP_SIGNS[q.n % SHOP_SIGNS.length] };
+function signOf(q) { const f = SIGNS_OF[q.look], s = f && f(q); return s && s[0].length * 10 + 16 < q.w * 32 ? s : null; }
+// верх промышленной крыши: у цеха световой фонарь по коньку, у казармы скаты с торцов, у склада вентиляторы
+function roofTop(g, q, W, RH, mid, A, r, box) {
+  if (q.look === 'barrack') {
+    const k = Math.min(W * .22, 60) | 0;
+    for (const [sx, e] of [[1, 1], [W - 2, -1]]) for (let i = 0; i < k; i++) { const u = i / k, a = mid * u | 0, b = RH + 3 - (RH + 3 - mid) * u | 0; P(g, e > 0 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.28)', sx + e * i, a, 1, b - a); P(g, sh(A, 1.35), sx + e * i, a, 1, 2); P(g, sh(A, 1.35), sx + e * i, b - 2, 1, 2); }
+    for (const x of [W * .36 | 0, W * .62 | 0]) { P(g, 'rgba(0,0,0,.35)', x + 14, mid - 4, 5, 16); box(x, mid - 16, 14, 26, '#8a8d8d'); box(x - 2, mid - 20, 18, 6, '#6a6e70'); }
+  } else if (q.look === 'plant') {
+    const x = 26, w = W - 52, h = Math.min(30, RH - mid + 4), y = mid - 14; P(g, 'rgba(0,0,0,.4)', x + 4, y + h, w, 5); box(x, y, w, h, sh(A, .8)); P(g, sh(A, 1.4), x + 1, y + 1, w - 2, 3);
+    for (let i = x + 5; i < x + w - 16; i += 18) { box(i, y + 8, 15, h - 11, ['#31464f', '#2a3c45', '#0d1114'][hash(i, q.n) % 5 % 3]); P(g, 'rgba(190,215,220,.3)', i + 2, y + 10, 5, 1); }
+  } else for (let i = 0; i < 1 + W / 200 | 0; i++) { const x = 24 + (W - 70) * (i + .3 + r() * .4) / (1 + W / 200 | 0) | 0, y = mid - 12; P(g, 'rgba(0,0,0,.35)', x + 20, y + 6, 6, 14); box(x, y, 20, 20, '#7b8082'); P(g, '#1a1c1e', x + 4, y + 7, 12, 9); for (let k = 0; k < 3; k++) P(g, '#8d9294', x + 4, y + 8 + k * 3, 12, 1); }
+}
+// бревенчатая стена с торцами брёвен по углам
+function woodWall(g, q, W, y0, F, tile) {
+  tile('wood_side', '#5a432c', q.n % 50, 0, 1, y0 + 1, W - 2, F - 2); const paint = [null, 'rgba(58,92,84,.42)', 'rgba(120,84,40,.35)', 'rgba(66,86,112,.42)'][q.n % 4]; if (paint) P(g, paint, 1, y0 + 1, W - 2, F - 2);
+  for (const x of [1, W - 13]) for (let y = y0 + 8; y < y0 + F - 14; y += 8) { P(g, HD_LINE, x, y, 12, 8); P(g, '#6e5236', x + 1, y + 1, 10, 6); P(g, '#8d6c48', x + 2, y + 1, 8, 2); P(g, '#3f2d1c', x + 5, y + 4, 2, 2); }
+}
+// профлист склада: вертикальные рёбра, ржавчина понизу
+function siding(g, q, W, y0, F) {
+  const A = ['#47606e', '#7a4636', '#5a6a58'][(q.n >> 2) % 3];
+  for (let x = 1; x < W - 1; x++) { const k = x % 8; P(g, sh(A, k === 0 ? .6 : k < 3 ? 1.15 : k < 6 ? 1 : .84), x, y0 + 1, 1, F - 2); }
+  for (let y = 40; y < F - 10; y += 44) { P(g, 'rgba(0,0,0,.4)', 1, y0 + y, W - 2, 1); P(g, 'rgba(255,255,255,.12)', 1, y0 + y + 1, W - 2, 1); }
+  for (let y = 0; y < F - 2; y++) for (let x = 1; x < W - 1; x++) if (vnoise((x + q.n) / 9, y / 15 + 3) + y / F * .14 > .84) P(g, 'rgba(110,62,36,.55)', x, y0 + 1 + y, 1, 1);
+}
+// штукатурка казармы: охра, облупилась до бетона
+function plaster(g, q, W, y0, F) {
+  for (let y = 1; y < F - 14; y++) for (let x = 1; x < W - 1; x++) { const n = vnoise((x + q.n) / 15, y / 12 + 7); if (n < .7) P(g, n > .67 ? 'rgba(70,58,34,.8)' : (hash(x, y) & 7) ? 'rgba(142,122,78,.78)' : 'rgba(128,110,72,.8)', x, y0 + y, 1, 1); }
+}
+// лента цехового остекления: переплёт, часть стёкол выбита
+function bandWindow(g, x, y, w, h, r, box) {
+  box(x - 2, y - 2, w + 4, h + 4, '#7a7f80'); P(g, HD_LINE, x, y, w, h);
+  for (let j = 0; j + 9 < h; j += 11) for (let i = 0; i + 9 < w; i += 11) { const t = r(); P(g, t < .3 ? '#090b0d' : t < .65 ? '#2b3f48' : t < .92 ? '#354a52' : '#6b5239', x + i + 1, y + j + 1, 9, 9); if (t >= .3 && t < .92) { P(g, 'rgba(190,215,220,.3)', x + i + 2, y + j + 2, 4, 1); P(g, 'rgba(190,215,220,.18)', x + i + 2, y + j + 3, 1, 3); } }
+  P(g, 'rgba(0,0,0,.35)', x - 2, y + h + 2, w + 4, 2);
+}
+// узкое окно под крышей склада
+function slit(g, x, y, r, box) { box(x - 3, y, 30, 14, '#7a7f80'); P(g, '#0a0c0f', x - 1, y + 2, 26, 10); if (r() < .6) { P(g, '#2b3f48', x - 1, y + 2, 26, 10); P(g, 'rgba(190,215,220,.3)', x + 1, y + 3, 9, 1); } for (const i of [7, 16]) P(g, '#565b5d', x + i, y + 2, 1, 10); }
+// наличники деревенского окна
+function carved(g, x, y, n) {
+  const C = ['#c9ccc2', '#7fa3b4', '#c9ccc2', '#8fae92'][n % 4], D = sh(C, .66); 
+  for (const i of [-6, 24]) { P(g, HD_LINE, x + i - 1, y - 4, 8, 42); P(g, C, x + i, y - 3, 6, 40); P(g, D, x + i + 4, y - 3, 2, 40); for (const k of [6, 20]) P(g, D, x + i + 1, y + k, 3, 3); }
+  P(g, HD_LINE, x - 9, y - 9, 42, 8); P(g, C, x - 8, y - 8, 40, 6); P(g, D, x - 8, y - 4, 40, 2); P(g, HD_LINE, x + 2, y - 13, 20, 5); P(g, C, x + 3, y - 12, 18, 4); P(g, D, x + 10, y - 11, 4, 4);
+}
+// звезда на казарме, часы на вокзале — над входом или посередине фасада
+function emblem(g, q, W, y0, F, box) {
+  const d = q.doors.find(d => d.s === 2), x = Math.round(q.look === 'station' || !d ? W / 2 : clamp(d.a * 32 + d.n * 16, 20, W - 20)), y = y0 + 1;
+  if (q.look === 'station') { box(x - 15, y - 20, 30, 30, '#8d857a'); g.fillStyle = HD_LINE; g.beginPath(); g.arc(x, y - 5, 12, 0, 7); g.fill(); g.fillStyle = '#d9d6c8'; g.beginPath(); g.arc(x, y - 5, 10.5, 0, 7); g.fill(); for (let i = 0; i < 12; i++) P(g, '#22252a', Math.round(x + Math.cos(i / 6 * Math.PI) * 8.5 - .5), Math.round(y - 5 + Math.sin(i / 6 * Math.PI) * 8.5 - .5), 1, 1); P(g, '#22252a', x - 1, y - 11, 2, 7); P(g, '#22252a', x - 1, y - 6, 6, 2); return; }
+  for (const [R, c] of [[12, HD_LINE], [10, '#a5342a']]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? R * .42 : R; g.lineTo(x + Math.cos(a) * k, y - 2 + Math.sin(a) * k); } g.fill(); }
 }
 
 // ---------- Земля у домов ----------
@@ -164,13 +224,13 @@ function houseCone(g, q, R) {
   g.closePath(); return any;
 }
 function drawHouse(q, sx, sy, hid) {
-  const m = S.m, lock = q.doors.some(d => m.block[(d.s % 2 ? q.y + d.a : d.s ? q.y + q.h - 1 : q.y) * m.w + (d.s % 2 ? (d.s === 1 ? q.x + q.w - 1 : q.x) : q.x + d.a)] === 'door'), key = +lock + 2 * !!WTEX.brick_side + 4 * !!WTEX.wall_side + 8 * !!WTEX.wall_top + 16 * !!WTEX.g_asphalt;
+  const m = S.m, lock = q.doors.some(d => m.block[(d.s % 2 ? q.y + d.a : d.s ? q.y + q.h - 1 : q.y) * m.w + (d.s % 2 ? (d.s === 1 ? q.x + q.w - 1 : q.x) : q.x + d.a)] === 'door'), key = +lock + 2 * !!WTEX.brick_side + 4 * !!WTEX.wall_side + 8 * !!WTEX.wall_top + 16 * !!WTEX.g_asphalt + 32 * !!WTEX.wood_side;
   if (q.key !== key) { q.key = key; q.sign = 0; q.art = houseArt(q, lock); }
   const img = hdSprite(q.art, DN), bx = q.x * T - H_SIDE, by = q.y * T - q.up - H_TOP, bw = img.width / DN, bh = img.height / DN, R = S.fogEv ? 150 : 300, p = S.player, x0 = q.x * T, y0 = q.y * T, w = q.w * T, h = q.h * T;
   if (hcv.width < img.width || hcv.height < img.height) { hcv.width = Math.max(hcv.width, img.width); hcv.height = Math.max(hcv.height, img.height); }
   const g = hcv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, img.width, img.height); g.drawImage(img, 0, 0);
   g.setTransform(DN, 0, 0, DN, -bx * DN, -by * DN); // дальше — в координатах карты
-  ctx = g; for (let i = 0; i < q.w; i++) drawBlockHoles(q.x + i, q.y + q.h - 1, x0 + i * T, y0 + h - 30); ctx = ctx0; // дырки от пуль на нижней части фасада
+  ctx = g; for (let i = 0; i < q.w; i++) drawBlockHoles(q.x + i, q.y + q.h - 1, x0 + i * T, y0 + h - 16 - BLK[q.mat].h); ctx = ctx0; // дырки от пуль на нижней части фасада
   g.globalCompositeOperation = 'destination-out';
   const hole = (x, y, rx, ry, a) => { g.save(); g.translate(x, y); g.scale(rx, ry); const f = g.createRadialGradient(0, 0, .55, 0, 0, 1); f.addColorStop(0, `rgba(0,0,0,${a})`); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(-1, -1, 2, 2); g.restore(); };
   if (!p.dead) {
