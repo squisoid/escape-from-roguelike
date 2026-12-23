@@ -758,7 +758,7 @@ function updateParts(dt) {
 const contDist = (c, p) => c.type === 'uaz' ? Math.hypot(Math.max(0, Math.abs(c.x - p.x) - 20), Math.max(0, Math.abs(c.y - 7 - p.y) - 4)) : dist(c, p);
 function nearestInteract() {
   const p = S.player; let best = null, bd = 1e9;
-  for (const c of S.conts) { const d = contDist(c, p); if (d < 20 && d < bd) { best = { kind: 'cont', c, x: c.x, y: c.y }; bd = d; } }
+  for (const c of S.conts) { if (S.m.houses && roofed(c.x, c.y)) continue; const d = contDist(c, p); if (d < 20 && d < bd) { best = { kind: 'cont', c, x: c.x, y: c.y }; bd = d; } }
   for (const o of S.m.objs) if (o.interact) { const d = Math.hypot(o.x - p.x, o.y - p.y); if (d < (o.interact === 'module' ? 30 : 24) && d < bd) { best = { kind: o.interact, o, x: o.x, y: o.y }; bd = d; } }
   if (S.kind === 'raid') { const e = paidExit(), d = e ? Math.hypot(e.x - p.x, e.y - p.y) : 1e9; if (d < 28 && d < bd) best = { kind: 'pay', e, x: e.x, y: e.y }; }
   const dn = downNear(); if (dn) best = { kind: 'ally', a: dn, x: dn.x, y: dn.y }; // раненый важнее лута
@@ -1960,7 +1960,7 @@ function camera(dt, snap) {
 
 // ---------- Отрисовка ----------
 // видит ли игрок врага
-function seen(e) { const p = S.player, d = dist(e, p); return S.kind === 'base' || e.shotT > S.t || d < 60 || (d < (S.fogEv ? 150 : 300) && los(S.m, p.x, p.y - 4, e.x, e.y - 4)); }
+function seen(e) { const p = S.player, d = dist(e, p); if (S.m.houses) return p.dead || inSight(e.x, e.y) || !roofed(e.x, e.y) && (e.shotT > S.t || d < 60); return S.kind === 'base' || e.shotT > S.t || d < 60 || (d < (S.fogEv ? 150 : 300) && los(S.m, p.x, p.y - 4, e.x, e.y - 4)); }
 function render(dt) {
   const m = S.m, sx = Math.round(S.cam.x + (S.kx || 0) + (Math.random() - .5) * S.shake), sy = Math.round(S.cam.y + (S.ky || 0) + (Math.random() - .5) * S.shake);
   S.cx = sx; S.cy = sy;
@@ -1975,7 +1975,7 @@ function render(dt) {
   }
   const inView = (x, y) => x > sx - 60 && x < sx + VW + 60 && y > sy - 20 && y < sy + VH + 115; // запас — под высокие вышки, фонари и деревья
   // высокое (деревья, кузова, вышки) бледнеет, когда за ним кто-то стоит или лежит лут
-  const hid = [S.player, ...S.enemies.filter(e => !e.dead && seen(e)), ...(S.allies || []), ...S.conts.filter(c => !c.searched)].filter(c => inView(c.x, c.y));
+  const hid = [S.player, ...S.enemies.filter(e => !e.dead && seen(e)), ...(S.allies || []), ...S.conts.filter(c => !c.searched || c.type === 'body')].filter(c => inView(c.x, c.y) && !(m.houses && roofed(c.x, c.y)));
   const veil = (o, w, h) => { const on = h > 26 && hid.some(c => c.y < o.y - 2 && c.y > o.y - h + 6 && Math.abs(c.x - o.x) < w / 2); o.fade = clamp((o.fade ?? 1) + (on ? -4 : 4) * dt, .4, 1); return o.fade; };
   for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.k ?? o.y, () => { const i = !m.paint && o.type !== 'lamp' && !o.flat && objImg(o); if (i) ctx.globalAlpha = veil(o, i.width / (i.hd || 1) - 8, i.height / (i.hd || 1)); drawObj(o, sx, sy); ctx.globalAlpha = 1; }]);
   // выход: свой спрайт за спиной у точки эвакуации (плоские — люк, вертолётка — под ногами)
@@ -1988,6 +1988,7 @@ function render(dt) {
   for (const c of S.conts) if (c.type !== 'pile' && c.type !== 'uaz' && c.type !== 'body' && inView(c.x, c.y)) { const i = contImg(c); if (i.hd) drawShade(i, Math.round(c.x - sx) - (i.width / i.hd >> 1), Math.round(c.y - sy) - Math.round(i.height / i.hd) + 2, c.type !== 'jacket'); }
   for (const e of m.extracts) if (e.kind !== 'none' && e.kind !== 'heli' && e.kind !== 'sewer' && inView(e.x, e.y)) { const i = OBJ['ex_' + e.kind] || OBJ.extract; if (i.hd) drawShade(i, Math.round(e.x - sx - i.width / i.hd / 2), Math.round(e.y - sy - Math.round(i.height / i.hd) - 4), true); }
   if (m.wagon) commsWagon(m.wagon, L, hid, sx, sy, dt);
+  if (m.houses) houseTops(L, hid, sx, sy, dt);
   const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.type === 'uaz' ? c.y + 1 : c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
@@ -2008,6 +2009,7 @@ function render(dt) {
     ctx.stroke();
   }
   for (const q of S.parts) {
+    if (m.houses && roofed(q.x, q.y)) continue;
     const x = q.x - sx | 0, y = q.y - q.z - sy | 0;
     if (q.k === 'blood') P(ctx, '#7a1a1a', x, y, 1, 1);
     else if (q.k === 'spark') P(ctx, '#ffd27a', x, y, 1, 1);
@@ -2019,7 +2021,7 @@ function render(dt) {
     else if (q.k === 'flash') drawFlash(q, q.x - sx, q.y - sy);
   }
   drawFire(sx, sy);
-  for (const n of S.nades) { const x = n.x - sx | 0, y = n.y - sy | 0; P(ctx, 'rgba(0,0,0,.35)', x - 1, y, 3, 1); P(ctx, '#3a4a2a', x - 1, y - (n.z | 0) - 3, 3, 3); P(ctx, '#8a8f96', x, y - (n.z | 0) - 4, 1, 1); if (n.fuse < 0.6 && (S.t * 12 | 0) % 2) P(ctx, '#ff4a2a', x, y - (n.z | 0) - 2, 1, 1); }
+  for (const n of S.nades) { if (m.houses && roofed(n.x, n.y)) continue; const x = n.x - sx | 0, y = n.y - sy | 0; P(ctx, 'rgba(0,0,0,.35)', x - 1, y, 3, 1); P(ctx, '#3a4a2a', x - 1, y - (n.z | 0) - 3, 3, 3); P(ctx, '#8a8f96', x, y - (n.z | 0) - 4, 1, 1); if (n.fuse < 0.6 && (S.t * 12 | 0) % 2) P(ctx, '#ff4a2a', x, y - (n.z | 0) - 2, 1, 1); }
   renderLights(sx, sy);
   renderFog(sx, sy);
   // дождь
@@ -2212,7 +2214,7 @@ function renderFog(sx, sy) {
     D[i] += (d - D[i]) * (d < D[i] ? Math.max(k, 0.5) : k); // закрывается быстро, открывается плавно
     if (i) fctx.lineTo(px + c * D[i], py + sn * D[i]); else fctx.moveTo(px + c * D[i], py + sn * D[i]);
   }
-  fctx.closePath(); fctx.fill(); fctx.filter = 'none'; if (S.m.wagon) wagonFog(S.m.wagon, fctx, sx, sy); fctx.globalCompositeOperation = 'source-over';
+  fctx.closePath(); fctx.fill(); fctx.filter = 'none'; if (S.m.wagon) wagonFog(S.m.wagon, fctx, sx, sy); if (S.m.houses) houseFog(fctx, sx, sy, g); fctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(fcv, 0, 0);
 }
 function renderLights(sx, sy) {
@@ -2223,7 +2225,7 @@ function renderLights(sx, sy) {
   const hole = (g2, x, y, r, s, col) => { const g = g2.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col ? `rgba(${col},${s})` : `rgba(0,0,0,${s})`); g.addColorStop(1, col ? `rgba(${col},0)` : 'rgba(0,0,0,0)'); g2.fillStyle = g; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.fill(); };
   const vis = l => l.x - sx > -l.r && l.x - sx < VW + l.r && l.y - sy > -l.r && l.y - sy < VH + l.r;
   for (const l of S.lights) if (vis(l)) { lightClip(lctx, l, sx, sy); hole(lctx, l.x - sx, l.y - sy, l.r * (l.flick ? 0.9 + Math.random() * 0.1 : 1), 1); lctx.restore(); }
-  for (const q of S.parts) if (q.k === 'flash') hole(lctx, q.x - sx, q.y - sy, q.lr, 0.9);
+  for (const q of S.parts) if (q.k === 'flash' && !(S.m.houses && roofed(q.x, q.y))) hole(lctx, q.x - sx, q.y - sy, q.lr, 0.9);
   const p = S.player;
   if (!p.dead) {
     const px = p.x - sx, py = p.y - 8 - sy;
@@ -2239,15 +2241,15 @@ function renderLights(sx, sy) {
         if (d < LEN) d += 5; // подсветить край препятствия
         lctx.lineTo(px + c * d, py + sn * d);
       }
-      lctx.closePath(); lctx.fill();
+      lctx.closePath(); lctx.fill(); if (S.m.houses) houseLight(lctx, sx, sy, g, LEN, HALF);
     }
-  }
+  } else if (S.m.houses) houseLight(lctx, sx, sy);
   if (S.m.wagon) wagonFog(S.m.wagon, lctx, sx, sy);
   lctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(lcv, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
   for (const l of S.lights) if (vis(l)) { lightClip(ctx, l, sx, sy); hole(ctx, l.x - sx, l.y - sy, l.r * 0.7, 0.2 * (l.flick ? 0.8 + Math.random() * 0.4 : 1), l.c); ctx.restore(); }
-  for (const q of S.parts) if (q.k === 'flash') hole(ctx, q.x - sx, q.y - sy, q.lr * 0.75, 0.4, '255,180,80');
+  for (const q of S.parts) if (q.k === 'flash' && !(S.m.houses && roofed(q.x, q.y))) hole(ctx, q.x - sx, q.y - sy, q.lr * 0.75, 0.4, '255,180,80');
   ctx.globalCompositeOperation = 'source-over';
 }
 // метры и направление маркера — от персонажа, а не от центра экрана: у края карты камера стоит, а персонаж идёт
