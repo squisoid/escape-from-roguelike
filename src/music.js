@@ -3,7 +3,7 @@
 // Играет через <audio>, поэтому работает и при открытии index.html с диска.
 // Треки зациклены с перекрёстным затуханием. Кнопка ♪ в правом верхнем углу или клавиша M — выключить/включить (запоминается).
 const MUSIC = {
-  TRACKS: { base: 'hideout', prologue: 'forest', forest: 'forest', zone: 'zone', rail: 'rail', city: 'city', mall: 'mall', port: 'port', military: 'military' },
+  TRACKS: { base: 'hideout', prologue: 'forest', convoy: 'forest', forest: 'forest', zone: 'zone', rail: 'rail', city: 'city', mall: 'mall', port: 'port', military: 'military' },
   CREDITS: [
     ['Убежище', 'Equatorial Complex', 'Kevin MacLeod (incompetech.com)', 'CC BY 4.0'],
     ['Окраина, пролог', 'Wind', 'Alexandr Zhelanov (soundcloud.com/alexandr-zhelanov)', 'CC BY 3.0'],
