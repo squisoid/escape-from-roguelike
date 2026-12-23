@@ -15,16 +15,15 @@ function proSetup() {
   S.pro = { calm: true, guard: proFoe(...PRO.guard, { hp: 1, max: 1, blind: true, aim: 0 }), // calm — пока бой учебный, шум не поднимает остальных бандитов
     ambush: proFoe(...PRO.ambush, { still: true, aim: Math.PI / 2, sight: 170 }), run: null };
 }
-// двое бегут на шум: из-за края экрана, с разных сторон
+// двое бегут на шум сверху: выходят из-за верхнего края карты, поэтому не появляются на глазах при любом размере окна
+const PRO_IN = 2; // до этой строки идут прямо вниз: клетки над ней должны быть свободны
 function proRunners() {
   const p = S.player, m = S.m, ok = reach(m, p.x / T | 0, (p.y - 2) / T | 0), C = [];
-  for (let ty = 1; ty < m.h - 1; ty++) for (let tx = 1; tx < m.w - 1; tx++) {
-    const dx = Math.abs(tx * T + 8 - p.x), dy = Math.abs(ty * T + 12 - p.y); if (!ok[ty * m.w + tx] || m.ground[ty * m.w + tx] === '_' || (dx < VW * 0.63 + 12 && dy < VH * 0.63 + 40)) continue; // камера сдвигается за прицелом на восьмую часть кадра
-    C.push({ tx, ty, d: Math.hypot(dx, dy) });
-  }
-  C.sort((a, b) => a.d - b.d); const a = C[0], b = C.find(c => Math.hypot(c.tx - a.tx, c.ty - a.ty) > 8) || C[1];
-  return [a, b].map(c => proFoe(c.tx, c.ty, { hp: 40, max: 40, spd: 1.5, acc: 1.3, dmgMul: 0.45, pathN: 6000 }));
+  for (let tx = 1; tx < m.w - 1; tx++) if ([...Array(PRO_IN + 1).keys()].every(ty => ok[ty * m.w + tx])) C.push(tx);
+  C.sort((a, b) => Math.abs(a * T + 8 - p.x) - Math.abs(b * T + 8 - p.x)); const a = C[0], b = C.find(x => Math.abs(x - a) >= 3);
+  return [a, b].map((tx, i) => proFoe(tx, -1 - i * 2, { hp: 40, max: 40, spd: 1.5, acc: 1.3, dmgMul: 0.45, pathN: 6000, enter: true })); // второй чуть позади
 }
+function proEnter(e, dt) { e.y += 69 * dt; e.aim = Math.PI / 2; e.moving = true; e.anim += dt * 8; if (e.y >= PRO_IN * T + 12) e.enter = false; }
 // первый выстрел из засады ранит всегда: на этом показываем лечение
 function proWound(e) {
   const p = S.player, a = Math.atan2(p.y - e.y, p.x - e.x);
