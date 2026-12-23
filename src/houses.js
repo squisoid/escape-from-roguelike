@@ -42,6 +42,10 @@ function roofed(x, y) { const q = houseAt(x, y); return !!q && q !== houseAt(S.p
 const SIGN_F = { 'П': 'F999999', 'Р': 'E99E888', 'О': '6999996', 'Д': '75555F9', 'У': '9997116', 'К': '9ACCAA9', 'Т': 'F666666', 'Ы': '999DBBD', 'Х': '9966699', 'Л': '7555559', 'Е': 'F88E88F', 'Б': 'F88E99E', 'В': 'E99E99E', 'Ь': '888E99E', 'Н': '999F999', 'И': '99BFD99', 'Г': 'F888888' }; // буквы 4x7, строка — шестнадцатеричная цифра
 Object.assign(SIGN_F, { 'З': 'E11611E', 'А': '699F999', 'С': '6988896', 'Ц': '99999F1', 'М': '9FF9999', '1': '2622227', '2': '691248F', '3': 'E11711E', '4': '999F111', ' ': '0000000' });
 const SHOP_SIGNS = [['ПРОДУКТЫ', '#2c5a3c'], ['ХЛЕБ', '#7a3a22'], ['ОБУВЬ', '#2a4766'], ['КНИГИ', '#5a2c3c']];
+// пятна по точкам: соседние точки одного цвета кладутся одним прямоугольником, так в разы быстрее. col возвращает цвет или пусто
+function specks(g, x0, x1, y0, y1, col) {
+  for (let y = y0; y < y1; y++) for (let x = x0, a = x0, c = null; x <= x1; x++) { const n = x < x1 ? col(x, y) : null; if (n !== c) { if (c) P(g, c, a, y, x - a, 1); c = n; a = x; } }
+}
 function houseArt(q, lock) {
   const W = q.w * 32, H = (q.h * T + q.up) * 2, F = q.fl * FLOOR_H * 2, RH = H - F, c = cnv(W + H_SIDE * 4, H + H_TOP * 2), g = c.getContext('2d'), r = R(q.n), LN = HD_LINE, brick = q.mat === 'brick', wood = q.mat === 'wood', look = q.look; c.hd = 2;
   g.translate(H_SIDE * 2, H_TOP * 2);
@@ -54,9 +58,11 @@ function houseArt(q, lock) {
   const slate = look === 'village' || wood || look === 'ware' || look === 'barrack' || look === 'plant' || brick && q.fl === 1; // у одноэтажных кирпичных — двускатная, из шифера; у остальных плоская, под рубероидом
   if (slate) {
     const rust = r() < .5, dig = look === 'plant' || look === 'ware' || look === 'barrack', A = look === 'barrack' ? '#4c5b45' : look === 'plant' ? (rust ? '#6a5548' : '#5d6468') : look === 'ware' ? ['#4f6470', '#6e4a3a', '#69706f'][q.n % 3] : look === 'village' ? ['#6e4636', '#6c7072', '#4c6350', '#7c3f33'][q.n % 4] : rust ? '#6e4636' : '#6c7072', mid = RH * .42 | 0; P(g, LN, 0, 0, W, RH + 6);
-    for (let y = 1; y < RH + 4; y++) { const back = y < mid, d = back ? .62 : 1.04 - (y - mid) / (RH - mid) * .2; for (let x = 1; x < W - 1; x += 2) { const k = x % 10, v = k < 2 ? .72 : k < 5 ? 1.12 : k < 7 ? 1 : .86; P(g, sh(A, v * d * (1 + (hash(x + q.n, y >> 1) % 9 - 4) / 90)), x, y, 2, 1); } }
+    const im = g.createImageData(W - 1, RH + 3), D = im.data, C = hx(A); // шифер: точки пишутся сразу в картинку
+    for (let y = 1; y < RH + 4; y++) { const back = y < mid, d = back ? .62 : 1.04 - (y - mid) / (RH - mid) * .2; for (let x = 1; x < W - 1; x += 2) { const k = x % 10, v = k < 2 ? .72 : k < 5 ? 1.12 : k < 7 ? 1 : .86; const f = v * d * (1 + (hash(x + q.n, y >> 1) % 9 - 4) / 90); for (let e = 0; e < 2 && x + e < W; e++) { const j = ((y - 1) * (W - 1) + x - 1 + e) * 4; for (let b = 0; b < 3; b++) D[j + b] = Math.round(C[b] * f); D[j + 3] = 255; } } }
+    g.putImageData(im, H_SIDE * 2 + 1, H_TOP * 2 + 1);
     for (let y = mid + 18; y < RH; y += 22) { P(g, 'rgba(0,0,0,.38)', 1, y, W - 2, 1); P(g, 'rgba(255,255,255,.12)', 1, y + 1, W - 2, 1); }
-    for (let y = 1; y < RH + 4; y++) for (let x = 1; x < W - 1; x++) { const n = vnoise((x + q.n) / 17, y / 12); if (n > .72) P(g, n > .82 ? 'rgba(58,70,40,.5)' : 'rgba(40,46,32,.28)', x, y, 1, 1); } // мох
+    specks(g, 1, W - 1, 1, RH + 4, (x, y) => { const n = vnoise((x + q.n) / 17, y / 12); return n > .82 ? 'rgba(58,70,40,.5)' : n > .72 ? 'rgba(40,46,32,.28)' : null; }); // мох
     box(0, mid - 3, W, 7, sh(A, .9)); P(g, sh(A, 1.4), 1, mid - 2, W - 2, 2);
     for (let i = 0; i < 2; i++) { const x = 12 + r() * (W - 60) | 0, y = mid + 10 + r() * Math.max(1, RH - mid - 34) | 0; P(g, '#0b0c0e', x, y, 13, 9); P(g, '#3b2c1e', x, y + 3, 13, 2); P(g, sh(A, 1.3), x - 1, y + 9, 15, 1); } // выбитые листы
     P(g, 'rgba(0,0,0,.45)', 1, RH + 3, W - 2, 1);
@@ -66,7 +72,7 @@ function houseArt(q, lock) {
     P(g, LN, 0, 0, W, RH); tile('g_asphalt', '#3c4044', q.n % 90, q.n % 70, 7, 7, W - 14, RH - 10); P(g, 'rgba(78,74,66,.30)', 7, 7, W - 14, RH - 10);
     for (let y = 30; y < RH - 8; y += 26) { P(g, 'rgba(0,0,0,.30)', 7, y, W - 14, 1); P(g, 'rgba(255,255,255,.07)', 7, y + 1, W - 14, 1); } // полосы рубероида
     for (let i = 0; i < 3; i++) { const x = 14 + r() * (W - 70) | 0, y = 14 + r() * Math.max(1, RH - 44) | 0, w = 18 + r() * 26 | 0; P(g, 'rgba(0,0,0,.34)', x, y, w, 15); P(g, 'rgba(255,255,255,.08)', x, y, w, 1); } // заплаты
-    for (let y = 8; y < RH - 4; y++) for (let x = 8; x < W - 8; x++) { const n = vnoise((x + q.n) / 24, y / 13 + 9); if (n > .74) P(g, 'rgba(120,132,140,.20)', x, y, 1, 1); } // сырые пятна
+    specks(g, 8, W - 8, 8, RH - 4, (x, y) => vnoise((x + q.n) / 24, y / 13 + 9) > .74 ? 'rgba(120,132,140,.20)' : null); // сырые пятна
     P(g, 'rgba(0,0,0,.42)', 7, 7, W - 14, 6); P(g, 'rgba(0,0,0,.42)', 7, 7, 6, RH - 12);
     // парапет
     const rim = (x, y, w, h) => { tile('wall_top', '#85877f', x % 90, y % 40, x, y, w, h); };
@@ -159,11 +165,11 @@ function siding(g, q, W, y0, F) {
   const A = ['#47606e', '#7a4636', '#5a6a58'][(q.n >> 2) % 3];
   for (let x = 1; x < W - 1; x++) { const k = x % 8; P(g, sh(A, k === 0 ? .6 : k < 3 ? 1.15 : k < 6 ? 1 : .84), x, y0 + 1, 1, F - 2); }
   for (let y = 40; y < F - 10; y += 44) { P(g, 'rgba(0,0,0,.4)', 1, y0 + y, W - 2, 1); P(g, 'rgba(255,255,255,.12)', 1, y0 + y + 1, W - 2, 1); }
-  for (let y = 0; y < F - 2; y++) for (let x = 1; x < W - 1; x++) if (vnoise((x + q.n) / 9, y / 15 + 3) + y / F * .14 > .84) P(g, 'rgba(110,62,36,.55)', x, y0 + 1 + y, 1, 1);
+  specks(g, 1, W - 1, y0 + 1, y0 + F - 1, (x, Y) => { const y = Y - y0 - 1; return vnoise((x + q.n) / 9, y / 15 + 3) + y / F * .14 > .84 ? 'rgba(110,62,36,.55)' : null; });
 }
 // штукатурка казармы: охра, облупилась до бетона
 function plaster(g, q, W, y0, F) {
-  for (let y = 1; y < F - 14; y++) for (let x = 1; x < W - 1; x++) { const n = vnoise((x + q.n) / 15, y / 12 + 7); if (n < .7) P(g, n > .67 ? 'rgba(70,58,34,.8)' : (hash(x, y) & 7) ? 'rgba(142,122,78,.78)' : 'rgba(128,110,72,.8)', x, y0 + y, 1, 1); }
+  specks(g, 1, W - 1, y0 + 1, y0 + F - 14, (x, Y) => { const y = Y - y0, n = vnoise((x + q.n) / 15, y / 12 + 7); return n >= .7 ? null : n > .67 ? 'rgba(70,58,34,.8)' : (hash(x, y) & 7) ? 'rgba(142,122,78,.78)' : 'rgba(128,110,72,.8)'; });
 }
 // лента цехового остекления: переплёт, часть стёкол выбита
 function bandWindow(g, x, y, w, h, r, box) {
@@ -223,10 +229,16 @@ function houseCone(g, q, R) {
   }
   g.closePath(); return any;
 }
+const houseLocked = (q, m) => q.doors.some(d => m.block[(d.s % 2 ? q.y + d.a : d.s ? q.y + q.h - 1 : q.y) * m.w + (d.s % 2 ? (d.s === 1 ? q.x + q.w - 1 : q.x) : q.x + d.a)] === 'door');
+// готовая картинка дома; заново — только если догрузились текстуры
+function houseImg(q, m, lock) {
+  const key = +lock + 2 * !!WTEX.brick_side + 4 * !!WTEX.wall_side + 8 * !!WTEX.wall_top + 16 * !!WTEX.g_asphalt + 32 * !!WTEX.wood_side, A = q.arts || (q.arts = {});
+  if (!A[key]) { q.sign = 0; A[key] = houseArt(q, lock); } return A[key];
+}
+// все дома рисуются при входе в рейд, у запертого — и открытый вид: в бою рывков нет
+function readyHouses(m) { for (const q of m.houses) { hdSprite(houseImg(q, m, false), DN); if (houseLocked(q, m)) hdSprite(houseImg(q, m, true), DN); } }
 function drawHouse(q, sx, sy, hid) {
-  const m = S.m, lock = q.doors.some(d => m.block[(d.s % 2 ? q.y + d.a : d.s ? q.y + q.h - 1 : q.y) * m.w + (d.s % 2 ? (d.s === 1 ? q.x + q.w - 1 : q.x) : q.x + d.a)] === 'door'), key = +lock + 2 * !!WTEX.brick_side + 4 * !!WTEX.wall_side + 8 * !!WTEX.wall_top + 16 * !!WTEX.g_asphalt + 32 * !!WTEX.wood_side;
-  if (q.key !== key) { q.key = key; q.sign = 0; q.art = houseArt(q, lock); }
-  const img = hdSprite(q.art, DN), bx = q.x * T - H_SIDE, by = q.y * T - q.up - H_TOP, bw = img.width / DN, bh = img.height / DN, R = S.fogEv ? 150 : 300, p = S.player, x0 = q.x * T, y0 = q.y * T, w = q.w * T, h = q.h * T;
+  const m = S.m, img = hdSprite(houseImg(q, m, houseLocked(q, m)), DN), bx = q.x * T - H_SIDE, by = q.y * T - q.up - H_TOP, bw = img.width / DN, bh = img.height / DN, R = S.fogEv ? 150 : 300, p = S.player, x0 = q.x * T, y0 = q.y * T, w = q.w * T, h = q.h * T;
   if (hcv.width < img.width || hcv.height < img.height) { hcv.width = Math.max(hcv.width, img.width); hcv.height = Math.max(hcv.height, img.height); }
   const g = hcv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, img.width, img.height); g.drawImage(img, 0, 0);
   g.setTransform(DN, 0, 0, DN, -bx * DN, -by * DN); // дальше — в координатах карты
