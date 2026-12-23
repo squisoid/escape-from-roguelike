@@ -109,8 +109,37 @@ function scatterTrees(m, r, n, ok) {
   }
 }
 
+// Задание «Жетоны»: место пролога, каким его находят потом. Карта пролога, продлённая на запад по дороге: там грузовик колонны, до которого в прологе не дойти
+function buildConvoy(seed) {
+  const D = 28, p = buildPrologue(), m = newMap(p.w + D, p.h, '"'), r = R(seed), W = m.w, L = QUEST_PLACES.convoy;
+  Object.assign(m, { name: L.name, seed: p.seed, danger: L.danger, rain: r() < .5, ambient: r() < .5 ? 0.2 : 0.48 }); m.tod = m.ambient < .3 ? 'день' : 'сумерки';
+  for (let i = 0; i < 22; i++) fill(m, r() * D | 0, r() * m.h | 0, 2 + r() * 5 | 0, 2 + r() * 4 | 0, ',');
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { m.ground[y * W + x + D] = p.ground[y * p.w + x]; m.block[y * W + x + D] = p.block[y * p.w + x]; }
+  const mv = o => { o.x += D * T; o.tx += D; return o; };
+  m.objs = p.objs.map(mv); m.objs.find(o => o.interact === 'door').interact = null;
+  m.roads = p.roads.map(q => q.d === 'h' ? { ...q, w: q.w + D } : { ...q, x: q.x + D }); fill(m, 0, 37, D, 4, '.');
+  // что было выложено для пролога, герой уже забрал: в ящиках случайное
+  m.conts = p.conts.filter(c => c.type !== 'body' && c.type !== 'uaz').map(c => { mv(c); delete c.items; return c; });
+  // грузовик съехал с дороги и сгорел, груз вокруг
+  obj(m, 'decor', 13, 38, { spr: 'd_truck', solid: false }); blocks(m, 11, 38, 5, 1, 'o');
+  obj(m, 'firebarrel', 15, 37, { light: { r: 80, c: '255,120,40' }, hidden: true, fire: true });
+  cont(m, 'crate', 8, 39); cont(m, 'medbag', 18, 41); obj(m, 'barrel', 9, 37, { v: 1 }); obj(m, 'barrel', 20, 36, { v: 0 }); blocks(m, 22, 38, 2, 1, 'barrier'); blocks(m, 4, 40, 2, 1, 'barrier');
+  // отряд: вид тел — LOOKS.squad в art.js
+  m.spots = [['boris', 'Борис', D + 13, 20], ['doc', 'Док', 10, 41], ['student', 'Студент', 17, 39], ['red', 'Рыжий', 15, 34]].map(([id, n, x, y]) => ({ id, x, y, spr: 'b_' + id, after: 'b_' + id + '_on', act: 'Снять жетон: ' + n }));
+  // от бункера к колонне и обратно, или дальше по дороге
+  m.start = { x: (D + 61) * T + 8, y: 12 * T + 10 };
+  m.extracts = [{ x: (D + 61) * T + 8, y: 8 * T + 12, name: 'Бункер', kind: 'home' }, { x: 2 * T + 8, y: 42 * T + 12, name: 'Старая трасса', kind: 'trail' }];
+  m.enemies = p.enemies.map(e => ({ tx: e.tx + D, ty: e.ty })).filter(e => Math.hypot(e.tx - D - 61, e.ty - 12) > 18);
+  for (const [x, y] of [[7, 37], [19, 35], [14, 42], [D + 9, 35], [D + 33, 34]]) enemy(m, x, y);
+  const pool = Object.entries(DANGER[L.danger].w), sum = pool.reduce((a, x) => a + x[1], 0);
+  for (const e of m.enemies) { let q = r() * sum; e.w = pool.find(x => (q -= x[1]) < 0)[0]; }
+  scatterTrees(m, r, 70, (x, y) => x < D && !m.spots.some(s => Math.abs(s.x - x) < 3 && Math.abs(s.y - y) < 3) && !m.enemies.some(e => e.tx === x && e.ty === y) && !(x < 5 && y > 40));
+  return m;
+}
+
 // ================= РЕЙД (процедурный) =================
 function buildRaid(loc, seed) {
+  if (loc === 'convoy') return buildConvoy(seed);
   for (let a = 0; a < 40; a++) { const m = tryRaid(loc, seed + a * 101); if (m) return m; }
   throw new Error('raid gen failed');
 }

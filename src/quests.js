@@ -1,9 +1,10 @@
 // Задания: список, проверка целей и задания-действия в рейде (поставить, запустить, вывести человека).
 
 // goal.type: fetch — принести на базу, kill, boss, extract, build,
+//   final — прорыв с отрядом (final.js),
 //   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека (FRIENDS[who]) и вывести с собой, hunt — прийти на встречу, отбиться от засады и убить того, кто есть только в этом задании (HUNT[who]), crew — убить охрану босса, а его самого оставить живым и уйти, story — вынести предмет из сюжетного рейда STORY[k] и отдать
 // Шаг: spr/after — спрайт до и после, act — подсказка, work — подпись полосы, t — секунд работы, item — тратится из рюкзака,
-//   on — где стоит (rail — на рельсах, shore — на причале), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
+//   on — где стоит (rail — на рельсах, shore — на причале, spot — на местах самой карты, m.spots: { id, x, y, spr, after, act }; какие уже сделаны, помнит st.got), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
 //   boom — взрыв через столько секунд, light — чем светит после, end — слова, когда точка удержана, loud — на сколько слышно, stay — на том же месте, что и прошлый шаг
 // call — чья рация звучит перед текстом задания: [кто, слова]
 // goal.night — рейд ночью, goal.quiet — провал, если поднимут тревогу (quietTick)
@@ -94,8 +95,8 @@ const QUESTS = {
     { id: 'ears', name: 'Уши', text: 'Из колонны могли выжить не только мы. Но антенна тут одна, и та из вешалки. Поставь в Городе ещё три, подальше друг от друга, и я услышу весь район.', give: 'Антенны в схроне. Ставь ровно, я потом проверю.',
       goal: { type: 'do', loc: 'city', n: 3, text: 'Поставить антенны', step: { spr: 'q_ant', after: 'q_ant_on', act: 'Поставить антенну', work: 'Ставлю антенну…', t: 4, item: 'qant', loud: 120 } }, reward: { money: 2500, items: [['a545', 60], ['energy', 2]] },
       done: 'Слышу! Помехи, бандиты, чей-то футбол… И наша частота. Кто-то нажимает кнопку и молчит. Значит, свои ещё есть.' },
-    { id: 'tags', name: 'Жетоны', text: 'Прежде чем искать живых, надо знать, кого уже нет. Ребята остались на Промзоне. Принеси их жетоны, четыре штуки. Я помню все позывные.',
-      goal: { type: 'do', loc: 'zone', n: 4, text: 'Собрать жетоны колонны', step: { spr: 'q_tag', after: 'q_tag_on', act: 'Забрать жетон', work: 'Снимаю жетон…', t: 3 } }, reward: { money: 3000, items: [['medkit', 2]] },
+    { id: 'tags', name: 'Жетоны', text: 'Прежде чем искать живых, надо знать, кого уже нет. Ребята остались на той дороге, где вас подбили: Борис у контейнеров, остальные у грузовика. Принеси их жетоны, четыре штуки.',
+      goal: { type: 'do', loc: 'convoy', n: 4, text: 'Собрать жетоны отряда', step: { act: 'Снять жетон', work: 'Снимаю жетон…', t: 3, on: 'spot' } }, reward: { money: 3000, items: [['medkit', 2]] },
       done: 'Борис. Док. Студент. Рыжий… Прощайте, ребята. А жетона Грома нет. Это наш командир. Может, жив? Он бы нас не бросил.' },
     { id: 'solder', name: 'Тонкая работа', text: 'Если Гром жив, он в эфире, но под шифром. Соберу дешифратор. Нужны две микросхемы и аккумулятор. Паять умею. Не из чего.', goal: { type: 'fetch', items: { chip: 2, battery: 1 } }, reward: { money: 3500, items: [['cobra', 1]] },
       done: 'Работает. Дымит, но работает. Держись, командир, скоро мы тебя найдём.' },
@@ -180,13 +181,14 @@ function questReady(g) {
 function questMark(g) { const q = curQuest(g); return !!q && (!qState(g).active || questReady(g)); }
 function goalText(q, st) {
   const G = q.goal, p = st ? st.prog : 0;
-  if (G.type === 'kill') return `Убить бандитов (${LOCATIONS[G.loc].name}): ${p}/${G.n}`;
-  if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${LOCATIONS[G.loc].name}): ${p}/${G.n}`;
-  if (G.type === 'hunt') return `${G.text} (${LOCATIONS[G.loc].name}): ${p}/1`;
-  if (G.type === 'extract') return `Выбраться живым с локации ${LOCATIONS[G.loc].name}: ${p ? 'да' : 'нет'}`;
+  if (G.type === 'final') return 'Прорваться с отрядом к нашим за мостом';
+  if (G.type === 'kill') return `Убить бандитов (${placeOf(G.loc).name}): ${p}/${G.n}`;
+  if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${placeOf(G.loc).name}): ${p}/${G.n}`;
+  if (G.type === 'hunt') return `${G.text} (${placeOf(G.loc).name}): ${p}/1`;
+  if (G.type === 'extract') return `Выбраться живым с локации ${placeOf(G.loc).name}: ${p ? 'да' : 'нет'}`;
   if (G.type === 'story') { const s = STORY[G.k]; return `Вынести и отдать Деду «${ITEMS[s.item].name}» (${LOCATIONS[s.loc].name}): ${st && homeCount(s.item) ? 'да' : 'нет'}`; }
-  if (G.type === 'escort' || G.type === 'crew') return `${G.text} (${LOCATIONS[G.loc].name}): ${p ? 'да' : 'нет'}`;
-  if (G.type === 'do') return `${G.text} (${LOCATIONS[G.loc].name}): ${p}/${goalN(q)}`;
+  if (G.type === 'escort' || G.type === 'crew') return `${G.text} (${placeOf(G.loc).name}): ${p ? 'да' : 'нет'}`;
+  if (G.type === 'do') return `${G.text} (${placeOf(G.loc).name}): ${p}/${goalN(q)}`;
   if (G.type === 'build') return `Построить ${MODULES[G.m].name} ур. ${G.l}: ${SAVE.modules[G.m] >= G.l ? 'да' : 'нет'}`;
   return 'Принести на базу: ' + Object.entries(G.items).map(([k, v]) => `${ITEMS[k].name} ${Math.min(homeCount(k), v)}/${v}`).join(', ');
 }
@@ -216,14 +218,15 @@ function storyWhy(k) {
 function questHTML(g) {
   const st = qState(g), q = curQuest(g), Q = QUESTS[g];
   if (!q) return `<p class="ok">Все задания ${GIVER[g].gen} выполнены.</p>`;
-  let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small>${q.call ? radioCall(q.call[0], q.call[1]) : ''}<p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>${opensText(q)}`;
+  let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small>${q.call ? radioCall(q.call[0], q.call[1]) : ''}<p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}${rewardText(q) ? `<p>Награда: ${rewardText(q)}</p>` : ''}${opensText(q)}`;
+  if (q.goal.type === 'final' && st.active) return h + `<button data-a="gofinal">Собраться и выйти</button></div>`;
   h += !st.active ? `<button data-a="qtake:${g}">Взять задание</button>` : `<button data-a="qdone:${g}" ${questReady(g) ? '' : 'disabled'}>${['fetch', 'story'].includes(q.goal.type) ? 'Сдать' : 'Получить награду'}</button>`;
   if (q.goal.type === 'story' && storyOpen(q.goal.k)) h += `<button data-a="gostory">Открыть карту</button><p class="dim">Рейд отмечен синей меткой на карте.</p>`;
   return h + '</div>';
 }
 function questTake(g) {
   const q = curQuest(g), st = qState(g); if (!q || st.active) return;
-  Object.assign(st, { active: true, cur: q.id, prog: 0 }); questGear(); writeSave(); log(`Взято задание «${q.name}»`, 'acc'); if (q.give) log(`${GIVER[g].n}: «${q.give}»`, 'radio');
+  Object.assign(st, { active: true, cur: q.id, prog: 0, got: [] }); questGear(); writeSave(); log(`Взято задание «${q.name}»`, 'acc'); if (q.give) log(`${GIVER[g].n}: «${q.give}»`, 'radio');
 }
 const rewardExtra = id => ITEMS[id].type === 'weapon' ? { mag: 0 } : ITEMS[id].dur ? { dur: ITEMS[id].dur } : null;
 function giveReward(r) { SAVE.money = (SAVE.money || 0) + (r.money || 0); for (const [k, n] of r.items || []) giveHome(k, n, rewardExtra(k)); }
@@ -309,6 +312,11 @@ function questGuard(o) {
 // случайный ствол по опасности локации
 function raidGun() { const D = Object.entries(DANGER[S.m.danger].w); let r = Math.random() * D.reduce((a, x) => a + x[1], 0); return D.find(v => (r -= v[1]) < 0)[0]; }
 function putQuest(g, step, at) { const o = { type: 'decor', spr: step.spr, x: at.x * T + 8, y: at.y * T + 13, tx: at.x, ty: at.y, interact: 'quest', g, step }; S.m.objs.push(o); questGuard(o); if (!step.on && !step.escort) S.m.block[at.y * S.m.w + at.x] = 'o'; return o; }
+// шаги на заданных местах карты: сделанные в прошлых рейдах остаются на виду, но уже пустые
+function spotSetup(g, step, st) {
+  const got = st.got = st.got || []; for (const p of S.m.spots) if (got.length < st.prog && !got.includes(p.id)) got.push(p.id); // взято до того, как места стали запоминаться
+  for (const p of S.m.spots) { const o = putQuest(g, { ...step, ...p }, p); if (got.includes(p.id)) Object.assign(o, { spr: p.after, interact: null }); bloodDecal(S.ground, o.x, o.y - 5, true); }
+}
 function questSetup() {
   for (const g in QUESTS) {
     const q = curQuest(g), st = qState(g); if (!q || !st.active || questReady(g) || q.goal.loc !== S.loc) continue;
@@ -317,7 +325,9 @@ function questSetup() {
     if (G.type === 'crew') crewFill();
     if (G.type === 'hunt') huntSetup(G.who);
     if (G.type !== 'do') continue;
-    const step = stepOf(q, st); for (const at of questSpots(G.steps ? 1 : goalN(q) - st.prog, step.on)) putQuest(g, step, at);
+    const step = stepOf(q, st);
+    if (step.on === 'spot') { spotSetup(g, step, st); continue; }
+    for (const at of questSpots(G.steps ? 1 : goalN(q) - st.prog, step.on)) putQuest(g, step, at);
   }
 }
 // охрана босса этой локации; если на карте встала не вся — добавить рядом с ним
@@ -386,7 +396,7 @@ function questUse(o) {
 }
 function stepDone(o) {
   const g = o.g, q = curQuest(g), st = qState(g); if (!q || !st.active) return;
-  st.prog++; SFX.pick(); log(`Задание «${q.name}»: ${st.prog}/${goalN(q)}`, 'acc');
+  st.prog++; if (o.step.id) (st.got = st.got || []).push(o.step.id); SFX.pick(); log(`Задание «${q.name}»: ${st.prog}/${goalN(q)}`, 'acc');
   if (questReady(g)) { log(`Задание «${q.name}» сделано. Выбирайся и вернись к ${GIVER[g].to}`, 'acc'); return; }
   if (q.goal.steps) { const s = stepOf(q, st); if (s.stay) Object.assign(o, { step: s, spr: s.spr, interact: 'quest' }); else { const [at] = questSpots(1, s.on, o); if (at) putQuest(g, s, at); } }
 }
