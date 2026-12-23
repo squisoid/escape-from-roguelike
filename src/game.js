@@ -480,9 +480,10 @@ function fire(c, ang, wd, spread) {
   const dmg = (slug ? wd.dmg * wd.pellets * 0.6 : wd.dmg * (A.dmg || 1)) * mul, pen = (A.pen || 0) + (c.team === 0 && perk('pierce') ? 0.15 : 0);
   const aim = c.team === 0 && S.kind !== 'base' ? { x: mouse.x + S.cx, y: mouse.y + S.cy } : null, mark = aim && headUnder(aim.x, aim.y);
   const far = mark ? Math.max(1, Math.hypot(aim.x - ox, aim.y - oy)) : 0, lift = mark ? mark.y - aim.y - 8 : 0; // пуля в голову поднимается к ней: иначе врага у стены спасала бы стена
+  const fast = c === S.player && wd.vel ? wd.vel / 430 : 1; // у врагов пуля прежняя: от неё ещё можно уйти
   for (let i = 0; i < n; i++) {
-    const a = ang + (Math.random() - 0.5) * 2 * spread * (slug ? 0.4 : 1), v = 430 * (0.9 + Math.random() * 0.2);
-    S.bullets.push({ x0: c.x + Math.cos(ang) * gl, y0: c.y - GUN_Y + Math.sin(ang) * gl, aim, mark, far, lift, fly: 0, up: ps.up, x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
+    const a = ang + (Math.random() - 0.5) * 2 * spread * (slug ? 0.4 : 1), v = 430 * fast * (0.9 + Math.random() * 0.2);
+    S.bullets.push({ x0: c.x + Math.cos(ang) * gl, y0: c.y - GUN_Y + Math.sin(ang) * gl, aim, mark, far, lift, fly: 0, up: ps.up, x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3) / fast, dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
   }
   if (c.team === 0) { S.st.shots++; S.st.pellets += n; gunSt(c.weapon.id).shots++; if (c === S.player) spent(ammoOf(c.weapon)); }
   muzzleFx(c, c.x + Math.cos(ang) * gl, c.y - GUN_Y - ps.up + Math.sin(ang) * gl, ang, wd, quiet);
@@ -570,6 +571,7 @@ function updateBullets(dt) {
 function damage(c, dmg, b) {
   if (c === S.friend) { friendHit(c, b); return; }
   if (c.ally) { allyHit(c, dmg, b); return; }
+  { const v = Math.hypot(b.vx, b.vy); if (v > 480) b = Object.assign({}, b, { vx: b.vx / v * 430, vy: b.vy / v * 430 }); } // от быстрой пули кровь и искры летят не дальше обычного
   if (c.team === 0) dmg *= diff().dmg;
   // попадание в голову — только пулей; взрыв бьёт по корпусу
   const head = b.gun !== 'grenade' && (c.team === 0 ? Math.random() < HEAD.foe : headshot(c, b)), part = head ? 'helmet' : 'armor';
@@ -1462,10 +1464,10 @@ addEventListener('mousedown', e => { if (!(e.target.closest && e.target.closest(
 addEventListener('wheel', closeMenu);
 
 // ---------- Осмотр оружия: крупно, характеристики, тюнинг по слотам ----------
-const MODFX = { magx: 'Магазин', quiet: 'Шум', kick: 'Отдача', spread: 'Разброс', ads: 'Разброс в прицеле', move: 'Разброс на ходу', range: 'Дальность', look: 'Обзор в прицеле', cone: 'Луч фонаря', aim: 'Время прицеливания', rel: 'Время перезарядки', vis: 'Заметность для врагов' };
-const FX_UP = { magx: 1, range: 1, look: 1, cone: 1 }; // здесь больше — лучше, у остальных лучше меньше
+const MODFX = { magx: 'Магазин', quiet: 'Шум', kick: 'Отдача', spread: 'Разброс', ads: 'Разброс в прицеле', move: 'Разброс на ходу', range: 'Дальность', look: 'Обзор в прицеле', scope: 'Приближение', cone: 'Луч фонаря', aim: 'Время прицеливания', rel: 'Время перезарядки', vis: 'Заметность для врагов' };
+const FX_UP = { magx: 1, range: 1, look: 1, scope: 1, cone: 1 }; // здесь больше — лучше, у остальных лучше меньше
 const pct = v => (v > 1 ? '+' : '−') + Math.round(Math.abs(v - 1) * 100) + '%';
-const fxTag = (k, v, t = pct(v)) => `<span class="${v > 1 === !!FX_UP[k] ? 'ok' : 'bad'}">${MODFX[k]} ${t}</span>`; // плюс — зелёный, минус — красный
+const fxTag = (k, v, t = k === 'scope' ? '×' + v : pct(v)) => `<span class="${v > 1 === !!FX_UP[k] ? 'ok' : 'bad'}">${MODFX[k]} ${t}</span>`; // плюс — зелёный, минус — красный
 // что модуль даёт стволу w (null — вообще): список строк, сначала плюсы
 function modFx(w, id) {
   const I = ITEMS[id], good = k => I[k] > 1 === !!FX_UP[k];
@@ -1887,7 +1889,7 @@ function hideScreen() { screenOn = false; $('screen').classList.add('hidden'); $
 // все действия с клавишами: в настройках и перед прологом
 const CONTROLS = [
   ['Движение и бой', [
-    ['W A S D', 'идти'], ['Shift', 'бежать, тратит выносливость'], ['Мышь', 'целиться; курсор на голове врага — крит'], ['ЛКМ', 'стрелять'], ['ПКМ', 'держать: точный прицел'],
+    ['W A S D', 'идти'], ['Shift', 'бежать, тратит выносливость'], ['Мышь', 'целиться; курсор на голове врага — крит'], ['ЛКМ', 'стрелять'], ['ПКМ', 'держать: точный прицел; с оптикой ПСО — приближение в круге'],
     ['R', 'перезарядить'], ['T', 'сменить тип патронов'], ['X', 'бросить гранату в прицел']]],
   ['Оружие и лечение', [
     ['1', 'основное оружие'], ['2', 'оружие на ремне, за спиной'], ['3', 'пистолет'], ['Q', 'следующее оружие по кругу'], ['4', 'аптечка'], ['H', 'лечиться тем, что нужнее: бинт, аптечка, шина']]],
@@ -1963,6 +1965,7 @@ function showDeath(reason) {
 
 // ---------- Камера ----------
 function camera(dt, snap) {
+  scopeView(dt);
   const p = S.player, W = S.m.w * T, H = S.m.h * T;
   const look = 0.25 * modStat(p.weapon, 'look');
   const pad = S.kind === 'base' ? 28 : 0;
@@ -2049,7 +2052,7 @@ function render(dt) {
   grade();
   for (const q of S.parts) if (q.k === 'crit') critText(Math.round(q.x - sx), Math.round(q.y - q.z - sy - (0.7 - q.t) * 14));
   drawMarkers(sx, sy);
-  if (!panel && !screenOn) drawCrosshair();
+  if (!panel && !screenOn) { if (S.scope > 0.35) drawScope(); else drawCrosshair(); }
   updateHUD(it);
 }
 // виньетка
@@ -2321,6 +2324,37 @@ function drawCrosshair() {
   if (S.hitT > 0) { ctx.fillStyle = S.hitHead ? '#ffd23a' : '#ff5a4a'; for (let i = 2; i < (S.hitHead ? 7 : 5); i++) { ctx.fillRect(x - i, y - i, 1, 1); ctx.fillRect(x + i, y - i, 1, 1); ctx.fillRect(x - i, y + i, 1, 1); ctx.fillRect(x + i, y + i, 1, 1); } }
 }
 
+// ---------- Оптика ----------
+// Прицел с полем scope: пока герой целится, камера отъезжает, а на месте перекрестия — круг с приближением.
+// В круге увеличен уже готовый кадр, поэтому в нём видно ровно то, что видит герой: туман, крыши и темнота остаются на месте.
+const SCOPE_OUT = 1.5; // во сколько раз больше карты в кадре
+const scopeOf = p => p.weapon ? modStat(p.weapon, 'scope') : 1; // 1 — оптики нет
+function scopeView(dt) {
+  const p = S.player, to = !p.dead && scopeOf(p) > 1 ? p.raise : 0, k = S.scope = (S.scope || 0) + clamp(to - (S.scope || 0), -dt * 5, 1);
+  if (k) S.scopeX = scopeOf(p) > 1 ? scopeOf(p) : S.scopeX; // сменил ствол — круг закрывается с прежним увеличением
+  zoomTo(1 + (SCOPE_OUT - 1) * k * k * (3 - 2 * k));
+}
+function drawScope() {
+  const p = S.player, w = p.weapon && WEAPONS[p.weapon.id], x = mouse.x, y = mouse.y, u = 1 / DN, k = Math.min(1, (S.scope - 0.35) / 0.5);
+  const R = Math.min(VW, VH) * 0.23 * (0.55 + 0.45 * k), M = 1 + (S.scopeX * zoom - 1) * k, q = R / M; // q — сколько карты от центра до края круга
+  const wx = x + S.cx, wy = y + S.cy, hd = w && S.kind !== 'base' && !p.dead && headUnder(wx, wy), hot = hd && seen(hd);
+  ctx.save(); ctx.globalAlpha = k; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.clip();
+  // за край кадра не вылезаем: у холста там чужие точки
+  const l = Math.max(0, x - q), t = Math.max(0, y - q), r = Math.min(VW, x + q), b = Math.min(VH, y + q);
+  ctx.drawImage(cv, l * DN, t * DN, (r - l) * DN, (b - t) * DN, x + (l - x) * M, y + (t - y) * M, (r - l) * M, (b - t) * M);
+  const g = ctx.createRadialGradient(x, y, R * 0.72, x, y, R); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.8)'); ctx.fillStyle = g; ctx.fillRect(x - R, y - R, R * 2, R * 2);
+  // сетка: просвет между линиями — настоящий разброс на этом расстоянии
+  const gap = clamp((w ? playerSpread(w) : 0) * Math.hypot(wx - p.x, wy - p.y + GUN_Y) * M, 7, R * 0.7), bar = (c, o) => { ctx.fillStyle = c; const h = 2 * u + o * 2, L = R - gap;
+    ctx.fillRect(x - R, y - h / 2, L, h); ctx.fillRect(x + gap, y - h / 2, L, h); ctx.fillRect(x - h / 2, y + gap, h, L); ctx.fillRect(x - h / 2, y - R, h, L);
+    for (let i = 1; i < 5; i++) { const s = gap + i * (R - gap) / 6, a = i % 2 ? 2 : 3.5; for (const e of [-1, 1]) ctx.fillRect(x + e * s - h / 2, y - a - o, h, a * 2 + o * 2); } };
+  bar('rgba(235,235,220,.28)', u); bar('#0c0d0e', 0);
+  ctx.strokeStyle = hot ? '#ffd23a' : '#ff4a2e'; ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.moveTo(x - 4, y + 5); ctx.lineTo(x, y); ctx.lineTo(x + 4, y + 5); ctx.stroke(); // «галочка» ПСО: пуля идёт в остриё
+  if (S.hitT > 0) { ctx.strokeStyle = S.hitHead ? '#ffd23a' : '#ff5a4a'; ctx.beginPath(); const n = S.hitHead ? 13 : 10; for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.moveTo(x + i * 5, y + j * 5); ctx.lineTo(x + i * n, y + j * n); } ctx.stroke(); }
+  ctx.restore(); ctx.save(); ctx.globalAlpha = k;
+  for (const [c, lw, rr] of [['#08090a', 5, R + 1], ['#33383a', 1.5, R + 2], ['rgba(190,200,200,.35)', u, R + 3.2]]) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.stroke(); }
+  ctx.restore();
+}
+
 // ---------- HUD ----------
 function log(text, cls = '') {
   if (cls === 'radio') { radioPop(text); return; }
@@ -2328,7 +2362,7 @@ function log(text, cls = '') {
   while ($('log').children.length > 6) $('log').lastChild.remove();
   setTimeout(() => d.classList.add('fade'), 6000); setTimeout(() => d.remove(), 7000);
 }
-function toCss(wx, wy) { const r = cv.getBoundingClientRect(); return { x: r.left + (wx - S.cx) * r.width / VW, y: r.top + (wy - S.cy) * r.height / VH }; }
+function toCss(wx, wy) { const k = scale / zoom; return { x: (wx - S.cx) * k, y: (wy - S.cy) * k }; }
 function updateHUD(it) {
   if (screenOn) return;
   const p = S.player, w = p.weapon;
@@ -2384,18 +2418,37 @@ function resize() {
   // целый масштаб в физических пикселях (учёт масштаба Windows 125%/150%), иначе пиксели разной ширины и мыло
   // кадр на весь экран: масштаб — по меньшей стороне относительно 480x270, лишнее окно показывает больше карты
   const dpr = devicePixelRatio || 1, W = innerWidth * dpr, H = innerHeight * dpr, k = Math.max(1, Math.floor(Math.min(W / 480, H / 270)));
-  VW = Math.ceil(W / k); VH = Math.ceil(H / k); scale = k / dpr;
+  VW = VW1 = Math.ceil(W / k); VH = VH1 = Math.ceil(H / k); scale = k / dpr; zoom = 1; // если открыта оптика, следующий кадр отодвинет камеру снова
   // DN — точек холста на пиксель мира: наименьший делитель масштаба, чтобы оружие в руках было чётче, а пиксели оставались ровными
   DN = 1; for (let d = 2; d <= k; d++) if (k % d === 0) { DN = d; break; }
-  for (const c of [lcv, fcv]) { c.width = VW; c.height = VH; }
-  cv.width = VW * DN; cv.height = VH * DN; ctx.setTransform(DN, 0, 0, DN, 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  cv.style.width = VW * k / dpr + 'px'; cv.style.height = VH * k / dpr + 'px'; cv.style.left = cv.style.top = '0px';
+  canvasSize(VW, VH);
+}
+function canvasSize(w, h) {
+  for (const c of [lcv, fcv]) { c.width = w; c.height = h; }
+  cv.width = w * DN; cv.height = h * DN; ctx0.setTransform(DN, 0, 0, DN, 0, 0);
+  ctx0.imageSmoothingEnabled = false;
+  cv.style.left = cv.style.top = '0px'; cssSize();
+}
+function cssSize() { const k = scale / zoom / DN; cv.style.width = cv.width * k + 'px'; cv.style.height = cv.height * k + 'px'; cv.style.imageRendering = zoom > 1 ? 'auto' : ''; } // дробный масштаб без сглаживания даёт точки разной ширины
+// Камера отъезжает: в кадр входит больше карты. Холст сразу берётся под самый дальний вид и меняется только его размер на странице.
+// Точка карты под курсором остаётся на месте: смещение указателя держит её и тает, пока мышь движется.
+let zoom = 1, VW1, VH1;
+const ptr0 = { x: innerWidth / 2, y: innerHeight / 2 }, ptrOff = { x: 0, y: 0 };
+function zoomTo(z) {
+  if (z === zoom) return;
+  const w = Math.ceil(VW1 * z), h = Math.ceil(VH1 * z), dx = (w - VW) / 2, dy = (h - VH) / 2, was = zoom, k = scale / z;
+  VW = w; VH = h; zoom = z; S.cam.x -= dx; S.cam.y -= dy;
+  mouse.x = clamp(mouse.x + dx, 0, VW - 1); mouse.y = clamp(mouse.y + dy, 0, VH - 1); ptrOff.x = mouse.x * k - ptr0.x; ptrOff.y = mouse.y * k - ptr0.y;
+  if (was === 1) canvasSize(Math.ceil(VW1 * SCOPE_OUT), Math.ceil(VH1 * SCOPE_OUT)); else if (z === 1) canvasSize(VW, VH); else cssSize();
+}
+function pointTo(x, y) {
+  const f = S && S.ui ? 0 : Math.exp(-Math.hypot(x - ptr0.x, y - ptr0.y) / (innerWidth * 0.2)), k = scale / zoom; ptr0.x = x; ptr0.y = y; ptrOff.x *= f; ptrOff.y *= f;
+  mouse.x = clamp((x + ptrOff.x) / k, 0, VW - 1); mouse.y = clamp((y + ptrOff.y) / k, 0, VH - 1);
 }
 addEventListener('resize', resize); resize();
 $('tut').addEventListener('click', e => { if (e.target.closest('[data-skip]')) tutStop(); });
 $('setBtn').addEventListener('click', e => { e.currentTarget.blur(); openSettings(); });
-addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouse.x = clamp((e.clientX - r.left) / r.width * VW, 0, VW - 1); mouse.y = clamp((e.clientY - r.top) / r.height * VH, 0, VH - 1); });
+addEventListener('mousemove', e => pointTo(e.clientX, e.clientY));
 cv.addEventListener('mousedown', e => { if (e.button === 0) { mouse.down = true; mouse.pressed = true; SFX.init(); } if (e.button === 2) mouse.aim = true; });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.aim = false; });
 addEventListener('contextmenu', e => e.preventDefault());
