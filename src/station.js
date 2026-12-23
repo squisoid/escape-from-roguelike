@@ -62,13 +62,15 @@ function lvRecipes(id, n) {
   const R = RECIPES.filter((r, i, A) => r.m === id && r.l === n && A.findIndex(o => o.m === id && o.l === n && o.out[0] === r.out[0]) === i);
   return R.length ? `<div class="lvr"><small>Рецепты</small>${R.map(r => { const o = r.out[0]; return `<i class="t-${ITEMS[o].type}" data-t="${esc(`<b>${ITEMS[o].name}</b><p>${recKnown(r) ? ITEMS[o].desc : 'Нужен ещё чертёж.'}</p>`)}"><img src="${ICON[o]}" draggable="false"${hd(o)}></i>`; }).join('')}</div>` : '';
 }
+// картинка станции на уровне n; у схрона спрайты названы по числу шкафов: stash2 — уровень 0
+const lvSpr = (id, n) => id + (id === 'stash' ? n + 2 : n);
 function levelsHTML(id) {
   const M = MODULES[id], l = SAVE.modules[id];
-  return `${l ? '' : `<p>${M.desc[0]}</p>`}<div class="lvls">${M.cost.map((cost, i) => {
+  return `${l ? '' : `<p>${id === 'stash' ? 'Сейчас ' : ''}${M.desc[0]}</p>`}<div class="lvls">${M.cost.map((cost, i) => {
     const n = i + 1, st = n <= l ? 'done' : n === l + 1 ? 'next' : 'later', req = Object.entries(M.req[i]).filter(([k, v]) => SAVE.modules[k] < v);
-    return `<div class="lv ${st}"><div class="lvp"><img src="${thumb(id + n)}" draggable="false"></div><div class="lvh"><b>Уровень ${n}</b>${st === 'done' ? `<span class="ok">${n === l ? 'сейчас' : 'построен'}</span>` : ''}</div><p>${M.desc[n]}</p>${lvRecipes(id, n)}`
-      + (st === 'done' ? '' : req.map(([k, v]) => `<div class="ing no"><img src="${thumb(k + v)}" draggable="false"><span>${MODULES[k].name} ур. ${v}<small>сначала построй</small></span></div>`).join('') + Object.entries(cost).map(([k, v]) => ingRow(k, v)).join(''))
-      + (st === 'next' ? `<button data-a="build:${id}" ${canBuild(id) ? '' : 'disabled'}>${l ? 'Улучшить' : 'Построить'}</button>` : '') + '</div>';
+    return `<div class="lv ${st}"><div class="lvp"><img src="${thumb(lvSpr(id, n))}" draggable="false"></div><div class="lvh"><b>Уровень ${n}</b>${st === 'done' ? `<span class="ok">${n === l ? 'сейчас' : 'построен'}</span>` : ''}</div><p>${M.desc[n]}</p>${lvRecipes(id, n)}`
+      + (st === 'done' ? '' : req.map(([k, v]) => `<div class="ing no"><img src="${thumb(lvSpr(k, v))}" draggable="false"><span>${MODULES[k].name} ур. ${v}<small>сначала построй</small></span></div>`).join('') + Object.entries(cost).map(([k, v]) => ingRow(k, v)).join(''))
+      + (st === 'next' ? `<button data-a="build:${id}" ${canBuild(id) ? '' : 'disabled'}>${l || id === 'stash' ? 'Улучшить' : 'Построить'}</button>` : '') + '</div>';
   }).join('')}</div>`;
 }
 
@@ -84,7 +86,7 @@ function medLive() {
 }
 
 function openModule(id, tab) {
-  if (id === 'stash') return openStash();
+  if (id === 'stash') return openStash(tab);
   const M = MODULES[id], craft = RECIPES.some(r => r.m === id);
   S.ui = { kind: 'module', id, tab: tab || (craft && SAVE.modules[id] ? 'craft' : 'up'), sel: craft ? firstRec(id) : null, q: 1 };
   showPanel(() => {
@@ -94,15 +96,13 @@ function openModule(id, tab) {
       + (id === 'medstation' ? medHTML() : '') + (t === 'craft' ? craftHTML(id) : t === 'fix' ? fixHTML() : levelsHTML(id)) + '</div>';
   }, 3);
 }
-// схрон: снаряжение, рюкзак и сетка схрона, улучшение — под персонажем
-function openStash() {
-  S.ui = { kind: 'module', id: 'stash' };
+// схрон: первая вкладка — снаряжение, рюкзак и сетка схрона, вторая — улучшение, как у остальных станций
+function openStash(tab) {
+  S.ui = { kind: 'module', id: 'stash', tab: tab || 'items' };
   showPanel(() => {
-    const M = MODULES.stash, l = SAVE.modules.stash;
-    const up = l >= M.max ? '<p class="ok">Максимальный уровень</p>' : `<h3>Улучшение до ур. ${l + 1}</h3><p class="dim">${M.desc[l + 1]}</p><div class="req">`
-      + Object.entries(M.req[l]).map(([k, v]) => `<span class="${SAVE.modules[k] >= v ? 'ok' : 'bad'}">${MODULES[k].name} ур. ${v}</span>`).join('')
-      + Object.entries(M.cost[l]).map(([k, v]) => { const have = homeCount(k); return `<span class="${have >= v ? 'ok' : 'bad'}"><img src="${ICON[k]}">${ITEMS[k].name} ${have}/${v}</span>`; }).join('')
-      + `</div><button data-a="build:stash" ${canBuild('stash') ? '' : 'disabled'}>Построить</button>`;
-    return `<div class="ph"><h2>${M.name} <small>ур. ${l}/${M.max}</small></h2>${xBtn('E')}</div>${stashHTML(up)}`;
+    const M = MODULES.stash, t = S.ui.tab;
+    const tabs = [['items', 'Хранение', ''], ['up', 'Улучшение', canBuild('stash') ? '<i class="up">▲</i>' : '']];
+    return `<div class="stn stash"><div class="ph"><span class="mname">${M.name}<small>ур. ${SAVE.modules.stash}/${M.max}</small></span><div class="itabs">${tabs.map(([k, n, mark]) => `<button data-a="mtab:${k}" class="${t === k ? 'on' : ''}">${n}${mark}</button>`).join('')}</div>${xBtn('E')}</div>`
+      + `<div class="tabbox"><div class="${t === 'up' ? 'off' : ''}">${stashHTML()}</div>${t === 'up' ? `<div>${levelsHTML('stash')}</div>` : ''}</div></div>`; // сетка под улучшением невидима, но держит размер окна
   }, 3);
 }

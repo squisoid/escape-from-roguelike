@@ -242,8 +242,8 @@
   .itabs button i { color: var(--red); font-style: normal; } .x { padding: 6px 0; white-space: nowrap; }
   .itabs kbd, .x kbd, .slot kbd { font-size: 8px; padding: 3px 4px 2px; min-width: 0; margin-left: 5px; box-shadow: none; color: var(--dim); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; }
-  .cols.three { grid-template-columns: 340px auto auto; grid-template-rows: auto 1fr; row-gap: 12px; } .cols.three > div:nth-child(2), .cols.three .other { grid-row: span 2; } #panel .upg h3, #panel .prep h3 { margin-top: 0; } .cols > div { min-width: 0; }
-  #panel.w3 > p { width: 0; min-width: 100%; }
+  .cols.three { grid-template-columns: 340px auto auto; grid-template-rows: auto 1fr; row-gap: 12px; } .cols.three > div:nth-child(2), .cols.three .other { grid-row: span 2; } #panel .prep h3 { margin-top: 0; } .cols > div { min-width: 0; }
+  #panel.w3 > p, .stash .tabbox p.dim { width: 0; min-width: 100%; }
   .cols .other { border-left: 1px solid var(--line); padding-left: 20px; }
   .cols .sc { --lim: max(270px, calc(88vh - 210px)); overflow-y: auto; max-height: var(--lim); scrollbar-width: thin; scrollbar-color: #55533f transparent; padding: 2px; margin: 0 -2px; } .cols.three .sc { --lim: max(270px, calc(88vh - 190px)); }
   /* схрон и витрина держат размер, какой бы раздел ни был открыт; --rows — рядов в схроне, --warn — место под строку «Не помещается» */
@@ -311,7 +311,7 @@
   .doll.mini .slot > img { position: static; width: 100%; height: 30px; margin: 0; } .doll.mini .slot > small { font-size: 9px; } .doll.mini .slot > .dim { font-size: 10px; }
   @media (max-width: 1270px) { .cols.three { grid-template-columns: 340px auto; grid-template-rows: auto auto 1fr; } .cols.three > div:nth-child(2) { grid-row: 2; } .cols.three .other { grid-area: 1 / 2 / span 3; } .cols.three .sc { --lim: 9999px; } }
   /* станции базы: верстак, медпункт, тир, генератор */
-  .stn { --sh: min(640px, max(300px, calc(88vh - 150px))); width: min(980px, calc(98vw - 40px)); } .stn.workbench { min-height: calc(var(--sh) + 58px); } .stn.medstation { min-height: min(500px, 80vh); } /* высота одна на всех вкладках */ .mname { font: 12px 'Press Start 2P', monospace; color: var(--acc); white-space: nowrap; margin-right: 18px; align-self: center; } .mname small { color: var(--dim); font: 13px 'PT Mono', monospace; margin-left: 6px; }
+  .stn { --sh: min(640px, max(300px, calc(88vh - 150px))); width: min(980px, calc(98vw - 40px)); } .stn.workbench { min-height: calc(var(--sh) + 58px); } .stn.medstation { min-height: min(500px, 80vh); } .stn.stash { width: auto; } .tabbox { display: grid; } .tabbox > div { grid-area: 1 / 1; min-width: 0; } .tabbox > .off { visibility: hidden; } @media (max-width: 1270px) { .tabbox > .off { display: none; } } /* высота одна на всех вкладках */ .mname { font: 12px 'Press Start 2P', monospace; color: var(--acc); white-space: nowrap; margin-right: 18px; align-self: center; } .mname small { color: var(--dim); font: 13px 'PT Mono', monospace; margin-left: 6px; }
   .ph .mname + .itabs { margin-left: 0; margin-right: auto; border-left: 1px solid #33342b; } .itabs button .cnt { color: #111; background: var(--acc); padding: 1px 4px; margin-left: 6px; font: bold 11px 'PT Mono', monospace; } .itabs button i.up { color: var(--grn); margin-left: 6px; }
   .med { display: flex; align-items: center; gap: 14px; padding: 10px 14px; margin-bottom: 14px; background: #1b1d18; border: 1px solid #3a3b31; border-left: 3px solid #b8473a; } .med .bar { flex: 1; height: 12px; margin: 0; } .med .bar i { background: #b8473a; } .med b { font-weight: 400; } .med small { color: var(--dim); min-width: 210px; text-align: right; } .med small.ok { color: var(--grn); }
   .craft { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; } .craft .sc { height: var(--sh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #55533f transparent; padding-right: 8px; } .med + .craft .sc { height: auto; }
@@ -366,23 +366,23 @@
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
 <script>/* ТОЛЬКО ТЕСТОВАЯ СБОРКА: копия сохранения до пересчёта опыта (PR 75): если что-то пропадёт, её можно вернуть */ { const s = localStorage.getItem('efr-save'), k = 'efr-save-before-138'; if (s && !localStorage.getItem(k) && !JSON.parse(s).slow) localStorage.setItem(k, s); }</script>
-<script src="src/data.js?v=162"></script>
-<script src="src/grid.js?v=162"></script>
-<script src="src/art.js?v=162"></script>
-<script src="src/world.js?v=162"></script>
-<script src="src/base.js?v=162"></script>
-<script src="src/world-art.js?v=162"></script>
-<script src="src/music.js?v=162"></script>
-<script src="src/comics.js?v=162"></script>
-<script src="src/quests.js?v=162"></script>
-<script src="src/siege.js?v=162"></script>
-<script src="src/final.js?v=162"></script>
-<script src="src/station.js?v=162"></script>
-<script src="src/sfx-data.js?v=162"></script>
-<script src="src/sfx.js?v=162"></script>
-<script src="src/impact.js?v=162"></script>
-<script src="src/tutorial.js?v=162"></script>
-<script src="src/game.js?v=162"></script>
-<script src="src/test-siege-log.js?v=162"></script>
+<script src="src/data.js?v=163"></script>
+<script src="src/grid.js?v=163"></script>
+<script src="src/art.js?v=163"></script>
+<script src="src/world.js?v=163"></script>
+<script src="src/base.js?v=163"></script>
+<script src="src/world-art.js?v=163"></script>
+<script src="src/music.js?v=163"></script>
+<script src="src/comics.js?v=163"></script>
+<script src="src/quests.js?v=163"></script>
+<script src="src/siege.js?v=163"></script>
+<script src="src/final.js?v=163"></script>
+<script src="src/station.js?v=163"></script>
+<script src="src/sfx-data.js?v=163"></script>
+<script src="src/sfx.js?v=163"></script>
+<script src="src/impact.js?v=163"></script>
+<script src="src/tutorial.js?v=163"></script>
+<script src="src/game.js?v=163"></script>
+<script src="src/test-siege-log.js?v=163"></script>
 </body>
 </html>
