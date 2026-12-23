@@ -1747,9 +1747,9 @@ function hideScreen() { screenOn = false; $('screen').classList.add('hidden'); $
 const CONTROLS = [
   ['Движение и бой', [
     ['W A S D', 'идти'], ['Shift', 'бежать, тратит выносливость'], ['Мышь', 'целиться; курсор на голове врага — крит'], ['ЛКМ', 'стрелять'], ['ПКМ', 'держать: точный прицел'],
-    ['R', 'перезарядить'], ['T', 'сменить тип патронов'], ['G', 'бросить гранату в прицел']]],
+    ['R', 'перезарядить'], ['T', 'сменить тип патронов'], ['X', 'бросить гранату в прицел']]],
   ['Оружие и лечение', [
-    ['1', 'основное оружие'], ['2', 'пистолет'], ['4', 'оружие на ремне, за спиной'], ['Q', 'следующее оружие по кругу'], ['3', 'аптечка'], ['H', 'лечиться тем, что нужнее: бинт, аптечка, шина']]],
+    ['1', 'основное оружие'], ['2', 'оружие на ремне, за спиной'], ['3', 'пистолет'], ['Q', 'следующее оружие по кругу'], ['4', 'аптечка'], ['H', 'лечиться тем, что нужнее: бинт, аптечка, шина']]],
   ['Мир и меню', [
     ['E', 'обыскать, открыть, поговорить'], ['F', 'забрать весь лут'], ['Tab', 'рюкзак и снаряжение'], ['J', 'задания'], ['K', 'навыки и перки'],
     ['M', 'музыка вкл/выкл'], ['Esc', 'закрыть окно или открыть настройки'], ['F1', 'настройки: клавиши и сложность']]],
@@ -2193,8 +2193,8 @@ function updateHUD(it) {
   // панель быстрых клавиш
   const slot = (k, id, txt, on, src = ICON[id]) => `<div class="hk${on ? ' on' : ''}${id ? '' : ' off'}${WEAPONS[id] ? ' w' : ''}" title="${txt}">${id ? `<img src="${src}"${isHD(id) ? ' class="hd"' : ''}>` : ''}<span>${id && /×/.test(txt) ? txt.replace(/.*×/, '×') : ''}</span><b>[${k}]</b></div>`;
   const wp = SAVE.weapon, sl = SAVE.sling, ps = SAVE.pistol, nMed = invCount(SAVE.backpack, 'medkit'), nNade = invCount(SAVE.backpack, 'grenade'), nBand = invCount(SAVE.backpack, 'bandage');
-  const hb = slot('1', wp && wp.id, wp ? ITEMS[wp.id].name : 'пусто', SAVE.hand === 'weapon' && wp, wp && iconOf(wp)) + slot('2', ps && ps.id, ps ? ITEMS[ps.id].name : 'пусто', SAVE.hand === 'pistol' && ps, ps && iconOf(ps))
-    + slot('3', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('4', sl && sl.id, sl ? ITEMS[sl.id].name : 'пусто', SAVE.hand === 'sling' && sl, sl && iconOf(sl)) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + slot('G', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
+  const hb = slot('1', wp && wp.id, wp ? ITEMS[wp.id].name : 'пусто', SAVE.hand === 'weapon' && wp, wp && iconOf(wp)) + slot('2', sl && sl.id, sl ? ITEMS[sl.id].name : 'пусто', SAVE.hand === 'sling' && sl, sl && iconOf(sl)) + slot('3', ps && ps.id, ps ? ITEMS[ps.id].name : 'пусто', SAVE.hand === 'pistol' && ps, ps && iconOf(ps))
+    + '<i></i>' + slot('4', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + '<i></i>' + slot('X', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
   if ($('hotbar').dataset.h !== hb) { $('hotbar').innerHTML = hb; $('hotbar').dataset.h = hb; }
   for (const b of S.bubbles) {
     if (!b.el) { b.el = document.createElement('div'); b.el.className = 'bubble' + (b.boss ? ' boss' : ''); b.el.textContent = b.text; $('hud').appendChild(b.el); }
@@ -2276,10 +2276,11 @@ addEventListener('keydown', e => {
     case 'KeyH': startHeal(); break;
     case 'KeyQ': swapWeapon(); break;
     case 'Digit1': setHand('weapon'); break;
-    case 'Digit2': setHand('pistol'); break;
-    case 'Digit3': startHeal(invCount(SAVE.backpack, 'medkit') ? 'medkit' : null); break;
-    case 'Digit4': setHand('sling'); break;
-    case 'KeyG': throwGrenade(); break;
+    case 'Digit2': setHand('sling'); break;
+    case 'Digit3': setHand('pistol'); break;
+    case 'Digit4': startHeal(invCount(SAVE.backpack, 'medkit') ? 'medkit' : null); break;
+    case 'KeyX': throwGrenade(); break; // подальше от лечения (4 и H), чтобы не спутать в бою
+    case 'KeyG': log('Граната теперь на [X]'); break; // прежняя клавиша, соседка H
     case 'KeyF': if (S.ui && S.ui.kind === 'loot') act('takeall'); break;
     case 'Tab': S.ui && S.ui.kind === 'inv' ? closePanel() : openInv(); break;
     case 'KeyJ': case 'KeyK': { const t = e.code === 'KeyJ' ? 'quest' : 'skills'; S.ui && S.ui.kind === 'inv' && S.ui.tab === t ? closePanel() : openInv(t); break; }
