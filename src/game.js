@@ -637,6 +637,7 @@ function goTo(e, x, y, sp, dt) {
 }
 function turnTo(e, a, dt, k = 8) { let d = a - e.aim; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; e.aim += d * Math.min(1, dt * k); }
 function updateEnemy(e, dt) {
+  if (e.enter) { proEnter(e, dt); return; } // входит из-за края карты
   if (e.blind) return; // часовой в прологе: стоит спиной и ничего не замечает
   const p = S.allies ? foeOf(e) : S.player, m = S.m;
   e.cool -= dt; e.react -= dt; e.repath -= dt; e.moving = false;
