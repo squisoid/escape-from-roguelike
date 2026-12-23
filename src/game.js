@@ -1161,13 +1161,31 @@ function dropPlan(it, src, loc, at, cx, cy) {
     if (WEAPONS[o.id] && (T.type === 'mod' ? modFits(o.id, it.id) : T.type === 'ammo' && calOf(it.id) === WEAPONS[o.id].ammo)) return { ok: true, load: k };
     if (o.id === it.id && T.stack > 1 && o.n < T.stack) return { ok: true, merge: o };
   }
-  return { ok: cellsFree(tidy(inv, capOf(loc), W, it).occ, W, capOf(loc), at.x, at.y, ...sizeOf(it, at.r)) };
+  const cap = capOf(loc), occ = tidy(inv, cap, W, it).occ;
+  if (cellsFree(occ, W, cap, at.x, at.y, ...sizeOf(it, at.r))) return { ok: true };
+  if (src === 'shop') return { ok: false };
+  const from = invOf(src), hit = o && o !== it;
+  if (!from) return hit && fitsSlot(o, src.slice(5)) && wornFits(it, inv, o, cap) ? { ok: true, wear: k } : { ok: false }; // надетое — на вещь для того же слота
+  // место занято — поменять местами. На крупную вещь ложимся в её угол, на мелкую — как держим
+  const spots = !hit ? [at] : area(o) >= area(it) ? [{ x: o.x, y: o.y, r: at.r }, at] : [at, { x: o.x, y: o.y, r: at.r }];
+  const swap = swapPlan(it, from, inv, spots, capOf(src), cap); return { ok: !!swap, swap };
+}
+// влезет ли снятая вещь it в inv, если вещь o оттуда надеть; рюкзак equip проверяет сам
+function wornFits(it, inv, o, cap) {
+  if (ITEMS[it.id].type === 'pack') return true;
+  return !!findSpot(tidy(inv, cap, gridW(inv), o).occ, gridW(inv), cap, it);
 }
 function dropAt(it, src, i, loc, at, cx, cy) {
   const p = dropPlan(it, src, loc, at, cx, cy), inv = invOf(loc), from = invOf(src);
   if (src === 'shop') { if (p.ok || buyBlock(it)) buy(it, p.merge ? null : at, loc); return; }
   if (!p.ok) return;
   if (p.load != null && from) { moveItem(src, i, `load:${loc}|${p.load}`); return; }
+  if (p.wear != null) { equipAt(inv, p.wear, src.slice(5)); SFX.pick(); return; }
+  if (p.swap) {
+    if (from !== inv) { from.splice(i, 1); inv.push(it); for (const [o] of p.swap.out) { inv.splice(inv.indexOf(o), 1); from.push(o); } }
+    setPos(it, p.swap.at); for (const [o, to] of p.swap.out) setPos(o, to);
+    SFX.pick(); return;
+  }
   if (!from) { unequip(src.slice(5), inv, capOf(loc), at); return; }
   if (p.merge) { const k = Math.min(ITEMS[it.id].stack - p.merge.n, it.n); p.merge.n += k; it.n -= k; if (!it.n) from.splice(i, 1); SFX.pick(); return; }
   if (from !== inv) { from.splice(i, 1); inv.push(it); SFX.pick(); }
@@ -1221,8 +1239,11 @@ function dragShow() {
   if (g) {
     const b = g.getBoundingClientRect(), fx = (drag.x - b.left) / px, fy = (drag.y - b.top) / px, loc = g.dataset.drop;
     const at = { x: clamp(Math.round(fx - drag.gx), 0, Math.max(0, g.dataset.w - w)), y: Math.max(0, Math.round(fy - drag.gy)), r: drag.r }, cx = Math.floor(fx), cy = Math.floor(fy);
-    const p = dropPlan(drag.ref, drag.src, loc, at, cx, cy), o = p.merge || (p.load != null && invOf(loc)[p.load]), m = document.createElement('i'), [mw, mh] = o ? sizeOf(o) : [w, h];
-    m.className = 'tmark' + (p.ok ? '' : ' bad'); m.style.cssText = `--x:${o ? o.x : at.x};--y:${o ? o.y : at.y};--w:${mw};--h:${mh}`; g.appendChild(m);
+    const p = dropPlan(drag.ref, drag.src, loc, at, cx, cy), o = p.merge || invOf(loc)[p.load != null ? p.load : p.wear], to = o || (p.swap ? p.swap.at : at);
+    const mark = (el, c, x, y, [mw, mh]) => { const m = document.createElement('i'); m.className = 'tmark' + c; m.style.cssText = `--x:${x};--y:${y};--w:${mw};--h:${mh}`; el.appendChild(m); };
+    mark(g, !p.ok ? ' bad' : p.swap || p.wear != null ? ' swap' : '', to.x, to.y, o ? sizeOf(o) : [w, h]);
+    const home = p.swap && $('panel').querySelector(`.tg[data-drop="${drag.src}"]`); // куда уйдут вещи, с которыми меняемся
+    if (home) for (const [q, s] of p.swap.out) mark(home, ' away', s.x, s.y, sizeOf(q, s.r));
     drag.to = { loc, at, cx, cy };
   } else if (d) { d.classList.add('over'); drag.to = { drop: d.dataset.drop }; }
 }
@@ -1381,7 +1402,7 @@ function openLoot(c) {
   showPanel(() => `<div class="ph"><h2>${c.name}</h2>${xBtn('Esc')}</div><div class="cols three"><div data-drop="bag">${dollHTML()}</div><div data-drop="bag">${bagHTML('put:')}</div>
     <div class="other" data-drop="cont"><h3 class="hd2">${c.name} <small>${c.items.length ? c.items.length + ' шт.' : ''}</small></h3><div class="sc" data-sc="cont">${grid(c.items, 'take:', 'cont', NO_CAP)}</div>
       <button data-a="takeall" ${c.items.length ? '' : 'disabled'}>Взять всё [E]</button></div></div>
-    <p class="dim">Клик — переложить: из контейнера в рюкзак и обратно; снаряжение надевается само, если слот свободен. ПКМ — меню: использовать, надеть, разрядить, выкинуть. Ctrl+клик — одна штука из пачки. Тяни мышью, R — повернуть вещь под курсором.</p>`, 3);
+    <p class="dim">Клик — переложить: из контейнера в рюкзак и обратно; снаряжение надевается само, если слот свободен. ПКМ — меню: использовать, надеть, разрядить, выкинуть. Ctrl+клик — одна штука из пачки. Тяни мышью (вещь на вещь — поменять местами), R — повернуть вещь под курсором.</p>`, 3);
 }
 function takeItem(c, i) {
   const it = c.items[i], s = freeSlot(it);
@@ -1403,7 +1424,7 @@ function openInv(tab) {
     else if (S.kind === 'base') h += stashHTML(''); // дома рядом с рюкзаком сразу открыт схрон
     else h += `<div class="cols"><div>${dollHTML()}</div><div>${bagHTML('use:')}
     <div class="ground" data-drop="ground">Перетащи сюда, чтобы бросить на землю</div></div></div>
-    <p class="dim">Клик: медицина — лечиться, снаряжение — надеть. Shift+клик — бросить на землю. Ctrl+клик — одна штука из пачки. Тяни мышью, R — повернуть вещь под курсором, ПКМ — меню.</p>`;
+    <p class="dim">Клик: медицина — лечиться, снаряжение — надеть. Shift+клик — бросить на землю. Ctrl+клик — одна штука из пачки. Тяни мышью (вещь на вещь — поменять местами), R — повернуть вещь под курсором, ПКМ — меню.</p>`;
     return h;
   }, S.kind === 'base' && S.ui.tab === 'gear' ? 3 : true);
 }
@@ -1425,7 +1446,7 @@ function questsHTML() {
 function stashHTML(up) {
   return `<div class="cols three"><div data-drop="bag">${dollHTML()}</div><div data-drop="bag">${bagHTML('tostash:')}<button data-a="allstash" ${SAVE.backpack.length ? '' : 'disabled'}>Всё в схрон</button></div>
     <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('tobag:')}</div><div class="upg">${up}</div></div>
-    <p class="dim">Клик — переложить между схроном и рюкзаком. Снаряжение из схрона надевается в пустой слот, Shift+клик — заменить. Ctrl+клик — одна штука из пачки. Тяни мышью, R — повернуть вещь под курсором, ПКМ — меню.</p>`;
+    <p class="dim">Клик — переложить между схроном и рюкзаком. Снаряжение из схрона надевается в пустой слот, Shift+клик — заменить. Ctrl+клик — одна штука из пачки. Тяни мышью (вещь на вещь — поменять местами), R — повернуть вещь под курсором, ПКМ — меню.</p>`;
 }
 // ---------- Ремонт брони и шлемов за деньги: на верстаке или через ПКМ по вещи на базе ----------
 const isWorn = it => !!it && !!WORN[slotOf(it)] && it.dur != null && it.dur < ITEMS[it.id].dur;
@@ -1527,7 +1548,7 @@ function openRaid() {
       <div class="row"><button data-a="raid" ${S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button></div>`
       + `</div><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('tostash:')}</div>
       <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('tobag:')}</div></div>
-      <p class="dim">Клик — переложить между схроном и рюкзаком, снаряжение надевается в пустой слот. Ctrl+клик — одна штука из пачки. Тяни мышью, R — повернуть вещь под курсором, ПКМ — меню.</p>`;
+      <p class="dim">Клик — переложить между схроном и рюкзаком, снаряжение надевается в пустой слот. Ctrl+клик — одна штука из пачки. Тяни мышью (вещь на вещь — поменять местами), R — повернуть вещь под курсором, ПКМ — меню.</p>`;
   }, 3);
 }
 
@@ -1754,7 +1775,7 @@ const CONTROLS = [
     ['E', 'обыскать, открыть, поговорить'], ['F', 'забрать весь лут'], ['Tab', 'рюкзак и снаряжение'], ['J', 'задания'], ['K', 'навыки и перки'],
     ['M', 'музыка вкл/выкл'], ['Esc', 'закрыть окно или открыть настройки'], ['F1', 'настройки: клавиши и сложность']]],
   ['Вещи в рюкзаке', [
-    ['ЛКМ', 'надеть или использовать'], ['Shift ЛКМ', 'в рейде выкинуть; в схроне надеть с заменой'], ['Ctrl ЛКМ', 'взять одну штуку из пачки'], ['ПКМ', 'меню: осмотреть, взять часть, разрядить'], ['Тянуть', 'переложить или надеть на слот'], ['R', 'повернуть вещь под курсором или пока тянешь']]],
+    ['ЛКМ', 'надеть или использовать'], ['Shift ЛКМ', 'в рейде выкинуть; в схроне надеть с заменой'], ['Ctrl ЛКМ', 'взять одну штуку из пачки'], ['ПКМ', 'меню: осмотреть, взять часть, разрядить'], ['Тянуть', 'переложить, надеть на слот или поменять вещи местами'], ['R', 'повернуть вещь под курсором или пока тянешь']]],
 ];
 let ctrlNext = null; // что открыть после экрана управления
 function showControls(next, btn = 'Дальше', title = 'УПРАВЛЕНИЕ', top = '') {
