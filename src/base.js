@@ -407,13 +407,13 @@ const RNG_SERIES = 10;
 function inRange() { const p = S.player; return S.kind === 'base' && SAVE.modules.range > 0 && !p.dead && p.x > 31 * T && p.y > 10 * T - 2 && p.y < 13 * T; }
 // свой магазин тира: настоящий не тратится
 function rangeMag(w) { const r = S.rng || (S.rng = { shots: 0, sum: 0, pops: [] }); if (r.w !== w) { r.w = w; r.mag = magOf(w); } return r.mag; }
-function rangeReload(p) { if (rangeMag(p.weapon) >= magOf(p.weapon)) return; p.reload = p.reloadDur = reloadT(p.weapon); p.reloadAmmo = 'range'; SFX.reload(); }
+function rangeReload(p) { if (rangeMag(p.weapon) >= magOf(p.weapon)) return; p.reload = p.reloadDur = reloadT(p.weapon); p.reloadAmmo = 'range'; const w = p.weapon; SFX.reloadGun(w, p.reload, magOf(w) - rangeMag(w), null, () => p.reload > 0 && p.weapon === w); }
 function rangeText() { const r = S.rng, b = SAVE.rangeBest; return `Тир: ЛКМ — огонь, ПКМ — прицел. Патроны бесплатные.\nСерия: ${r ? r.shots : 0}/${RNG_SERIES} · очки ${r ? r.sum : 0}${b ? ' · рекорд ' + b : ''}`; }
 function updateRange(p, wd) {
   for (const o of S.m.targets || []) if (o.move) o.x = o.x0 + Math.sin(S.t * 0.9) * o.move;
   if (!inRange()) { if (p.reload > 0 && p.reloadAmmo === 'range') p.reload = 0; return; }
   if (!wd || !mouse.down || S.ui || p.cool > 0 || p.reload > 0 || S.heal || !(wd.auto || mouse.pressed)) return;
-  if (rangeMag(p.weapon) <= 0) { SFX.click(); p.cool = 0.3; rangeReload(p); return; }
+  if (rangeMag(p.weapon) <= 0) { SFX.dry(); p.cool = 0.3; rangeReload(p); return; }
   const n0 = S.bullets.length; fire(p, p.aim, wd, playerSpread(wd)); S.rng.mag--; p.cool = wd.rate;
   const shot = { left: S.bullets.length - n0, best: 0 }; for (let i = n0; i < S.bullets.length; i++) S.bullets[i].shot = shot;
 }
