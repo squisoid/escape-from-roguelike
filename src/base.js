@@ -378,14 +378,16 @@ function baseFx(o, x, y, img) { // x — центр, y — низ спрайта
     ctx.save(); ctx.translate(tx, ty); if (got) TROPHY[k](ctx); else P(ctx, 'rgba(0,0,0,.35)', 0, hd ? 6 : 5, 5, hd ? 1 : 2); ctx.restore(); });
   if (o.fx === 'cat' && S.purr > q) { const u = t - ((S.purr - q) * -3 | 0) % 4; P(ctx, '#ff7a8a', l + 7, u - 4, 2, 1); P(ctx, '#ff7a8a', l + 10, u - 4, 2, 1); P(ctx, '#ff7a8a', l + 7, u - 3, 5, 1); P(ctx, '#ff7a8a', l + 8, u - 2, 3, 1); }
 }
-const CAT_HEAL = 5; // здоровья за одно поглаживание
+const CAT_HEAL = 5, CAT_PETS = 2; // здоровья за одно поглаживание и сколько поглаживаний лечат между рейдами
 function petCat() {
-  const p = S.player, was = p.hp; p.hp = Math.min(p.max, p.hp + CAT_HEAL);
+  const p = S.player, was = p.hp, hurt = Math.ceil(was) < p.max; // на экране уже полное — поглаживание не тратится
+  if (!SAVE.cat || SAVE.cat.raid !== SAVE.raids) SAVE.cat = { raid: SAVE.raids, n: 0 }; // после рейда счёт заново
+  const heals = hurt && SAVE.cat.n < CAT_PETS;
+  if (heals) { SAVE.cat.n++; p.hp = Math.min(p.max, p.hp + CAT_HEAL); SAVE.hp = p.hp; writeSave(); }
   const got = Math.ceil(p.hp) - Math.ceil(was); // столько же прибавится в цифрах на экране
-  if (p.hp > was) { SAVE.hp = p.hp; writeSave(); }
   S.purr = S.t + 2.5; SFX.tone(520, 0.28, 0.05, 'triangle', 760); setTimeout(() => SFX.tone(60, 1.4, 0.05, 'sawtooth', 52), 320);
   if (got > 0) healPop(p, got);
-  log(got > 0 ? `Кот мурчит. Здоровье +${got}.` : 'Кот мурчит. Стало спокойнее.', got > 0 ? 'acc' : '');
+  log(got > 0 ? `Кот мурчит. Здоровье +${got}.` : hurt && !heals ? 'Кот мурчит. Подлечит снова после рейда.' : 'Кот мурчит. Стало спокойнее.', got > 0 ? 'acc' : '');
 }
 function healPop(c, n) { // зелёное «+5» всплывает над головой
   const d = document.createElement('div'), at = toCss(c.x, c.y - 42); d.className = 'healpop'; d.textContent = '+' + n;
