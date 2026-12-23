@@ -501,16 +501,20 @@ function lob(c, tx, ty) {
   const d = Math.min(150, Math.hypot(tx - c.x, ty - c.y)), a = Math.atan2(ty - c.y, tx - c.x), fly = 0.35 + d / 400;
   S.nades.push({ x: c.x, y: c.y, vx: Math.cos(a) * d / fly, vy: Math.sin(a) * d / fly, z: 10, vz: 120 * fly - 10 / fly, fuse: 2.1, own: c });
 }
+// один шаг полёта; им же считается путь вперёд, который видно на экране (nadeAhead)
+function nadeStep(n, dt) {
+  const nx = n.x + n.vx * dt, ny = n.y + n.vy * dt;
+  // отскок от стен
+  if (bulletSolid(S.m, Math.floor(nx / T), Math.floor(n.y / T))) n.vx *= -0.4; else n.x = nx;
+  if (bulletSolid(S.m, Math.floor(n.x / T), Math.floor(ny / T))) n.vy *= -0.4; else n.y = ny;
+  n.vz -= 240 * dt; n.z += n.vz * dt;
+  if (n.z <= 0) { n.z = 0; if (n.vz < -30) { n.vz = -n.vz * 0.3; n.vx *= 0.45; n.vy *= 0.45; } else n.vz = 0; }
+  if (!n.z && !n.vz) { const f = Math.exp(-7 * dt); n.vx *= f; n.vy *= f; } // катится и останавливается
+}
 function updateNades(dt) {
   for (let i = S.nades.length - 1; i >= 0; i--) {
     const n = S.nades[i]; n.fuse -= dt;
-    const nx = n.x + n.vx * dt, ny = n.y + n.vy * dt;
-    // отскок от стен
-    if (bulletSolid(S.m, Math.floor(nx / T), Math.floor(n.y / T))) n.vx *= -0.4; else n.x = nx;
-    if (bulletSolid(S.m, Math.floor(n.x / T), Math.floor(ny / T))) n.vy *= -0.4; else n.y = ny;
-    n.vz -= 240 * dt; n.z += n.vz * dt;
-    if (n.z <= 0) { n.z = 0; if (n.vz < -30) { n.vz = -n.vz * 0.3; n.vx *= 0.45; n.vy *= 0.45; } else n.vz = 0; }
-    if (!n.z && !n.vz) { const f = Math.exp(-7 * dt); n.vx *= f; n.vy *= f; } // катится и останавливается
+    nadeStep(n, dt); nadeTrail(n);
     if (n.fuse <= 0) { S.nades.splice(i, 1); if (n.quest) n.quest.spr = 'q_crater'; explode(n.x, n.y, n.own); }
   }
 }
@@ -2000,6 +2004,7 @@ function render(dt) {
   for (const n of S.nades) { const x = n.x - sx | 0, y = n.y - sy | 0; P(ctx, 'rgba(0,0,0,.35)', x - 1, y, 3, 1); P(ctx, '#3a4a2a', x - 1, y - (n.z | 0) - 3, 3, 3); P(ctx, '#8a8f96', x, y - (n.z | 0) - 4, 1, 1); if (n.fuse < 0.6 && (S.t * 12 | 0) % 2) P(ctx, '#ff4a2a', x, y - (n.z | 0) - 2, 1, 1); }
   renderLights(sx, sy);
   renderFog(sx, sy);
+  drawNadePaths(sx, sy); // поверх темноты, иначе ночью гранату не видно
   // дождь
   for (const d of S.rain) {
     if (!screenOn) { d.y += d.s * dt; d.x -= d.s * dt * 0.2; if (d.y > VH) { d.y -= VH + 10; d.x = Math.random() * (VW + 60); } if (d.x < 0) d.x += VW; }
