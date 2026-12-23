@@ -769,6 +769,7 @@ function interact() {
   if (S.ui && S.ui.kind === 'loot' && !S.ui.took && S.ui.cont.items.length) { act('takeall'); return; }
   if (S.ui && S.ui.kind === 'pay' && cashOn() >= S.ui.e.cost) { if (S.t - S.ui.t > 0.4) payExit(); return; } // пауза — от случайного двойного нажатия
   if (S.ui) { closePanel(); return; }
+  if (radioHeld()) { radioClose(); return; } // одно нажатие — одно дело: сначала рация, потом предмет рядом
   const it = nearestInteract(); if (!it || S.player.dead) return;
   if (it.kind === 'cont') { const c = it.c; if (c.searched) openLoot(c); else S.search = { c, t: 0, dur: (SEARCH_T[c.type] || 1.4) * (1 - 0.06 * lvl('search')) * (perk('eye') ? 0.75 : 1) }; }
   else if (it.kind === 'pay') openPay(it.e);
@@ -1730,14 +1731,17 @@ function typeIn(root) {
 function typeSkip() { for (const j of typing) j.el.textContent = j.full; typing = []; }
 setInterval(() => { typing = typing.filter(j => { j.n = Math.min(j.full.length, j.n + 2); j.el.textContent = j.full.slice(0, j.n); return j.n < j.full.length; }); }, 30);
 // всплывающий вызов в HUD, сообщения идут очередью
-const radioQ = []; let radioT = 0;
+const radioQ = []; let radioT = 0, radioAt = 0;
 function radioPop(t) { radioQ.push(t); if (!radioT) radioNext(); }
 function radioCut() { clearTimeout(radioT); radioT = 0; radioQ.length = 0; } // срочное: следующие слова прозвучат сразу, не дожидаясь прежних
+// E закрывает вызов и показывает следующий в очереди. Вызов, что пришёл сам, первые 0,4 с не закрывается: игрок жал E ещё на предмет рядом
+const radioHeld = () => radioT && performance.now() - radioAt > 400;
+function radioClose() { clearTimeout(radioT); typing = typing.filter(j => !$('rpop').contains(j.el)); radioNext(); radioAt = 0; }
 function radioNext() {
   const el = $('rpop'), t = radioQ.shift();
   if (t == null) { el.classList.add('off'); radioT = 0; return; }
-  const r = parseRadio(t); TYPED.delete(r.text); el.innerHTML = radioCall(r.who, r.text, { mini: true }); el.classList.remove('off'); typeIn(el);
-  radioT = setTimeout(radioNext, 3500 + r.text.length * 45);
+  const r = parseRadio(t); TYPED.delete(r.text); el.innerHTML = radioCall(r.who, r.text, { mini: true }) + '<div class="rkey">Нажми <kbd>E</kbd> чтобы закрыть</div>'; el.classList.remove('off'); typeIn(el);
+  radioAt = performance.now(); radioT = setTimeout(radioNext, 3500 + r.text.length * 45);
 }
 
 // ---------- Экраны ----------
@@ -1751,7 +1755,7 @@ const CONTROLS = [
   ['Оружие и лечение', [
     ['1', 'основное оружие'], ['2', 'пистолет'], ['4', 'оружие на ремне, за спиной'], ['Q', 'следующее оружие по кругу'], ['3', 'аптечка'], ['H', 'лечиться тем, что нужнее: бинт, аптечка, шина']]],
   ['Мир и меню', [
-    ['E', 'обыскать, открыть, поговорить'], ['F', 'забрать весь лут'], ['Tab', 'рюкзак и снаряжение'], ['J', 'задания'], ['K', 'навыки и перки'],
+    ['E', 'обыскать, открыть, поговорить; закрыть рацию'], ['F', 'забрать весь лут'], ['Tab', 'рюкзак и снаряжение'], ['J', 'задания'], ['K', 'навыки и перки'],
     ['M', 'музыка вкл/выкл'], ['Esc', 'закрыть окно или открыть настройки'], ['F1', 'настройки: клавиши и сложность']]],
   ['Вещи в рюкзаке', [
     ['ЛКМ', 'надеть или использовать'], ['Shift ЛКМ', 'в рейде выкинуть; в схроне надеть с заменой'], ['Ctrl ЛКМ', 'взять одну штуку из пачки'], ['ПКМ', 'меню: осмотреть, взять часть, разрядить'], ['Тянуть', 'переложить или надеть на слот'], ['R', 'повернуть вещь под курсором или пока тянешь']]],
@@ -2216,7 +2220,7 @@ function updateHUD(it) {
     $('extN').textContent = `${S.extractAt.name} · не выходи из зоны`;
   }
   const pr = $('prompt'), pg = $('prog');
-  if (it && !panel && !S.search && !p.dead) { const c = toCss(p.x, p.y - 30); pr.textContent = promptText(it); pr.style.left = c.x + 'px'; pr.style.top = c.y + 'px'; pr.classList.remove('hidden'); }
+  if (it && !panel && !S.search && !p.dead && !radioHeld()) { const c = toCss(p.x, p.y - 30); pr.textContent = promptText(it); pr.style.left = c.x + 'px'; pr.style.top = c.y + 'px'; pr.classList.remove('hidden'); }
   else pr.classList.add('hidden');
   const job = S.search || S.heal || (p.reload > 0 && w ? { t: p.reloadDur - p.reload, dur: p.reloadDur, label: 'Перезарядка' } : holdJob());
   if (job) {
