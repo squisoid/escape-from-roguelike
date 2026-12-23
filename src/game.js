@@ -560,6 +560,7 @@ function updateBullets(dt) {
 function damage(c, dmg, b) {
   if (c === S.friend) { friendHit(c, b); return; }
   if (c.ally) { allyHit(c, dmg, b); return; }
+  { const v = Math.hypot(b.vx, b.vy); if (v > 480) b = Object.assign({}, b, { vx: b.vx / v * 430, vy: b.vy / v * 430 }); } // от быстрой пули кровь и искры летят не дальше обычного
   if (c.team === 0) dmg *= diff().dmg;
   // попадание в голову — только пулей; взрыв бьёт по корпусу
   const head = b.gun !== 'grenade' && (c.team === 0 ? Math.random() < HEAD.foe : headshot(c, b)), part = head ? 'helmet' : 'armor';
@@ -572,10 +573,9 @@ function damage(c, dmg, b) {
   const real = Math.min(dmg, Math.max(0, c.hp));
   if (c.team === 0) { S.st.taken += real; S.killer = b.src; } else if (b.team === 0) { S.st.hits++; S.st.dmg += real; const g = gunSt(b.gun); g.hits++; g.dmg += real; S.lastGun = b.gun; }
   c.hp -= dmg; c.flash = 0.08; SFX.hit();
-  const sl = Math.min(1, 430 / (Math.hypot(b.vx, b.vy) || 1)), bvx = b.vx * sl, bvy = b.vy * sl; // от быстрой пули кровь летит не дальше обычного
-  for (let k = 0; k < 6; k++) S.parts.push({ k: 'blood', x: c.x, y: c.y, z: 8, vx: bvx * .08 + (Math.random() - .5) * 50, vy: bvy * .08 + (Math.random() - .5) * 30, vz: 20 + Math.random() * 40, t: 0.6 });
-  puff(c.x + bvx * .01, c.y, 9, '#7a1a1a', 2, 0.3, bvx * .05, 0.5);
-  bloodDecal(S.ground, c.x + bvx * .02, c.y + bvy * .02, false);
+  for (let k = 0; k < 6; k++) S.parts.push({ k: 'blood', x: c.x, y: c.y, z: 8, vx: b.vx * .08 + (Math.random() - .5) * 50, vy: b.vy * .08 + (Math.random() - .5) * 30, vz: 20 + Math.random() * 40, t: 0.6 });
+  puff(c.x + b.vx * .01, c.y, 9, '#7a1a1a', 2, 0.3, b.vx * .05, 0.5);
+  bloodDecal(S.ground, c.x + b.vx * .02, c.y + b.vy * .02, false);
   if (c.team === 0) {
     S.shake = Math.min(5, S.shake + 3); S.flash = Math.min(0.8, S.flash + 0.4); S.search = null;
     xp('vitality', dmg / 5);
