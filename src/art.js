@@ -290,7 +290,9 @@ function renderGround(m, seed) {
     const b = cnv(W * 2, H * 2), q = b.getContext('2d'); q.imageSmoothingEnabled = false; q.scale(2, 2); q.drawImage(c, 0, 0); c = b; g = q;
     baseFloor(g, m); m.paint(g);
   }
+  if (m.houses) housePorch(g, m);
   // тени от блоков
+  if (m.houses) houseShade(g, m);
   if (hd > 1) blockShade(g, m);
   else for (let ty = 0; ty < m.h - 1; ty++) for (let tx = 0; tx < m.w; tx++) {
     const b = m.block[ty * m.w + tx];

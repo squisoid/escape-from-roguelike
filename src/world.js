@@ -18,7 +18,7 @@ function cont(m, type, tx, ty, items) { m.conts.push({ type, tx, ty, x: tx * T +
 function enemy(m, tx, ty, o = {}) { m.enemies.push(Object.assign({ tx, ty }, o)); }
 
 function solidAt(m, tx, ty) { return !inb(m, tx, ty) || !!m.block[ty * m.w + tx]; }
-function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water' && b !== 'low'; }
+function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water' && b !== 'low' && b !== 'winb' && b !== 'winw'; }
 function solidPx(m, x, y) { return solidAt(m, Math.floor(x / T), Math.floor(y / T)); }
 // прямая видимость: шаги по 4px, забор и барьеры не мешают
 function los(m, x0, y0, x1, y1) {
@@ -344,12 +344,13 @@ function commsWagonAt(m, x, y) { // y — ряд рельсов
   m.lights.push({ x: (x + WAGON_DOOR + 1) * T, y: y * T - 8, r: 44, c: '255,205,130', gy: y * T - 8 }); // свет из двери
   for (const dx of [1, 9]) enemy(m, x + dx, y + 2); // двое сторожат снаружи
 }
+// floors — у домов есть верхние этажи и крыша (houses.js): [от, до] у кирпичных и у бетонных
 const GEN = {
   zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket', 'pc'], safe: .08,
     conts: 40, barriers: 26, barrels: 22, trees: 60, exits: ['Ж/Д мост', 'Блокпост', 'Дыра в заборе', 'Канализация'] },
   forest: { ground: '"', patches: [','], roadsH: 1, roadsV: 1, bld: [6, 8, 14, 6, 10], mats: ['brick', 'wood'], floor: '_', tables: ['crate', 'toolbox', 'medbag', 'medbag', 'jacket', 'jacket', 'fridge', 'dresser', 'dresser'], safe: .06,
     conts: 10, barriers: 10, barrels: 14, trees: 260, exits: ['Лодочная станция', 'Лесная тропа', 'Старая трасса', 'Вышка'] },
-  city: { ground: '.', patches: ['"', ','], roadsH: 2, roadsV: 2, bld: [14, 7, 12, 6, 9], mats: ['brick', 'brick', 'wall'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'medbag', 'crate', 'toolbox', 'fridge', 'fridge', 'dresser', 'dresser', 'pc'], safe: .12,
+  city: { floors: [[1, 3], [2, 3]], ground: '.', patches: ['"', ','], roadsH: 2, roadsV: 2, bld: [14, 7, 12, 6, 9], mats: ['brick', 'brick', 'wall'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'medbag', 'crate', 'toolbox', 'fridge', 'fridge', 'dresser', 'dresser', 'pc'], safe: .12,
     conts: 4, barriers: 30, barrels: 12, trees: 40, cars: 14, exits: ['Переулок', 'Метро', 'Автобусная остановка', 'Мост через реку'] },
   port: { ground: ',', patches: ['.'], roadsH: 1, roadsV: 2, bld: [4, 14, 20, 8, 11], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'jacket', 'pc'], safe: .1,
     conts: 70, barriers: 16, barrels: 30, trees: 10, sea: true, exits: ['Причал', 'Таможня', 'Портовые ворота', 'Лодка контрабандиста'] },
@@ -558,6 +559,7 @@ function tryRaid(loc, seed, story) {
     Object.assign(bo, { boss: loc, w: B.w });
     const C = B.crew; for (let k = 0, n = 0; C && k < 24 && n < C.n; k++) { const tx = bo.tx + (r() * 5 | 0) - 2, ty = bo.ty + (r() * 5 | 0) - 2; if (!solidAt(m, tx, ty) && seen[ty * W + tx] && !(room && tx >= room.x && tx < room.x + room.w && ty >= room.y && ty < room.y + room.h)) { enemy(m, tx, ty, { w: C.w[r() * C.w.length | 0], guard: loc }); n++; } }
   }
+  makeHouses(m, G);
   m.danger = L.danger;
   return m;
 }

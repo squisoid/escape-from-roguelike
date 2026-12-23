@@ -187,10 +187,10 @@ function wagonFog(q, g, sx, sy) {
 const HD_LINE = '#0f1013', _bhd = {};
 const texMod = (g, k, sx, sy, dx, dy, w, h) => { const t = WTEX[k]; g.drawImage(t, sx % (t.width - w + 1), sy % (t.height - h + 1), w, h, dx, dy, w, h); };
 // клетка блока с учётом соседей: контур и края только там, где блок кончается
-function blockHD(m, b, tx, ty) {
-  const same = (x, y) => { if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; const o = m.block[y * m.w + x]; return o === b || (b === 'door' || o === 'door') && !!BLK[o] && BLK[o].h === BLK[b].h; };
+function blockHD(m, b0, tx, ty) {
+  const same = (x, y) => { if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; const o = WIN_OF[m.block[y * m.w + x]] || m.block[y * m.w + x], b = WIN_OF[b0] || b0; return o === b || (b === 'door' || o === 'door') && !!BLK[o] && BLK[o].h === BLK[b].h; };
   const l = !same(tx - 1, ty), r = !same(tx + 1, ty), u = !same(tx, ty - 1), d = !same(tx, ty + 1);
-  const cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, key = [b, ax, ay, +l, +r, +u, +d].join();
+  const b = WIN_OF[b0] || b0, cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, key = [b0, ax, ay, +l, +r, +u, +d].join();
   if (_bhd[key]) return _bhd[key];
   const F = BLK[b].h * 2, c = cnv(32, 32 + F), g = c.getContext('2d'); c.hd = 2;
   if (b === 'fence') {
@@ -221,6 +221,12 @@ function blockHD(m, b, tx, ty) {
   if (l) { P(g, HD_LINE, 0, 0, 1, 32 + F); P(g, 'rgba(255,255,255,.12)', 1, 1, 1, 30 + F); }
   if (r) { P(g, HD_LINE, 31, 0, 1, 32 + F); P(g, 'rgba(0,0,0,.25)', 30, 1, 1, 30 + F); }
   P(g, HD_LINE, 0, 31 + F, 32, 1);
+  if (b0 !== b) { // окно в срезе стены: проём с рамой и осколками стекла
+    const v = l && r; // стена идёт сверху вниз
+    const q = (x, y, w, h, c) => v ? P(g, c, y, x, h, w) : P(g, c, x, y, w, h);
+    q(0, 5, 32, 20, HD_LINE); q(1, 6, 30, 18, '#2b3136'); q(0, 5, 3, 20, '#8f8b7c'); q(29, 5, 3, 20, '#8f8b7c'); q(3, 13, 26, 4, '#a5a294'); q(3, 16, 26, 1, '#5d5b50');
+    for (const [x, y, w, h] of [[4, 11, 5, 3], [11, 15, 3, 4], [18, 10, 4, 4], [23, 15, 5, 3]]) { q(x, y, w, h, '#7fa0ad'); q(x, y, w, 1, '#dcebf0'); }
+  }
   return _bhd[key] = c;
 }
 
