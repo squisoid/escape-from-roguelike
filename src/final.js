@@ -5,7 +5,9 @@ QUESTS.kira.push({ id: 'final', name: 'Прорыв', reward: {}, goal: { type: 
   call: [null, 'Сокол, это второй отряд. Слышали, как вы сняли Грома. Штаб списал нас так же, как вас. Стоим за рекой, у моста. На вашем берегу заслон, к вам не пробиться. Ждём до рассвета.'],
   text: 'Наши! Живые! До моста рукой подать, но всё забито людьми Грома. Один не пройдёшь, так что идём все: я, Шмель и Дед. Он уже чистит карабин и делает вид, что не волнуется.',
   give: 'Возьми побольше патронов и аптечек. Мы готовы, ждём только тебя.' });
-const finalOpen = () => { const q = curQuest('kira'); return !!q && q.goal.type === 'final' && qState('kira').active; };
+// взято особое задание со своей картой: 'siege' (siege.js) или 'final'
+const SPECIAL = { siege: { g: 'ded', name: 'Осада', at: 'left:17%;top:67%' }, final: { g: 'kira', name: 'Прорыв', at: 'left:90%;top:14%' } }; // g — кто даёт, at — где метка на карте района
+const specialOn = t => { const g = SPECIAL[t] && SPECIAL[t].g, q = g && curQuest(g); return !!q && q.goal.type === t && qState(g).active && !questReady(g); };
 
 // ---------- Кто где ----------
 MUSIC.TRACKS.final = 'military';
@@ -154,7 +156,7 @@ function updateFinal(dt) {
   if (p.dead) return;
   F.far = Math.max(F.far, p.x / T); S.ambient = S.m.ambient - 0.42 * clamp(F.far / FIN.bank, 0, 1); // светает по мере пути
   const st = FIN_STAGES[F.stage]; if (!st || F.far < st.x || S.t < 1) return;
-  F.stage++; st.say.forEach(s => log(s, 'radio')); if (st.wave) chase(st.wave);
+  F.stage++; st.say.forEach(s => log(s, 'radio')); if (st.wave) chase(moreFoes(st.wave));
 }
 // погоня: наёмники выбегают на дорогу позади, за краем экрана
 function chase(n) {
@@ -184,13 +186,15 @@ function finalMarks(sx, sy) {
 
 // ---------- Старт, провал, победа ----------
 function finalStart() {
-  if (!finalOpen()) return;
+  if (!specialOn('final')) return;
   const snap = JSON.stringify(SAVE); SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); hideScreen(); startScene('raid', { loc: 'final', snap });
 }
-function finalFail(reason) {
-  const k = S.kills; radioQ.length = 0; SAVE = JSON.parse(S.final.snap); writeSave();
-  showScreen(`<div class="box"><h1 class="bad">ПРОРЫВ СОРВАЛСЯ</h1><p>${reason} Врагов убито: ${k}.</p>${radioCall('ded', 'Живой? Дышит! Тащите назад, в бункер. Отлежится, и пойдём ещё раз.', { live: true })}
-    <p class="dim">Снаряжение и рюкзак вернулись такими, какими были до выхода.</p><button data-a="finalgo">Ещё раз</button><button data-a="tobase" class="alt">На базу</button></div>`);
+const finalFail = reason => missionFail(S.final.snap, 'ПРОРЫВ СОРВАЛСЯ', reason, 'Живой? Дышит! Тащите назад, в бункер. Отлежится, и пойдём ещё раз.', 'finalgo');
+// провал особого задания: сохранение как до выхода, again — действие кнопки «Ещё раз»
+function missionFail(snap, title, reason, ded, again) {
+  const k = S.kills; radioQ.length = 0; SAVE = JSON.parse(snap); writeSave();
+  showScreen(`<div class="box"><h1 class="bad">${title}</h1><p>${reason} Врагов убито: ${k}.</p>${radioCall('ded', ded, { live: true })}
+    <p class="dim">Снаряжение и рюкзак вернулись такими, какими были до выхода.</p><button data-a="${again}">Ещё раз</button><button data-a="tobase" class="alt">На базу</button></div>`);
 }
 function finalDone() {
   radioQ.length = 0; const st = qState('kira'), p = S.player; st.done.final = 1; Object.assign(st, { active: false, cur: null, prog: 0 });
@@ -207,8 +211,8 @@ function finalScreen(kills, heads, t) {
     ${radioCall('kira', 'Частота колонны свободна. Спасибо, что дошёл с нами до конца, Сокол.', { live: true })}
     <p class="dim">Дальше свободная игра: база, вещи, рейды на все локации, боссы и незакрытые задания остаются с тобой.</p><button data-a="tobase">Вернуться на базу и играть в свободном режиме</button><button data-a="title" class="alt">В главное меню</button></div>`);
 }
-// выбор прорыва на экране рейда
-const finalMark = () => finalOpen() ? `<span class="mk story ${S.ui.final ? 'sel' : ''}" data-a="gofinal" style="left:90%;top:14%"><i></i><b>Прорыв</b></span>` : '';
+// выбор осады или прорыва на экране рейда (S.ui.final — какое из них выбрано)
+const finalMark = () => Object.entries(SPECIAL).filter(([t]) => specialOn(t)).map(([t, M]) => `<span class="mk story ${S.ui.final === t ? 'sel' : ''}" data-a="gofinal:${t}" style="${M.at}"><i></i><b>${M.name}</b></span>`).join('');
 const finalHTML = () => `<div class="loc sel story"><b>Финал: Прорыв</b>${dangerHTML(5)}<p>Посёлок, промзона и заслон у моста. С тобой идут Кира с АК, Шмель с пулемётом и Дед с карабином. За мостом ждут наши.</p><p class="dim">Упавшего товарища можно поднять: [E] рядом с ним. Перейти к нашим можно только всем вместе.</p></div>`;
 
 // ---------- Заставка ----------
