@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>Запись сохранения</title>
+<style>body{background:#121314;color:#ddd;font:18px system-ui;max-width:560px;margin:60px auto;padding:0 16px}</style>
+<h1>Запись сохранения</h1><p id="t">Читаю…</p>
+<script>
+// ТОЛЬКО ТЕСТОВАЯ СБОРКА, в PR не переносить. Копирует сохранение (не меняя его) в журнал локального сервера на этом же компьютере.
+(async () => {
+  const t = document.getElementById('t'), save = localStorage.getItem('efr-save');
+  if (!save) { t.textContent = 'В этом браузере сохранения нет. Открой страницу там же, где играешь.'; return; }
+  const s = encodeURIComponent(JSON.stringify({ diff: localStorage.getItem('efr_diff') || 'mid', save: JSON.parse(save) })), id = Date.now(), N = 30000, n = Math.ceil(s.length / N);
+  try {
+    for (let i = 0; i < n; i++) { const r = await fetch(`save-log.html?savelog=${id}.${i}.${n}.${encodeURIComponent(s.slice(i * N, (i + 1) * N))}`, { cache: 'no-store' }); if (!r.ok) throw r.status; }
+    t.textContent = 'Готово, сохранение записано и не изменено. Эту вкладку можно закрыть.';
+  } catch (e) { t.textContent = 'Не получилось записать: ' + e; }
+})();
+</script></html>
