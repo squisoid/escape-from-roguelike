@@ -176,9 +176,15 @@ function addFoes(m) {
     const [tx, ty] = C[Math.random() * C.length | 0]; m.enemies.push(Object.assign({}, e, { tx, ty })); n--;
   }
 }
+// надписи HUD живут на странице, а не в сцене: без уборки реплики прошлой карты остались бы на экране навсегда
+function clearHud(next) {
+  for (const el of document.querySelectorAll('#hud .bubble')) el.remove();
+  if (S && (S.kind !== 'base' || next === 'prologue')) { radioCut(); $('rpop').classList.add('off'); $('qfail').classList.add('hidden'); } // с базы слова Деда о задании дозвучат и в рейде
+}
 function startScene(kind, opt = {}) {
   const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : buildRaid(opt.loc, opt.seed, opt.story != null);
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
+  clearHud(kind);
   S = { kind, m, t: 0, bullets: [], nades: [], parts: [], enemies: [], conts: [], cam: { x: 0, y: 0 }, cx: 0, cy: 0, shake: 0, flash: 0, hitT: 0,
     search: null, heal: null, ui: null, objIdx: 0, extractT: 0, bubbles: [], timer: kind === 'raid' ? 12 * 60 : 0, loc: opt.loc, kills: 0, ambient: m.ambient };
   if (kind === 'base') residents(m);
