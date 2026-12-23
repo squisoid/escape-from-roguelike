@@ -272,7 +272,7 @@ const FIN_ART = [
     for (let x = 2; x < 74; x += 9) P(g, '#2c3440', x, 47, 1, 9); P(g, '#2c3440', 0, 47, 74, 1); P(g, '#38424f', 0, 54, 74, 2); // мост вдали
     for (let x = 0; x < FW; x++) { const v = 22 + Math.sin(x / 71) * 4 + vnoise(x / 9, 2) * 2 | 0; P(g, '#2f3a26', x, FH - v, 1, v); P(g, '#7a7a46', x, FH - v, 1, 1); if (hash(x, 6) % 3 === 0) P(g, '#46522f', x, FH - v - 1 - hash(x, 4) % 2, 1, 2); }
     for (const [k, x, y] of [['shmel', 74, 86], ['kira', 98, 85], ['hero', 122, 85], ['ded', 148, 86]]) { P(g, 'rgba(20,24,16,.5)', x - 5, y, 10, 14); finChar(k, x, y, { aim: -Math.PI / 2, bare: true }); }
-    const c = OBJ['b_cat' + ((t * 1.5 | 0) % 2)]; if (c) g.drawImage(c, 135 - (c.width >> 1), 88 - c.height);
+    const c = OBJ['b_cat' + ((t * 1.5 | 0) % 2)]; if (c) { const w = c.width / (c.hd || 1), h = c.height / (c.hd || 1); g.drawImage(c, 135 - (w >> 1), 88 - h, w, h); } // кот базы нарисован вдвое плотнее
     for (let i = 0; i < 5; i++) { const x = (t * 9 + i * 23) % (FW + 40) - 20 | 0, y = 20 + i * 4 + Math.sin(t + i) * 2 | 0, f = (t * 5 + i | 0) % 2; P(g, '#3a4458', x - 2, y - f, 2, 1); P(g, '#3a4458', x, y, 1, 1); P(g, '#3a4458', x + 1, y - f, 2, 1); } // птицы
     if (t < 1.2) { g.globalAlpha = 1 - t / 1.2; P(g, '#06090c', 0, 0, FW, FH); g.globalAlpha = 1; }
   },
