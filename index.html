@@ -202,6 +202,8 @@
   /* вызов по рации: внизу по центру, над панелью HUD, чтобы не закрывать героя и врагов рядом */
   #rpop { position: absolute; left: 50%; bottom: 76px; width: min(460px, 90vw); transform: translateX(-50%); transition: opacity .4s, transform .4s; } #rpop.off { opacity: 0; transform: translate(-50%, 8px); }
   @media (min-width: 1660px) { #rpop { bottom: 10px; } } /* широкое окно: место между слотами и оружием свободно, рация в самом низу */
+  /* герой под рацией: сдвиг вбок, над слотами и оружием (radioDodge) */
+  #rpop.r, #rpop.l { bottom: 76px; width: min(460px, 50vw - 50px); transform: none; } #rpop.r { left: calc(100% - min(460px, 50vw - 50px) - 10px); } #rpop.l { left: 10px; } #rpop.r.off, #rpop.l.off { transform: translateY(8px); }
   .rkey { position: absolute; right: 8px; bottom: 6px; font-size: 12px; color: #7aa07a; } .rkey kbd { font-size: 9px; padding: 4px 5px 3px; min-width: 0; margin: 0 3px; } #rpop .rbody { padding-bottom: 20px; } body:has(#panel:not(.hidden)) .rkey { visibility: hidden; } /* при открытом окне E закрывает окно */
   @keyframes rnz { 33% { transform: translate(17px, -23px); } 66% { transform: translate(-29px, 11px); } }
   @keyframes rjit { 0%, 91%, 95% { transform: none; } 92% { transform: translateX(3px) skewX(-4deg); } 94% { transform: translateX(-2px); opacity: .8; } }
@@ -366,22 +368,22 @@
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
-<script src="src/data.js?v=173"></script>
-<script src="src/grid.js?v=173"></script>
-<script src="src/art.js?v=173"></script>
-<script src="src/world.js?v=173"></script>
-<script src="src/base.js?v=173"></script>
-<script src="src/world-art.js?v=173"></script>
-<script src="src/music.js?v=173"></script>
-<script src="src/comics.js?v=173"></script>
-<script src="src/quests.js?v=173"></script>
-<script src="src/siege.js?v=173"></script>
-<script src="src/final.js?v=173"></script>
-<script src="src/station.js?v=173"></script>
-<script src="src/sfx-data.js?v=173"></script>
-<script src="src/sfx.js?v=173"></script>
-<script src="src/impact.js?v=173"></script>
-<script src="src/tutorial.js?v=173"></script>
-<script src="src/game.js?v=173"></script>
+<script src="src/data.js?v=174"></script>
+<script src="src/grid.js?v=174"></script>
+<script src="src/art.js?v=174"></script>
+<script src="src/world.js?v=174"></script>
+<script src="src/base.js?v=174"></script>
+<script src="src/world-art.js?v=174"></script>
+<script src="src/music.js?v=174"></script>
+<script src="src/comics.js?v=174"></script>
+<script src="src/quests.js?v=174"></script>
+<script src="src/siege.js?v=174"></script>
+<script src="src/final.js?v=174"></script>
+<script src="src/station.js?v=174"></script>
+<script src="src/sfx-data.js?v=174"></script>
+<script src="src/sfx.js?v=174"></script>
+<script src="src/impact.js?v=174"></script>
+<script src="src/tutorial.js?v=174"></script>
+<script src="src/game.js?v=174"></script>
 </body>
 </html>

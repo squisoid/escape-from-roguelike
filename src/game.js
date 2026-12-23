@@ -1848,9 +1848,20 @@ function radioCut() { clearTimeout(radioT); radioT = 0; radioQ.length = 0; } // 
 // E закрывает вызов и показывает следующий в очереди. Вызов, что пришёл сам, первые 0,4 с не закрывается: игрок жал E ещё на предмет рядом
 const radioHeld = () => radioT && performance.now() - radioAt > 400;
 function radioClose() { clearTimeout(radioT); typing = typing.filter(j => !$('rpop').contains(j.el)); radioNext(); radioAt = 0; }
+// рация внизу по центру; если герой оказался под ней, уезжает вбок и там дозвучит, чтобы не прыгать туда-сюда
+function radioDodge() {
+  const el = $('rpop'), p = S.player; if (el.classList.contains('off')) return;
+  const W = innerWidth, a = toCss(p.x - 12, p.y - 30), b = toCss(p.x + 12, p.y + 6), w = el.offsetWidth, sw = Math.min(460, W / 2 - 50), top = el.offsetTop;
+  if (b.y < top || a.y > top + el.offsetHeight) return;
+  const free = { '': [(W - w) / 2, (W + w) / 2], r: [W - sw - 10, W - 10], l: [10, sw + 10] }, ok = k => b.x < free[k][0] || a.x > free[k][1], now = el.dataset.side || '';
+  if (ok(now)) return;
+  radioSide(['r', 'l'].find(ok) || now);
+}
+function radioSide(k) { const el = $('rpop'); el.dataset.side = k; el.classList.toggle('r', k === 'r'); el.classList.toggle('l', k === 'l'); }
 function radioNext() {
   const el = $('rpop'), t = radioQ.shift();
   if (t == null) { el.classList.add('off'); radioT = 0; return; }
+  radioSide('');
   const r = parseRadio(t); TYPED.delete(r.text); el.innerHTML = radioCall(r.who, r.text, { mini: true }) + '<div class="rkey">Нажми <kbd>E</kbd> чтобы закрыть</div>'; el.classList.remove('off'); typeIn(el);
   radioAt = performance.now(); radioT = setTimeout(radioNext, 3500 + r.text.length * 45);
 }
@@ -2330,7 +2341,7 @@ function updateHUD(it) {
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
   $('tmr').textContent = S.kind === 'raid' && !S.siege ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
-  updateBrief(); drawTut();
+  updateBrief(); drawTut(); radioDodge();
   const ex = S.extractT > 0 && !p.dead; $('ext').classList.toggle('hidden', !ex);
   if (ex) {
     $('extT').textContent = Math.max(0, EXTRACT_T - S.extractT).toFixed(1); $('extB').style.width = clamp(S.extractT / EXTRACT_T * 100, 0, 100) + '%';
