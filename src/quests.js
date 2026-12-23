@@ -4,7 +4,7 @@
 //   siege — оборона базы (siege.js), final — прорыв с отрядом (final.js),
 //   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека (FRIENDS[who]) и вывести с собой, hunt — прийти на встречу, отбиться от засады и убить того, кто есть только в этом задании (HUNT[who]), crew — убить охрану босса, а его самого оставить живым и уйти, story — вынести предмет из сюжетного рейда STORY[k] и отдать
 // Шаг: spr/after — спрайт до и после, act — подсказка, work — подпись полосы, t — секунд работы, item — тратится из рюкзака,
-//   on — где стоит (rail — на рельсах, shore — на причале, spot — на местах самой карты, m.spots: { id, x, y, spr, after, act }; какие уже сделаны, помнит st.got), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
+//   on — где стоит (rail — на рельсах, shore — на причале, wall — снаружи у стены дома, room — внутри у стены, без on — на открытом месте, но не на дороге; flat — в самой стене, пройти не мешает; spot — на местах самой карты, m.spots: { id, x, y, spr, after, act }; какие уже сделаны, помнит st.got), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
 //   boom — взрыв через столько секунд, light — чем светит после, end — слова, когда точка удержана, loud — на сколько слышно, stay — на том же месте, что и прошлый шаг
 // call — чья рация звучит перед текстом задания: [кто, слова]
 // goal.night — рейд ночью, goal.quiet — провал, если поднимут тревогу (quietTick)
@@ -24,7 +24,7 @@ const QUESTS = {
     { id: 'purge', name: 'Чистка промзоны', text: 'Бандиты на промзоне совсем обнаглели. Убери пятерых.', goal: { type: 'kill', loc: 'zone', n: 5 }, reward: { money: 1200, items: [['vest1', 1]] },
       done: 'Пятеро, и ни царапины? Врёшь ведь. Надень броню, в другой раз может не повезти.' },
     { id: 'pump', name: 'Живая вода', text: 'Воды осталось на два дня. На Промзоне старый водовод, он идёт прямо под нами. Открой три вентиля, и пойдёт самотёком. Скрипят они громко, так что не зевай.',
-      goal: { type: 'do', loc: 'zone', n: 3, text: 'Открыть вентили водовода', step: { spr: 'q_valve', after: 'q_valve_on', act: 'Открыть вентиль', work: 'Кручу вентиль…', t: 4, loud: 220 } }, reward: { money: 1500, items: [['water', 3], ['stew', 3]] },
+      goal: { type: 'do', loc: 'zone', n: 3, text: 'Открыть вентили водовода', step: { spr: 'q_valve', after: 'q_valve_on', act: 'Открыть вентиль', work: 'Кручу вентиль…', t: 4, on: 'wall', loud: 220 } }, reward: { money: 1500, items: [['water', 3], ['stew', 3]] },
       done: 'Слышишь, капает? Нет, не крыша. Из крана! Сегодня чай пьём без экономии.' },
     { id: 'foreman', name: 'Голова Бригадира', text: 'Бригадир — главный у них. Пока он жив, покоя не будет.', goal: { type: 'boss', loc: 'zone', n: 1 }, reward: { money: 3000, items: [['pack2', 1]] },
       done: 'Без головы и руки притихнут. Рюкзак его людей, крепкий. Теперь твой.' },
@@ -59,8 +59,8 @@ const QUESTS = {
       done: 'Ровно столько. Считать умеешь, это редкость. Патроны сверху, за точность.' },
     { id: 'rivals', name: 'Конкуренты', text: 'Бандиты с Окраины перехватывают мои посылки. Трое — и мы в расчёте.', goal: { type: 'kill', loc: 'forest', n: 3 }, reward: { money: 1000, items: [['pack1', 1]] },
       done: 'Посылки снова доходят. Одна как раз для тебя: сумка. Почти не ношеная.' },
-    { id: 'caches', name: 'Закладки', text: 'Есть три свёртка и три тайника в Городе. Разложи и уходи. Что внутри, тебе знать не надо. И не нюхай.', give: 'Свёртки уже в схроне.',
-      goal: { type: 'do', loc: 'city', n: 3, text: 'Разложить свёртки по тайникам', step: { spr: 'q_cache', after: 'q_cache_on', act: 'Спрятать свёрток', work: 'Прячу свёрток…', t: 3, item: 'qparcel' } }, reward: { money: 2200, items: [['tlight', 1]] },
+    { id: 'caches', name: 'Закладки', text: 'Есть три свёртка и три тайника в Городе. Это дыры в стенах домов, рядом мелом крестик. Разложи и уходи. Что внутри, тебе знать не надо. И не нюхай.', give: 'Свёртки уже в схроне.',
+      goal: { type: 'do', loc: 'city', n: 3, text: 'Разложить свёртки по тайникам', step: { spr: 'q_cache', after: 'q_cache_on', act: 'Спрятать свёрток', work: 'Прячу свёрток…', t: 3, item: 'qparcel', on: 'wall', flat: true } }, reward: { money: 2200, items: [['tlight', 1]] },
       done: 'Клиенты довольны, вопросов нет. Ладно, скажу: там был чай. Настоящий, цейлонский. Знаешь, сколько он теперь стоит?' },
     { id: 'iron', name: 'Железо', text: 'Покупатель ищет видеокарту и аккумулятор. Не спрашивай зачем.', goal: { type: 'fetch', items: { gpu: 1, battery: 1 } }, reward: { money: 4500 },
       done: 'Работает! Он сказал, что будет играть. В такое время. Уважаю.' },
@@ -70,8 +70,8 @@ const QUESTS = {
       done: 'Блестят! На зуб попробовал, настоящие. Бронежилет в придачу, чтобы ты и дальше носил мне красоту.' },
     { id: 'tapes', name: 'Скрытая камера', text: 'В Торговом центре остались записи с камер. На них я, и мне это не нравится. Включи щиток, доберись до сервера на другом конце и сотри всё. Пока стирается, никого не подпускай.',
       goal: { type: 'do', loc: 'mall', text: 'Стереть записи с камер', steps: [
-        { spr: 'q_panel', after: 'q_panel_on', act: 'Включить щиток', work: 'Включаю питание…', t: 3, loud: 160, light: '120,230,140', say: 'Барахольщик: «Свет есть. Теперь ищи сервер, он на другом конце, иди по стрелке.»' },
-        { spr: 'q_server', after: 'q_server_on', act: 'Стереть записи', work: 'Запускаю удаление…', t: 2, hold: 25, wave: 2, loud: 450, light: '90,180,255', holdT: 'Стираю', say: 'Барахольщик: «Пошло! Сработала сирена, встречай гостей.»' }] }, reward: { money: 5000, items: [['laser', 1]] },
+        { spr: 'q_panel', after: 'q_panel_on', act: 'Включить щиток', work: 'Включаю питание…', t: 3, on: 'room', loud: 160, light: '120,230,140', say: 'Барахольщик: «Свет есть. Теперь ищи сервер, он на другом конце, иди по стрелке.»' },
+        { spr: 'q_server', after: 'q_server_on', act: 'Стереть записи', work: 'Запускаю удаление…', t: 2, on: 'room', hold: 25, wave: 2, loud: 450, light: '90,180,255', holdT: 'Стираю', say: 'Барахольщик: «Пошло! Сработала сирена, встречай гостей.»' }] }, reward: { money: 5000, items: [['laser', 1]] },
       done: 'Нет записи, нет и Барахольщика. Что я там делал? Примерял шубу. Всё, забыли.' },
     { id: 'jack', name: 'Карточный долг', text: 'Валет в Городе мне должен. Долг он уже не вернёт, так что верни мне его голову.', goal: { type: 'boss', loc: 'city', n: 1 }, reward: { money: 3500, items: [['sup', 1]] },
       done: 'Карта бита. Глушитель тебе. Почти новый. Нет, правда новый.' },
@@ -232,7 +232,7 @@ function questHTML(g) {
 }
 function questTake(g) {
   const q = curQuest(g), st = qState(g); if (!q || st.active) return;
-  Object.assign(st, { active: true, cur: q.id, prog: 0, got: [] }); questGear(); writeSave(); log(`Взято задание «${q.name}»`, 'acc'); if (q.give) log(`${GIVER[g].n}: «${q.give}»`, 'radio');
+  Object.assign(st, { active: true, cur: q.id, prog: 0, got: [] }); questGear(true); writeSave(); log(`Взято задание «${q.name}»`, 'acc'); if (q.give) log(`${GIVER[g].n}: «${q.give}»`, 'radio');
 }
 // первое задание Деда берётся само, как только герой на базе: генератор всё равно чинить первым делом
 function firstQuest() { const q = curQuest('ded'); if (q && q.id === 'light') questTake('ded'); }
@@ -274,39 +274,67 @@ function questNeeds(q, st) {
   return o;
 }
 // на базе: выдать вещи задания, которых не хватает (потерял в рейде — Дед с Барахольщиком найдут ещё)
-function questGear() {
-  for (const g in QUESTS) { const q = curQuest(g), st = qState(g); if (!q || !st.active) continue;
-    for (const [id, n] of Object.entries(questNeeds(q, st))) { const k = n - homeCount(id); if (k > 0) { giveHome(id, k); log(`В схроне: ${ITEMS[id].name}${k > 1 ? ' x' + k : ''}`, 'acc'); } } }
+// fresh — задание только что взято, иначе вещи потеряны и об этом скажет по рации тот, кто их выдаёт
+const LOST = { ded: 'Потерял? Бывает. Нашёл ещё, лежит в схроне:', trader: 'Потерял мой товар? Ладно, нашлось ещё. Забирай в схроне:', kira: 'Ничего, главное, сам цел. Собрала ещё, лежит в схроне:' };
+function questGear(fresh) {
+  for (const g in QUESTS) { const q = curQuest(g), st = qState(g), out = []; if (!q || !st.active) continue;
+    for (const [id, n] of Object.entries(questNeeds(q, st))) { const k = n - homeCount(id); if (k > 0) { giveHome(id, k); out.push(ITEMS[id].name + (k > 1 ? ' x' + k : '')); } }
+    if (out.length) log(fresh ? `В схроне: ${out.join(', ')}` : `${GIVER[g].n}: «${LOST[g]} ${out.join(', ')}.»`, fresh ? 'acc' : 'radio'); }
 }
-const carryHTML = (q, st) => { const L = Object.entries(questNeeds(q, st.active ? st : { prog: 0 })); return L.length ? `<p>Взять с собой: ${L.map(([id, n]) => ITEMS[id].name + (n > 1 ? ' x' + n : '')).join(', ')}${st.active ? '' : ' (выдадут)'}</p>` : ''; };
+// чего для взятых заданий не хватает в рюкзаке: { id: сколько }; loc — только для этой локации
+function questMissing(loc) {
+  const out = {}; for (const g in QUESTS) { const q = curQuest(g), st = qState(g); if (!q || !st.active || loc && q.goal.loc !== loc) continue;
+    for (const [id, n] of Object.entries(questNeeds(q, st))) { const k = n - invCount(SAVE.backpack, id); if (k > 0) out[id] = k; } }
+  return out;
+}
+// переложить вещи заданий из схрона в рюкзак
+function questPack(loc) {
+  for (const [id, n] of Object.entries(questMissing(loc))) { const k = Math.min(n, invCount(SAVE.stash, id)), got = invAdd(SAVE.backpack, id, k, bagSlots()); invTake(SAVE.stash, id, got);
+    if (got) log(`В рюкзаке: ${ITEMS[id].name}${got > 1 ? ' x' + got : ''}`, 'acc'); if (got < k) log(`Нет места в рюкзаке: ${ITEMS[id].name}`, 'red'); }
+  writeSave();
+}
+const packBtn = loc => `<button data-a="qpack:${loc}">Положить в рюкзак</button>`;
+const carryHTML = (q, st) => { const L = Object.entries(questNeeds(q, st.active ? st : { prog: 0 })); return L.length ? `<p>Взять с собой: ${L.map(([id, n]) => ITEMS[id].name + (n > 1 ? ' x' + n : '')).join(', ')}${st.active ? '' : ' (выдадут)'}</p>${st.active && S.kind === 'base' && L.some(([id]) => questMissing(q.goal.loc)[id]) ? `<p class="bad">Лежит в схроне</p>${packBtn(q.goal.loc)}` : ''}` : ''; };
 // чего для заданий на loc нет в рюкзаке — предупреждение перед рейдом
 function questForgot(loc) {
-  const out = []; for (const g in QUESTS) { const q = curQuest(g), st = qState(g); if (!q || !st.active || q.goal.loc !== loc) continue;
-    for (const [id, n] of Object.entries(questNeeds(q, st))) { const k = n - invCount(SAVE.backpack, id); if (k > 0) out.push(`${ITEMS[id].name}${k > 1 ? ' x' + k : ''}`); } }
-  return out.length ? `<p class="bad">Для задания переложи из схрона в рюкзак: ${out.join(', ')}</p>` : '';
+  const out = Object.entries(questMissing(loc)).map(([id, k]) => ITEMS[id].name + (k > 1 ? ' x' + k : ''));
+  return out.length ? `<p class="bad">Для задания нужно взять из схрона: ${out.join(', ')}</p>${packBtn(loc)}` : '';
 }
 
 // ---------- Задания-действия в рейде ----------
 const questNight = loc => Object.keys(QUESTS).some(g => { const q = curQuest(g); return q && qState(g).active && !questReady(g) && q.goal.loc === loc && q.goal.night; });
 // подходящие клетки: достижимые, не в запертой комнате, не у входа и выхода, n штук подальше друг от друга
 // from — точка прошлого шага: новая будет как можно дальше от неё, хотя бы через полкарты
+// wall, room — клетка под южной стеной дома: только её лицо видно игроку; дверей, деревьев и фонарей рядом нет
+const onRoad = (m, x, y) => m.roads.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+function wallSpot(m, x, y, on) {
+  for (let i = -1; i <= 1; i++) {
+    if (!['brick', 'wall', 'wood'].includes(m.block[(y - 1) * m.w + x + i]) || solidAt(m, x + i, y) || solidAt(m, x + i, y + 1)) return false;
+    if ((m.ground[y * m.w + x + i] === '_') !== (on === 'room')) return false;
+  }
+  return !m.objs.some(o => (o.type === 'tree' || o.type === 'lamp') && Math.abs(o.tx - x) < 4 && o.ty >= y && o.ty < y + 6);
+}
 function questSpots(n, on, from) {
   const m = S.m, W = m.w, sx = m.start.x / T | 0, sy = m.start.y / T | 0, seen = reach(m, sx, sy), K = m.lockedRoom, C = [];
   for (let y = 2; y < m.h - 2; y++) for (let x = 2; x < W - 2; x++) {
     if (!seen[y * W + x] || Math.hypot(x - sx, y - sy) < 16 || Math.hypot(x - S.player.x / T, y - S.player.y / T) < 7) continue;
     if (K && x >= K.x - 1 && x <= K.x + K.w && y >= K.y - 1 && y <= K.y + K.h) continue;
     if (on === 'rail' ? m.ground[y * W + x] !== '=' : on === 'shore' ? !(y >= m.h - 11 && m.ground[y * W + x] === '_') : false) continue;
+    const wall = on === 'wall' || on === 'room'; if (wall ? !wallSpot(m, x, y, on) && !(on === 'wall' && wallSpot(m, x, y, 'room')) : on !== 'rail' && on !== 'shore' && onRoad(m, x, y)) continue;
     if (!on) { let ok = true; for (let j = -1; j <= 1 && ok; j++) for (let i = -1; i <= 1; i++) if (solidAt(m, x + i, y + j)) { ok = false; break; } if (!ok) continue; }
     if (S.conts.some(c => Math.hypot(c.x / T - x, c.y / T - y) < 2.5) || m.extracts.some(e => Math.hypot(e.x / T - x, e.y / T - y) < 5) || m.objs.some(o => o.interact && Math.hypot(o.x / T - x, o.y / T - y) < 3)) continue;
-    C.push({ x, y });
+    C.push({ x, y, wall });
   }
   if (from) { // от FAR клеток; если таких мест нет — порог понижается
     let far = QUEST_FAR, F = []; for (; far > 0 && !F.length; far -= 5) F = C.filter(c => Math.hypot(c.x - from.tx, c.y - from.ty) >= far);
     if (F.length) C.splice(0, C.length, ...F);
   }
   const out = [];
-  for (let gap = 20; out.length < n && gap >= 0; gap -= 4) for (let k = 0; k < 60 && out.length < n && C.length; k++) { const c = C[Math.random() * C.length | 0]; if (!out.includes(c) && out.every(o => Math.hypot(o.x - c.x, o.y - c.y) >= gap)) out.push(c); }
-  if (on && out.length < n) out.push(...questSpots(n - out.length, null, from)); // причалы заняты — куда получится
+  // у стены — сначала только снаружи; если дома слишком близко друг к другу, подойдут и стены внутри
+  const choose = (C, min) => { for (let gap = 20; out.length < n && gap >= min; gap -= 4) for (let k = 0; k < 60 && out.length < n && C.length; k++) { const c = C[Math.random() * C.length | 0]; if (!out.includes(c) && out.every(o => Math.hypot(o.x - c.x, o.y - c.y) >= gap)) out.push(c); } };
+  if (on === 'wall') choose(C.filter(c => m.ground[c.y * W + c.x] !== '_'), 12);
+  choose(C, 0);
+  if (on && out.length < n) out.push(...questSpots(n - out.length, null, from)); // причалы и стены заняты — куда получится
   return out;
 }
 const QUEST_FAR = 40; // клеток между шагами задания (карта 84×60)
@@ -319,7 +347,10 @@ function questGuard(o) {
 }
 // случайный ствол по опасности локации
 function raidGun() { const D = Object.entries(DANGER[S.m.danger].w); let r = Math.random() * D.reduce((a, x) => a + x[1], 0); return D.find(v => (r -= v[1]) < 0)[0]; }
-function putQuest(g, step, at) { const o = { type: 'decor', spr: step.spr, x: at.x * T + 8, y: at.y * T + 13, tx: at.x, ty: at.y, interact: 'quest', g, step }; S.m.objs.push(o); questGuard(o); if (!step.on && !step.escort) S.m.block[at.y * S.m.w + at.x] = 'o'; return o; }
+function putQuest(g, step, at) {
+  const o = { type: 'decor', spr: step.spr, x: at.x * T + 8, y: at.y * T + (at.wall ? 6 : 13), tx: at.x, ty: at.y, interact: 'quest', g, step }; if (step.flat) o.z = 2; // у стены — вплотную к ней
+  S.m.objs.push(o); questGuard(o); if (at.wall ? !step.flat : !step.on && !step.escort) S.m.block[at.y * S.m.w + at.x] = 'o'; return o;
+}
 // шаги на заданных местах карты: сделанные в прошлых рейдах остаются на виду, но уже пустые
 function spotSetup(g, step, st) {
   const got = st.got = st.got || []; for (const p of S.m.spots) if (got.length < st.prog && !got.includes(p.id)) got.push(p.id); // взято до того, как места стали запоминаться
@@ -394,7 +425,7 @@ function questUse(o) {
   S.search = { t: 0, dur: s.t, label: s.work, done: () => {
     if (s.item && !invTake(SAVE.backpack, s.item, 1)) return;
     if (s.after) o.spr = s.after; o.interact = null; SFX.reload();
-    if (s.light) { const l = { x: o.x, y: o.y - 10, r: 74, c: s.light, gy: o.y, flick: /fire/.test(s.after) }; l.poly = lightPoly(l); S.lights.push(l); }
+    if (s.light) { const l = { x: o.x, y: Math.max(o.y - 10, o.ty * T + 2), r: 74, c: s.light, gy: o.y, flick: /fire/.test(s.after) }; l.poly = lightPoly(l); S.lights.push(l); }
     if (s.loud) alertEnemies(o.x, o.y, s.loud);
     if (s.boom) { S.nades.push({ x: o.x, y: o.y, vx: 0, vy: 0, z: 0, vz: 0, fuse: s.boom, own: S.player, quest: o }); log(`Фитиль горит, ${s.boom} секунд. Отбегай!`, 'red'); }
     if (s.say) log(s.say, 'radio');
