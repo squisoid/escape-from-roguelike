@@ -9,8 +9,8 @@ const SFX_CREDITS = [
 ];
 // оружие → запись, скорость (ниже 1 — басовитее), громкость. Записан тот же ствол или ближайший по патрону
 const GUN_SND = {
-  pm: ['pm', 1, .8], aps: ['aps', 1, .85], kedr: ['smg', 1.04, .8], ak74: ['ak', 1, .9], akm: ['akm', 1, 1], rpk: ['ak', .88, 1.05],
-  sks: ['sks', 1, 1], svd: ['svd', 1, 1.15], mp133: ['pump', 1, 1.1], toz: ['dbl', .96, 1.1],
+  pm: ['pm', 1, .8], aps: ['aps', 1, .85], kedr: ['smg', 1.02, .8], ak74: ['ak', 1.05, .9], akm: ['akm', .98, 1], rpk: ['ak', .94, 1],
+  sks: ['sks', 1, 1], svd: ['svd', 1, 1.15], mp133: ['pump', 1, 1.1], toz: ['dbl', 1, 1.1],
 };
 const SFX = {
   ac: null, nb: null, ambG: null, buf: {}, bus: null, rev: null, last: {},
@@ -23,8 +23,8 @@ const SFX = {
       s.buffer = this.nb; s.loop = true; f.type = 'lowpass'; f.frequency.value = 900; this.ambG.gain.value = 0.03;
       s.connect(f).connect(this.ambG).connect(a.destination); s.start();
       // выстрелы и взрывы идут через общий ограничитель: очередь из нескольких стволов не хрипит
-      const c = a.createDynamicsCompressor(); c.threshold.value = -12; c.ratio.value = 5; c.attack.value = 0.002; c.release.value = 0.12;
-      this.bus = a.createGain(); this.bus.gain.value = 0.75; this.bus.connect(c).connect(a.destination);
+      const c = a.createDynamicsCompressor(); c.threshold.value = -8; c.ratio.value = 3; c.attack.value = 0.005; c.release.value = 0.15;
+      this.bus = a.createGain(); this.bus.gain.value = 0.65; this.bus.connect(c).connect(a.destination);
       // эхо улицы: затухающий шум вместо записи помещения
       const L = n * 1.3 | 0, ir = a.createBuffer(2, L, n);
       for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < L; i++) { const t = i / L; lp += ((Math.random() * 2 - 1) - lp) * (0.35 - 0.28 * t); q[i] = t < 0.025 ? 0 : lp * Math.pow(1 - t, 3.2); } }
@@ -51,7 +51,7 @@ const SFX = {
     if (o.lp) { const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; s.connect(f); q = f; }
     q.connect(g); this.out(g, o.pan || 0, o.bus && this.bus);
     if (o.echo) { const e = a.createGain(); e.gain.value = o.echo; g.connect(e).connect(this.rev); }
-    s.start(t, B.at); if (o.cut) s.stop(t + o.cut * 2); return true;
+    s.start(t, B.at); if (o.cut) s.stop(t + o.cut * 2); return g;
   },
   // не чаще раза в gap секунд: дробь не должна звучать семью щелчками сразу
   rare(key, gap) { const t = this.ac ? this.ac.currentTime : 0; if (t - (this.last[key] ?? -9) < gap) return false; this.last[key] = t; return true; },
@@ -73,13 +73,19 @@ const SFX = {
   },
   // выстрел: h — слышимость из hear() (нет — стреляет игрок), quiet < 1 — глушитель
   shot(id, h, quiet = 1) {
-    const [n, rate, vol] = GUN_SND[id] || GUN_SND.akm, near = h ? h.v : 1, v = (h ? 0.55 * near * near + 0.12 * near : 0.6) * vol, pan = h ? h.pan : 0;
+    const [n, rate, vol] = GUN_SND[id] || GUN_SND.akm, near = h ? h.v : 1, v = (h ? 0.75 * near * near + 0.12 * near : 0.85) * vol, pan = h ? h.pan : 0;
     if (h && near <= 0) return;
-    const r = rate * (0.97 + Math.random() * 0.06), name = n + (Math.random() * 2 | 0);
+    const r = rate * (0.985 + Math.random() * 0.03), name = n + (Math.random() * 2 | 0);
     const lp = h ? (h.muff ? 900 : 1400 + 14000 * near * near * near) : 0; // чем дальше и глуше, тем меньше верхов
     if (quiet < 1) { // глушитель: хлопок без верхов и лязг затвора
       if (this.play(name, v * 0.5, { rate: r * 1.1, pan, lp: Math.min(lp || 1e5, 1500), cut: 0.09, bus: true })) { this.play('bolt', v * 0.22, { rate: 1.5, pan, lp: lp || 0, cut: 0.12 }); return; }
-    } else if (this.play(name, v * Math.min(1.15, quiet), { rate: r, pan, lp, echo: h ? 0.25 + 0.35 * (1 - near) : 0.22, bus: true })) { if (!h) this.tone(120, 0.1, 0.16 * vol, 'sine', 38); return; }
+    } else {
+      const g = this.play(name, v * Math.min(1.15, quiet), { rate: r, pan, lp, echo: h ? 0.06 + 0.14 * (1 - near) : 0, bus: true });
+      if (g) { // очередь: хвост прошлого выстрела гаснет под новым, иначе они сливаются в гул
+        if (!h) { const o = this.lastShot, t = this.ac.currentTime; if (o && o.gain) o.gain.setTargetAtTime(0, t + 0.01, 0.04); this.lastShot = g; }
+        return;
+      }
+    }
     const k = { pm: 0, aps: 0, kedr: 0, mp133: 2, toz: 2 }[id] ?? 1; // записи ещё не готовы
     this.noise([0.16, 0.22, 0.35][k], [2400, 1600, 900][k] * (h && h.muff ? 0.3 : 1), v * quiet, 'lowpass', 1, pan); this.tone(130, 0.12, v * quiet * 0.5, 'sine', 40, pan);
   },

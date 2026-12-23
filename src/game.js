@@ -502,13 +502,12 @@ function updateNades(dt) {
 function explode(x, y, own = S.player) {
   const R = 52;
   S.shake = Math.min(8, S.shake + 7); S.flash = Math.min(0.6, S.flash + 0.3); SFX.boom(hear(x, y, 900)); { const p = S.player, d = Math.max(20, Math.hypot(p.x - x, p.y - y)), k = Math.max(0, 1 - d / 320) * 6; kickCam((p.x - x) / d * k, (p.y - y) / d * k); }
-  S.parts.push({ k: 'flash', cls: 'boom', lr: 130, x, y: y - 4, t: 0.12, a: 0, z: 0 });
+  S.parts.push({ k: 'flash', cls: 'boom', lr: 130, x, y: y - 4, t: 0.12, a: 0, z: 0 }); boomFx(x, y);
   const cut = {}; for (let i = 0; i < 26; i++) { // осколки оставляют отметины на том, что рядом
     const a = i / 26 * 6.283 + Math.random() * 0.2, vx = Math.cos(a), vy = Math.sin(a);
     for (let d = 4; d < 60; d += 3) if (bulletSolid(S.m, Math.floor((x + vx * d) / T), Math.floor((y + vy * d) / T))) { const q = Math.floor((x + vx * d) / T) + ',' + Math.floor((y + vy * d) / T); if ((cut[q] = (cut[q] || 0) + 1) < 5) bulletImpact({ vx: vx * 400, vy: vy * 400, dmg: 1, team: 1, shrap: 1 }, x + vx * d, y + vy * d, 4 + Math.random() * 8, x + vx * (d - 3), y + vy * (d - 3)); break; }
   }
   for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 140; S.parts.push({ k: 'spark', x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 40 + Math.random() * 80, t: 0.4 }); }
-  for (let k = 0; k < 18; k++) S.parts.push({ k: 'smoke', c: ['#4a4a46', '#6a6a62', '#2e2e2c'][k % 3], x: x + (Math.random() - .5) * 30, y: y + (Math.random() - .5) * 18, z: Math.random() * 10, t: 1 + Math.random() });
   const g = S.ground.getContext('2d'); g.globalAlpha = 0.5; disc(g, x, y, 9, '#141412'); g.globalAlpha = 0.35; disc(g, x, y, 14, '#1c1c1a'); g.globalAlpha = 1;
   alertEnemies(x, y, 360);
   for (const c of [S.player, ...S.enemies, ...(S.friend ? [S.friend] : []), ...(S.allies || [])]) {
@@ -722,7 +721,7 @@ function updateParts(dt) {
     const q = S.parts[i]; q.t -= dt;
     if (q.vx != null) { q.x += q.vx * dt; q.y += q.vy * dt; }
     if (q.vz != null) { q.z += q.vz * dt; q.vz -= 260 * dt; if (q.z < 0) { q.z = 0; q.vz *= -0.3; q.vx *= 0.5; q.vy *= 0.5; } }
-    if (q.k === 'puff') { q.z += 7 * dt; q.x += q.dx * dt; q.dx *= Math.exp(-4 * dt); }
+    if (q.k === 'puff' || q.k === 'fire') { const f = Math.exp(-5 * dt); q.z += (q.up ?? 7) * dt; q.x += q.dx * dt; q.dx *= f; if (q.dy) { q.y += q.dy * dt; q.dy *= f; } }
     if (q.ring && q.z === 0) { q.ring = 0; SFX.brass(q.w === 3, hear(q.x, q.y, 160)); }
     if (q.k === 'smoke') { q.z += 12 * dt; q.x += Math.sin(S.t + i) * 4 * dt; }
     if (q.t <= 0) { if (q.k === 'casing') P(S.ground.getContext('2d'), q.c, q.x | 0, q.y | 0, q.w, 1); S.parts.splice(i, 1); } // гильзы остаются на земле
@@ -1882,6 +1881,7 @@ function render(dt) {
     else if (q.k === 'puff') { const k = Math.min(1, q.t / q.T), r = Math.round(q.r + (1 - k) * 3); ctx.globalAlpha = q.a * k; disc(ctx, x, y, r, q.c); ctx.globalAlpha = 1; }
     else if (q.k === 'flash') drawFlash(q, q.x - sx, q.y - sy);
   }
+  drawFire(sx, sy);
   for (const n of S.nades) { const x = n.x - sx | 0, y = n.y - sy | 0; P(ctx, 'rgba(0,0,0,.35)', x - 1, y, 3, 1); P(ctx, '#3a4a2a', x - 1, y - (n.z | 0) - 3, 3, 3); P(ctx, '#8a8f96', x, y - (n.z | 0) - 4, 1, 1); if (n.fuse < 0.6 && (S.t * 12 | 0) % 2) P(ctx, '#ff4a2a', x, y - (n.z | 0) - 2, 1, 1); }
   renderLights(sx, sy);
   renderFog(sx, sy);
