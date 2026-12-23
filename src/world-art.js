@@ -22,7 +22,7 @@ OBJ.ex_deck = (() => {
   for (const x of [0, 35]) { P(g, '#0f1013', x, 0, 5, 92); P(g, '#5b6468', x + 1, 0, 3, 92); P(g, '#a3adab', x + 1, 0, 1, 92); for (let y = 6; y < 92; y += 18) { P(g, '#0f1013', x, y, 5, 5); P(g, '#8a9594', x + 1, y + 1, 3, 3); } }
   return c;
 })();
-for (const k of WORLD_TEX) loadWorld(k, i => WTEX[k] = i);
+for (const k of WORLD_TEX) loadWorld(k, i => { WTEX[k] = i; if (k === 'brick_side') OBJ.depot = depotArt(); });
 // с диска (file://) браузер не даёт читать точки картинок — тогда земля и стены рисуются кодом, как раньше
 let _wready = null;
 const worldReady = () => {
@@ -30,6 +30,55 @@ const worldReady = () => {
   return !!_wready;
 };
 const texData = k => WTEX[k].data || (WTEX[k].data = (() => { const i = WTEX[k], c = cnv(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); })());
+
+// ---------- Депо ----------
+// Локомотивное депо: 10 метров по фасаду, левые ворота открыты, в них заходит ветка и виден нос тепловоза; правые закрыты
+function depotArt() {
+  const W = 256, H = 196, c = cnv(W, H), g = c.getContext('2d'), B = WTEX.brick_side, R0 = 54; c.hd = 2;
+  const LN = '#0f1013', box = (x, y, w, h, f) => { P(g, LN, x, y, w, h); P(g, f, x + 1, y + 1, w - 2, h - 2); };
+  // крыша: ржавый профлист, световой фонарь посередине
+  P(g, LN, 0, 8, W, R0); for (let x = 1; x < W - 1; x++) { const k = x % 8; P(g, k === 0 ? '#33363a' : k < 3 ? '#6d7276' : k < 6 ? '#575c60' : '#474b4f', x, 9, 1, R0 - 9); }
+  for (let y = 9; y < R0; y++) for (let x = 1; x < W - 1; x++) { const n = vnoise(x / 13, y / 21 + 5) + (hash(x, y) % 20) / 160; if (n > .7) P(g, n > .84 ? 'rgba(104,58,34,.75)' : 'rgba(118,76,48,.45)', x, y, 1, 1); }
+  for (const y of [24, 40]) { P(g, 'rgba(0,0,0,.4)', 1, y, W - 2, 1); P(g, 'rgba(255,255,255,.12)', 1, y + 1, W - 2, 1); }
+  box(58, 0, 140, 26, '#4a4f53'); P(g, '#7d8386', 59, 1, 138, 3); P(g, '#2b2f33', 59, 4, 138, 1);
+  for (let i = 0; i < 8; i++) { const x = 63 + i * 17; box(x, 7, 13, 15, ['#31464f', '#2a3c45', '#3a525b'][hash(i, 8) % 3]); P(g, 'rgba(190,215,220,.35)', x + 2, 9, 4, 1); P(g, 'rgba(190,215,220,.22)', x + 2, 10, 2, 5); P(g, LN, x + 6, 8, 1, 13); if (i === 2 || i === 5) P(g, '#0d1114', x + 7, 14, 5, 7); }
+  P(g, 'rgba(0,0,0,.45)', 58, 26, 142, 3);
+  // фасад
+  P(g, LN, 0, R0, W, H - R0); if (B) { for (let y = R0 + 8; y < H; y += 60) for (let x = 0; x < W; x += 160) g.drawImage(B, 0, 6, 160, 60, x, y, 160, 60); } else P(g, '#6a3d30', 1, R0 + 8, W - 2, H - R0 - 9);
+  P(g, 'rgba(20,14,12,.25)', 1, R0 + 8, W - 2, H - R0 - 9);
+  const pil = x => { if (B) g.drawImage(B, 20, 6, 14, 60, x, R0 + 8, 14, 60), g.drawImage(B, 20, 6, 14, 60, x, R0 + 68, 14, 60); P(g, 'rgba(255,225,200,.10)', x, R0 + 8, 14, 134); P(g, 'rgba(255,240,220,.3)', x, R0 + 8, 1, 134); P(g, 'rgba(0,0,0,.5)', x + 13, R0 + 8, 2, 134); box(x - 2, H - 16, 18, 16, '#74777a'); P(g, '#94979a', x - 1, H - 15, 16, 2); };
+  // ворота: проём 100x112
+  const gate = x => { box(x - 5, H - 122, 110, 12, '#7d8082'); P(g, '#9b9e9f', x - 4, H - 121, 108, 2); P(g, 'rgba(0,0,0,.35)', x - 4, H - 113, 108, 2); P(g, LN, x, H - 110, 100, 110); };
+  const G1 = 18, G2 = 138; gate(G1); gate(G2);
+  { // открытые: темнота, нос тепловоза, рельсы внутрь
+    const x = G1, y = H - 110; const d = g.createLinearGradient(0, y, 0, H); d.addColorStop(0, '#07080a'); d.addColorStop(.7, '#0d0f12'); d.addColorStop(1, '#24262a'); g.fillStyle = d; g.fillRect(x + 1, y, 98, 110);
+    P(g, '#121b17', x + 25, y + 24, 50, 64); P(g, '#1a2720', x + 27, y + 26, 46, 60); P(g, '#23342a', x + 27, y + 26, 46, 2); P(g, '#0a1013', x + 31, y + 32, 17, 14); P(g, '#0a1013', x + 52, y + 32, 17, 14); P(g, '#2c4048', x + 32, y + 33, 7, 2); P(g, '#2c4048', x + 53, y + 33, 7, 2);
+    P(g, '#7a2a20', x + 27, y + 56, 46, 5); P(g, '#a58a3a', x + 27, y + 61, 46, 2); for (const q of [31, 64]) { P(g, '#0d1210', x + q - 1, y + 66, 7, 7); P(g, '#c9b878', x + q, y + 67, 5, 5); P(g, '#efe6b8', x + q + 1, y + 68, 2, 2); }
+    P(g, '#17191b', x + 23, y + 80, 54, 8); P(g, '#2b2e31', x + 23, y + 80, 54, 1); P(g, '#0c0d0f', x + 46, y + 78, 8, 9);
+    for (let k = 0; k < 3; k++) { P(g, '#1d1712', x + 35, y + 91 + k * 7, 30, 4); P(g, '#2b2119', x + 35, y + 91 + k * 7, 30, 1); }
+    for (const q of [42, 57]) { P(g, '#0c0d0e', x + q - 1, y + 88, 4, 22); P(g, '#4a3b31', x + q, y + 88, 2, 22); P(g, '#83888d', x + q, y + 96, 1, 14); }
+    for (const [lx, s] of [[x - 1, 1], [x + 87, -1]]) { box(lx, y + 2, 14, 108, '#33463b'); P(g, '#48604f', s > 0 ? lx + 1 : lx + 12, y + 3, 1, 106); for (const q of [8, 52, 96]) P(g, '#1d2a23', lx + 1, y + q, 12, 3); P(g, 'rgba(0,0,0,.35)', s > 0 ? lx + 9 : lx + 1, y + 3, 4, 106); } // створки распахнуты
+  }
+  { // закрытые: две створки с раскосами
+    const x = G2, y = H - 110;
+    for (const lx of [x + 1, x + 50]) { box(lx, y + 1, 49, 109, '#3c5245'); for (let i = 1; i < 6; i++) { P(g, 'rgba(0,0,0,.35)', lx + i * 8, y + 2, 1, 107); P(g, 'rgba(255,255,255,.07)', lx + i * 8 + 1, y + 2, 1, 107); }
+      for (const q of [5, 52, 99]) { P(g, '#28382f', lx + 1, y + q, 47, 6); P(g, '#5c7565', lx + 1, y + q, 47, 1); } for (let i = 0; i < 41; i++) { P(g, '#28382f', lx + 4 + i, y + 11 + i, 4, 1); P(g, '#5c7565', lx + 4 + i, y + 11 + i, 1, 1); P(g, '#28382f', lx + 41 - i, y + 58 + i, 4, 1); P(g, '#5c7565', lx + 41 - i, y + 58 + i, 1, 1); } }
+    for (let j = 0; j < 109; j++) for (let i = 1; i < 99; i++) if (vnoise((x + i) / 9, j / 14 + 30) > .76) P(g, 'rgba(110,62,36,.5)', x + i, y + j, 1, 1);
+    P(g, '#9aa0a2', x + 43, y + 62, 3, 9); P(g, '#9aa0a2', x + 54, y + 62, 3, 9); P(g, '#1b1c1e', x + 45, y + 66, 10, 3);
+    for (let i = 0; i < 98; i++) for (let j = 0; j < 5; j++) P(g, ((i + j) >> 2) & 1 ? '#b08a2c' : '#1c1c1c', x + 1 + i, H - 6 + j, 1, 1);
+  }
+  pil(1); pil(121); pil(241);
+  // карниз, вывеска, номера, фонарь над открытыми воротами
+  box(0, R0, W, 9, '#85888a'); P(g, '#a9acad', 1, R0 + 1, W - 2, 2); P(g, 'rgba(0,0,0,.4)', 1, R0 + 9, W - 2, 3);
+  const F = { 'Д': ['01110', '01010', '01010', '01010', '01010', '11111', '10001'], 'Е': ['11111', '10000', '10000', '11110', '10000', '10000', '11111'], 'П': ['11111', '10001', '10001', '10001', '10001', '10001', '10001'], 'О': ['01110', '10001', '10001', '10001', '10001', '10001', '01110'], '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'], '2': ['01110', '10001', '00001', '00110', '01000', '10000', '11111'] };
+  const text = (t, x, y, k, col) => { for (const ch of t) { F[ch].forEach((r, j) => [...r].forEach((b, i) => b === '1' && P(g, col, x + i * k, y + j * k, k, k))); x += 6 * k; } };
+  box(98, R0 + 1, 60, 22, '#24435e'); P(g, '#d5d8d2', 100, R0 + 3, 56, 1); P(g, '#d5d8d2', 100, R0 + 19, 56, 1); text('ДЕПО', 105, R0 + 5, 2, '#e8eae4');
+  for (const [t, x] of [['1', G1 + 44], ['2', G2 + 44]]) { box(x, H - 125, 12, 15, '#d5d2c4'); text(t, x + 4, H - 121, 1, '#22252a'); }
+  P(g, LN, G1 + 70, H - 131, 10, 8); P(g, '#4fae57', G1 + 71, H - 129, 8, 5); P(g, '#b7f0b0', G1 + 73, H - 128, 3, 2);
+  P(g, 'rgba(255,255,255,.14)', 1, R0 + 9, 1, H - R0 - 10); P(g, LN, 0, R0, 1, H - R0); P(g, LN, W - 1, R0, 1, H - R0); P(g, LN, 0, H - 1, G1, 1); P(g, LN, G1 + 100, H - 1, W - G1 - 100, 1);
+  return c;
+}
+OBJ.depot = depotArt();
 
 // ---------- Земля ----------
 const GTEX = { '.': 'g_asphalt', '~': 'g_asphalt', ',': 'g_dirt', '"': 'g_grass', '_': 'g_floor' };
@@ -85,6 +134,13 @@ function lakePlants(g, m) {
       g.fillStyle = r() < .5 ? '#3f5c34' : '#4a6a3b'; g.beginPath(); g.moveTo(x, y); g.ellipse(x, y, w, w * .6, 0, .5, 6); g.fill();
     }
   }
+}
+// ветка в депо: щебень, шпалы поперёк хода и две нитки (g — в пикселях мира)
+function drawSpur(g, sp) {
+  const L = spurPath(sp), nx = p => -Math.sin(p.a), ny = p => Math.cos(p.a);
+  const line = (o, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const p of L) g.lineTo(p.x + nx(p) * o, p.y + ny(p) * o); g.stroke(); };
+  for (let i = 3; i < L.length; i += 6.5) { const p = L[i | 0]; g.save(); g.translate(p.x, p.y); g.rotate(p.a); P(g, 'rgba(0,0,0,.4)', -1.2, -7, 3.6, 15); P(g, '#15110d', -1.7, -7.5, 3.5, 14.5); P(g, ['#3a2c1f', '#33271c', '#41311f'][hash(i | 0, 3) % 3], -1.2, -7, 2.5, 13.5); g.restore(); }
+  for (const o of [-3.7, 3.7]) { line(o + .8, 1.6, 'rgba(0,0,0,.45)'); line(o, 2.4, '#121314'); line(o + .3, 1.4, '#4a3b31'); line(o - .4, .6, '#a6abb0'); }
 }
 // пиксели земли, 2 точки на пиксель мира; вода и щебень считаются кодом
 function groundHD(m, seed, a, W) {

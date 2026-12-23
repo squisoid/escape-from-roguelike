@@ -275,6 +275,7 @@ function renderGround(m, seed) {
   }
   if (hd > 1 && m.lake) lakePlants(g, m);
   // рельсы: шпалы и две нитки
+  for (const sp of m.spurs || []) drawSpur(g, sp);
   if (hd > 1) { g.scale(.5, .5); for (const rl of m.rails || []) railsHD(g, rl.y * T * 2, W * 2); g.scale(2, 2); }
   else for (const rl of m.rails || []) { const y0 = rl.y * T; for (let x = 0; x < W; x += 5) P(g, '#2e241a', x, y0 + 1, 3, 14); P(g, '#8a8f96', 0, y0 + 4, W, 1); P(g, '#8a8f96', 0, y0 + 11, W, 1); P(g, '#5a5e64', 0, y0 + 5, W, 1); P(g, '#5a5e64', 0, y0 + 12, W, 1); }
   for (const b of m.bays || []) for (let i = 0; i <= b.n; i++) { P(g, 'rgba(190,188,170,.5)', b.x + i * b.w, b.y, 1.5, b.h); if (i < b.n) P(g, 'rgba(190,188,170,.5)', b.x + i * b.w, b.y, b.w, 1.5); } // разметка стоянки
