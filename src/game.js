@@ -2226,6 +2226,8 @@ function renderLights(sx, sy) {
   for (const q of S.parts) if (q.k === 'flash') hole(ctx, q.x - sx, q.y - sy, q.lr * 0.75, 0.4, '255,180,80');
   ctx.globalCompositeOperation = 'source-over';
 }
+// метры и направление маркера — от персонажа, а не от центра экрана: у края карты камера стоит, а персонаж идёт
+const PX_M = 12.8; // точек мира в метре: герой 23 точки = 1,8 м
 function arrowTo(wx, wy, sx, sy, col, label) {
   const x = wx - sx, y = wy - sy - 14;
   if (x > 8 && x < VW - 8 && y > 8 && y < VH - 8) {
@@ -2233,13 +2235,14 @@ function arrowTo(wx, wy, sx, sy, col, label) {
     for (let i = 0; i < 4; i++) ctx.fillRect(x - 3 + i, y - 8 + i + b, 7 - i * 2, 1);
     return;
   }
-  const cx = VW / 2, cy = VH / 2, a = Math.atan2(y - cy, x - cx);
-  const k = Math.min((VW / 2 - 14) / Math.abs(Math.cos(a)), (VH / 2 - 14) / Math.abs(Math.sin(a)));
+  const p = S.player, cx = clamp(p.x - sx, 14, VW - 14), cy = clamp(p.y - sy - 14, 14, VH - 14), a = Math.atan2(y - cy, x - cx);
+  // луч от персонажа до рамки в 14 точках от края экрана
+  const kx = ((Math.cos(a) > 0 ? VW - 14 : 14) - cx) / (Math.cos(a) || 1e-9), ky = ((Math.sin(a) > 0 ? VH - 14 : 14) - cy) / (Math.sin(a) || 1e-9), k = Math.min(kx, ky);
   const ax = cx + Math.cos(a) * k, ay = cy + Math.sin(a) * k;
   // стрелка поворачивается попиксельно, чтобы не было сглаживания
   const c = Math.cos(a), s = Math.sin(a); ctx.fillStyle = col;
   for (let i = 0; i < 5; i++) for (let j = -4 + i; j <= 4 - i; j++) ctx.fillRect(Math.round(ax - i * c - j * s), Math.round(ay - i * s + j * c), 1, 1);
-  pxText(label || Math.round(Math.hypot(wx - S.player.x, wy - S.player.y) / T) + 'м', Math.round(ax - c * 14), Math.round(ay - s * 12) - 2, col);
+  pxText(label || Math.round(Math.hypot(wx - p.x, wy - p.y) / PX_M) + 'м', Math.round(ax - c * 14), Math.round(ay - s * 12) - 2, col);
 }
 // пиксельный шрифт 3×5 для цифр и «м»: canvas-текст на 480×270 всегда размыт
 function pxText(t, cx, y, col) {
