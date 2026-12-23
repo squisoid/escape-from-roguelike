@@ -164,7 +164,8 @@ function mkEnemy(e, kind) {
     let h = e.pmc ? 'helm3' : B ? B.helm : C && C.helm;
     if (!B && !C && !e.pmc && (c.spr.look.helmet || Math.random() < 0.06 * d)) { const ok = HELM_POOL.filter(x => d >= x[1]); let q = Math.random() * ok.reduce((s, x) => s + x[2], 0); h = (ok.find(x => (q -= x[2]) < 0) || ok[0])[0]; }
     if (h) { c.helmet = { id: h, dur: ITEMS[h].dur }; c.spr = withHelm(c.spr, h); }
-    if (e.pmc || Math.random() < 0.1 * d) c.pack = d >= 4 && Math.random() < .4 ? 'pack3' : Math.random() < .5 ? 'pack2' : 'pack1';
+    const own = B && B.loot.find(l => ITEMS[l[0]].type === 'pack'); // рюкзак из добычи главаря надет на нём
+    if (own) c.pack = own[0]; else if (e.pmc || Math.random() < 0.1 * d) c.pack = d >= 4 && Math.random() < .4 ? 'pack3' : Math.random() < .5 ? 'pack2' : 'pack1';
     if (!B && !e.pmc && !C) { if (w === 'svd' || w === 'sks') Object.assign(c, { sight: 300, acc: 0.7 }); else if (w === 'toz' || w === 'mp133') c.spd = 1.25; else if (w === 'rpk') { c.max = c.hp = 100; c.spd = 0.85; } }
   }
   const ap = kind === 'raid' && (e.pmc || (B && S.m.danger >= 3) || Math.random() < Math.max(0, S.m.danger - 3) * 0.12) && AP_OF[WEAPONS[w].ammo];
@@ -595,7 +596,11 @@ function killEnemy(e, mine = true, ally) { // ally — кто из отряда 
   bloodDecal(S.ground, e.x, e.y - 3, true);
   const wd = WEAPONS[e.weapon.id];
   const items = [Object.assign({ id: e.weapon.id, n: 1 }, ex(e.weapon)), { id: ammoOf(e.weapon), n: e.weapon.id === 'toz' ? 4 + Math.random() * 5 | 0 : 8 + Math.random() * 16 | 0 }, ...rollLoot('bandit')];
-  if (e.boss) for (const [id, n, dur] of bossOf(e.bk).loot) items.push(dur ? { id, n, dur } : { id, n });
+  // броня из добычи главаря — та же, что на нём: вторую не кладём, но надетая достаётся не хуже обещанной
+  if (e.boss) for (const [id, n, dur] of bossOf(e.bk).loot) {
+    const type = ITEMS[id].type, own = type === 'armor' ? e.armor : type === 'helmet' ? e.helmet : null;
+    if (own) own.dur = Math.max(own.dur, dur || 0); else if (type !== 'pack' || !e.pack) items.push(dur ? { id, n, dur } : { id, n });
+  }
   if (e.crew) for (const [id, n, ch] of e.crew.loot) if (Math.random() < ch) items.push({ id, n });
   if (locBoss && S.kind === 'raid' && Math.random() < 0.5) items.push({ id: 'key_' + e.bk, n: 1 });
   if (e.boss && S.kind === 'raid' && Math.random() < 0.4) items.push({ id: BLUEPRINTS[Math.random() * BLUEPRINTS.length | 0], n: 1 });
