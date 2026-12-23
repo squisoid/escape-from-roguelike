@@ -19,7 +19,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function newSave() {
   return { v: 1, prologue: false, stash: [], backpack: [{ id: 'bandage', n: 1 }], weapon: null, pistol: { id: 'pm', mag: 8 }, sling: null, hand: 'pistol', armor: { id: 'vest1', dur: ITEMS.vest1.dur / 2 }, helmet: null, pack: null, money: 0, hp: 100,
     modules: { generator: 0, workbench: 0, medstation: 0, stash: 0, range: 0 },
-    skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 }, raids: 0, kills: 0, extracts: 0, deaths: 0, exp: 0, perks: {}, skillPts: 0, bp: {} };
+    skills: { shooting: 0, endurance: 0, strength: 0, search: 0, vitality: 0 }, raids: 0, kills: 0, extracts: 0, deaths: 0, exp: 0, perks: {}, skillPts: 0, bp: {}, slow: 1, runs: [] };
 }
 // старые сохранения: модуль, который не встаёт на класс оружия, меняется на модуль того же семейства для этого класса, а если такого нет — снимается в схрон
 function fixMods(s) {
@@ -30,8 +30,13 @@ function fixMods(s) {
     for (const k in o) if (k !== 'mods') walk(o[k]); };
   walk(s); if (loose.length && s.stash) s.stash.push(...loose);
 }
+// прокачка стала медленнее: опыт старых сохранений пересчитывается, чтобы уровни, перки и доля до следующего уровня не изменились
+function slowExp(s) {
+  if (s.slow) return;
+  s.slow = 1; s.exp *= EXP_LVL / 80; for (const k in SKILL_EXP) s.skills[k] *= SKILL_EXP[k] / 25;
+}
 function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.sling = s.sling || null; s.exp = s.exp || 0; s.perks = s.perks || {}; s.skillPts = s.skillPts || 0; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; fixMods(s); return s; } } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.sling = s.sling || null; s.exp = s.exp || 0; s.perks = s.perks || {}; s.skillPts = s.skillPts || 0; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; s.runs = s.runs || []; slowExp(s); fixMods(s); return s; } } catch (e) { }
   return newSave();
 }
 // сложность хранится отдельно от сохранения: миссии с откатом возвращают SAVE целиком, а выбор игрока должен остаться
@@ -41,7 +46,7 @@ function setDiff(id) { diffId = id; localStorage.setItem('efr_diff', id); }
 // сколько врагов вместо n; дробная часть — шанс на ещё одного
 const moreFoes = n => { const x = n * diff().foes; return Math.floor(x) + (Math.random() < x % 1 ? 1 : 0); };
 function writeSave() { localStorage.setItem('efr-save', JSON.stringify(SAVE)); }
-const lvl = s => Math.min(10, Math.floor(Math.sqrt(SAVE.skills[s] / 25)));
+const lvl = s => Math.min(10, Math.floor(Math.sqrt(SAVE.skills[s] / SKILL_EXP[s])));
 function xp(s, n) {
   if (s === 'shooting') n *= [1, 1.5, 2][SAVE.modules.range];
   const a = lvl(s); SAVE.skills[s] += n; const b = lvl(s);
@@ -58,16 +63,16 @@ const magOf = w => Math.round(WEAPONS[w.id].mag * modStat(w, 'magx')); // ёмк
 function ex(it) { const o = {}; if (it.mag != null) o.mag = it.mag; if (it.ammo) o.ammo = it.ammo; if (it.dur != null) o.dur = it.dur; if (it.mods && Object.keys(it.mods).length) o.mods = Object.assign({}, it.mods); return Object.keys(o).length ? o : null; }
 const stashSlots = () => STASH_SLOTS[SAVE.modules.stash];
 const stamMax = () => 3 + 0.5 * lvl('endurance');
-// перки и уровень персонажа: уровень L+1 нужен 40·(L+1)·(L+2) опыта
+// перки и уровень персонажа: сколько опыта на уровень — EXP_LVL в data.js
 const perk = k => !!SAVE.perks[k];
-const expFor = L => 40 * L * (L + 1);
+const expFor = L => EXP_LVL / 2 * L * (L + 1);
 const charLvl = () => { let L = 0; while (SAVE.exp >= expFor(L + 1)) L++; return L; };
 const perkPts = () => charLvl() - Object.keys(SAVE.perks).length - SAVE.skillPts; // skillPts — очки, вложенные в навыки
 const perkMark = () => perkPts() > 0 && (Object.keys(SAVE.perks).length < Object.keys(PERKS).length || Object.keys(SKILLS).some(k => lvl(k) < 10)); // есть очко и есть куда его деть
 // очко перка в навык: ровно +1 уровень, накопленная доля до следующего уровня сохраняется
 function boostSkill(k) {
   if (!SKILLS[k] || perkPts() <= 0 || lvl(k) >= 10) return false;
-  const L = lvl(k), at = n => 25 * n * n, part = (SAVE.skills[k] - at(L)) / (at(L + 1) - at(L));
+  const L = lvl(k), at = n => SKILL_EXP[k] * n * n, part = (SAVE.skills[k] - at(L)) / (at(L + 1) - at(L));
   const add = at(L + 1) + part * (at(L + 2) - at(L + 1)) - SAVE.skills[k];
   SAVE.skills[k] += add; SAVE.skillPts++; if (S.player) S.player.max = maxHP();
   if (S.st) S.st.skills[k] += add; // в отчёте о рейде — только опыт от действий
@@ -108,6 +113,7 @@ function rollLoot(type, count) {
     let q = Math.random() * tot;
     for (const e of t) {
       q -= e[3]; if (q > 0) continue;
+      if (!e[0]) break;
       const I = ITEMS[e[0]], k = e[1] + (Math.random() * (e[2] - e[1] + 1) | 0), same = I.stack > 1 && out.find(o => o.id === e[0]);
       if (same) same.n += k; else out.push(I.dur ? { id: e[0], n: 1, dur: I.dur } : { id: e[0], n: k });
       break;
@@ -184,7 +190,7 @@ function startScene(kind, opt = {}) {
   if (kind === 'base') residents(m);
   S.ground = renderGround(m, m.seed);
   // статистика рейда для экрана итогов
-  S.st = { shots: 0, pellets: 0, hits: 0, dmg: 0, taken: 0, absorbed: 0, heals: 0, heads: 0, searched: 0, dist: 0, gun: {}, skills: Object.assign({}, SAVE.skills), value0: gearValue(), exp0: SAVE.exp };
+  S.st = { shots: 0, pellets: 0, hits: 0, dmg: 0, taken: 0, absorbed: 0, heals: 0, heads: 0, searched: 0, dist: 0, gun: {}, ammo: {}, skills: Object.assign({}, SAVE.skills), value0: gearValue(), exp0: SAVE.exp };
   const p = S.player = mkChar(m.start.x, m.start.y, SPR.player, 0);
   p.max = maxHP(); p.hp = Math.min(SAVE.hp, p.max); p.weapon = null; syncHand(); p.stam = stamMax(); p.bleed = false; p.food = p.water = 100; p.recoil = 0;
   if (kind !== 'base') addFoes(m);
@@ -302,7 +308,7 @@ function updatePlayer(p, dt) {
   p.cool -= dt;
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) finishReload(p); }
   if (S.heal) { S.heal.t += dt; if (S.heal.t >= S.heal.dur) finishHeal(); }
-  if (S.search) { S.search.t += dt; if (S.search.t >= S.search.dur && S.search.done) { const f = S.search.done; S.search = null; f(); } else if (S.search.t >= S.search.dur) { const c = S.search.c; S.search = null; c.searched = true; xp('search', 4); if (S.kind === 'raid') { dailyEvent('search', {}); gainExp(EXP.search); } openLoot(c); } }
+  if (S.search) { S.search.t += dt; if (S.search.t >= S.search.dur && S.search.done) { const f = S.search.done; S.search = null; f(); } else if (S.search.t >= S.search.dur) { const c = S.search.c; S.search = null; c.searched = true; S.st.searched++; xp('search', 4); if (S.kind === 'raid') { dailyEvent('search', {}); gainExp(EXP.search); } openLoot(c); } }
   const wd = p.weapon && WEAPONS[p.weapon.id];
   if (S.kind === 'base') { updateRange(p, wd); updateBag(p, dt); }
   if (wd && mouse.down && !S.ui && S.kind !== 'base' && p.cool <= 0 && p.reload <= 0 && !S.heal && (wd.auto || mouse.pressed)) {
@@ -465,7 +471,7 @@ function fire(c, ang, wd, spread) {
     const a = ang + (Math.random() - 0.5) * 2 * spread * (slug ? 0.4 : 1), v = 430 * (0.9 + Math.random() * 0.2);
     S.bullets.push({ x0: c.x + Math.cos(ang) * gl, y0: c.y - GUN_Y + Math.sin(ang) * gl, aim, mark, far, lift, fly: 0, up: ps.up, x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: wd.life * rng * (slug ? 1.7 : 1) * (0.85 + Math.random() * 0.3), dmg, pen, team: c.team, src: c, gun: c.weapon && c.weapon.id });
   }
-  if (c.team === 0) { S.st.shots++; S.st.pellets += n; gunSt(c.weapon.id).shots++; }
+  if (c.team === 0) { S.st.shots++; S.st.pellets += n; gunSt(c.weapon.id).shots++; if (c === S.player) spent(ammoOf(c.weapon)); }
   muzzleFx(c, c.x + Math.cos(ang) * gl, c.y - GUN_Y - ps.up + Math.sin(ang) * gl, ang, wd, quiet);
   S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2, ring: 1 });
   const id = c.weapon && c.weapon.id;
@@ -482,7 +488,7 @@ function throwGrenade() {
   if (!invTake(SAVE.backpack, 'grenade', 1)) { log('Нет гранат в рюкзаке', 'red'); return; }
   lob(p, mouse.x + S.cx, mouse.y + S.cy + 8);
   p.throwCd = S.t + 0.8; SFX.click(); log('Граната!', 'red');
-  if (S.st) gunSt('grenade').shots++;
+  if (S.st) { gunSt('grenade').shots++; spent('grenade'); }
 }
 function lob(c, tx, ty) {
   const d = Math.min(150, Math.hypot(tx - c.x, ty - c.y)), a = Math.atan2(ty - c.y, tx - c.x), fly = 0.35 + d / 400;
@@ -880,8 +886,18 @@ function extractDone(e) {
   if (st) report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name}</b><p>${invCount(SAVE.backpack, st.item) ? `«${ITEMS[st.item].name}» у тебя. Отдай Деду на базе, у него и награда.` : `«${ITEMS[st.item].name}» не вынесен. Рейд можно повторить.`}</p></div>`);
   SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); if (friendNear()) questEvent('escort', { loc: S.loc }); if (crewDone()) questEvent('crew', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
   SAVE.hp = Math.max(1, Math.round(S.player.hp));
-  bankCash(); arriveBase();
+  logRun('exit'); bankCash(); arriveBase();
   showScreen(report);
+}
+const spent = id => { S.st.ammo[id] = (S.st.ammo[id] || 0) + 1; };
+// журнал рейдов для настройки баланса, в игре не виден: SAVE.runs, последние RUNS_MAX. Звать до bankCash и до потери вещей.
+// end: exit, dead, win или fail (особые задания); n — номер рейда: пропуск в номерах значит, что игру закрыли посреди рейда
+// gain — насколько подорожало всё, что на герое, вместе с деньгами; ammo — потрачено; waves — потрачено к началу каждой волны осады, нарастающим итогом
+const RUNS_MAX = 60;
+function logRun(end) {
+  const st = S.st, r = Math.round, val = gearValue();
+  SAVE.runs = [...(SAVE.runs || []), { n: SAVE.raids, loc: S.loc, end, diff: diffId, t: r(S.t), lvl: charLvl(), exp: SAVE.exp - st.exp0, skills: Object.fromEntries(Object.keys(SKILLS).map(k => [k, r(SAVE.skills[k] - st.skills[k])])),
+    kills: S.kills, boss: st.boss, dmg: r(st.dmg), taken: r(st.taken), absorbed: r(st.absorbed), heals: st.heals, searched: st.searched, ammo: st.ammo, waves: st.waves, val, gain: val - st.value0, money: SAVE.money || 0 }].slice(-RUNS_MAX);
 }
 function gunSt(id) { return S.st.gun[id] = S.st.gun[id] || { shots: 0, hits: 0, dmg: 0, kills: 0 }; }
 // стоимость всего, что на тебе и в рюкзаке
@@ -1470,7 +1486,7 @@ function perkHTML() {
 function openSkills() { S.ui = { kind: 'skills' }; showPanel(() => `<h2>Журнал</h2>` + skillsHTML() + `<div class="row"><button data-a="close">Закрыть [E]</button></div>`); }
 function skillsHTML() {
   return perkHTML() + '<h3>Навыки <small>растут от действий, а ещё +1 уровень за очко</small></h3>' + Object.entries(SKILLS).map(([k, s]) => {
-    const L = lvl(k), x = SAVE.skills[k], a = 25 * L * L, b = 25 * (L + 1) * (L + 1);
+    const L = lvl(k), x = SAVE.skills[k], a = SKILL_EXP[k] * L * L, b = SKILL_EXP[k] * (L + 1) * (L + 1);
     return `<div class="skill"><b>${s.name}</b> ур. ${L} <small class="dim">${s.desc}</small>${L < 10 && perkPts() > 0 ? `<button data-a="skillup:${k}">+1 ур. за очко</button>` : ''}<div class="bar"><i style="width:${L >= 10 ? 100 : (x - a) / (b - a) * 100}%"></i></div></div>`;
   }).join('') + `<p class="dim">Рейдов: ${SAVE.raids} · Эвакуаций: ${SAVE.extracts} · Убито: ${SAVE.kills}</p>`;
 }
@@ -1809,7 +1825,7 @@ function showDeath(reason) {
     return;
   }
   if (S.final) { finalFail(reason); return; } if (S.siege) { siegeFail(reason); return; }
-  const report = raidReport(false, reason);
+  const report = raidReport(false, reason); logRun('dead');
   SAVE.backpack = []; SAVE.weapon = SAVE.sling = SAVE.pistol = SAVE.armor = SAVE.helmet = SAVE.pack = null; SAVE.hp = Math.round(maxHP() * 0.6);
   // deaths — смерти подряд без эвакуации: со второй Дед даёт «Кедр», если в схроне нет ничего лучше ПМ
   let gift = ''; SAVE.deaths++;

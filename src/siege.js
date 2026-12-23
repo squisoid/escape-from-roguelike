@@ -113,6 +113,7 @@ function updateSiege(dt) {
   }
   if (G.wave >= 0 && WAVES[G.wave].gift && G.gift !== G.wave && (G.rest || G.t <= 0)) { G.gift = G.wave; const a = G.wave === 3; siegeAmmo(a); log(`В ящик у двери положили патроны${a ? ', аптечку, целый жилет и шлем' : ' и аптечку'}`, 'acc'); }
   if (G.t <= 0 && G.wave < WAVES.length - 1) {
+    (S.st.waves = S.st.waves || []).push(Object.assign({}, S.st.ammo));
     const B = WAVES[++G.wave], from = {}; for (const k in B.from) from[k] = sgMore(B.from[k]); // число — до реплики, чтобы Дед назвал настоящее
     G.warn = { from }; G.t = SG_WARN; G.rest = false; radioCut(); log(`Дед: «${B.say(from)}»`, 'radio'); SFX.tone(660, 0.18, 0.07, 'square'); siegeSpawn(G.warn);
   }
@@ -138,6 +139,6 @@ function siegeStart() {
 const siegeFail = reason => missionFail(S.siege.snap, 'БАЗА ПАЛА', reason, 'Живой… Мы ушли через нижний люк, а потом выкурили их дымом. Они вернутся. Давай ещё раз, сынок.', 'siegego');
 function siegeDone() {
   qState('ded').prog = 1; radioQ.length = 0; const report = raidReport(true, 'бункер').replace('ЭВАКУАЦИЯ', 'БАЗА ОТБИТА').replace('· выход: бункер', `· волн отбито: ${WAVES.length}`).replace('</h1>', '</h1><div class="storyend"><b>Осада</b><p>Поговори с Дедом на базе: он ждёт с наградой.</p></div>');
-  SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); SAVE.hp = Math.max(1, Math.round(S.player.hp)); bankCash(); arriveBase(); showScreen(report);
+  SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); SAVE.hp = Math.max(1, Math.round(S.player.hp)); logRun('win'); bankCash(); arriveBase(); showScreen(report);
 }
 const siegeHTML = () => `<div class="loc sel story"><b>Осада: двор бункера</b>${dangerHTML(3)}<p>${WAVES.length} волн с разных сторон, ты один. Дед следит по камерам и говорит, откуда идут. Север вверху экрана.</p><p class="dim">Проиграешь, если погибнешь или враги выломают дверь. Патроны и бинты лежат в ящике у двери.</p></div>`;
