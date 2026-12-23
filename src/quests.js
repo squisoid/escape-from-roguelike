@@ -209,6 +209,8 @@ function questLine(g) {
 function rewardText(q) { return [q.reward.money ? q.reward.money + ' ₽' : '', ...(q.reward.items || []).map(([k, n]) => `${ITEMS[k].name}${n > 1 ? ' x' + n : ''}`)].filter(Boolean).join(', '); }
 // сюжетный рейд k открыт, пока его задание взято, а предмет ещё не принесён
 const storyDone = k => (SAVE.story || 0) > k;
+// «!» на метке сюжетного рейда: его задание сейчас у Деда, взятое или ещё нет, и предмет не вынесен
+const storyWaits = k => { const q = curQuest('ded'); return !!q && q.goal.type === 'story' && q.goal.k === k && !questReady('ded'); };
 const storyOpen = k => { const q = curQuest('ded'); return !!q && qState('ded').active && q.goal.type === 'story' && q.goal.k === k && !questReady('ded'); };
 // почему рейд закрыт
 function storyWhy(k) {

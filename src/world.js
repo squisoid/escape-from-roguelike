@@ -138,9 +138,10 @@ function buildConvoy(seed) {
 }
 
 // ================= РЕЙД (процедурный) =================
-function buildRaid(loc, seed) {
+// story — сюжетный рейд: своя карта, запертой комнаты с сейфами на ней нет
+function buildRaid(loc, seed, story) {
   if (loc === 'convoy') return buildConvoy(seed);
-  for (let a = 0; a < 40; a++) { const m = tryRaid(loc, seed + a * 101); if (m) return m; }
+  for (let a = 0; a < 40; a++) { const m = tryRaid(loc, seed + a * 101, story); if (m) return m; }
   throw new Error('raid gen failed');
 }
 // профили генерации: чем застроена локация. pre — особые постройки до общей застройки
@@ -181,7 +182,7 @@ const GEN = {
   mall: { ground: '.', patches: ['"'], roadsH: 1, roadsV: 1, bld: [3, 8, 12, 6, 9], mats: ['brick'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'toolbox', 'crate', 'fridge', 'dresser', 'pc', 'pc'], safe: .14,
     conts: 6, barriers: 20, barrels: 8, trees: 30, cars: 22, mall: true, exits: ['Парковка', 'Погрузочная рампа', 'Служебный выход', 'Остановка'] },
 };
-function tryRaid(loc, seed) {
+function tryRaid(loc, seed, story) {
   const L = LOCATIONS[loc], G = GEN[loc], r = R(seed), W = 84, H = 60;
   const m = newMap(W, H, G.ground); m.name = L.name; m.seed = seed;
   const tod = r(); m.ambient = tod < .35 ? 0.18 : tod < .7 ? 0.48 : 0.72; m.tod = tod < .35 ? 'день' : tod < .7 ? 'сумерки' : 'ночь'; m.rain = r() < .4;
@@ -319,7 +320,7 @@ function tryRaid(loc, seed) {
   const D = DANGER[L.danger], pool = Object.entries(D.w), sum = pool.reduce((a, x) => a + x[1], 0);
   m.enemies.forEach(e => { let q = r() * sum; e.w = pool.find(x => (q -= x[1]) < 0)[0]; });
   // запертая комната: двери на замке, внутри сейфы; открывается ключом этой локации
-  const okR = rooms.filter(q => seen[(q.y + 1) * W + q.x + 1] || seen[(q.y + (q.h >> 1)) * W + q.x + (q.w >> 1)]), room = okR[r() * okR.length | 0];
+  const okR = rooms.filter(q => seen[(q.y + 1) * W + q.x + 1] || seen[(q.y + (q.h >> 1)) * W + q.x + (q.w >> 1)]), pick = okR[r() * okR.length | 0], room = story ? null : pick;
   if (room) {
     const inside = (tx, ty) => tx > room.x && tx < room.x + room.w - 1 && ty > room.y && ty < room.y + room.h - 1;
     m.enemies = m.enemies.filter(e => !inside(e.tx, e.ty));
