@@ -169,3 +169,50 @@ function blockShade(g, m) {
     g.globalAlpha = .11; g.drawImage(c, 0, 0, m.w * T, m.h * T); g.globalAlpha = 1;
   }
 }
+
+// ---------- Лужи ----------
+// Лужа — несколько слившихся пятен с рваным краем, у каждой свои размер и вытянутость. Вода прозрачная: сквозь неё видна земля, сверху отражается серое небо.
+// Рисуем по точкам готовой земли, k точек на пиксель мира. В дождь луж больше; '~' на карте — лужа, которая есть всегда
+const PUD_OK = { '.': 1, ',': 1, '"': 1, '~': 1 }; // не под крышей, не на щебне и не на воде
+function puddles(g, m, k) {
+  const W = m.w * T, H = m.h * T, w = W * k, r = R(m.seed + 77), at = (tx, ty) => m.ground[ty * m.w + tx], wall = b => b && BLK[b] && b !== 'fence';
+  const D = new Float32Array(w * H * k).fill(-9), list = [], area = []; // D — глубина в пикселях мира, меньше нуля — сырой край
+  for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) {
+    const c = at(tx, ty), p = r(), z = r(); if (wall(m.block[ty * m.w + tx]) || c !== '~' && (!m.rain || !(c === '.' && p < .045 || c === ',' && p < .032))) continue;
+    list.push([tx * T + r() * T, ty * T + r() * T, z < .5 ? 3 + r() * 4 : z < .87 ? 7 + r() * 6 : 13 + r() * 9]); // мелкие чаще, большие редко
+  }
+  for (const [x, y, s] of list) {
+    const flat = .42 + r() * .3, tilt = (r() - .5) * .7, blobs = [[0, 0, s]], n = s < 6 ? r() * 2 | 0 : 1 + r() * 3 | 0, sh = r() * 900;
+    for (let i = 0; i < n; i++) { const a = r() * 6.3, d = s * (.6 + r() * .7); blobs.push([Math.cos(a) * d, Math.sin(a) * d, s * (.35 + r() * .45)]); }
+    const R2 = s * 2.4 + 6, x0 = Math.max(0, (x - R2) * k | 0), x1 = Math.min(w, (x + R2) * k | 0), y0 = Math.max(0, (y - R2) * k | 0), y1 = Math.min(H * k, (y + R2) * k | 0);
+    area.push([x0, x1, y0, y1]);
+    for (let Y = y0; Y < y1; Y++) for (let X = x0; X < x1; X++) {
+      const px = X / k, py = Y / k, u = px - x + (vnoise(px / 8 + sh, py / 6) - .5) * s * .9, v = (py - y + (vnoise(px / 8, py / 6 + sh) - .5) * s * .6) / flat - u * tilt;
+      let f = 0; for (const b of blobs) { const q = ((u - b[0]) ** 2 + (v - b[1]) ** 2) / (b[2] * b[2]); if (q < 4) f += (1 - q / 4) ** 2; }
+      const d = (f - .56) * s * .9 + (vnoise(px / 2.5 + sh, py / 2.5) - .5) * 1.6; if (d > D[Y * w + X]) D[Y * w + X] = d;
+    }
+  }
+  const im = g.getImageData(0, 0, w, H * k), a = im.data, done = new Uint8Array(D.length); m.drops = [];
+  for (const [x0, x1, y0, y1] of area) for (let Y = y0; Y < y1; Y++) for (let X = x0; X < x1; X++) {
+    const d = D[Y * w + X]; if (d < -1.8 || done[Y * w + X]) continue; done[Y * w + X] = 1;
+    const px = X / k, py = Y / k, tx = px / T | 0, ty = py / T | 0; if (!PUD_OK[at(tx, ty)] || wall(m.block[ty * m.w + tx]) || m.lake && lakeDepth(m.lake, px, py) > -24) continue;
+    const i = (Y * w + X) * 4;
+    if (d <= 0) { const q = d > -.8 ? .72 : .86; a[i] *= q; a[i + 1] *= q; a[i + 2] *= q; continue; } // мокрая земля вокруг
+    const up = Y > 0 ? D[(Y - 1) * w + X] : 1, dn = Y < H * k - 1 ? D[(Y + 1) * w + X] : 1;
+    const cl = vnoise(px / 24 + 200, py / 3.2), sky = cl < .3 ? .72 : cl < .5 ? .9 : cl < .72 ? 1.06 : 1.3, t = d < .8 ? .1 : d < 1.8 ? .22 : d < 3.2 ? .36 : .5; // отражение облаков ступеньками, у края мельче
+    let e = 1; if (up <= 0) e = .7; else if (dn <= 0) e = 1.3; // берег сверху даёт тень, снизу — блик
+    else if (d > 1.2 && Math.abs(vnoise(px / 9 + 40, py / 1.6) - .5) < .035 && vnoise(px / 12, py / 5 + 90) > .55) e = 1.28; // рябь
+    if (d > 1.8 && hash(X, Y) % 170 === 0) m.drops.push([px, py]);
+    a[i] = (a[i] * .8 * (1 - t) + 98 * sky * t) * e; a[i + 1] = (a[i + 1] * .82 * (1 - t) + 112 * sky * t) * e; a[i + 2] = (a[i + 2] * .88 * (1 - t) + 124 * sky * t) * e;
+  }
+  g.putImageData(im, 0, 0);
+}
+// круги от капель на лужах: у каждой точки свой ритм, кольцо расходится и гаснет
+function drawDrops(sx, sy) {
+  const D = S.m.drops; if (!D || !S.rain.length) return;
+  for (let i = 0; i < D.length; i++) {
+    const x = D[i][0] - sx, y = D[i][1] - sy; if (x < -6 || y < -6 || x > VW + 6 || y > VH + 6) continue;
+    const q = (S.t * .9 + i * .618) % 1.6 / .5; if (q >= 1) continue;
+    ctx.strokeStyle = `rgba(178,196,210,${.5 * (1 - q)})`; ctx.lineWidth = .5; ctx.beginPath(); ctx.ellipse(x, y, .6 + q * 3.4, .4 + q * 1.8, 0, 0, 7); ctx.stroke();
+  }
+}
