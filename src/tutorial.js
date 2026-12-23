@@ -2,6 +2,7 @@
 // Пролог: порядок событий у места аварии (часовой спиной, засада по пути к Борису, двое на шум) и обучение поверх них.
 // Карточка обучения (CARDS) показывает клавиши для того, что нужно сделать прямо сейчас; между ними — короткие советы (TIPS), каждый один раз.
 // События идут и без обучения: пропуск убирает только карточки и обязательное ранение.
+// Ниже — такие же карточки для первого прихода на базу (BASE_CARDS).
 
 // клавиша действия — из списка управления, чтобы подсказки не разошлись с настройками
 const keyOf = what => CONTROLS.flatMap(c => c[1]).find(r => r[1].startsWith(what))[0];
@@ -89,6 +90,7 @@ function tutPick() {
   if (c !== t.cur) { t.cur = c; if (c) { t.tip = null; if (c.start) c.start(); } }
 }
 function tutStop() {
+  if (S.kind === 'base') { baseTutStop(); return; }
   if (!tutOn() || S.player.dead) return;
   tutSkip = true; S.tut.cur = S.tut.tip = null; S.pro.ambush.sure = false; SFX.click();
   if (S.objIdx === 0) { radioCut(); log(OBJECTIVES[0].radio, 'radio'); }
@@ -105,13 +107,64 @@ function updateTut(dt) {
   if (c) { t.tipT -= dt; if (t.tipT <= 0 || (!c.keep && !c.when())) t.tip = null; else return; }
   const n = TIPS.find(x => !t.seen.has(x.id) && x.when()); if (n) { t.seen.add(n.id); t.tip = n; t.tipT = n.t; }
 }
+// ---------- Обучение на базе ----------
+// По одной карточке на станцию: сначала привести к ней, потом, пока окно открыто, объяснить, что тут делают; закрыл окно — следующая.
+// Помнит SAVE.btut: { id карточки или совета: 1, off: 1 — пропущено }. Кто уже ходил в рейды до появления обучения, его не видит.
+const baseTut = () => SAVE.btut || (SAVE.btut = SAVE.raids ? { off: 1 } : {});
+const benchHow = () => 'Крафт: выбери рецепт и нажми «Создать». Детали берутся из схрона и рюкзака, готовое ложится в схрон. На вкладке «Ремонт» чинится броня.';
+// st — станция (STATIONS в base.js), go — как подойти, how — что в окне; done — если закрыть окно мало, нужно дело
+const BASE_CARDS = [
+  { id: 'gen', st: 'generator', goal: 'Запусти генератор', go: 'подойти и открыть генератор', how: () => canBuild('generator') ? 'Канистра и провода у тебя есть. Нажми «Построить».' : 'Нужны канистра и 2 провода: купи у Барахольщика по рации.', done: () => SAVE.modules.generator > 0 },
+  { id: 'ded', st: 'ded', goal: 'Поговори с Дедом', go: 'поговорить: Дед сидит за столом в зале', done: () => { const s = qState('ded'); return !!s.done.light && (s.active || questDoneN('ded') > 1); },
+    how: () => questReady('ded') ? 'Дед даёт задания и платит за них. Дело сделано: нажми «Получить награду».' : 'Теперь возьми следующее задание. Знак «!» над Дедом: есть новое задание или награда.' },
+  { id: 'bench', st: 'workbench', goal: 'Осмотри верстак', go: 'открыть верстак: он в мастерской',
+    how: () => SAVE.modules.workbench ? benchHow() : 'На верстаке делают патроны и снаряжение, чинят броню. Сначала его надо собрать: детали ищи в рейдах или покупай по рации.' },
+  { id: 'radio', st: 'trader', goal: 'Свяжись с Барахольщиком', go: 'включить рацию: она в комнате связи', how: () => 'Барахольщик покупает и продаёт. Клик по товару — купить, по своей вещи — продать. Ещё он даёт свои задания.' },
+  { id: 'stash', st: 'stash', goal: 'Загляни в схрон', go: 'открыть схрон', how: () => 'Тут лежат твои вещи, сюда приходят покупки и награды. Клик — переложить. Погибнешь в рейде — рюкзак пропадёт, а схрон останется.' },
+];
+// советы после карточек, каждый один раз; t — сколько секунд висит
+const BASE_TIPS = [
+  { id: 'craft', t: 25, when: () => SAVE.modules.workbench > 0 && stationOf(S.ui) === 'workbench', text: benchHow },
+  { id: 'raid', t: 14, when: () => !SAVE.raids && !S.ui, keys: () => [[keyOf('обыскать'), 'выйти в рейд: гермодверь наверху, в шлюзе']], note: 'Перед выходом возьми из схрона патроны и бинты' },
+];
+let baseOpen = null, baseOk = null, baseTip = null; // карточка, чьё окно открыто; { c, t } — «Получилось»; { c, t } — совет. Не в S: после постройки сцена базы создаётся заново
+const baseCard = () => S.kind === 'base' && SAVE.prologue && !baseTut().off && !baseOk && BASE_CARDS.find(c => !baseTut()[c.id]) || null;
+function updateBaseTut(dt) {
+  const B = baseTut(), at = stationOf(S.ui); if (B.off) return;
+  if (baseOk) { if ((baseOk.t -= dt) <= 0) baseOk = null; return; }
+  const c = baseCard();
+  if (c) {
+    if (at === c.st) baseOpen = c;
+    if (c.done ? c.done() : baseOpen === c && at !== c.st) {
+      B[c.id] = 1; if (c.id === 'bench' && SAVE.modules.workbench) B.craft = 1;
+      writeSave(); baseOpen = null; baseOk = { c, t: 0.9 }; SFX.tone(880, 0.12, 0.05, 'triangle', 1320);
+    }
+    return;
+  }
+  if (baseTip) { if ((baseTip.t -= dt) <= 0 || !baseTip.c.when()) baseTip = null; return; }
+  const n = BASE_TIPS.find(x => !B[x.id] && x.when()); if (n) { B[n.id] = 1; writeSave(); baseTip = { c: n, t: n.t }; }
+}
+function baseTutStop() { if (!baseCard() && !baseOk) return; baseTut().off = 1; baseOk = baseOpen = null; writeSave(); SFX.click(); }
+// что показать: { c: { keys, text, note }, n — номер карточки, ok }
+function baseView() {
+  const c = baseOk ? baseOk.c : baseCard(), n = BASE_CARDS.indexOf(c) + 1, at = stationOf(S.ui);
+  if (!c) return baseTip && { c: baseTip.c };
+  return { n, of: BASE_CARDS.length, ok: !!baseOk, c: at === c.st ? { text: c.how, keys: () => c.done ? [] : [['Esc', 'закрыть окно и идти дальше']] }
+    : S.ui ? { keys: () => [['Esc', 'закрыть окно']], text: 'Дальше: ' + c.goal[0].toLowerCase() + c.goal.slice(1) }
+    : { keys: () => [[keyOf('обыскать'), c.go]], note: 'Или нажми кнопку станции справа, она мигает' } };
+}
+// задача и стрелка вместо обычных: на базе — к станции, в прологе — goal карточки без стрелки
+const tutGoal = () => { const c = baseCard() || tutOn() && S.tut.cur; return c && c.goal || null; };
+const baseSpot = c => S.m.objs.find(o => o.id === c.st || o.interact === c.st);
+
 // карточка вверху по центру; когда открыто окно — внизу, поверх него
 function drawTut() {
-  const t = S.tut, el = $('tut'), on = tutOn(), c = t && !S.player.dead && !tutSkip && (t.cur || (S.ui ? null : t.tip)); let h = '';
-  if (c) {
-    const rows = c.keys ? c.keys() : [];
-    h = `<header>${on ? `<b>ОБУЧЕНИЕ ${CARD_N.indexOf(c.id) + 1}/${CARD_N.length}</b><button data-skip>Пропустить [Backspace]</button>` : '<b>СОВЕТ</b>'}</header>`
-      + (on && t.okT > 0 ? '<p class="tok">✓ Получилось</p>' : rows.map(([k, d]) => `<div class="tk"><span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</span><p>${d}</p></div>`).join('') + (c.text ? `<p>${c.text}</p>` : '') + (c.note && !S.ui ? `<small>${c.note}</small>` : ''));
+  const t = S.tut, el = $('tut'), pro = t && !S.player.dead && !tutSkip && (t.cur || (S.ui ? null : t.tip)); let h = '';
+  const v = S.kind === 'base' ? baseView() : pro && { c: pro, n: tutOn() ? CARD_N.indexOf(pro.id) + 1 : 0, of: CARD_N.length, ok: tutOn() && t.okT > 0 };
+  if (v) {
+    const c = v.c, rows = c.keys ? c.keys() : [], text = typeof c.text === 'function' ? c.text() : c.text;
+    h = `<header>${v.n ? `<b>ОБУЧЕНИЕ ${v.n}/${v.of}</b><button data-skip>Пропустить [Backspace]</button>` : '<b>СОВЕТ</b>'}</header>`
+      + (v.ok ? '<p class="tok">✓ Получилось</p>' : (text ? `<p>${text}</p>` : '') + rows.map(([k, d]) => `<div class="tk"><span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</span><p>${d}</p></div>`).join('') + (c.note && !S.ui ? `<small>${c.note}</small>` : ''));
   }
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.classList.toggle('hidden', !h); }
 }

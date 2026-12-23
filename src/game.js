@@ -272,6 +272,7 @@ function update(dt) {
   if (S.kind === 'raid' && !p.dead) { S.timer -= dt; if (S.timer <= 0 && !S.siege) die('Время рейда вышло. Ты пропал без вести.'); else updateExtract(dt); updateQuest(dt); }
   if (S.final) updateFinal(dt); if (S.siege) updateSiege(dt);
   if (S.kind === 'prologue') { updatePro(dt); updateObjectives(); updateTut(dt); }
+  if (S.kind === 'base') updateBaseTut(dt);
   // медпункт: медленное восстановление на базе
   if (S.kind === 'base' && !p.dead) {
     const l = SAVE.modules.medstation;
@@ -852,13 +853,14 @@ function updateObjectives() {
   if (S.objIdx > was) { radioCut(); log(OBJECTIVES[S.objIdx].radio, 'radio'); } // прежние слова уже не о том
 }
 function objectiveTarget() {
-  if (tutOn() && S.tut.cur.goal) return null;
+  { const c = baseCard(); if (c) return baseSpot(c); }
+  if (tutGoal()) return null;
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].pos();
   if (S.kind === 'base' && !SAVE.modules.generator) return S.m.objs.find(o => o.id === 'generator');
   return null;
 }
 function objectiveText() {
-  if (tutOn() && S.tut.cur.goal) return S.tut.cur.goal;
+  if (tutGoal()) return tutGoal();
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
   if (S.final) return finalText(); if (S.siege) return siegeText();
   const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';

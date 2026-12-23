@@ -474,10 +474,10 @@ const stationOf = u => u && (u.kind === 'module' ? u.id : { raid: 'exit', skills
 function thumb(k) { return _thumb[k] || (_thumb[k] = PORTRAITS[k] || (OBJ[k].hd ? OBJ[k].src : OBJ[k].toDataURL())); }
 function stationBar() {
   const el = $('stations'); if (S.kind !== 'base') { if (el._h) el.innerHTML = el._h = ''; return; }
-  const u = S.ui, cur = stationOf(u);
+  const u = S.ui, cur = stationOf(u), hint = baseCard();
   const h = STATIONS.filter(([id]) => id !== 'kira' || giverOpen(id)).map(([id, name, spr]) => {
     const mark = QUESTS[id] && questMark(id) || id === 'journal' && perkMark() || id === 'wanted' && bountyMark() || SAVE.modules[id] && newBps(id).length ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
-    return `<div class="st${id === 'exit' ? ' raid' : ''}${cur === id ? ' on' : ''}" data-st="${id}"><img src="${thumb(spr() || id)}" alt=""><span>${name}</span>${mark}</div>`;
+    return `<div class="st${id === 'exit' ? ' raid' : ''}${cur === id ? ' on' : hint && hint.st === id ? ' hint' : ''}" data-st="${id}"><img src="${thumb(spr() || id)}" alt=""><span>${name}</span>${mark}</div>`;
   }).join('');
   if (el._h !== h) { el._h = h; el.innerHTML = h; }
 }
