@@ -1814,12 +1814,12 @@ function render(dt) {
   const m = S.m, sx = Math.round(S.cam.x + (Math.random() - .5) * S.shake), sy = Math.round(S.cam.y + (Math.random() - .5) * S.shake);
   S.cx = sx; S.cy = sy;
   ctx.fillStyle = '#0a0b0c'; ctx.fillRect(0, 0, VW, VH);
-  ctx.drawImage(S.ground, -sx, -sy);
+  ctx.drawImage(S.ground, -sx, -sy, m.w * T, m.h * T);
   const L = [];
   const tx0 = Math.max(0, (sx / T | 0) - 1), tx1 = Math.min(m.w - 1, ((sx + VW) / T | 0) + 1), ty0 = Math.max(0, (sy / T | 0) - 1), ty1 = Math.min(m.h - 1, ((sy + VH) / T | 0) + 3);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const b = m.block[ty * m.w + tx];
-    if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = blockTex(b, (tx * 7 + ty * 13) % 3); ctx.drawImage(t, tx * T - sx, ty * T + T - t.height - sy); }]);
+    if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = blockTex(b, BLK[b].k === 'paint' ? hash(tx, ty) % 7 : (tx * 7 + ty * 13) % 3), h = t.height / (t.hd || 1); ctx.drawImage(t, tx * T - sx, ty * T + T - h - sy, T, h); }]);
   }
   const inView = (x, y) => x > sx - 40 && x < sx + VW + 40 && y > sy - 20 && y < sy + VH + 50;
   for (const o of m.objs) if (inView(o.x, o.y)) L.push([o.k ?? o.y, () => drawObj(o, sx, sy)]);
@@ -1877,14 +1877,15 @@ function drawObj(o, sx, sy) {
   else if (o.type === 'barrel') img = OBJ['barrel' + (o.v || 0)];
   else if (o.type === 'firebarrel') { if (!o.hidden) img = OBJ.firebarrel; }
   else if (o.type === 'module') { const l = SAVE.modules[o.id]; img = OBJ[o.id + (o.id === 'stash' ? 2 + l : l)]; }
-  else if (o.sit) { ctx.drawImage(SPR.ded.front[0], 0, 0, 18, 15, x - 9, y - 23, 18, 15); return; } // сидит: только верх, ноги под столом
+  else if (o.sit) { ctx.drawImage(SPR.ded.front[0], 0, 0, 18, 15, x - 9, y - 23 - (OBJ.b_table.hd ? o.sit : 0), 18, 15); return; } // сидит: только верх, ноги под столом
   else if (o.type === 'decor') img = OBJ[o.fx === 'cat' ? 'b_cat' + ((S.t * 1.5 | 0) % 2) : o.spr];
   else if (o.type === 'door') return;
   else img = OBJ[o.type];
   if (o.fx === 'bag') { drawBag(o, x, y, img); return; }
   if (img) {
-    const sw = o.type === 'tree' ? 14 : img.width - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
-    ctx.drawImage(img, x - (img.width >> 1), y - img.height + 1);
+    const w = img.width / (img.hd || 1), h = img.height / (img.hd || 1), sw = o.type === 'tree' ? 14 : w - 2; if (!o.z) P(ctx, 'rgba(0,0,0,.3)', x - (sw >> 1) + 1, y - 2, sw, 3); // у дерева тень только под стволом
+    if (img.hd) ctx.drawImage(hdSprite(img, DN), x - (w >> 1), y - Math.round(h) + 1, Math.round(w * DN) / DN, Math.round(h * DN) / DN);
+    else ctx.drawImage(img, x - (w >> 1), y - h + 1);
     if (o.fx) baseFx(o, x, y, img);
   }
   if (o.type === 'firebarrel') for (let i = 0; i < 6; i++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 3 + Math.random() * 6 | 0, y - (o.hidden ? 4 : 13) - Math.random() * 7 | 0, 1, 2);
