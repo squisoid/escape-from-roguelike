@@ -8,7 +8,7 @@ ctx.imageSmoothingEnabled = false; // поворот оружия без мыл�
 const $ = id => document.getElementById(id);
 const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, pressed: false };
 const SPR = { kira: makeCharSprites(LOOKS.kira, 3), shmel: makeCharSprites(LOOKS.shmel, 4), pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), guards: Object.fromEntries(Object.entries(LOOKS.guards).map(([k, ls], i) => [k, ls.map((l, j) => makeCharSprites(l, 70 + i * 5 + j))])), ded: makeCharSprites({ hair: '#c8c8c0', ushanka: '#5a4a38', fur: '#8a7a60', beard: '#b4b4ac', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
-const heroSpr = () => withHelm(SPR.player, SAVE.helmet && SAVE.helmet.id); // герой в надетом шлеме
+const heroSpr = () => withHelm(heroIn(outfit()), SAVE.helmet && SAVE.helmet.id); // герой в своей одежде (wardrobe.js) и в надетом шлеме
 let SAVE = loadSave(), S = null, scale = 2, DN = 1, panel = null, screenOn = true;
 // вскидка оружия: raise плавно идёт к 1 (целится) или к 0
 const raiseTo = (c, on, dt, up = 7) => { c.raise += clamp((on ? 1 : 0) - c.raise, -dt * 5, dt * up); };
@@ -620,7 +620,7 @@ function killEnemy(e, mine = true, ally) { // ally — кто из отряда 
   if (e.crew) for (const [id, n, ch] of e.crew.loot) if (Math.random() < ch) items.push({ id, n });
   if (locBoss && S.kind === 'raid' && Math.random() < 0.5) items.push({ id: 'key_' + e.bk, n: 1 });
   if (e.boss && S.kind === 'raid' && Math.random() < 0.4) items.push({ id: BLUEPRINTS[Math.random() * BLUEPRINTS.length | 0], n: 1 });
-  if (locBoss && S.kind === 'raid' && mine) { SAVE.wanted = SAVE.wanted || {}; if (!SAVE.wanted[e.bk]) { SAVE.wanted[e.bk] = 1; log('Цель ликвидирована — награда ждёт на доске в базе', 'acc'); } }
+  if (locBoss && S.kind === 'raid' && mine) { SAVE.wanted = SAVE.wanted || {}; if (!SAVE.wanted[e.bk]) { SAVE.wanted[e.bk] = 1; log('Цель ликвидирована — награда ждёт на доске в базе', 'acc'); clothTrophy(e.bk); } }
   if (e.armor) items.push({ id: e.armor.id, n: 1, dur: e.armor.dur }); if (e.pack) items.push({ id: e.pack, n: 1 });
   if (e.helmet) items.push({ id: e.helmet.id, n: 1, dur: e.helmet.dur });
   if (S.kind === 'raid' && (e.boss || e.pmc)) items.push({ id: 'cash', n: Math.round((e.boss ? 500 : 300) * S.m.danger * (0.7 + Math.random() * 0.6)) }); // у главарей и ЧВК деньги всегда при себе
@@ -793,6 +793,7 @@ function promptText(it) {
   if (it.kind === 'kira') return '[E] Поговорить с Кирой' + (questMark('kira') ? ' (!)' : '');
   if (it.kind === 'shmel') return '[E] Поговорить со Шмелём';
   if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkMark() ? ' (!)' : '');
+  if (it.kind === 'wardrobe') return '[E] Гардероб' + (clothMark() ? ' (!)' : '');
   if (it.kind === 'cat') return '[E] Погладить кота';
   if (it.kind === 'bag') return '[E] / ЛКМ — стукнуть грушу';
   if (it.kind === 'trophy') return `Трофеи с боссов: ${Object.keys(TROPHY).filter(k => (SAVE.wanted || {})[k]).length}/${Object.keys(TROPHY).length}`; // просто полка, без окна
@@ -835,6 +836,7 @@ function interact() {
   else if (it.kind === 'shmel') shmelTalk();
   else if (it.kind === 'module') openModule(it.o.id);
   else if (it.kind === 'journal') openSkills();
+  else if (it.kind === 'wardrobe') openWardrobe();
   else if (it.kind === 'cat') petCat();
   else if (it.kind === 'bag') punchBag(it.o);
   else if (it.kind === 'wanted') openWanted();
@@ -1091,7 +1093,7 @@ function sellPrice(it) { const I = ITEMS[it.id]; return Math.max(1, Math.floor(w
 // портрет в инвентаре: герой и стволы у него за спиной
 const _portrait = {}, PK = 6, PW = 18; // PK — точек картинки на пиксель спрайта, PW — ширина в пикселях спрайта
 function portrait() {
-  const sl = slung(), k = (SAVE.helmet ? SAVE.helmet.id : '') + JSON.stringify(sl.map(it => [it.id, it.mods]));
+  const sl = slung(), k = outfitKey(outfit()) + (SAVE.helmet ? SAVE.helmet.id : '') + JSON.stringify(sl.map(it => [it.id, it.mods]));
   if (_portrait[k]) return _portrait[k];
   const b = heroSpr().front[0], c = cnv(PW * PK, b.height * PK), g = c.getContext('2d'), x = PW / 2, y = 21; g.imageSmoothingEnabled = false; g.scale(PK, PK);
   drawSlung(g, sl, x, y, 1, PK, 0.75); g.drawImage(b, x - 9, 0); if (sl.length) drawSling(g, x, y, 1);
@@ -1768,6 +1770,7 @@ function act(a, ev) {
       break;
     }
     case 'mtab': S.ui.tab = v; break;
+    case 'wtab': case 'wsel': case 'wgear': case 'wear': case 'wbuy': clothAct(k, v); break;
     case 'rec': S.ui.sel = i; S.ui.q = 1; break;
     case 'qty': S.ui.q = clamp((S.ui.q || 1) + i, 1, Math.max(1, recMax(RECIPES[S.ui.sel]))); break;
     case 'fix': { const L = wornList(); fixItems((v === 'all' ? L : L.filter(e => e[2] === v)).map(e => e[0])); break; }
