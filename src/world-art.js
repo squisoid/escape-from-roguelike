@@ -4,7 +4,8 @@ const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'firebarrel', 'crate', 'crat
   'd_haystack', 'd_well', 'd_logs', 'd_dumpster', 'd_kiosk', 'd_sedan', 'd_bollard', 'd_pallets', 'd_sandbags', 'd_wreck', 'd_hedgehog', 'd_container', 'd_signal', 'd_sleepers', 'd_cistern', 'd_cart', 'd_billboard', 'd_vending', 'uaz', 'airdrop', 'fridge', 'dresser', 'cabinet',
   'ex_car', 'ex_gate', 'ex_fence', 'ex_boat', 'ex_tower', 'ex_metro', 'ex_trail', 'ex_sewer', 'ex_bus', 'ex_bridge', 'ex_door', 'ex_rail', 'ex_heli',
   'q_valve', 'q_valve_on', 'q_panel', 'q_panel_on', 'q_server', 'q_server_on',
-  'q_radio', 'q_radio_gen', 'q_radio_on', 'q_ant', 'q_ant_on', 'q_tap', 'q_tap_on', 'q_jam', 'q_jam_on', 'q_buoy', 'q_buoy_on', 'q_fire', 'q_fire_on', 'q_meet', 'q_charge', 'q_crater']; // tools/draw_quest.py
+  'q_radio', 'q_radio_gen', 'q_radio_on', 'q_ant', 'q_ant_on', 'q_tap', 'q_tap_on', 'q_jam', 'q_jam_on', 'q_buoy', 'q_buoy_on', 'q_fire', 'q_fire_on', 'q_meet', 'q_charge', 'q_crater', // tools/draw_quest.py
+  's_tank0', 's_tank1', 's_tent0', 's_tent1', 's_mtent', 's_grave0', 's_grave1', 's_grave2', 's_swing', 's_slide', 's_sandbox', 's_stall0', 's_stall1', 's_pump', 's_canopy', 's_statue', 's_bench', 's_coal', 's_sand', 's_crane', 's_radar', 's_flag', 's_tractor', 's_shelf0', 's_shelf1', 's_planks', 's_fountain']; // tools/draw_sites.py
 const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_side', 'cu_side', 'cr_top', 'cg_top', 'cu_top', 'wall_side', 'wall_top', 'brick_side', 'wood_side'];
 const WTEX = {};
 const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер кэша скрипта — и картинкам, иначе браузер покажет старые
