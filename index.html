@@ -2,6 +2,9 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#070808">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="img/icon-192.png">
 <title>Escape from Roguelike</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -347,6 +350,7 @@
   @media (max-width: 900px) { .craft, .fixs { grid-template-columns: minmax(0, 1fr); } .rcs { grid-template-columns: 1fr 1fr; } .craft .sc { height: auto; } .rd { order: -1; border-left: 0; padding-left: 0; } .lvls { grid-auto-flow: row; } .ph:has(.mname) { flex-wrap: wrap; } }
   @media (max-width: 760px) { .cols, .cols.three, .cols.trade { grid-template-columns: minmax(0, 1fr); } .cols.three .other { grid-area: auto; border-left: 0; padding-left: 0; } }
 </style>
+<link rel="stylesheet" href="src/touch.css?v=201">
 </head>
 <body>
 <canvas id="c" width="480" height="270"></canvas>
@@ -375,24 +379,25 @@
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
 <script>/* ТОЛЬКО ТЕСТОВАЯ СБОРКА: копия сохранения до пересчёта опыта (PR 75): если что-то пропадёт, её можно вернуть */ { const s = localStorage.getItem('efr-save'), k = 'efr-save-before-138'; if (s && !localStorage.getItem(k) && !JSON.parse(s).slow) localStorage.setItem(k, s); }</script>
-<script src="src/data.js?v=196"></script>
-<script src="src/grid.js?v=196"></script>
-<script src="src/art.js?v=196"></script>
-<script src="src/world.js?v=196"></script>
-<script src="src/base.js?v=196"></script>
-<script src="src/world-art.js?v=196"></script>
-<script src="src/houses.js?v=196"></script>
-<script src="src/music.js?v=196"></script>
-<script src="src/comics.js?v=196"></script>
-<script src="src/quests.js?v=196"></script>
-<script src="src/siege.js?v=196"></script>
-<script src="src/final.js?v=196"></script>
-<script src="src/station.js?v=196"></script>
-<script src="src/sfx-data.js?v=196"></script>
-<script src="src/sfx.js?v=196"></script>
-<script src="src/impact.js?v=196"></script>
-<script src="src/tutorial.js?v=196"></script>
-<script src="src/game.js?v=196"></script>
-<script src="src/test-siege-log.js?v=196"></script>
+<script src="src/touch.js?v=201"></script>
+<script src="src/data.js?v=201"></script>
+<script src="src/grid.js?v=201"></script>
+<script src="src/art.js?v=201"></script>
+<script src="src/world.js?v=201"></script>
+<script src="src/base.js?v=201"></script>
+<script src="src/world-art.js?v=201"></script>
+<script src="src/houses.js?v=201"></script>
+<script src="src/music.js?v=201"></script>
+<script src="src/comics.js?v=201"></script>
+<script src="src/quests.js?v=201"></script>
+<script src="src/siege.js?v=201"></script>
+<script src="src/final.js?v=201"></script>
+<script src="src/station.js?v=201"></script>
+<script src="src/sfx-data.js?v=201"></script>
+<script src="src/sfx.js?v=201"></script>
+<script src="src/impact.js?v=201"></script>
+<script src="src/tutorial.js?v=201"></script>
+<script src="src/game.js?v=201"></script>
+<script src="src/test-siege-log.js?v=201"></script>
 </body>
 </html>

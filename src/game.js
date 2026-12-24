@@ -254,12 +254,12 @@ let last = performance.now();
 function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (S && S.slow > 0) { S.slow -= dt; dt *= 0.2; } // короткая задержка кадра на убийстве
-  if (S && !screenOn) update(dt);
+  if (S && !screenOn && !touchPause()) update(dt);
   if (S) { S.fogDt = dt; render(dt); }
   requestAnimationFrame(frame);
 }
 function update(dt) {
-  S.t += dt;
+  S.t += dt; touchTick(dt);
   const p = S.player;
   if (!p.dead) updatePlayer(p, dt);
   for (const e of S.enemies) if (!e.dead) updateEnemy(e, dt);
@@ -277,7 +277,7 @@ function update(dt) {
   if (S.kind === 'base' && !p.dead) {
     const l = SAVE.modules.medstation;
     if (l && p.hp < p.max) { p.hp = Math.min(p.max, p.hp + 0.5 * l * dt); p.bleed = false; }
-    if (SAVE.hp !== p.hp) { SAVE.hp = p.hp; if ((S.t | 0) !== ((S.t - dt) | 0)) { writeSave(); if (S.ui && S.ui.kind === 'module' && S.ui.tab !== 'items') medLive(); else if (S.ui && S.ui.kind !== 'trader') refreshPanel(); } }
+    if (SAVE.hp !== p.hp) { SAVE.hp = p.hp; if ((S.t | 0) !== ((S.t - dt) | 0)) { writeSave(); if (S.ui && S.ui.kind === 'module' && S.ui.tab !== 'items') medLive(); else if (S.ui && S.ui.kind !== 'trader' && !TOUCH) refreshPanel(); /* на телефоне перерисовка сорвала бы палец с вещи; здоровье обновит updateHUD */ } }
   }
   if (S.ui && S.ui.cont && contDist(S.ui.cont, p) > 34) closePanel();
   if (S.ui && S.ui.kind === 'pay' && dist(p, S.ui.e) > 34) closePanel();
@@ -293,6 +293,7 @@ function playerSpread(wd) {
 }
 function updatePlayer(p, dt) {
   let dx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), dy = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
+  if (TC.mx || TC.my) { dx = TC.mx; dy = TC.my; } // стик телефона
   const mv = !!(dx || dy); if (mv) { const l = Math.hypot(dx, dy); dx /= l; dy /= l; }
   p.ads = mouse.aim && !S.ui && (S.kind !== 'base' || inRange()); // ПКМ: прицеливание
   // перегруз: до 150% лимита — медленнее и выносливость тратится быстрее, дальше бег недоступен
@@ -808,7 +809,7 @@ function interact() {
     return;
   }
   if (S.ui) { closePanel(); return; }
-  if (radioHeld()) { radioClose(); return; } // одно нажатие — одно дело: сначала рация, потом предмет рядом
+  if (radioHeld() && !TOUCH) { radioClose(); return; } // на телефоне рацию закрывают нажатием на неё; одно нажатие — одно дело: сначала рация, потом предмет рядом
   const it = nearestInteract(); if (!it || S.player.dead) return;
   if (it.kind === 'cont') { const c = it.c; if (c.searched) openLoot(c); else S.search = { c, t: 0, dur: (SEARCH_T[c.type] || 1.4) * (1 - 0.06 * lvl('search')) * (perk('eye') ? 0.75 : 1) }; }
   else if (it.kind === 'pay') openPay(it.e);
@@ -1125,8 +1126,8 @@ const xBtn = key => `<button class="x" data-a="close">Закрыть <kbd>${key}
 function showPanel(fn, wide) { panel = fn; $('panel').classList.remove('hidden'); $('panel').classList.toggle('wide', !!wide); $('panel').classList.toggle('w3', wide === 3); refreshPanel(); $('panel').scrollTop = 0; }
 function refreshPanel() {
   if (!panel) return;
-  const P = $('panel'), at = {}; P.querySelectorAll('[data-sc]').forEach(e => at[e.dataset.sc] = e.scrollTop); // прокрутка сеток переживает перерисовку
-  P.innerHTML = panel(); P.querySelectorAll('[data-sc]').forEach(e => { if (at[e.dataset.sc]) e.scrollTop = at[e.dataset.sc]; });
+  const P = $('panel'), at = {}; P.querySelectorAll('[data-sc]').forEach(e => at[e.dataset.sc] = e.scrollTop); const back = touchScroll(P); // прокрутка сеток переживает перерисовку
+  P.innerHTML = forTouch(panel()); P.querySelectorAll('[data-sc]').forEach(e => { if (at[e.dataset.sc]) e.scrollTop = at[e.dataset.sc]; }); back();
   typeIn(P); if (drag && drag.el) dragShow();
 }
 function closePanel() {
@@ -1868,6 +1869,7 @@ function radioClose() { clearTimeout(radioT); typing = typing.filter(j => !$('rp
 // рация внизу по центру; если герой оказался под ней, уезжает вбок и там дозвучит, чтобы не прыгать туда-сюда
 function radioDodge() {
   const el = $('rpop'), p = S.player; if (el.classList.contains('off')) return;
+  if (TOUCH) { if (toCss(p.x, p.y + 6).y > innerHeight * 0.62) el.classList.add('top'); return; } // по бокам стики: уезжает наверх
   const W = innerWidth, a = toCss(p.x - 12, p.y - 30), b = toCss(p.x + 12, p.y + 6), w = el.offsetWidth, sw = Math.min(460, W / 2 - 50), top = el.offsetTop;
   if (b.y < top || a.y > top + el.offsetHeight) return;
   const free = { '': [(W - w) / 2, (W + w) / 2], r: [W - sw - 10, W - 10], l: [10, sw + 10] }, ok = k => b.x < free[k][0] || a.x > free[k][1], now = el.dataset.side || '';
@@ -1878,16 +1880,16 @@ function radioSide(k) { const el = $('rpop'); el.dataset.side = k; el.classList.
 function radioNext() {
   const el = $('rpop'), t = radioQ.shift();
   if (t == null) { el.classList.add('off'); radioT = 0; return; }
-  radioSide('');
-  const r = parseRadio(t); TYPED.delete(r.text); el.innerHTML = radioCall(r.who, r.text, { mini: true }) + '<div class="rkey">Нажми <kbd>E</kbd> чтобы закрыть</div>'; el.classList.remove('off'); typeIn(el);
+  radioSide(''); el.classList.remove('top');
+  const r = parseRadio(t); TYPED.delete(r.text); el.innerHTML = radioCall(r.who, r.text, { mini: true }) + (TOUCH ? '<div class="rkey">Нажми сюда, чтобы закрыть</div>' : '<div class="rkey">Нажми <kbd>E</kbd> чтобы закрыть</div>'); el.classList.remove('off'); typeIn(el);
   radioAt = performance.now(); radioT = setTimeout(radioNext, 3500 + r.text.length * 45);
 }
 
 // ---------- Экраны ----------
-function showScreen(html) { screenOn = true; $('screen').innerHTML = html; typeIn($('screen')); $('screen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
+function showScreen(html) { screenOn = true; $('screen').innerHTML = forTouch(html); typeIn($('screen')); $('screen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
 function hideScreen() { screenOn = false; $('screen').classList.add('hidden'); $('hud').classList.remove('hidden'); }
 // все действия с клавишами: в настройках и перед прологом
-const CONTROLS = [
+const CONTROLS = TOUCH ? TOUCH_CONTROLS : [
   ['Движение и бой', [
     ['W A S D', 'идти'], ['Shift', 'бежать, тратит выносливость'], ['Мышь', 'целиться; курсор на голове врага — крит'], ['ЛКМ', 'стрелять'], ['ПКМ', 'держать: точный прицел; с оптикой ПСО — приближение в круге'],
     ['R', 'перезарядить'], ['T', 'сменить тип патронов'], ['X', 'бросить гранату в прицел']]],
@@ -2322,6 +2324,7 @@ function drawMarkers(sx, sy) {
   if (S.storyCont && S.storyCont.items.some(i => ITEMS[i.id].type === 'quest')) arrowTo(S.storyCont.x, S.storyCont.y, sx, sy, '#4ac8ff');
 }
 function drawCrosshair() {
+  if (!touchCross()) return;
   const p = S.player, w = p.weapon && WEAPONS[p.weapon.id], g = 3 + (w ? playerSpread(w) * 60 : 2) | 0, x = mouse.x | 0, y = mouse.y | 0;
   const hd = w && S.kind !== 'base' && !p.dead && headUnder(mouse.x + S.cx, mouse.y + S.cy);
   ctx.fillStyle = hd && seen(hd) ? '#ffd23a' : S.kind === 'base' && !inRange() ? '#8f876c' : '#efe6c4';
@@ -2363,6 +2366,7 @@ function drawScope() {
 
 // ---------- HUD ----------
 function log(text, cls = '') {
+  text = forTouch(text);
   if (cls === 'radio') { radioPop(text); return; }
   const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text; $('log').prepend(d);
   while ($('log').children.length > 6) $('log').lastChild.remove();
@@ -2377,7 +2381,7 @@ function toCss(wx, wy) { const k = scale / zoom; return { x: (wx - S.cx) * k, y:
 function updateHUD(it) {
   if (screenOn) return;
   const p = S.player, w = p.weapon;
-  const ot = objectiveText(); if ($('objText').textContent !== ot) { $('objText').textContent = ot; $('hud').style.setProperty('--objH', $('obj').offsetHeight + 'px'); }
+  const ot = forTouch(objectiveText()); if ($('objText').textContent !== ot) { $('objText').textContent = ot; $('hud').style.setProperty('--objH', $('obj').offsetHeight + 'px'); }
   $('hpN').textContent = Math.max(0, Math.ceil(p.hp)) + '/' + p.max;
   $('hpB').style.width = clamp(p.hp / p.max * 100, 0, 100) + '%';
   $('hpB').className = p.hp < p.max * 0.3 ? 'low' : '';
@@ -2404,14 +2408,14 @@ function updateHUD(it) {
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
   $('tmr').textContent = S.kind === 'raid' && !S.siege ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
-  updateBrief(); drawTut(); radioDodge();
+  updateBrief(); drawTut(); radioDodge(); touchHUD(it);
   const ex = S.extractT > 0 && !p.dead; $('ext').classList.toggle('hidden', !ex);
   if (ex) {
     $('extT').textContent = Math.max(0, EXTRACT_T - S.extractT).toFixed(1); $('extB').style.width = clamp(S.extractT / EXTRACT_T * 100, 0, 100) + '%';
     $('extN').textContent = `${S.extractAt.name} · не выходи из зоны`;
   }
   const pr = $('prompt'), pg = $('prog');
-  if (it && !panel && !S.search && !p.dead && !radioHeld()) { const c = toCss(p.x, p.y - 30); pr.textContent = promptText(it); pr.style.left = c.x + 'px'; pr.style.top = c.y + 'px'; pr.classList.remove('hidden'); }
+  if (it && !panel && !S.search && !p.dead && (TOUCH || !radioHeld())) { const c = toCss(p.x, p.y - 30); pr.textContent = forTouch(promptText(it)); pr.style.left = c.x + 'px'; pr.style.top = c.y + 'px'; pr.classList.remove('hidden'); }
   else pr.classList.add('hidden');
   const job = S.search || S.heal || (p.reload > 0 && w ? { t: p.reloadDur - p.reload, dur: p.reloadDur, label: 'Перезарядка' } : holdJob());
   if (job) {
@@ -2428,10 +2432,11 @@ function updateHUD(it) {
 function resize() {
   // целый масштаб в физических пикселях (учёт масштаба Windows 125%/150%), иначе пиксели разной ширины и мыло
   // кадр на весь экран: масштаб — по меньшей стороне относительно 480x270, лишнее окно показывает больше карты
-  const dpr = devicePixelRatio || 1, W = innerWidth * dpr, H = innerHeight * dpr, k = Math.max(1, Math.floor(Math.min(W / 480, H / 270)));
+  const dpr = devicePixelRatio || 1, W = innerWidth * dpr, H = innerHeight * dpr, k = Math.max(1, Math[TOUCH ? 'round' : 'floor'](Math.min(W / 480, H / 270))); // на телефоне лучше чуть меньше карты, чем мелкие люди
   VW = VW1 = Math.ceil(W / k); VH = VH1 = Math.ceil(H / k); scale = k / dpr; zoom = 1; // если открыта оптика, следующий кадр отодвинет камеру снова
   // DN — точек холста на пиксель мира: наименьший делитель масштаба, чтобы оружие в руках было чётче, а пиксели оставались ровными
   DN = 1; for (let d = 2; d <= k; d++) if (k % d === 0) { DN = d; break; }
+  if (TC.lite) DN = 1; // слабый телефон: холст вчетверо меньше
   canvasSize(VW, VH);
 }
 function canvasSize(w, h) {

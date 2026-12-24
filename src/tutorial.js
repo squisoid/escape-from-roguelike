@@ -57,22 +57,22 @@ const reloadRow = () => [keyOf('перезарядить'), 'магазин по
 // when — пора показать, done — получилось; goal — задача вместо обычной (стрелки тогда нет)
 const CARDS = [
   { id: 'heal', goal: 'Тебя ранили! Перевяжись', when: () => S.pro.wound, done: () => S.st.heals > 0 && !S.player.bleed || !['bandage', 'medkit'].some(k => invCount(SAVE.backpack, k)), keys: () => [[keyOf('лечиться'), 'перевязаться'], [keyOf('аптечка'), 'аптечка: для тяжёлых ран']],
-    note: 'Отойди за контейнер: пока лечишься, стрелять нельзя. Здоровье — красная полоска слева внизу' },
-  { id: 'move', goal: 'Осмотрись: пройдись вокруг', when: () => S.objIdx === 0, done: t => t.walk > 70, keys: () => [[keyOf('идти'), 'идти'], [keyOf('бежать'), 'держи на ходу, чтобы бежать']], note: 'W — вверх, S — вниз, A — влево, D — вправо' },
+    note: 'Отойди за контейнер: пока лечишься, стрелять нельзя. Здоровье — красная полоска слева ' + (TOUCH ? 'вверху' : 'внизу') },
+  { id: 'move', goal: 'Осмотрись: пройдись вокруг', when: () => S.objIdx === 0, done: t => t.walk > 70, keys: () => [[keyOf('идти'), 'идти'], [keyOf('бежать'), TOUCH ? 'уведи палец за круг, чтобы бежать' : 'держи на ходу, чтобы бежать']], note: TOUCH ? 'Коснись левой половины экрана и веди палец' : 'W — вверх, S — вниз, A — влево, D — вправо' },
   { id: 'search', when: () => S.objIdx === 0, done: () => S.objIdx > 0, start: () => { radioCut(); $('rpop').classList.add('off'); }, // клавиша обыска ещё и закрывает рацию: первое нажатие должно открыть машину
-    keys: () => !S.ui ? [[keyOf('обыскать'), 'обыскать: подойди вплотную']] : uazCont().items.length ? [[keyOf('обыскать'), 'забрать всё']] : [[keyOf('обыскать'), 'закрыть']], note: 'К цели ведёт жёлтая стрелка' },
-  { id: 'shoot', when: () => S.objIdx === 1, done: () => S.pro.guard.dead, keys: () => [lowMag() ? reloadRow() : ['Мышь', 'наведи прицел на бандита'], ['ПКМ', 'держи правую кнопку: прицелиться'], ['ЛКМ', 'левая кнопка: выстрелить']], note: 'Он стоит спиной и не слышит. Подойди поближе, чтобы пуля долетела' },
-  { id: 'gun', when: () => S.pro.run && S.pro.calm, done: () => SAVE.hand === 'weapon' && S.tut.burst > 0.5, keys: () => SAVE.hand !== 'weapon' ? [[keyOf('основное оружие'), 'взять «Кедр» в руки'], [keyOf('пистолет'), 'вернуться к пистолету']] : [lowMag() ? reloadRow() : ['ЛКМ', 'держи: бьёт очередью']], note: 'На тебя бегут двое. Стреляй из-за угла контейнера' },
+    keys: () => !S.ui ? [[keyOf('обыскать'), 'обыскать: подойди вплотную']] : uazCont().items.length ? [[TOUCH ? 'Взять\u00a0всё' : keyOf('обыскать'), 'забрать всё']] : [[TOUCH ? 'Закрыть' : keyOf('обыскать'), TOUCH ? 'кнопка справа вверху' : 'закрыть']], note: 'К цели ведёт жёлтая стрелка' },
+  { id: 'shoot', when: () => S.objIdx === 1, done: () => S.pro.guard.dead, keys: () => [lowMag() ? reloadRow() : TOUCH ? [keyOf('целиться'), 'веди палец в сторону бандита'] : ['Мышь', 'наведи прицел на бандита'], ...(TOUCH ? [[keyOf('стрелять'), 'выстрелить']] : [['ПКМ', 'держи правую кнопку: прицелиться'], ['ЛКМ', 'левая кнопка: выстрелить']])], note: 'Он стоит спиной и не слышит. Подойди поближе, чтобы пуля долетела' },
+  { id: 'gun', when: () => S.pro.run && S.pro.calm, done: () => SAVE.hand === 'weapon' && S.tut.burst > 0.5, keys: () => SAVE.hand !== 'weapon' ? [[keyOf('основное оружие'), 'взять «Кедр» в руки'], [keyOf('пистолет'), 'вернуться к пистолету']] : [lowMag() ? reloadRow() : [TOUCH ? keyOf('стрелять') : 'ЛКМ', 'держи: бьёт очередью']], note: 'На тебя бегут двое. Стреляй из-за угла контейнера' },
 ];
 const CARD_N = ['move', 'search', 'shoot', 'heal', 'gun']; // порядок для счётчика
 const foeNear = () => S.enemies.some(e => !e.dead && e.state === 'combat' && dist(e, S.player) < 300 && seen(e));
 // советы по случаю, первые важнее; t — сколько секунд висит, если совет не выполнили
 const TIPS = [
   { id: 'heal', t: 12, when: () => (S.player.bleed || S.player.hp < S.player.max * 0.5) && !S.heal && ['bandage', 'medkit'].some(k => invCount(SAVE.backpack, k)), keys: () => [[keyOf('лечиться'), S.player.bleed ? 'остановить кровь' : 'подлечиться']], note: 'Сначала спрячься: пока лечишься, стрелять нельзя' },
-  { id: 'reload', t: 10, when: lowMag, keys: () => [[keyOf('перезарядить'), 'перезарядить']], note: 'Справа внизу: сколько патронов в магазине и сколько в запасе' },
+  { id: 'reload', t: 10, when: lowMag, keys: () => [[keyOf('перезарядить'), 'перезарядить']], note: (TOUCH ? 'На ней же видно' : 'Справа внизу') + ': сколько патронов в магазине и сколько в запасе' },
   { id: 'cover', t: 9, when: foeNear, keep: true, text: 'Прячься за стенами и контейнерами: пули их не пробивают. Выглянул, выстрелил, спрятался.' },
-  { id: 'nade', t: 10, when: () => invCount(SAVE.backpack, 'grenade') > 0, keys: () => [[keyOf('бросить гранату'), 'бросить гранату туда, где прицел']], note: 'Взрыв через 2 секунды, задевает и тебя' },
-  { id: 'bag', t: 12, when: () => S.objIdx > 3 && !foeNear(), keys: () => [[keyOf('рюкзак'), 'рюкзак и снаряжение'], [keyOf('настройки'), 'все клавиши и сложность']] },
+  { id: 'nade', t: 10, when: () => invCount(SAVE.backpack, 'grenade') > 0, keys: () => [[keyOf('бросить гранату'), TOUCH ? 'потяни в сторону врага и отпусти' : 'бросить гранату туда, где прицел']], note: 'Взрыв через 2 секунды, задевает и тебя' },
+  { id: 'bag', t: 12, when: () => S.objIdx > 3 && !foeNear(), keys: () => [[keyOf('рюкзак'), 'рюкзак и снаряжение'], [keyOf('настройки'), TOUCH ? 'управление и сложность' : 'все клавиши и сложность']] },
 ];
 
 // fresh — новая игра, иначе повтор после смерти
@@ -149,8 +149,8 @@ function baseTutStop() { if (!baseCard() && !baseOk) return; baseTut().off = 1; 
 function baseView() {
   const c = baseOk ? baseOk.c : baseCard(), n = BASE_CARDS.indexOf(c) + 1, at = stationOf(S.ui);
   if (!c) return baseTip && { c: baseTip.c };
-  return { n, of: BASE_CARDS.length, ok: !!baseOk, c: at === c.st ? { text: c.how, keys: () => c.done ? [] : [['Esc', 'закрыть окно и идти дальше']] }
-    : S.ui ? { keys: () => [['Esc', 'закрыть окно']], text: 'Дальше: ' + c.goal[0].toLowerCase() + c.goal.slice(1) }
+  return { n, of: BASE_CARDS.length, ok: !!baseOk, c: at === c.st ? { text: c.how, keys: () => c.done ? [] : [[TOUCH ? 'Закрыть' : 'Esc', 'закрыть окно и идти дальше']] }
+    : S.ui ? { keys: () => [[TOUCH ? 'Закрыть' : 'Esc', 'закрыть окно']], text: 'Дальше: ' + c.goal[0].toLowerCase() + c.goal.slice(1) }
     : { keys: () => [[keyOf('обыскать'), c.go]], note: 'Или нажми кнопку станции справа, она мигает' } };
 }
 // задача и стрелка вместо обычных: на базе — к станции, в прологе — goal карточки без стрелки
@@ -166,5 +166,5 @@ function drawTut() {
     h = `<header>${v.n ? `<b>ОБУЧЕНИЕ ${v.n}/${v.of}</b><button data-skip>Пропустить [Backspace]</button>` : '<b>СОВЕТ</b>'}</header>`
       + (v.ok ? '<p class="tok">✓ Получилось</p>' : (text ? `<p>${text}</p>` : '') + rows.map(([k, d]) => `<div class="tk"><span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</span><p>${d}</p></div>`).join('') + (c.note && !S.ui ? `<small>${c.note}</small>` : ''));
   }
-  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.classList.toggle('hidden', !h); }
+  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = forTouch(h); el.classList.toggle('hidden', !h); }
 }
