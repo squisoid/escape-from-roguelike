@@ -162,7 +162,7 @@ function placeLake(m, s, e, far) {
         const d = lakeDepth(L, tx * T + 8, ty * T + 8), land = tx * T + 8 - x, quay = land * dir > -5 * T && land * dir < 4 * T && ty * T > y - 3 * T && ty * T < y + 6 * T; // quay — у мостков: деревья не заслоняют лодку
         if (d < -20 && !quay) continue;
         const b = m.block[ty * W + tx], g = m.ground[ty * W + tx];
-        if (b && b !== 'o' && b !== 'barrier' || g === '.' || g === '~' || g === '_') { ok = false; break; }
+        if (b && b !== 'o' && b !== 'barrier' || g === '.' || g === '~' || g === '_' || inSite(m, tx, ty)) { ok = false; break; }
         cells.push([tx, ty, d]);
       }
       if (!ok) continue;
@@ -196,6 +196,7 @@ function siteExit(m, e, blds, taken, r) {
   // прямоугольник без зданий, воды, рельсов, костров, входа и других выходов; деревья, бочки, ящики и контейнеры из него потом убираются
   const ok = (x, y, w, h, o = {}) => {
     if (x < 0 || y < 0 || x + w > W || y + h > H) return false;
+    if ((m.sites || []).some(s => x < s.x + s.w && x + w > s.x && y < s.y + s.h && y + h > s.y)) return false; // особые места остаются целыми
     const V = m.wagon; if (V && x < V.x + V.w + 2 && x + w > V.x - 2 && y < V.y + V.h + 2 && y + h > V.y - 2) return false; // вагон связи из сюжетного рейда
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const n = j * W + i, b = m.block[n]; if (b && !wild[n] || m.ground[n] === 'w' || m.ground[n] === '=' && !o.rail || !o.road && onRoad(i, j) || !o.edge && blds.some(q => i >= q.x && i < q.x + q.w && j >= q.y && j < q.y + q.h)) return false; }
     const hit = (px, py) => px / T > x - 1 && px / T < x + w + 1 && py / T > y - 1 && py / T < y + h + 1;
@@ -387,30 +388,27 @@ function tryRaid(loc, seed, story) {
   }
   // ж/д станция: пути с вагонами и перрон
   if (G.rails) {
+    const up = r() < .5, y0 = up ? 18 : 10; // вокзал с перроном — к северу от путей или к югу
     m.rails = []; const wk = story ? 1 + (r() * 2 | 0) : -1; // путь, на котором стоит вагон связи: один из средних
     for (let k = 0; k < 4; k++) {
-      const y = 10 + k * 9 + (r() * 3 | 0); fill(m, 0, y, W, 1, '='); m.rails.push({ y }); mark(0, y - 1, W, 3);
+      const y = y0 + k * 9 + (r() * 3 | 0); fill(m, 0, y, W, 1, '='); m.rails.push({ y }); mark(0, y - 1, W, 3);
       if (k === wk) { const x = 22 + (r() * 22 | 0); commsWagonAt(m, x, y); mark(x - 1, y - 3, WAGON_W + 2, 6); }
       const past = x => k === wk && x + 8 > m.wagon.x && x < m.wagon.x + WAGON_W + 1 ? m.wagon.x + WAGON_W + 1 : x; // состав обходит вагон связи
       // один-два состава по 1-2 вагона, края карты свободны: там выходы и проходы между путями
       for (let x = 10 + (r() * 12 | 0), n = 0; n < 2; n++, x += 14 + (r() * 14 | 0)) for (let q = r() < .4 ? 2 : 1; q > 0 && (x = past(x)) < W - 17; q--) { x += wagon(m, r, x, y); if (q === 1 && r() < .4) loot(x, y, true); }
     }
-    const py = 10 + 4 * 9 + 2; fill(m, 4, py, W - 8, 2, '_'); mark(4, py, W - 8, 2);
-    const bx = 20 + (r() * 30 | 0); box(m, bx, py + 3, 20, 8, 'brick'); gap(m, bx + 9, py + 3, 2, 1); gap(m, bx + 9, py + 10, 2, 1); gap(m, bx, py + 6, 1, 2);
-    rooms.push({ x: bx, y: py + 3, w: 20, h: 8, doors: [[bx + 9, py + 3], [bx + 10, py + 3], [bx + 9, py + 10], [bx + 10, py + 10], [bx, py + 6], [bx, py + 7]] });
-    for (let k = 0; k < 4; k++) loot(bx + 2 + k * 4, py + 5 + (k % 2) * 2);
-    for (let k = 0; k < 3; k++) enemy(m, bx + 3 + k * 5, py + 6);
-    mark(bx - 1, py + 2, 22, 10);
+    const py = up ? 13 : 10 + 4 * 9 + 2, sy = up ? py - 9 : py + 3; fill(m, 4, py, W - 8, 2, '_'); mark(4, py, W - 8, 2);
+    const bx = 20 + (r() * 30 | 0); box(m, bx, sy, 20, 8, 'brick'); gap(m, bx + 9, sy, 2, 1); gap(m, bx + 9, sy + 7, 2, 1); gap(m, bx, sy + 3, 1, 2);
+    rooms.push({ x: bx, y: sy, w: 20, h: 8, doors: [[bx + 9, sy], [bx + 10, sy], [bx + 9, sy + 7], [bx + 10, sy + 7], [bx, sy + 3], [bx, sy + 4]] });
+    for (let k = 0; k < 4; k++) loot(bx + 2 + k * 4, sy + 2 + (k % 2) * 2);
+    for (let k = 0; k < 3; k++) enemy(m, bx + 3 + k * 5, sy + 3);
+    mark(bx - 1, sy - 1, 22, 10);
   }
   // торговый центр: большое здание с секциями-магазинами
   if (G.mall) {
     const bw = 44, bh = 26, bx = (W - bw) >> 1, by = 12;
     box(m, bx, by, bw, bh, 'brick'); mallB = { x: bx, y: by, w: bw, h: bh, open: true }; // open — без крыши: внутри галереи и магазины
-    for (let x = bx + 9; x < bx + bw - 4; x += 9) { blocks(m, x, by + 1, 1, 9, 'wall'); blocks(m, x, by + bh - 10, 1, 9, 'wall'); }
-    blocks(m, bx + 1, by + 10, bw - 2, 1, 'wall'); blocks(m, bx + 1, by + bh - 11, bw - 2, 1, 'wall');
-    for (let x = bx + 3; x < bx + bw - 3; x += 9) { gap(m, x, by + 10, 3, 1); gap(m, x, by + bh - 11, 3, 1); }
-    for (const [x, y, w, h] of [[bx + (bw >> 1) - 2, by, 4, 1], [bx + (bw >> 1) - 2, by + bh - 1, 4, 1], [bx, by + (bh >> 1) - 1, 1, 3], [bx + bw - 1, by + (bh >> 1) - 1, 1, 3]]) gap(m, x, y, w, h);
-    for (let x = bx + 2; x < bx + bw - 3; x += 9) for (const y of [by + 3, by + bh - 6]) { loot(x + 2, y); if (r() < .6) loot(x + 4, y + 2); if (r() < .5) enemy(m, x + 3, y + 1); }
+    mallInside(m, r() * 3 | 0, r, bx, by, bw, bh, loot);
     for (let x = bx + 4; x < bx + bw - 4; x += 8) { m.lights.push({ x: x * T + 8, y: (by + (bh >> 1)) * T, r: 70, c: '220,230,255', gy: (by + (bh >> 1)) * T }); // свет под потолком: уличным фонарям в здании не место
       }
     mark(bx - 2, by - 2, bw + 4, bh + 4);
@@ -423,9 +421,10 @@ function tryRaid(loc, seed, story) {
   const busy = (x, y, w, h) => { let n = 0; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(m, i, j) && (occ[j * W + i] || m.block[j * W + i])) n++; return n / (w * h); };
   for (const y of rowsH) if (busy(0, y, W, 3) < .2) { road(m, 0, y, W, 3, 'h'); mark(0, y, W, 3); }
   for (const x of colsV) { const yEnd = G.sea ? H - 11 : H; if (busy(x, 0, 3, yEnd) < .2) { road(m, x, 0, 3, yEnd, 'v'); mark(x, 0, 3, yEnd); } }
+  const siteLoot = placeSites(m, loc, r, free, mark, G.mall || G.fence || loc === 'city' || r() < .5 ? 2 : 3, G.rails ? 0 : 1); // особые места локации (sites.js)
   // здания
   const [want, wmin, wmax, hmin, hmax] = G.bld; let placed = 0;
-  for (let i = 0; i < 400 && placed < want; i++) {
+  for (let i = 0; i < 2500 && placed < want; i++) {
     const w = wmin + r() * (wmax - wmin) | 0, h = hmin + r() * (hmax - hmin) | 0, x = 3 + r() * (W - w - 6) | 0, y = 3 + r() * (H - h - 6) | 0;
     if (!free(x - 2, y - 2, w + 4, h + 4)) continue;
     box(m, x, y, w, h, G.mats[r() * G.mats.length | 0], G.floor);
@@ -464,8 +463,8 @@ function tryRaid(loc, seed, story) {
     const [spr, w] = DECOR[loc][r() * DECOR[loc].length | 0], x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0;
     if (free(x - 1, y - 1, w + 2, 3)) { obj(m, 'decor', x, y, { spr }); if (w > 1) blocks(m, x, y, w, 1, 'o'); if (w > 1) m.objs[m.objs.length - 1].x += (w - 1) * T / 2; mark(x - 1, y - 1, w + 2, 3); n++; }
   }
-  // лут снаружи
-  for (let i = 0; i < 10; i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0; if (free(x, y, 1, 1)) { loot(x, y, true); mark(x, y, 1, 1); } }
+  // лут снаружи; если часть домов не поместилась, их ящики стоят на улице
+  for (let i = 0; i < Math.max(2, 10 - siteLoot) + (G.rails ? 0 : (want - placed) * 2); i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0; if (free(x, y, 1, 1)) { loot(x, y, true); mark(x, y, 1, 1); } }
   // лагеря бандитов
   let need = L.enemies - m.enemies.length;
   for (let i = 0; i < 80 && need > 0; i++) {
@@ -538,7 +537,7 @@ function tryRaid(loc, seed, story) {
   let car = null, best = 0;
   for (const near of [0, 4, 99]) {
     for (let y = 5; y < H - 5; y++) for (let x = 5; x < W - 5; x++) {
-      if (!seen[y * W + x] || near < 99 && !onRoad(x, y, near) || away(x, y, m.start) < 18 || m.extracts.some(e => away(x, y, e) < 16)) continue;
+      if (!seen[y * W + x] || inSite(m, x, y, 2) || near < 99 && !onRoad(x, y, near) || away(x, y, m.start) < 18 || m.extracts.some(e => away(x, y, e) < 16)) continue;
       let ok = true; for (let j = -1; j <= 1 && ok; j++) for (let i = -2; i <= 2; i++) if (solidAt(m, x + i, y + j) || '=_'.includes(m.ground[(y + j) * W + x + i]) || indoors(m, x + i, y + j) || m.conts.some(c => c.tx === x + i && c.ty === y + j)) { ok = false; break; }
       const save = ok ? m.conts.reduce((a, c, k) => a + Math.max(0, exD[k] - Math.hypot(c.tx - x, c.ty - y)), 0) : 0;
       if (save > best) { best = save; car = { x, y }; }
