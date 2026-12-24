@@ -189,7 +189,7 @@ function clearHud(next) {
   if (S && (S.kind !== 'base' || next === 'prologue')) { radioCut(); $('rpop').classList.add('off'); $('qfail').classList.add('hidden'); } // с базы слова Деда о задании дозвучат и в рейде
 }
 function startScene(kind, opt = {}) {
-  const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : buildRaid(opt.loc, opt.seed, opt.story != null);
+  const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : buildRaid(opt.loc, opt.seed, opt.story != null, SAVE.raids >= PMC_FROM);
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
   clearHud(kind);
   S = { kind, m, t: 0, bullets: [], nades: [], parts: [], enemies: [], conts: [], cam: { x: 0, y: 0 }, cx: 0, cy: 0, shake: 0, flash: 0, hitT: 0,
@@ -689,6 +689,7 @@ function updateEnemy(e, dt) {
 }
 // ЧВК: 5 минут ходит по карте, между обходами забирает лут из 4 контейнеров, потом уходит через ближайший выход
 const PMC_STAY = 300;
+const PMC_FROM = 5; // с какого по счёту рейда ЧВК может появиться: новичку сначала дают освоиться
 // свободная клетка рядом с целью: сами контейнеры часто стоят в непроходимой клетке, и путь к ним не строится
 function standAt(o) {
   const m = S.m, ok = S.reach = S.reach || reach(m, m.start.x / T | 0, m.start.y / T | 0), cx = o.x / T | 0, cy = (o.y - 2) / T | 0; let b = null, bd = 1e9;
