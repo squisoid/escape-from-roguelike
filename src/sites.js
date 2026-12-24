@@ -153,9 +153,9 @@ function placeSites(m, loc, r, free, mark, want, pad) {
   const ids = LOC_SITES[loc].map(id => [r(), id]).sort((a, b) => a[0] - b[0]).map(q => q[1]); let loots = 0; m.sites = [];
   for (const id of ids) {
     if (m.sites.length >= want) break; const D = SITES[id], { w, h } = D; let at = null;
-    for (let i = 0; i < 260 && !at; i++) {
+    for (let i = 0; i < 1500 && !at; i++) {
       const x = 7 + r() * (m.w - w - 14) | 0, y = D.shore && i < 120 ? m.h - 13 - h : 7 + r() * (m.h - h - 13) | 0; // кран стоит у воды
-      if (free(x - pad, y - pad, w + pad * 2, h + pad * 2) && m.sites.every(s => Math.hypot(s.x + s.w / 2 - x - w / 2, s.y + s.h / 2 - y - h / 2) > (i < 160 ? 26 : 18))) at = { x, y };
+      if (free(x - pad, y - pad, w + pad * 2, h + pad * 2) && m.sites.every(s => Math.hypot(s.x + s.w / 2 - x - w / 2, s.y + s.h / 2 - y - h / 2) > (i < 200 ? 26 : 18))) at = { x, y };
     }
     if (!at) continue; const s = { id, n: D.n, x: at.x, y: at.y, w, h, flip: r() < .5 }, k = siteKit(m, r, s.x, s.y, w, h, s.flip);
     D.make(k); mark(s.x - pad, s.y - pad, w + pad * 2, h + pad * 2); loots += k.loots; m.sites.push(s);

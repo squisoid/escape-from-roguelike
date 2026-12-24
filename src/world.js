@@ -414,7 +414,7 @@ function tryRaid(loc, seed, story) {
     mark(bx - 2, by - 2, bw + 4, bh + 4);
   }
   // дороги
-  const hy = 8 + r() * (H - 19) | 0;
+  const hy = G.mall ? (r() < .5 ? 4 : H - 6) : 8 + r() * (H - 19) | 0; // у торгового центра дорога идёт вдоль края: у входов остаётся площадь
   const rowsH = G.roadsH ? Array.from({ length: G.roadsH }, (_, k) => k ? (hy + k * Math.floor((H - 8) / G.roadsH)) % (H - 12) + 4 : hy) : [];
   const colsV = Array.from({ length: G.roadsV }, (_, k) => (8 + r() * (W - 19) + k * 23) % (W - 10) + 3 | 0);
   // дорога не идёт сквозь море и крупные постройки
