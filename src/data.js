@@ -15,7 +15,7 @@ const ITEMS = {
   a762:    { name: 'Патроны 7.62',  type: 'ammo',  stack: 40 },
   grenade: { name: 'Граната РГД-5', type: 'throw', stack: 3 },
   // баланс модулей: у сильного плюса есть минус. Множители: quiet — шум, kick — отдача, spread — разброс всегда, ads — разброс в прицеле,
-  // move — на ходу, range — дальность, look — обзор, cone — луч, aim — время прицеливания, rel — время перезарядки, vis — издалека ли замечают враги
+  // move — на ходу, range — дальность, look — обзор, scope — приближение в круге прицела (число раз, не множитель), cone — луч, aim — время прицеливания, rel — время перезарядки, vis — издалека ли замечают враги
   // модули оружия: slot — куда ставится; fits — классы оружия (WEAPONS[].cls), на которые встаёт; fam — семейство (одна роль в разных классах)
   // spread/move/range/cone/look — множители, quiet — тише выстрел, magx — ёмкость магазина
   // прицелы, рукоятка, фонарь и ЛЦУ для длинного ствола ставятся на планку — общие; магазины и дульные — у каждого класса свои
@@ -29,7 +29,7 @@ const ITEMS = {
   comp_mg: { name: 'ДТК пулемётный',                type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['mg'], kick: 0.55, quiet: 1.25 },
   comp_r:  { name: 'Пламегаситель винтовочный',     type: 'mod', stack: 1, slot: 'muzzle', fam: 'comp', fits: ['rifle'], kick: 0.55, aim: 1.2 },
   reddot:  { name: 'Коллиматор',           type: 'mod', stack: 1, slot: 'sight', fam: 'reddot', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], ads: 0.8, aim: 1.15 },
-  pso:     { name: 'Прицел ПСО',           type: 'mod', stack: 1, slot: 'sight', fam: 'pso', fits: ['ar', 'mg', 'rifle'], ads: 0.6, aim: 1.8, range: 1.2, look: 1.7 },
+  pso:     { name: 'Прицел ПСО',           type: 'mod', stack: 1, slot: 'sight', fam: 'pso', fits: ['ar', 'mg', 'rifle'], ads: 0.6, aim: 1.8, range: 1.2, look: 1.7, scope: 2 },
   grip:    { name: 'Тактическая рукоятка', type: 'mod', stack: 1, slot: 'grip', fam: 'grip', fits: ['ar'], move: 0.5 },
   tlight:  { name: 'Тактический фонарь',   type: 'mod', stack: 1, slot: 'light', fam: 'tlight', fits: ['smg', 'ar', 'mg', 'rifle', 'shotgun'], cone: 1.45, vis: 1.15 },
   tlight_p: { name: 'Пистолетный фонарь',  type: 'mod', stack: 1, slot: 'light', fam: 'tlight', fits: ['pistol'], cone: 1.45, vis: 1.15 },
@@ -124,16 +124,17 @@ const TRADER = [['a9', 30], ['a545', 30], ['a762', 30], ['a12', 10], ['bandage',
 const AIM_T = { pistol: 0.15, smg: 0.18, shotgun: 0.22, ar: 0.25, rifle: 0.3, mg: 0.4 };
 // классы оружия: от класса зависит, какие модули встают (ITEMS[].fits)
 const CLASS_N = { pistol: 'Пистолет', smg: 'Пистолет-пулемёт', ar: 'Автомат', mg: 'Пулемёт', rifle: 'Винтовка', shotgun: 'Дробовик' };
+// vel — скорость пули у героя, пикс/с (без поля — 430). life задаёт дальность при 430: быстрая пуля летит на то же расстояние
 const WEAPONS = {
   pm:   { cls: 'pistol', kick: 1, ammo: 'a9',   mag: 8,  dmg: 21, rate: 0.2,  spread: 0.05,  pellets: 1, auto: false, reload: 1.3, life: 0.55, snd: 0, slots: ['muzzle', 'light', 'mag'], pistol: true },
   aps:  { cls: 'pistol', kick: 0.9, ammo: 'a9', mag: 20, dmg: 17, rate: 0.09, spread: 0.075, pellets: 1, auto: true,  reload: 1.5, life: 0.55, snd: 0, slots: ['muzzle', 'light', 'mag'], pistol: true },
   mp133: { cls: 'shotgun', kick: 3, ammo: 'a12', mag: 6,  dmg: 14, rate: 0.6,  spread: 0.17,  pellets: 7, auto: false, reload: 2.6, life: 0.42, snd: 2, slots: ['sight', 'light'] },
   rpk:  { cls: 'mg', kick: 1.2, ammo: 'a545', mag: 45, dmg: 25, rate: 0.095, spread: 0.065, pellets: 1, auto: true, reload: 3.4, life: 0.9, snd: 1, slots: ['muzzle', 'sight', 'light', 'mag'] },
-  svd:  { cls: 'rifle', kick: 3, ammo: 'a762', mag: 10, dmg: 70, rate: 0.5,  spread: 0.012, pellets: 1, auto: false, reload: 2.8, life: 1.25, snd: 1, slots: ['muzzle', 'sight', 'mag'] },
+  svd:  { cls: 'rifle', kick: 3, ammo: 'a762', mag: 10, dmg: 70, rate: 0.5,  spread: 0.012, pellets: 1, vel: 1800, auto: false, reload: 2.8, life: 1.25, snd: 1, slots: ['muzzle', 'sight', 'mag'] },
   kedr: { cls: 'smg', kick: 0.9, ammo: 'a9',   mag: 20, dmg: 12, rate: 0.085, spread: 0.1,  pellets: 1, auto: true,  reload: 1.6, life: 0.5,  snd: 0, slots: ['muzzle', 'sight', 'light', 'mag'] },
   ak74: { cls: 'ar', kick: 1, ammo: 'a545', mag: 30, dmg: 24, rate: 0.1,  spread: 0.06,  pellets: 1, auto: true,  reload: 2.2, life: 0.8,  snd: 1, slots: ['muzzle', 'sight', 'grip', 'light', 'mag'] },
   akm:  { cls: 'ar', kick: 1.6, ammo: 'a762', mag: 30, dmg: 32, rate: 0.12, spread: 0.075, pellets: 1, auto: true,  reload: 2.4, life: 0.85, snd: 1, slots: ['muzzle', 'sight', 'grip', 'light', 'mag'] },
-  sks:  { cls: 'rifle', kick: 2.2, ammo: 'a762', mag: 10, dmg: 44, rate: 0.32, spread: 0.025, pellets: 1, auto: false, reload: 2.6, life: 1.0,  snd: 1, slots: ['muzzle', 'sight', 'light'] },
+  sks:  { cls: 'rifle', kick: 2.2, ammo: 'a762', mag: 10, dmg: 44, rate: 0.32, spread: 0.025, pellets: 1, vel: 1200, auto: false, reload: 2.6, life: 1.0,  snd: 1, slots: ['muzzle', 'sight', 'light'] },
   toz:  { cls: 'shotgun', kick: 3, ammo: 'a12',  mag: 2,  dmg: 13, rate: 0.3,  spread: 0.2,   pellets: 6, auto: false, reload: 2.0, life: 0.38, snd: 2, slots: ['light'] },
 };
 

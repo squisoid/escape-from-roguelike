@@ -378,7 +378,21 @@ function baseFx(o, x, y, img) { // x — центр, y — низ спрайта
     ctx.save(); ctx.translate(tx, ty); if (got) TROPHY[k](ctx); else P(ctx, 'rgba(0,0,0,.35)', 0, hd ? 6 : 5, 5, hd ? 1 : 2); ctx.restore(); });
   if (o.fx === 'cat' && S.purr > q) { const u = t - ((S.purr - q) * -3 | 0) % 4; P(ctx, '#ff7a8a', l + 7, u - 4, 2, 1); P(ctx, '#ff7a8a', l + 10, u - 4, 2, 1); P(ctx, '#ff7a8a', l + 7, u - 3, 5, 1); P(ctx, '#ff7a8a', l + 8, u - 2, 3, 1); }
 }
-function petCat() { S.purr = S.t + 2.5; SFX.tone(520, 0.28, 0.05, 'triangle', 760); setTimeout(() => SFX.tone(60, 1.4, 0.05, 'sawtooth', 52), 320); log('Кот мурчит. Стало спокойнее.'); }
+const CAT_HEAL = 5, CAT_PETS = 2; // здоровья за одно поглаживание и сколько поглаживаний лечат между рейдами
+function petCat() {
+  const p = S.player, was = p.hp, hurt = Math.ceil(was) < p.max; // на экране уже полное — поглаживание не тратится
+  if (!SAVE.cat || SAVE.cat.raid !== SAVE.raids) SAVE.cat = { raid: SAVE.raids, n: 0 }; // после рейда счёт заново
+  const heals = hurt && SAVE.cat.n < CAT_PETS;
+  if (heals) { SAVE.cat.n++; p.hp = Math.min(p.max, p.hp + CAT_HEAL); SAVE.hp = p.hp; writeSave(); }
+  const got = Math.ceil(p.hp) - Math.ceil(was); // столько же прибавится в цифрах на экране
+  S.purr = S.t + 2.5; SFX.tone(520, 0.28, 0.05, 'triangle', 760); setTimeout(() => SFX.tone(60, 1.4, 0.05, 'sawtooth', 52), 320);
+  if (got > 0) healPop(p, got);
+  log(got > 0 ? `Кот мурчит. Здоровье +${got}.` : hurt && !heals ? 'Кот мурчит. Подлечит снова после рейда.' : 'Кот мурчит. Стало спокойнее.', got > 0 ? 'acc' : '');
+}
+function healPop(c, n) { // зелёное «+5» всплывает над головой
+  const d = document.createElement('div'), at = toCss(c.x, c.y - 42); d.className = 'healpop'; d.textContent = '+' + n;
+  d.style.left = at.x + 'px'; d.style.top = at.y + 'px'; d.onanimationend = () => d.remove(); $('hud').appendChild(d);
+}
 // груша: висит на цепи, от удара качается (пружина с затуханием); серия — удары без паузы
 function punchBag(o) {
   const p = S.player; if ((p.punchCd || 0) > S.t) return;
@@ -474,10 +488,10 @@ const stationOf = u => u && (u.kind === 'module' ? u.id : { raid: 'exit', skills
 function thumb(k) { return _thumb[k] || (_thumb[k] = PORTRAITS[k] || (OBJ[k].hd ? OBJ[k].src : OBJ[k].toDataURL())); }
 function stationBar() {
   const el = $('stations'); if (S.kind !== 'base') { if (el._h) el.innerHTML = el._h = ''; return; }
-  const u = S.ui, cur = stationOf(u);
+  const u = S.ui, cur = stationOf(u), hint = baseCard();
   const h = STATIONS.filter(([id]) => id !== 'kira' || giverOpen(id)).map(([id, name, spr]) => {
     const mark = QUESTS[id] && questMark(id) || id === 'journal' && perkMark() || id === 'wanted' && bountyMark() || SAVE.modules[id] && newBps(id).length ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
-    return `<div class="st${id === 'exit' ? ' raid' : ''}${cur === id ? ' on' : ''}" data-st="${id}"><img src="${thumb(spr() || id)}" alt=""><span>${name}</span>${mark}</div>`;
+    return `<div class="st${id === 'exit' ? ' raid' : ''}${cur === id ? ' on' : hint && hint.st === id ? ' hint' : ''}" data-st="${id}"><img src="${thumb(spr() || id)}" alt=""><span>${name}</span>${mark}</div>`;
   }).join('');
   if (el._h !== h) { el._h = h; el.innerHTML = h; }
 }

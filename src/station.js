@@ -70,7 +70,7 @@ function levelsHTML(id) {
     const n = i + 1, st = n <= l ? 'done' : n === l + 1 ? 'next' : 'later', req = Object.entries(M.req[i]).filter(([k, v]) => SAVE.modules[k] < v);
     return `<div class="lv ${st}"><div class="lvp"><img src="${thumb(lvSpr(id, n))}" draggable="false"></div><div class="lvh"><b>Уровень ${n}</b>${st === 'done' ? `<span class="ok">${n === l ? 'сейчас' : 'построен'}</span>` : ''}</div><p>${M.desc[n]}</p>${lvRecipes(id, n)}`
       + (st === 'done' ? '' : req.map(([k, v]) => `<div class="ing no"><img src="${thumb(lvSpr(k, v))}" draggable="false"><span>${MODULES[k].name} ур. ${v}<small>сначала построй</small></span></div>`).join('') + Object.entries(cost).map(([k, v]) => ingRow(k, v)).join(''))
-      + (st === 'next' ? `<button data-a="build:${id}" ${canBuild(id) ? '' : 'disabled'}>${l || id === 'stash' ? 'Улучшить' : 'Построить'}</button>` : '') + '</div>';
+      + (st === 'next' ? `<button data-a="build:${id}" ${canBuild(id) ? '' : 'disabled'}>${l || id === 'stash' ? 'Улучшить' : 'Построить'}${canBuild(id) ? ' <kbd>E</kbd>' : ''}</button>` : '') + '</div>';
   }).join('')}</div>`;
 }
 
@@ -85,24 +85,27 @@ function medLive() {
   $('medB').style.width = m.k + '%'; $('medN').textContent = m.hp; $('medT').textContent = m.note; $('medT').className = m.ok ? 'ok' : '';
 }
 
+// E на вкладке улучшения строит (см. interact), тогда закрывает только Esc
+const stnX = () => xBtn(S.ui.tab === 'up' && canBuild(S.ui.id) ? 'Esc' : 'E');
+
 function openModule(id, tab) {
   if (id === 'stash') return openStash(tab);
   const M = MODULES[id], craft = RECIPES.some(r => r.m === id);
-  S.ui = { kind: 'module', id, tab: tab || (craft && SAVE.modules[id] ? 'craft' : 'up'), sel: craft ? firstRec(id) : null, q: 1 };
+  S.ui = { kind: 'module', id, tab: tab || (craft && SAVE.modules[id] ? 'craft' : 'up'), sel: craft ? firstRec(id) : null, q: 1, t: S.t };
   showPanel(() => {
     const l = SAVE.modules[id], t = S.ui.tab, worn = id === 'workbench' && l ? wornList().length : 0, bps = l ? newBps(id).length : 0, cnt = n => n ? `<span class="cnt">${n}</span>` : '';
     const tabs = !craft ? [] : [['craft', 'Крафт', cnt(bps)], ...(id === 'workbench' ? [['fix', 'Ремонт', cnt(worn)]] : []), ['up', l ? 'Улучшение' : 'Постройка', canBuild(id) ? '<i class="up">▲</i>' : '']];
-    return `<div class="stn ${id}"><div class="ph"><span class="mname">${M.name}<small>ур. ${l}/${M.max}</small></span>${tabs.length ? `<div class="itabs">${tabs.map(([k, n, mark]) => `<button data-a="mtab:${k}" class="${t === k ? 'on' : ''}">${n}${mark}</button>`).join('')}</div>` : ''}${t === 'fix' ? `<span class="money"><b>${SAVE.money || 0} ₽</b></span>` : ''}${xBtn('E')}</div>`
+    return `<div class="stn ${id}"><div class="ph"><span class="mname">${M.name}<small>ур. ${l}/${M.max}</small></span>${tabs.length ? `<div class="itabs">${tabs.map(([k, n, mark]) => `<button data-a="mtab:${k}" class="${t === k ? 'on' : ''}">${n}${mark}</button>`).join('')}</div>` : ''}${t === 'fix' ? `<span class="money"><b>${SAVE.money || 0} ₽</b></span>` : ''}${stnX()}</div>`
       + (id === 'medstation' ? medHTML() : '') + (t === 'craft' ? craftHTML(id) : t === 'fix' ? fixHTML() : levelsHTML(id)) + '</div>';
   }, 3);
 }
 // схрон: первая вкладка — снаряжение, рюкзак и сетка схрона, вторая — улучшение, как у остальных станций
 function openStash(tab) {
-  S.ui = { kind: 'module', id: 'stash', tab: tab || 'items' };
+  S.ui = { kind: 'module', id: 'stash', tab: tab || 'items', t: S.t };
   showPanel(() => {
     const M = MODULES.stash, t = S.ui.tab;
     const tabs = [['items', 'Хранение', ''], ['up', 'Улучшение', canBuild('stash') ? '<i class="up">▲</i>' : '']];
-    return `<div class="stn stash"><div class="ph"><span class="mname">${M.name}<small>ур. ${SAVE.modules.stash}/${M.max}</small></span><div class="itabs">${tabs.map(([k, n, mark]) => `<button data-a="mtab:${k}" class="${t === k ? 'on' : ''}">${n}${mark}</button>`).join('')}</div>${xBtn('E')}</div>`
+    return `<div class="stn stash"><div class="ph"><span class="mname">${M.name}<small>ур. ${SAVE.modules.stash}/${M.max}</small></span><div class="itabs">${tabs.map(([k, n, mark]) => `<button data-a="mtab:${k}" class="${t === k ? 'on' : ''}">${n}${mark}</button>`).join('')}</div>${stnX()}</div>`
       + `<div class="tabbox"><div class="${t === 'up' ? 'off' : ''}">${stashHTML()}</div>${t === 'up' ? `<div>${levelsHTML('stash')}</div>` : ''}</div></div>`; // сетка под улучшением невидима, но держит размер окна
   }, 3);
 }
