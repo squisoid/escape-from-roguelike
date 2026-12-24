@@ -57,7 +57,7 @@ const bagSlots = () => BAG_CELLS + lvl('strength') + (SAVE.pack ? ITEMS[SAVE.pac
 // доп. поля экземпляра предмета: магазин оружия, прочность брони
 // множитель свойства k по всем модулям оружия w (нет модулей — 1)
 function modStat(w, k) { let v = 1; if (w && w.mods) for (const id of Object.values(w.mods)) if (ITEMS[id][k] != null) v *= ITEMS[id][k]; return v; }
-const aimT = w => AIM_T[WEAPONS[w.id].cls] * modStat(w, 'aim'); // время прицеливания, с
+const aimT = w => AIM_T[WEAPONS[w.id].cls] * (WEAPONS[w.id].aim || 1) * modStat(w, 'aim'); // время прицеливания, с
 const SLOT_N = { muzzle: 'Дульное', sight: 'Прицел', grip: 'Рукоятка', light: 'Фонарь', mag: 'Магазин' };
 const magOf = w => Math.round(WEAPONS[w.id].mag * modStat(w, 'magx')); // ёмкость с учётом магазина
 function ex(it) { const o = {}; if (it.mag != null) o.mag = it.mag; if (it.ammo) o.ammo = it.ammo; if (it.dur != null) o.dur = it.dur; if (it.mods && Object.keys(it.mods).length) o.mods = Object.assign({}, it.mods); return Object.keys(o).length ? o : null; }
@@ -150,7 +150,7 @@ function mkEnemy(e, kind) {
   const pro = kind === 'prologue', bk = e.boss === true ? 'zone' : e.boss, B = bk && bossOf(bk), C = e.guard && bossOf(e.guard) && bossOf(e.guard).crew;
   const gs = C && SPR.guards[e.guard], c = mkChar(e.tx * T + 8, e.ty * T + 12, B ? SPR.bosses[bk] || SPR.boss : gs ? gs[Math.random() * gs.length | 0] : SPR.bandits[Math.random() * SPR.bandits.length | 0], 1);
   c.max = c.hp = B ? (pro ? 140 : B.hp) : C ? C.hp : (pro ? 50 : 60);
-  const w = e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : C ? Object.assign({}, C.mods) : {};
+  const w = e.pmc && S.m.danger >= 4 && Math.random() < 0.35 ? 'val' : e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : C ? Object.assign({}, C.mods) : {};
   if (B) Object.assign(c, { bk, bname: B.name, spd: B.spd || 1, acc: B.acc || 1, nades: pro ? 0 : B.nades || 0 });
   if (C) Object.assign(c, { crew: C, bname: C.name, spd: C.spd || 1, acc: C.acc || 1, nades: C.nades || 0 });
   if (e.bag && pro) c.stash = e.bag.map(i => Object.assign({}, i));
@@ -167,7 +167,7 @@ function mkEnemy(e, kind) {
     if (h) { c.helmet = { id: h, dur: ITEMS[h].dur }; c.spr = withHelm(c.spr, h); }
     const own = B && B.loot.find(l => ITEMS[l[0]].type === 'pack'); // рюкзак из добычи главаря надет на нём
     if (own) c.pack = own[0]; else if (e.pmc || Math.random() < 0.1 * d) c.pack = d >= 4 && Math.random() < .4 ? 'pack3' : Math.random() < .5 ? 'pack2' : 'pack1';
-    if (!B && !e.pmc && !C) { if (w === 'svd' || w === 'sks') Object.assign(c, { sight: 300, acc: 0.7 }); else if (w === 'toz' || w === 'mp133') c.spd = 1.25; else if (w === 'rpk') { c.max = c.hp = 100; c.spd = 0.85; } }
+    if (!B && !e.pmc && !C) { if (WEAPONS[w].cls === 'rifle') Object.assign(c, { sight: 300, acc: 0.7 }); else if (WEAPONS[w].cls === 'shotgun') c.spd = 1.25; else if (WEAPONS[w].cls === 'mg') { c.max = c.hp = 100; c.spd = 0.85; } }
   }
   const ap = kind === 'raid' && (e.pmc || (B && S.m.danger >= 3) || Math.random() < Math.max(0, S.m.danger - 3) * 0.12) && AP_OF[WEAPONS[w].ammo];
   return Object.assign(c, { weapon: Object.assign({ id: w, mag: magOf({ id: w, mods }), mods }, ap ? { ammo: ap } : {}), boss: !!e.boss, home: { x: c.x, y: c.y }, state: 'idle', path: null, repath: 0, react: 0,
@@ -474,7 +474,7 @@ function headshot(c, b) {
 }
 function fire(c, ang, wd, spread) {
   const ox = c.x + Math.cos(ang) * 11, oy = c.y - GUN_Y + Math.sin(ang) * 11;
-  const mul = c.team === 0 ? (SAVE.modules.workbench >= 3 ? 1.15 : 1) : c.dmgMul, rng = c.team === 0 ? modStat(c.weapon, 'range') : 1, quiet = modStat(c.weapon, 'quiet');
+  const mul = c.team === 0 ? (SAVE.modules.workbench >= 3 ? 1.15 : 1) : c.dmgMul, rng = c.team === 0 ? modStat(c.weapon, 'range') : 1, quiet = gunQuiet(c.weapon);
   const ps = c.weapon ? gunPose(c.weapon, ang, c.raise) : { muz: 11, up: 0 }, gl = ps.muz; // вспышка — у дула нарисованного ствола
   // тип патронов: бронебойные режут броню, пуля 12к — один тяжёлый снаряд вместо дроби
   const A = ITEMS[c.weapon ? ammoOf(c.weapon) : wd.ammo], slug = A.slug && wd.pellets > 1, n = slug ? 1 : wd.pellets;
@@ -490,7 +490,7 @@ function fire(c, ang, wd, spread) {
   muzzleFx(c, c.x + Math.cos(ang) * gl, c.y - GUN_Y - ps.up + Math.sin(ang) * gl, ang, wd, quiet);
   S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2, ring: 1 });
   const id = c.weapon && c.weapon.id;
-  if (c === S.player) { SFX.shot(id, null, quiet); if (id === 'mp133') SFX.pump(); } else { if (c.team !== 0) c.shotT = S.t + 1.5; SFX.shot(id, hear(c.x, c.y, 900), quiet); }
+  if (c === S.player) { SFX.shot(id, null, quiet); if (id === 'mp133') SFX.pump(); else if (wd.bolt) SFX.boltAct(); } else { if (c.team !== 0) c.shotT = S.t + 1.5; SFX.shot(id, hear(c.x, c.y, 900), quiet); }
   if (c.team === 0) { const kick = wd.kick * modStat(c.weapon, 'kick') * (perk('steady') ? 0.8 : 1); S.shake = Math.min(5, S.shake + kick * (c.ads ? 0.9 : 1.4)); { const k = kick * (c.ads ? 0.8 : 1.2); kickCam(-Math.cos(ang) * k, -Math.sin(ang) * k); } c.recoil = Math.min(0.07, c.recoil + kick * 0.006 * (wd.auto ? 1.7 : 1) * (c.ads ? 0.5 : 1)); /* очередь раскачивает сильнее одиночных */ alertEnemies(c.x, c.y, 300 * quiet); }
 }
 // ---------- Гранаты ----------
@@ -609,7 +609,7 @@ function killEnemy(e, mine = true, ally) { // ally — кто из отряда 
   if (mine) { S.slow = 0.05; S.kills++; SAVE.kills++; xp('shooting', 8); if (S.kind === 'raid') gainExp(e.boss ? EXP.boss : e.pmc ? EXP.pmc : EXP.kill); if (perk('adren')) S.player.adr = S.t + 4; if (S.lastGun) gunSt(S.lastGun).kills++; if (e.boss) S.st.boss = e.bname; }
   bloodDecal(S.ground, e.x, e.y - 3, true);
   const wd = WEAPONS[e.weapon.id];
-  const items = [Object.assign({ id: e.weapon.id, n: 1 }, ex(e.weapon)), { id: ammoOf(e.weapon), n: e.weapon.id === 'toz' ? 4 + Math.random() * 5 | 0 : 8 + Math.random() * 16 | 0 }, ...rollLoot('bandit')];
+  const items = [Object.assign({ id: e.weapon.id, n: 1 }, ex(e.weapon)), { id: ammoOf(e.weapon), n: WEAPONS[e.weapon.id].mag === 2 ? 4 + Math.random() * 5 | 0 : 8 + Math.random() * 16 | 0 }, ...rollLoot('bandit')];
   // броня из добычи главаря — та же, что на нём: вторую не кладём, но надетая достаётся не хуже обещанной
   if (e.boss) for (const [id, n, dur] of bossOf(e.bk).loot) {
     const type = ITEMS[id].type, own = type === 'armor' ? e.armor : type === 'helmet' ? e.helmet : null;
@@ -997,7 +997,7 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 // характеристики самого предмета, без веса, цены и того, где он нужен
 function itemStats(it) {
   const I = ITEMS[it.id], st = [];
-  if (I.type === 'weapon') { const w = WEAPONS[it.id]; st.push(`Урон ${w.dmg}${w.pellets > 1 ? '×' + w.pellets : ''} · ${w.auto ? 'авто' : 'одиночный'}`, `Магазин ${it.mag ?? 0}/${magOf(it)} · ${ITEMS[ammoOf(it)].name}`, 'Слоты: ' + w.slots.map(sl => SLOT_N[sl] + (it.mods && it.mods[sl] ? ': ' + ITEMS[it.mods[sl]].name : '')).join(', ')); }
+  if (I.type === 'weapon') { const w = WEAPONS[it.id]; st.push(`Урон ${w.dmg}${w.pellets > 1 ? '×' + w.pellets : ''} · ${w.auto ? 'авто' : 'одиночный'}`, `Магазин ${it.mag ?? 0}/${magOf(it)} · ${ITEMS[ammoOf(it)].name}`, w.quiet ? 'Встроенный глушитель' : '', 'Слоты: ' + (w.slots.length ? '' : 'нет') + w.slots.map(sl => SLOT_N[sl] + (it.mods && it.mods[sl] ? ': ' + ITEMS[it.mods[sl]].name : '')).join(', ')); }
   if (I.type === 'mod') st.push(...modFx(null, it.id), `Слот: ${SLOT_N[I.slot]}`, 'Класс: ' + I.fits.map(c => CLASS_N[c]).join(', '), 'Подходит: ' + Object.keys(WEAPONS).filter(k => modFits(k, it.id)).map(k => ITEMS[k].name).join(', '), 'Перетащи на оружие, чтобы поставить');
   if (I.heal) st.push(`Лечит +${I.heal}${I.stopBleed ? ', останавливает кровь' : ''}`);
   else if (I.stopBleed) st.push('Останавливает кровь');
@@ -1020,7 +1020,7 @@ function tipHTML(it) {
   if (I.type === 'money') st.push(`${it.n} ₽`, `В ячейке до ${I.stack} ₽`);
   else st.push(`Вес ${kgOf(Object.assign({}, it, { n: 1 })).toFixed(ITEMS[it.id].kg < 0.1 ? 3 : 1)} кг/шт${it.n > 1 ? ` · всего ${kgOf(it).toFixed(1)} кг` : ''}`);
   if (I.type !== 'money' && I.type !== 'quest') st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
-  return `<b>${I.name}</b><i>${I.tn || TYPE_N[I.type]}</i><p>${I.desc}</p><ul>${st.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  return `<b>${I.name}</b><i>${I.tn || TYPE_N[I.type]}</i><p>${I.desc}</p><ul>${st.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul>`;
 }
 // чертежи на базе, которые ещё не изучены на этой станции
 const newBps = m => BLUEPRINTS.filter(id => ITEMS[id].m === m && !SAVE.bp[id] && homeCount(id) > 0);
@@ -1034,7 +1034,7 @@ function itemCell(it) {
 }
 // картинка предмета в сетке; повёрнутая — на бок
 function itemImg(it, r = it.r) { return `<span class="im${r ? ' rot' : ''}"><img src="${iconOf(it)}" draggable="false"${isHD(it.id) ? ' class="hd"' : ''}></span>`; }
-const CAL_N = { a9: '9x18', a545: '5.45', a762: '7.62', a12: '12к' };
+const CAL_N = { a9: '9x18', a545: '5.45', a762: '7.62', a12: '12к', a939: '9x39' };
 // сетка-место: loc = bag / stash / cont (пусто — только смотреть), клик выполняет act + индекс, cap — вместимость в ячейках
 // tag(it, i) — ценник: { html, cls, tip }; с ним количество стоит сверху, патроны в магазине не показываются
 // only — номера показываемых предметов: раздел укладывается отдельно, настоящие места в inv не меняются
@@ -1045,7 +1045,7 @@ function grid(inv, act, loc, cap, tag, only) {
   const cells = pos.map((at, k) => {
     const i = only ? only[k] : k, it = inv[i];
     const I = ITEMS[it.id], gun = I.type === 'weapon', [w, h] = sizeOf(at), one = area(it) === 1, P = tag && tag(it, i), wear = I.dur && it.dur != null ? clamp(it.dur / I.dur * 100, 0, 100) : null;
-    const cap1 = one ? (I.type === 'ammo' ? `<span class="nm">${CAL_N[calOf(it.id)]}${I.pen ? '<b>+</b>' : ''}</span>` : '') : `<span class="nm">${I.name}</span>`;
+    const cap1 = one ? (I.type === 'ammo' ? `<span class="nm">${CAL_N[calOf(it.id)]}${I.pen && calOf(it.id) !== it.id ? '<b>+</b>' : ''}</span>` : '') : `<span class="nm">${I.name}</span>`;
     return `<div class="ti t-${I.type}${one ? '' : h === 1 ? ' big flat' : ' big'}${at.y >= rows ? ' out' : ''}${P ? ' tagged ' + P.cls : ''}" data-r="${at.r ? 1 : 0}" style="--x:${at.x};--y:${at.y};--w:${w};--h:${h}" ${act ? `data-a="${act}${i}"` : ''} ${loc ? `data-src="${loc}|${i}"` : ''} ${only && gun && loc !== 'shop' ? `data-drop="load:${loc}|${i}"` : ''} data-t="${esc(tipHTML(it) + (P ? P.tip : ''))}">${itemImg(it, at.r)}${bpTick(it.id)}${cap1}${P ? `<span class="pr">${P.html}</span>` : ''}`
       + (gun && !P ? `<span class="n mg">${it.mag || 0}/${magOf(it)}</span>` : it.n > 1 ? `<span class="n">${P ? '×' : ''}${it.n}</span>` : '') + (wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`) + '</div>';
   }).join('');
@@ -1490,8 +1490,9 @@ function inspHTML() {
   let h = `<h2>Осмотр: ${I.name} <small>${CLASS_N[W.cls] || TYPE_N.weapon}</small></h2>
     <div class="insp"><img src="${iconOf(w)}" draggable="false"${isHD(w.id) ? ' class="hd"' : ''}></div>
     <p class="dim">${I.desc}</p>
-    <ul class="istat"><li>Урон ${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''} · ${W.auto ? 'автоматический' : 'одиночный'} огонь</li><li>Магазин ${w.mag ?? 0}/${magOf(w)} · ${ITEMS[ammoOf(w)].name}</li><li>Перезарядка ${sec(reloadT(w))} с · прицеливание ${sec(aimT(w))} с</li>
+    <ul class="istat"><li>Урон ${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''} · ${W.auto ? 'автоматический' : 'одиночный'} огонь</li><li>Магазин ${w.mag ?? 0}/${magOf(w)} · ${ITEMS[ammoOf(w)].name}</li><li>Перезарядка ${sec(reloadT(w))} с · прицеливание ${sec(aimT(w))} с</li>${W.quiet ? '<li>Встроенный глушитель: выстрел слышно гораздо ближе</li>' : ''}
     <li>Вес ${kgOf(Object.assign({ n: 1 }, w)).toFixed(1)} кг · цена ${worth(w)} ₽</li>${tot.length ? `<li>Тюнинг: ${tot.join(', ')}</li>` : ''}</ul><div class="islots">`;
+  if (!W.slots.length) h += '<p class="dim">Модули на этот ствол не ставятся</p>';
   for (const sl of W.slots) {
     const cur = m[sl], opts = [];
     for (const [loc, ln] of modSources()) (invOf(loc) || []).forEach((it, i) => { if (ITEMS[it.id].type === 'mod' && ITEMS[it.id].slot === sl && modFits(w.id, it.id)) opts.push([loc, i, it, ln]); });
