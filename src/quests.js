@@ -125,23 +125,26 @@ const giverOpen = g => !GIVER[g].open || GIVER[g].open(); // задания да
 // Не закрывать то, что нужно для построек (PARTS) и для целей «принести»: задания встанут
 const SHOP_OPEN = {
   stew: ['kedr', 'grenade'],
-  wiring: ['tlight', 'tlight_p', 'comp_p', 'comp_smg'],
+  wiring: ['obrez', 'tlight', 'tlight_p', 'comp_p', 'comp_smg'],
   rivals: ['aps', 'mp133', 'helm1'],
-  caches: ['grip', 'mag_p', 'mag_smg'],
+  caches: ['aks74u', 'grip', 'mag_p', 'mag_smg'],
   iron: ['ak74', 'reddot'],
   sniper: ['sks', 'comp_r'],
-  gold: ['vest2', 'helm2'],
+  purge: ['mosin'],
+  gold: ['bizon', 'vest2', 'helm2'],
   tapes: ['laser', 'laser_p', 'cobra'],
-  jack: ['sup', 'sup_p', 'sup_smg', 'sup_r'],
+  jack: ['a939', 'sup', 'sup_p', 'sup_smg', 'sup_r'],
   secrets: ['key_city', 'key_port', 'key_rail', 'key_mall', 'key_military'],
   beacons: ['rpk', 'mag_mg', 'comp_mg'],
-  bosun: ['pack3'],
+  bosun: ['saiga', 'pack3'],
   antiques: ['helm3'],
   owner: ['vest3'],
   foreman: ['pack2'],
   cipher: ['pso'],
   switchman: ['akm', 'extmag', 'comp'],
   colonel: ['svd', 'mag_r'],
+  shmel: ['pkm'],
+  quiet: ['val'],
 };
 const SHOP_LOCK = {}; // товар: [кто даёт задание, само задание]
 for (const g in QUESTS) for (const q of QUESTS[g]) for (const id of SHOP_OPEN[q.id] || []) SHOP_LOCK[id] = [g, q];
