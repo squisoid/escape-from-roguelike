@@ -146,11 +146,13 @@ function bark(e, kind, text) {
 
 // ---------- Сцены ----------
 function mkChar(x, y, spr, team) { return { x, y, spr, team, hp: 100, max: 100, aim: 0, moving: false, anim: 0, flash: 0, cool: 0, reload: 0, raise: 0, dead: false }; }
+// ЧВК иногда приходит с редким стволом; пусто — с тем, что выдала карта
+function pmcGun() { const r = Math.random(); return S.m.danger >= 4 ? r < 0.3 ? 'val' : r < 0.6 ? 'm16' : '' : r < 0.2 ? 'mp5' : r < 0.4 ? 'ump' : ''; }
 function mkEnemy(e, kind) {
   const pro = kind === 'prologue', bk = e.boss === true ? 'zone' : e.boss, B = bk && bossOf(bk), C = e.guard && bossOf(e.guard) && bossOf(e.guard).crew;
   const gs = C && SPR.guards[e.guard], c = mkChar(e.tx * T + 8, e.ty * T + 12, B ? SPR.bosses[bk] || SPR.boss : gs ? gs[Math.random() * gs.length | 0] : SPR.bandits[Math.random() * SPR.bandits.length | 0], 1);
   c.max = c.hp = B ? (pro ? 140 : B.hp) : C ? C.hp : (pro ? 50 : 60);
-  const w = e.pmc && S.m.danger >= 4 && Math.random() < 0.35 ? 'val' : e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : C ? Object.assign({}, C.mods) : {};
+  const w = e.pmc && kind === 'raid' && pmcGun() || e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : C ? Object.assign({}, C.mods) : {};
   if (B) Object.assign(c, { bk, bname: B.name, spd: B.spd || 1, acc: B.acc || 1, nades: pro ? 0 : B.nades || 0 });
   if (C) Object.assign(c, { crew: C, bname: C.name, spd: C.spd || 1, acc: C.acc || 1, nades: C.nades || 0 });
   if (e.bag && pro) c.stash = e.bag.map(i => Object.assign({}, i));
@@ -1035,7 +1037,7 @@ function itemCell(it) {
 }
 // картинка предмета в сетке; повёрнутая — на бок
 function itemImg(it, r = it.r) { return `<span class="im${r ? ' rot' : ''}"><img src="${iconOf(it)}" draggable="false"${isHD(it.id) ? ' class="hd"' : ''}></span>`; }
-const CAL_N = { a9: '9x18', a545: '5.45', a762: '7.62', a12: '12к', a939: '9x39' };
+const CAL_N = { a9: '9x18', a545: '5.45', a762: '7.62', a12: '12к', a939: '9x39', a919: '9x19', a45: '.45', a50: '.50', a556: '5.56' };
 // сетка-место: loc = bag / stash / cont (пусто — только смотреть), клик выполняет act + индекс, cap — вместимость в ячейках
 // tag(it, i) — ценник: { html, cls, tip }; с ним количество стоит сверху, патроны в магазине не показываются
 // only — номера показываемых предметов: раздел укладывается отдельно, настоящие места в inv не меняются
