@@ -14,7 +14,7 @@ MUSIC.TRACKS.final = 'military';
 LOOKS.guards.block = LOOKS.guards.grom; // остатки наёмников Грома
 LOOKS.bosses.block = { cap: '#8a2420', hair: '#2a2018', skin: '#c4956c', top: '#4c4e52', camo: '#3a3c40', vest: '#1a1c20', vest2: '#a8261f', pants: '#3a3c40', boots: '#111' };
 HUNT.block = { name: 'Рубеж', say: 'К мосту никого не пускать! Огонь!', hp: 300, w: 'rpk', helm: 'helm2', mods: { muzzle: 'comp_mg' }, acc: 0.75, spd: 0.85, nades: 2, sight: 260, loot: [['a545bp', 40], ['medkit', 1]],
-  crew: { name: 'Наёмник', w: ['ak74', 'akm'], hp: 80, acc: 0.9, armor: 'vest1', helm: 'helm2', nades: 1, mods: { grip: 'grip' }, say: ['Это они! Держать мост!', 'За Грома!', 'Не дать им уйти!'], loot: [['a545', 30, 0.6], ['medkit', 1, 0.35], ['bandage', 2, 0.4]] } };
+  crew: { name: 'Наёмник', w: ['ak74', 'akm', 'm16'], hp: 80, acc: 0.9, armor: 'vest1', helm: 'helm2', nades: 1, mods: { grip: 'grip' }, say: ['Это они! Держать мост!', 'За Грома!', 'Не дать им уйти!'], loot: [['a545', 30, 0.6], ['medkit', 1, 0.35], ['bandage', 2, 0.4]] } };
 // отряд: at — место в строю относительно героя, dmg — доля урона оружия (главная сила — герой), say — выкрики в бою, hurt — упал, up — встал
 const SQUAD = [
   { n: 'Кира', v: 'ранена', spr: () => SPR.kira, w: 'ak74', mods: { sight: 'reddot', grip: 'grip' }, hp: 130, dmg: 0.5, spd: 1.05, at: [14, -26], say: ['Слева чисто!', 'Вижу его!', 'Не останавливаемся!', 'Прикрываю, Сокол!'], hurt: 'Меня зацепило…', up: 'Я в строю.' },
