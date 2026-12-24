@@ -309,9 +309,10 @@ function clearRect(m, x, y, w, h) {
 
 // ================= РЕЙД (процедурный) =================
 // story — сюжетный рейд: своя карта, запертой комнаты с сейфами на ней нет
-function buildRaid(loc, seed, story) {
+// pmc — может ли на карте быть дикий ЧВК
+function buildRaid(loc, seed, story, pmc = true) {
   if (loc === 'convoy') return buildConvoy(seed);
-  for (let a = 0; a < 40; a++) { const m = tryRaid(loc, seed + a * 101, story); if (m) return m; }
+  for (let a = 0; a < 40; a++) { const m = tryRaid(loc, seed + a * 101, story, pmc); if (m) return m; }
   throw new Error('raid gen failed');
 }
 // профили генерации: чем застроена локация. pre — особые постройки до общей застройки
@@ -362,7 +363,7 @@ const GEN = {
   mall: { floors: { brick: [1, 2] }, look: 'city', ground: '.', patches: ['"'], roadsH: 1, roadsV: 1, bld: [3, 8, 12, 6, 9], mats: ['brick'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'toolbox', 'crate', 'fridge', 'dresser', 'pc', 'pc'], safe: .14,
     conts: 6, barriers: 20, barrels: 8, trees: 30, cars: 22, mall: true, exits: ['Парковка', 'Погрузочная рампа', 'Служебный выход', 'Остановка'] },
 };
-function tryRaid(loc, seed, story) {
+function tryRaid(loc, seed, story, pmc) {
   const L = LOCATIONS[loc], G = GEN[loc], r = R(seed), W = 84, H = 60;
   const m = newMap(W, H, G.ground); m.name = L.name; m.seed = seed;
   const tod = r(); m.ambient = tod < .35 ? 0.18 : tod < .7 ? 0.48 : 0.72; m.tod = tod < .35 ? 'день' : tod < .7 ? 'сумерки' : 'ночь'; m.rain = r() < .4;
@@ -551,7 +552,7 @@ function tryRaid(loc, seed, story) {
   if (m.wagon && m.extracts.some(e => Math.hypot(e.x / T - m.wagon.x - WAGON_DOOR - 1, e.y / T - m.wagon.y - 3) < 12)) return null; // машина проводника или выход у самой двери вагона связи
   // дикий ЧВК: ходит по карте, лутает и уходит через выход
   const pc = m.enemies.filter(e => Math.hypot(e.tx - sp.x, e.ty - sp.y) > 25);
-  if (L.danger >= 2 && pc.length && r() < 0.65) Object.assign(pc[r() * pc.length | 0], { pmc: true, w: L.danger >= 4 ? 'akm' : 'ak74' });
+  if (pmc && L.danger >= 2 && pc.length && r() < 0.65) Object.assign(pc[r() * pc.length | 0], { pmc: true, w: L.danger >= 4 ? 'akm' : 'ak74' });
   // босс локации с охраной
   const B = BOSSES[loc], cand = m.enemies.filter(e => !e.pmc && Math.hypot(e.tx - sp.x, e.ty - sp.y) > 30), bo = (cand.length ? cand : m.enemies)[r() * (cand.length || m.enemies.length) | 0];
   if (bo) {
