@@ -2373,7 +2373,7 @@ function resize() {
   VW = Math.ceil(W / k); VH = Math.ceil(H / k); scale = k / dpr;
   // DN — точек холста на пиксель мира: наименьший делитель масштаба, чтобы оружие в руках было чётче, а пиксели оставались ровными
   DN = 1; for (let d = 2; d <= k; d++) if (k % d === 0) { DN = d; break; }
-  for (const c of [lcv, fcv]) { c.width = VW; c.height = VH; }
+  for (const c of [lcv, fcv, bcv]) { c.width = VW; c.height = VH; }
   cv.width = VW * DN; cv.height = VH * DN; ctx.setTransform(DN, 0, 0, DN, 0, 0);
   ctx.imageSmoothingEnabled = false;
   cv.style.width = VW * k / dpr + 'px'; cv.style.height = VH * k / dpr + 'px'; cv.style.left = cv.style.top = '0px';
