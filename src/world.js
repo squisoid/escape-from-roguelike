@@ -556,7 +556,7 @@ function tryRaid(loc, seed, story, pmc) {
   const seen = reach(m, sp.x, sp.y);
   for (const e of m.extracts) if (!seen[Math.floor(e.y / T) * W + Math.floor(e.x / T)]) return null;
   if (m.wagon && (!seen[(m.wagon.y + 1) * W + m.wagon.x + 1] || Math.hypot(m.wagon.x + 5 - sp.x, m.wagon.y - sp.y) < 24)) return null; // до вагона связи надо дойти, и не с первых шагов
-  const Q = m.storyAt; if (story && STORY_SITE[loc] && (!Q || !m.conts.some(c => c.story && seen[c.ty * W + c.tx]) || Math.hypot(Q.x - sp.x, Q.y - sp.y) < 24)) return null; // так же и до остальных сюжетных мест
+  const Q = m.storyAt; if (story && STORY_SITE[loc] && (!Q || !m.conts.some(c => c.story && seen[c.ty * W + c.tx] && Math.hypot(c.tx - sp.x, c.ty - sp.y) > 24) || Math.hypot(Q.x - sp.x, Q.y - sp.y) < 24)) return null; // так же и до остальных сюжетных мест
   m.conts = m.conts.filter(c => seen[c.ty * W + c.tx]);
   m.enemies = m.enemies.filter(e => seen[e.ty * W + e.tx] && Math.hypot(e.tx - sp.x, e.ty - sp.y) > 18);
   // оружие бандитов — по рейтингу опасности карты
