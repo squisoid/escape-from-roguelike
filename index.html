@@ -335,6 +335,7 @@
   .tn { display: grid; grid-template-columns: minmax(0, 1fr) auto 104px; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); } .tn small { display: block; color: var(--dim); font-size: 11px; margin-top: 2px; } .tn i { font-style: normal; color: var(--acc); letter-spacing: 2px; } #panel .tn button { margin: 0; padding: 9px 4px; font-size: 10px; white-space: nowrap; } .tn > b { text-align: center; font-weight: 400; }
   .nick { display: flex; gap: 8px; } .nick input { flex: 1; min-width: 0; padding: 8px 10px; font: 14px 'PT Mono', monospace; color: var(--ink); background: #0e0f0c; border: 1px solid #55533f; user-select: text; -webkit-user-select: text; } .nick input:focus { outline: 1px solid var(--acc); } #panel .nick button { margin: 0; padding: 8px; white-space: nowrap; }
   .rwd > button[data-a=rwok] { position: sticky; bottom: 0; display: block; width: 100%; box-shadow: 0 3px 0 #8a6a1c, 0 24px 0 var(--bg); } .prep > div > .row { position: sticky; bottom: 0; z-index: 1; background: #14150f; } /* кнопка видна и в невысоком окне */
+  em.kz { font-style: normal; } .kz, #tip b.kz, #panel .craft .rd h3.kz { color: var(--grn); }
   .rwd.fkn { width: min(440px, 94vw); text-align: center; } .rwd.fkn h1 { margin-bottom: 16px; } .fkn img { display: block; width: 160px; height: 160px; margin: 0 auto 12px; border: 1px solid var(--line); image-rendering: pixelated; } .fkn b { display: block; font-weight: 400; font-size: 22px; color: var(--acc); } .fkn small { color: var(--dim); font-size: 14px; } .fkn p { margin: 12px 0; } .fkn .rwx { text-align: left; }
   /* станции базы: верстак, медпункт, тир, генератор */
   .stn { --sh: min(640px, max(300px, calc(88vh - 150px))); width: min(980px, calc(98vw - 40px)); } .stn.workbench { min-height: calc(var(--sh) + 58px); } .stn.medstation { min-height: min(500px, 80vh); } .stn.stash { width: auto; } .tabbox { display: grid; } .tabbox > div { grid-area: 1 / 1; min-width: 0; } .tabbox > .off { visibility: hidden; } @media (max-width: 1270px) { .tabbox > .off { display: none; } } /* высота одна на всех вкладках */ .mname { font: 12px 'Press Start 2P', monospace; color: var(--acc); white-space: nowrap; margin-right: 18px; align-self: center; } .mname small { color: var(--dim); font: 13px 'PT Mono', monospace; margin-left: 6px; }
@@ -364,7 +365,7 @@
   @media (max-width: 900px) { .craft, .fixs { grid-template-columns: minmax(0, 1fr); } .rcs { grid-template-columns: 1fr 1fr; } .craft .sc { height: auto; } .rd { order: -1; border-left: 0; padding-left: 0; } .lvls { grid-auto-flow: row; } .ph:has(.mname) { flex-wrap: wrap; } }
   @media (max-width: 760px) { .cols, .cols.three, .cols.trade { grid-template-columns: minmax(0, 1fr); } .cols.three .other { grid-area: auto; border-left: 0; padding-left: 0; } }
 </style>
-<link rel="stylesheet" href="src/touch.css?v=226">
+<link rel="stylesheet" href="src/touch.css?v=228">
 </head>
 <body>
 <canvas id="c" width="480" height="270"></canvas>
@@ -392,27 +393,27 @@
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
-<script src="src/touch.js?v=226"></script>
-<script src="src/data.js?v=226"></script>
-<script src="src/grid.js?v=226"></script>
-<script src="src/art.js?v=226"></script>
-<script src="src/world.js?v=226"></script>
-<script src="src/sites.js?v=226"></script>
-<script src="src/base.js?v=226"></script>
-<script src="src/world-art.js?v=226"></script>
-<script src="src/houses.js?v=226"></script>
-<script src="src/music.js?v=226"></script>
-<script src="src/comics.js?v=226"></script>
-<script src="src/quests.js?v=226"></script>
-<script src="src/siege.js?v=226"></script>
-<script src="src/final.js?v=226"></script>
-<script src="src/wardrobe.js?v=226"></script>
-<script src="src/station.js?v=226"></script>
-<script src="src/folk.js?v=226"></script>
-<script src="src/sfx-data.js?v=226"></script>
-<script src="src/sfx.js?v=226"></script>
-<script src="src/impact.js?v=226"></script>
-<script src="src/tutorial.js?v=226"></script>
-<script src="src/game.js?v=226"></script>
+<script src="src/touch.js?v=228"></script>
+<script src="src/data.js?v=228"></script>
+<script src="src/grid.js?v=228"></script>
+<script src="src/art.js?v=228"></script>
+<script src="src/world.js?v=228"></script>
+<script src="src/sites.js?v=228"></script>
+<script src="src/base.js?v=228"></script>
+<script src="src/world-art.js?v=228"></script>
+<script src="src/houses.js?v=228"></script>
+<script src="src/music.js?v=228"></script>
+<script src="src/comics.js?v=228"></script>
+<script src="src/quests.js?v=228"></script>
+<script src="src/siege.js?v=228"></script>
+<script src="src/final.js?v=228"></script>
+<script src="src/wardrobe.js?v=228"></script>
+<script src="src/station.js?v=228"></script>
+<script src="src/folk.js?v=228"></script>
+<script src="src/sfx-data.js?v=228"></script>
+<script src="src/sfx.js?v=228"></script>
+<script src="src/impact.js?v=228"></script>
+<script src="src/tutorial.js?v=228"></script>
+<script src="src/game.js?v=228"></script>
 </body>
 </html>

@@ -123,6 +123,8 @@ const tuneStat = (w, k) => TUNES[k] ? Math.pow(TUNES[k].v, tuneOf(w, k)) : 1; //
 const tuneCost = (w, k) => Math.round((5000 + ITEMS[w.id].value * 1.5) * (tuneOf(w, k) + 1) / 100) * 100;
 const tuned = w => !!(w.nick || w.tune && Object.keys(w.tune).length);
 const nameOf = it => it.nick ? `${ITEMS[it.id].name} «${it.nick}»` : ITEMS[it.id].name;
+const kzCls = it => tuned(it) ? ' class="kz"' : ''; // название ствола после Кузьмича — зелёное
+const shortName = it => { const n = it.nick ? `«${it.nick}»` : ITEMS[it.id].name; return tuned(it) ? `<em class="kz">${n}</em>` : n; }; // для ячеек, где мало места
 const cleanNick = s => String(s).replace(/[^\p{L}\p{N} .!-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NICK_LEN).trim(); // попадает в разметку окон: только буквы, цифры и простые знаки
 // всё оружие дома: на герое, в рюкзаке, в схроне
 const homeGuns = () => [...GUN_SLOTS.map(s => [SAVE[s], 'на тебе']), ...SAVE.backpack.map(it => [it, 'в рюкзаке']), ...SAVE.stash.map(it => [it, 'в схроне'])].filter(([it]) => it && WEAPONS[it.id]);
@@ -139,13 +141,13 @@ function nickGun() {
 function kuzHTML() {
   const G = homeGuns(), w = selGun(), money = SAVE.money || 0; if (!w) return ['<p class="empty0">Дома нет ни одного ствола. Принеси, тогда поговорим.</p>', ''];
   const lvl = x => Object.keys(TUNES).reduce((s, k) => s + tuneOf(x, k), 0), all = Object.keys(TUNES).length * TUNE_MAX;
-  const list = G.map(([x, where], i) => `<div class="fk gun${x === w ? ' on' : ''}" data-a="fgun:${i}"><img src="${iconOf(x)}" draggable="false"${hd(x.id)}><b>${nameOf(x)}</b><div>${where}${lvl(x) ? `<em class="can">${lvl(x)}/${all}</em>` : ''}</div></div>`).join('');
+  const list = G.map(([x, where], i) => `<div class="fk gun${x === w ? ' on' : ''}" data-a="fgun:${i}"><img src="${iconOf(x)}" draggable="false"${hd(x.id)}><b${kzCls(x)}>${nameOf(x)}</b><div>${where}${lvl(x) ? `<em class="can">${lvl(x)}/${all}</em>` : ''}</div></div>`).join('');
   const rows = Object.entries(TUNES).map(([k, U]) => {
     const l = tuneOf(w, k), c = tuneCost(w, k), now = Math.pow(U.v, l), nx = Math.pow(U.v, l + 1);
     return `<div class="tn"><span>${U.n}<small>${MODFX[k]} ${[l ? pct(now) : '', l < TUNE_MAX ? pct(nx) : ''].filter(Boolean).join(' → ')}</small></span><i>${'▮'.repeat(l)}${'▯'.repeat(TUNE_MAX - l)}</i>${l < TUNE_MAX ? `<button data-a="ftune:${k}" ${money >= c ? '' : 'disabled'}>${c} ₽</button>` : '<b class="ok">готово</b>'}</div>`;
   }).join('');
   const nick = S.ui.nick == null ? w.nick || '' : S.ui.nick;
-  return [`<div class="fks two">${list}</div>`, `<div class="rpic t-weapon"><img src="${iconOf(w)}" draggable="false"${hd(w.id)}></div><h3>${nameOf(w)}</h3>${rows}
+  return [`<div class="fks two">${list}</div>`, `<div class="rpic t-weapon"><img src="${iconOf(w)}" draggable="false"${hd(w.id)}></div><h3${kzCls(w)}>${nameOf(w)}</h3>${rows}
     <h5>Имя на стволе</h5><div class="nick"><input type="text" id="nick" maxlength="${NICK_LEN}" value="${cleanNick(nick)}" placeholder="Например, Гроза" autocomplete="off" spellcheck="false"><button data-a="fnick" ${money >= NICK_PAY ? '' : 'disabled'}>Выбить · ${NICK_PAY} ₽</button></div>
     <p class="dim">Работа остаётся на этом стволе. Потеряешь его, пропадёт и она.</p>`];
 }
