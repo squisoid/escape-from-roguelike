@@ -2211,6 +2211,27 @@ function drawBeam(t, rays, aim, half, len) {
   for (const [u, v] of [[0, 0], [0.12, 0.2], [0.26, 0.5], [0.4, 0.95], [0.6, 0.95], [0.74, 0.5], [0.88, 0.2], [1, 0]]) q.addColorStop(u * w, `rgba(0,0,0,${v})`);
   g.globalCompositeOperation = 'destination-in'; g.fillStyle = q; g.fillRect(0, 0, VW, VH);
 }
+// фонари врагов и своих: все пучки собираются на одном холсте. Свет виден издалека, но не за стеной: только там, куда достаёт взгляд героя
+const acv = cnv(VW, VH), actx = acv.getContext('2d');
+function otherTorches(sx, sy) {
+  const p = S.player, out = [];
+  for (const c of [...S.enemies, ...(S.allies || []), S.friend]) {
+    if (!c || c.dead || !c.weapon) continue;
+    const len = 160 * modStat(c.weapon, 'cone'), x = c.x - sx, y = c.y - sy; if (x < -len || y < -len || x > VW + len || y > VH + len) continue;
+    const t = gunTorch(c, sx, sy); if (!t || S.m.houses && !p.dead && roofed(c.x, c.y) && !seen(c)) continue;
+    out.push(Object.assign(t, { c, len, lens: p.dead || los(S.m, p.x, p.y - 4, c.x, c.y - 4) }));
+  }
+  if (!out.length) return out;
+  const g = actx; if (acv.width !== lcv.width || acv.height !== lcv.height) { acv.width = lcv.width; acv.height = lcv.height; }
+  g.clearRect(0, 0, VW, VH); g.save();
+  if (!p.dead) {
+    const R = S.fogEv ? 260 : Math.hypot(VW, VH); g.beginPath();
+    for (let i = 0; i < 480; i++) { const a = i / 480 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), d = rayDist(p.x, p.y - 4, c, q, R) + 10; g.lineTo(p.x - sx + c * d, p.y - 4 - sy + q * d); }
+    g.closePath(); g.clip();
+  }
+  for (const t of out) { const half = 0.42 * (1 + (t.len / 160 - 1) * 0.4); drawBeam(t, beamRays(t.x, t.y, t.gx, t.gy, t.c.aim, half, t.len), t.c.aim, half, t.len); g.drawImage(bcv, 0, 0); }
+  g.restore(); return out;
+}
 function renderLights(sx, sy) {
   const a = S.ambient;
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, VW, VH);
@@ -2221,6 +2242,7 @@ function renderLights(sx, sy) {
   for (const l of S.lights) if (vis(l)) { lightClip(lctx, l, sx, sy); hole(lctx, l.x - sx, l.y - sy, l.r * (l.flick ? 0.9 + Math.random() * 0.1 : 1), 1); lctx.restore(); }
   for (const q of S.parts) if (q.k === 'flash') hole(lctx, q.x - sx, q.y - sy, q.lr, 0.9);
   const p = S.player, torch = p.dead ? null : gunTorch(p, sx, sy);
+  const others = otherTorches(sx, sy); if (others.length) lctx.drawImage(acv, 0, 0); // до луча героя: холст пучка у них общий
   if (!p.dead) {
     const px = p.x - sx, py = p.y - 8 - sy;
     hole(lctx, px, py, 36, 0.75);
@@ -2242,7 +2264,9 @@ function renderLights(sx, sy) {
   ctx.globalCompositeOperation = 'lighter';
   for (const l of S.lights) if (vis(l)) { lightClip(ctx, l, sx, sy); hole(ctx, l.x - sx, l.y - sy, l.r * 0.7, 0.2 * (l.flick ? 0.8 + Math.random() * 0.4 : 1), l.c); ctx.restore(); }
   for (const q of S.parts) if (q.k === 'flash') hole(ctx, q.x - sx, q.y - sy, q.lr * 0.75, 0.4, '255,180,80');
-  if (torch) { ctx.globalAlpha = 0.2 + 0.3 * a; ctx.drawImage(bcv, 0, 0); ctx.globalAlpha = 1; hole(ctx, torch.x, torch.y, 7, 0.7, '255,244,215'); hole(ctx, torch.x, torch.y, 2, 1, '255,255,245'); } // сам пучок и горящее стекло: днём бледнее
+  const lens = t => { hole(ctx, t.x, t.y, 7, 0.7, '255,244,215'); hole(ctx, t.x, t.y, 2, 1, '255,255,245'); };
+  if (others.length) { ctx.globalAlpha = 0.2 + 0.3 * a; ctx.drawImage(acv, 0, 0); ctx.globalAlpha = 1; for (const t of others) if (t.lens) lens(t); }
+  if (torch) { ctx.globalAlpha = 0.2 + 0.3 * a; ctx.drawImage(bcv, 0, 0); ctx.globalAlpha = 1; lens(torch); } // сам пучок и горящее стекло: днём бледнее
   ctx.globalCompositeOperation = 'source-over';
 }
 // метры и направление маркера — от персонажа, а не от центра экрана: у края карты камера стоит, а персонаж идёт
