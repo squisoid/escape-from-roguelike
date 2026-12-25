@@ -91,7 +91,7 @@ const squadLeft = () => S.squad.filter(a => a.down > 0 || dist(a, S.player) > 19
 function foeOf(e) {
   if (e.foe && !e.foe.dead && e.foeT > S.t) return e.foe;
   let b = S.player, bd = 1e9;
-  for (const c of [S.player, ...S.allies]) { if (c.dead) continue; const d = dist(c, e) * (los(S.m, e.x, e.y - 2, c.x, c.y - 2) ? 1 : 3) * (c === S.player ? 1.4 : 1); if (d < bd) { bd = d; b = c; } }
+  for (const c of [S.player, ...S.allies]) { if (c.dead) continue; const d = dist(c, e) * (shotClear(S.m, e.x, e.y - 2, c.x, c.y - 2) ? 1 : 3) * (c === S.player ? 1.4 : 1); if (d < bd) { bd = d; b = c; } }
   e.foeT = S.t + 0.4; return e.foe = b;
 }
 function allyHit(a, dmg, b) {
@@ -112,7 +112,7 @@ function updateAlly(a, dt) {
   a.scan -= dt;
   if (a.scan <= 0) {
     a.scan = 0.25; let b = null, bd = a.post ? 330 : 220;
-    for (const e of S.enemies) { const d = dist(a, e); if (!e.dead && d < bd && los(m, a.x, a.y - 2, e.x, e.y - 2)) { b = e; bd = d; } }
+    for (const e of S.enemies) { const d = dist(a, e); if (!e.dead && d < bd && shotClear(m, a.x, a.y - 2, e.x, e.y - 2)) { b = e; bd = d; } }
     if (b && !a.tgt) a.react = S.t + 0.3 + Math.random() * 0.4; a.tgt = b;
   }
   const e = a.tgt && !a.tgt.dead ? a.tgt : null, d = dist(a, p);

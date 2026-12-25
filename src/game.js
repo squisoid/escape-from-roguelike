@@ -527,7 +527,7 @@ function explode(x, y, own = S.player) {
   alertEnemies(x, y, 360);
   for (const c of [S.player, ...S.enemies, ...(S.friend ? [S.friend] : []), ...(S.allies || [])]) {
     if (c.dead) continue;
-    const d = Math.hypot(c.x - x, c.y - y); if (d > R || !los(S.m, x, y - 2, c.x, c.y - 2)) continue;
+    const d = Math.hypot(c.x - x, c.y - y); if (d > R || !shotClear(S.m, x, y - 2, c.x, c.y - 2)) continue;
     const a = Math.atan2(c.y - y, c.x - x), dmg = 110 * (1 - d / R) + 10;
     damage(c, dmg, { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, team: own.team, src: own, gun: 'grenade' });
   }
@@ -639,7 +639,7 @@ function updateEnemy(e, dt) {
   const d = dist(e, p), toP = Math.atan2(p.y - e.y, p.x - e.x);
   const df = toP - e.aim, fov = Math.abs(Math.atan2(Math.sin(df), Math.cos(df))) < 1.3;
   const sight = e.sight * (1 - S.ambient * 0.3) * (S.fogEv ? 0.55 : 1) * modStat(p.weapon, 'vis'); // фонарь и лазер выдают игрока
-  const sees = !p.dead && d < sight && (d < 50 || fov || e.state === 'combat') && los(m, e.x, e.y - 2, p.x, p.y - 2);
+  const sees = !p.dead && d < sight && (d < 50 || fov || e.state === 'combat') && los(m, e.x, e.y - 2, p.x, p.y - 2), clear = sees && shotClear(m, e.x, e.y - 2, p.x, p.y - 2); // видит поверх бочки, но пуля в ней застрянет
   raiseTo(e, sees && e.reload <= 0, dt); // вскинул — сейчас будет стрелять
   if (sees) {
     if (e.state !== 'combat') { e.state = 'combat'; e.react = 0.45 + Math.random() * 0.4; alertEnemies(e.x, e.y, 160); if (e.boss) bark(e, null, bossOf(e.bk).say); else if (e.crew) bark(e, 'spot', e.crew.say[Math.random() * e.crew.say.length | 0]); else if (!e.pmc && Math.random() < .6) bark(e, 'spot'); }
@@ -661,7 +661,7 @@ function updateEnemy(e, dt) {
   } else {
     if (sees) {
       turnTo(e, toP, dt, 10);
-      if (e.react <= 0 && e.cool <= 0 && e.reload <= 0) {
+      if (clear && e.react <= 0 && e.cool <= 0 && e.reload <= 0) {
         const wd = WEAPONS[e.weapon.id];
         if (e.weapon.mag > 0) {
           fire(e, e.aim, wd, (wd.spread * 1.6 + 0.05 + (e.moving ? 0.04 : 0)) * e.acc); e.weapon.mag--;
@@ -675,7 +675,8 @@ function updateEnemy(e, dt) {
       const ax = (p.x - e.x) / d, ay = (p.y - e.y) / d; let mx = -ay * e.sdir, my = ax * e.sdir;
       if (d > 150) { mx += ax; my += ay; } else if (d < 70) { mx -= ax; my -= ay; }
       const l = Math.hypot(mx, my);
-      if (l) { if (!moveChar(e, mx / l * 40 * e.spd * dt, my / l * 40 * e.spd * dt)) e.sdir = -e.sdir; e.moving = true; }
+      if (!clear) goTo(e, p.x, p.y, 40, dt); // обходит укрытие
+      else if (l) { if (!moveChar(e, mx / l * 40 * e.spd * dt, my / l * 40 * e.spd * dt)) e.sdir = -e.sdir; e.moving = true; }
     } else {
       e.lost += dt;
       if (goTo(e, e.last.x, e.last.y, 52, dt) || e.lost > 8) { e.state = 'search'; e.wait = 0; if (!e.pmc && Math.random() < .4) bark(e, 'lost'); }
@@ -2163,17 +2164,7 @@ function lightClip(g, l, sx, sy) {
   g.closePath(); g.clip();
 }
 // туман войны: всё, что вне прямой видимости, затемнено; враги там не рисуются
-// расстояние до первой непрозрачной клетки по лучу (обход сетки DDA)
-function rayDist(ox, oy, c, s, R) {
-  let tx = Math.floor(ox / T), ty = Math.floor(oy / T);
-  const stx = c > 0 ? 1 : -1, sty = s > 0 ? 1 : -1, ddx = Math.abs(T / (c || 1e-9)), ddy = Math.abs(T / (s || 1e-9));
-  let mx = (c > 0 ? (tx + 1) * T - ox : ox - tx * T) / Math.abs(c || 1e-9), my = (s > 0 ? (ty + 1) * T - oy : oy - ty * T) / Math.abs(s || 1e-9);
-  for (;;) {
-    let d; if (mx < my) { d = mx; mx += ddx; tx += stx; } else { d = my; my += ddy; ty += sty; }
-    if (d >= R) return R;
-    if (bulletSolid(S.m, tx, ty)) return d;
-  }
-}
+const rayDist = (ox, oy, c, s, R) => sightDist(S.m, ox, oy, c, s, R);
 function renderFog(sx, sy) {
   const p = S.player; if (S.kind === 'base' || p.dead) return;
   const R = S.fogEv ? 150 : 300, px = p.x - sx, py = p.y - 4 - sy;
@@ -2182,7 +2173,7 @@ function renderFog(sx, sy) {
   fctx.globalCompositeOperation = 'destination-out';
   const g = fctx.createRadialGradient(px, py, R * 0.55, px, py, R); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
   // лучи считаются точно по сетке (без ступенек), дальность сглаживается во времени, край размыт
-  const N = 240, ox = p.x, oy = p.y - 4, D = S.fogD = S.fogD && S.fogD.length === N ? S.fogD : new Float32Array(N).fill(R), k = Math.min(1, (S.fogDt || 0.016) * 14);
+  const N = 480, ox = p.x, oy = p.y - 4, D = S.fogD = S.fogD && S.fogD.length === N ? S.fogD : new Float32Array(N).fill(R), k = Math.min(1, (S.fogDt || 0.016) * 14);
   fctx.fillStyle = g; fctx.filter = 'blur(3px)'; fctx.beginPath();
   for (let i = 0; i < N; i++) {
     const a = i / N * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
@@ -2202,8 +2193,8 @@ function gunTorch(p, sx, sy) {
 // веер лучей от точки (x, y) на экране, стены проверяются от (gx, gy) на земле
 function beamRays(x, y, gx, gy, aim, half, len) {
   const out = [];
-  for (let i = 0; i <= 40; i++) {
-    const a = aim - half + 2 * half * i / 40, c = Math.cos(a), s = Math.sin(a), d = rayDist(gx, gy, c, s, len), e = d < len ? d + 5 : len; // подсветить край препятствия
+  for (let i = 0; i <= 120; i++) {
+    const a = aim - half + 2 * half * i / 120, c = Math.cos(a), s = Math.sin(a), d = rayDist(gx, gy, c, s, len), e = d < len ? d + 5 : len; // подсветить край препятствия
     out.push([x + c * e, y + s * e]);
   }
   return out;
