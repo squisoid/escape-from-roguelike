@@ -1,4 +1,4 @@
-// Картинки-комиксы после сюжетных заданий. Ключ — название задания, img — файл в img/story
+// Картинки-комиксы сюжетных заданий: показываются, как только цель выполнена, а не при сдаче. Ключ — название задания, img — файл в img/story
 const QUEST_COMICS = {
   'Свет в конце': { img: 'light', text: 'Генератор чихнул, закашлялся и загудел. Лампы под потолком загорелись одна за другой, и старый бункер впервые за годы стал похож на дом.' },
   'Место засады': { img: 'ambush', text: 'УАЗ командира всё ещё дымил у дороги. На экране планшета светился маршрут колонны, и точка засады была отмечена на нём заранее.' },
@@ -11,14 +11,25 @@ const QUEST_COMICS = {
   'Условный знак': { img: 'signal', text: 'Три огня на берегу, и три вспышки в ответ с тёмной воды. Впервые за долгое время к вам шли не стрелять, а говорить.' },
 };
 let questComicNext = null; // что показать, когда картинку закроют; null — картинки на экране нет
+// первые мгновения заставка не слушает клавиши и клики: игрок ещё жмёт E на генераторе или стреляет у выхода
+const COMIC_HOLD = 700; let comicAt = 0; // мс; когда заставка появилась
+const comicEarly = () => performance.now() - comicAt < COMIC_HOLD;
 const questComicSrc = c => `img/story/${c.img}.webp`;
-// заранее грузит картинку, пока открыто окно награды
-function questComicLoad(name) { const c = QUEST_COMICS[name]; if (c) new Image().src = questComicSrc(c); }
-// показывает картинку задания name, потом вызывает next; нет картинки — сразу next
-function questComic(name, next) {
-  const c = QUEST_COMICS[name]; if (!c) { next(); return; }
-  questComicNext = next;
-  showScreen(`<div class="comic" data-a="qcomic"><img src="${questComicSrc(c)}" alt=""><div class="ccap"><p><b class="cname">${name}</b>${c.text}</p>
+// взятое задание, у которого есть ещё не показанная картинка. Показанные помнит SAVE.comics = { id задания: 1 }
+const comicWaits = g => { const q = curQuest(g); return q && qState(g).active && QUEST_COMICS[q.name] && !(SAVE.comics || {})[q.id] ? q : null; };
+// заранее грузит картинки взятых заданий
+function questComicLoad() { for (const g in QUESTS) { const q = comicWaits(g); if (q) new Image().src = questComicSrc(QUEST_COMICS[q.name]); } }
+// цель выполнена; вынесенный предмет на экране итогов ещё в рюкзаке, а questReady вне базы смотрит только в схрон
+const comicReady = g => { const G = comicWaits(g) && curQuest(g).goal; return !!G && (G.type === 'story' ? invCount(SAVE.stash, STORY[G.k].item) + invCount(SAVE.backpack, STORY[G.k].item) > 0 : questReady(g)); };
+// цель сюжетного задания выполнена — показывает его картинку, потом вызывает next; показывать нечего — сразу next.
+// Звать там, где герой уже в безопасности: после постройки, на выходе из рейда, перед базой (смерть в рейде, старое сохранение)
+function questComic(next) {
+  const g = Object.keys(QUESTS).find(comicReady); if (!g) { next(); return; }
+  const q = curQuest(g), c = QUEST_COMICS[q.name];
+  // показанной считается закрытая картинка: если игру закрыли посреди неё, она появится снова
+  questComicNext = () => { (SAVE.comics = SAVE.comics || {})[q.id] = 1; writeSave(); next(); };
+  comicAt = performance.now();
+  showScreen(`<div class="comic" data-a="qcomic"><img src="${questComicSrc(c)}" alt=""><div class="ccap"><p><b class="cname">${q.name}</b>${c.text}</p>
     <div class="cnav"><span></span><button data-a="qcomic">Дальше [Пробел]</button></div></div></div>`);
 }
-function questComicClose() { const f = questComicNext; questComicNext = null; if (f) f(); }
+function questComicClose() { if (comicEarly()) return; const f = questComicNext; questComicNext = null; if (f) f(); }

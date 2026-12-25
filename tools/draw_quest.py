@@ -230,5 +230,6 @@ def crater(name):                                              # взорван�
     for x, y in ((9, 23), (65, 22), (26, 12), (47, 35), (40, 4), (69, 33), (5, 9)): s.put(np.hypot((X - x) / 1.3, Y - y) - 1.3, 1, SOIL * 1.3, 2, .5)
     s.save(name)
 
-for f, n in ((valve, 'q_valve'), (panel, 'q_panel'), (server, 'q_server'), (antenna, 'q_ant'), (tap, 'q_tap'), (jammer, 'q_jam'), (beacon, 'q_buoy'), (fire, 'q_fire')): f(n, False); f(n + '_on', True)
-radio('q_radio', 0, 0); radio('q_radio_gen', 1, 0); radio('q_radio_on', 1, 1); lantern('q_meet'); charge('q_charge'); crater('q_crater')
+if __name__ == '__main__':                                     # draw_sites.py берёт отсюда кисти
+    for f, n in ((valve, 'q_valve'), (panel, 'q_panel'), (server, 'q_server'), (antenna, 'q_ant'), (tap, 'q_tap'), (jammer, 'q_jam'), (beacon, 'q_buoy'), (fire, 'q_fire')): f(n, False); f(n + '_on', True)
+    radio('q_radio', 0, 0); radio('q_radio_gen', 1, 0); radio('q_radio_on', 1, 1); lantern('q_meet'); charge('q_charge'); crater('q_crater')

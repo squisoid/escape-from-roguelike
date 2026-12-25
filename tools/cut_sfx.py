@@ -1,5 +1,6 @@
 # Собирает src/sfx-data.js: режет записи, ровняет пиковую громкость, пакует в MP3 (нужны ffmpeg и numpy).
-# Запуск: python3 tools/cut_sfx.py ПАПКА — в ней распакованные архивы из CREDITS.md (lib, sg, foley, misc, cc, bang, boom).
+# Запуск: python3 tools/cut_sfx.py ПАПКА [имя ...] — в ней распакованные архивы из CREDITS.md (lib, sg, foley, misc, cc, bang, boom).
+# С именами записей (ar150 ar151 ...) пересобираются только они, остальные остаются как есть: нужен лишь их архив.
 import subprocess,numpy as np,os,base64,json,sys,tempfile
 from concurrent.futures import ThreadPoolExecutor
 D=os.path.join(sys.argv[1],'');TMP=tempfile.mkdtemp();L=D+'lib/Prepared SFX Library/';F=D+'foley/DailySounds_Real_Foley_SFX_CC-BY/WAV/DailySounds_';SR=44100
@@ -14,6 +15,9 @@ shot('svd','Mosin Nagant/M_21P.wav',[5.01,9.15],1.5)
 shot('sks','SKS/U_14P.wav',[6.75,13.29],1.2)
 shot('pm','Bersa/F_47P.wav',[.33,4.40],.9)
 shot('aps','Walther PPQ/X_39P.wav',[1.40,10.66],.9)
+shot('ar15','AR-15/D_32P.wav',[.70,5.65],1.2)
+shot('c45','1911/A_42P.wav',[.94,5.0],.9)
+shot('m44','Model 1894/L_23P.wav',[.57,4.12],1.2)
 shot('smg','Carl Gustav M45/G_31P.wav',[.31,3.50],.9)
 shot('pump','Nova/O_21P.wav',[.43,3.46],1.4)
 shot('dbl','CD/H_21P.wav',[.46,3.07],1.4)
@@ -31,6 +35,7 @@ for i,f in enumerate(['wooden_02','wooden_03']): s(f'wood{i}',D+f'cc/{f}.ogg',[.
 s('glass0',D+'cc/glass_01.ogg',0,.36)
 s('flesh0',D+'cc/hit_03.ogg',0,.3);s('flesh1',D+'cc/hit_04.ogg',.05,.3)
 C['boom0']=(D+'boom/explosions/explode.wav',0,1.6,'b');C['boom1']=(D+'bang/cannon_02.ogg',0,1.1,'b')
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','sfx-data.js');ONLY=sys.argv[2:]
 def load(f,ch=1):
     return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f,'-ac',str(ch),'-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout,np.float32).reshape(-1,ch)
 def shelf(x,f,db): # простая полка низов через БПФ
@@ -45,8 +50,11 @@ def make(kv):
     subprocess.run(['ffmpeg','-y','-v','error','-f','f32le','-ar',str(SR),'-ac',str(ch),'-i','-','-b:a',{'r':'192k','b':'80k'}.get(k,'64k'),o],input=x.astype(np.float32).tobytes(),check=True)
     r=lambda q:20*np.log10(np.sqrt((q**2).mean())+1e-9)
     return n,os.path.getsize(o),f'{N/SR:.2f}s src_pk={p0:.2f} rms200={r(x[:8820]):.1f} rms400+={r(x[17640:]) if N>18000 else 0:.1f}'
-with ThreadPoolExecutor(4) as p: R=list(p.map(make,C.items()))
+with ThreadPoolExecutor(4) as p: R=list(p.map(make,[(n,v) for n,v in C.items() if not ONLY or n in ONLY]))
 for r in R: print(*r)
 print(sum(r[1] for r in R))
-b=json.dumps({n:base64.b64encode(open(f'{TMP}/{n}.mp3','rb').read()).decode() for n in C},indent=0)
-open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','sfx-data.js'),'w').write('// Записи настоящего оружия и предметов: MP3 в base64, чтобы звук работал и при открытии index.html с диска.\n// Собирает tools/cut_sfx.py, авторы и лицензии — в CREDITS.md и SFX_CREDITS (src/sfx.js).\nconst SFX_DATA = '+b+';\n')
+old={}
+if ONLY: t=open(OUT).read();old=json.loads(t[t.index('{'):t.rindex('}')+1])
+new={r[0]:base64.b64encode(open(f'{TMP}/{r[0]}.mp3','rb').read()).decode() for r in R}
+b=json.dumps({n:new.get(n) or old[n] for n in C},indent=0)
+open(OUT,'w').write('// Записи настоящего оружия и предметов: MP3 в base64, чтобы звук работал и при открытии index.html с диска.\n// Собирает tools/cut_sfx.py, авторы и лицензии — в CREDITS.md и SFX_CREDITS (src/sfx.js).\nconst SFX_DATA = '+b+';\n')

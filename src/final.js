@@ -6,7 +6,7 @@ QUESTS.kira.push({ id: 'final', name: 'Прорыв', reward: {}, goal: { type: 
   text: 'Наши! Живые! До моста рукой подать, но всё забито людьми Грома. Один не пройдёшь, так что идём все: я, Шмель и Дед. Он уже чистит карабин и делает вид, что не волнуется.',
   give: 'Возьми побольше патронов и аптечек. Мы готовы, ждём только тебя.' });
 // взято особое задание со своей картой: 'siege' (siege.js) или 'final'
-const SPECIAL = { siege: { g: 'ded', name: 'Осада', at: 'left:17%;top:67%' }, final: { g: 'kira', name: 'Прорыв', at: 'left:90%;top:14%' } }; // g — кто даёт, at — где метка на карте района
+const SPECIAL = { siege: { g: 'ded', name: 'Осада', at: 'left:27%;top:56%' }, final: { g: 'kira', name: 'Прорыв', at: 'left:88.5%;top:15%' } }; // g — кто даёт, at — где метка на карте района
 const specialOn = t => { const g = SPECIAL[t] && SPECIAL[t].g, q = g && curQuest(g); return !!q && q.goal.type === t && qState(g).active && !questReady(g); };
 
 // ---------- Кто где ----------
@@ -14,7 +14,7 @@ MUSIC.TRACKS.final = 'military';
 LOOKS.guards.block = LOOKS.guards.grom; // остатки наёмников Грома
 LOOKS.bosses.block = { cap: '#8a2420', hair: '#2a2018', skin: '#c4956c', top: '#4c4e52', camo: '#3a3c40', vest: '#1a1c20', vest2: '#a8261f', pants: '#3a3c40', boots: '#111' };
 HUNT.block = { name: 'Рубеж', say: 'К мосту никого не пускать! Огонь!', hp: 300, w: 'rpk', helm: 'helm2', mods: { muzzle: 'comp_mg' }, acc: 0.75, spd: 0.85, nades: 2, sight: 260, loot: [['a545bp', 40], ['medkit', 1]],
-  crew: { name: 'Наёмник', w: ['ak74', 'akm'], hp: 80, acc: 0.9, armor: 'vest1', helm: 'helm2', nades: 1, mods: { grip: 'grip' }, say: ['Это они! Держать мост!', 'За Грома!', 'Не дать им уйти!'], loot: [['a545', 30, 0.6], ['medkit', 1, 0.35], ['bandage', 2, 0.4]] } };
+  crew: { name: 'Наёмник', w: ['ak74', 'akm', 'm16'], hp: 80, acc: 0.9, armor: 'vest1', helm: 'helm2', nades: 1, mods: { grip: 'grip' }, say: ['Это они! Держать мост!', 'За Грома!', 'Не дать им уйти!'], loot: [['a545', 30, 0.6], ['medkit', 1, 0.35], ['bandage', 2, 0.4]] } };
 // отряд: at — место в строю относительно героя, dmg — доля урона оружия (главная сила — герой), say — выкрики в бою, hurt — упал, up — встал
 const SQUAD = [
   { n: 'Кира', v: 'ранена', spr: () => SPR.kira, w: 'ak74', mods: { sight: 'reddot', grip: 'grip' }, hp: 130, dmg: 0.5, spd: 1.05, at: [14, -26], say: ['Слева чисто!', 'Вижу его!', 'Не останавливаемся!', 'Прикрываю, Сокол!'], hurt: 'Меня зацепило…', up: 'Я в строю.' },
@@ -91,7 +91,7 @@ const squadLeft = () => S.squad.filter(a => a.down > 0 || dist(a, S.player) > 19
 function foeOf(e) {
   if (e.foe && !e.foe.dead && e.foeT > S.t) return e.foe;
   let b = S.player, bd = 1e9;
-  for (const c of [S.player, ...S.allies]) { if (c.dead) continue; const d = dist(c, e) * (los(S.m, e.x, e.y - 2, c.x, c.y - 2) ? 1 : 3) * (c === S.player ? 1.4 : 1); if (d < bd) { bd = d; b = c; } }
+  for (const c of [S.player, ...S.allies]) { if (c.dead) continue; const d = dist(c, e) * (shotClear(S.m, e.x, e.y - 2, c.x, c.y - 2) ? 1 : 3) * (c === S.player ? 1.4 : 1); if (d < bd) { bd = d; b = c; } }
   e.foeT = S.t + 0.4; return e.foe = b;
 }
 function allyHit(a, dmg, b) {
@@ -112,7 +112,7 @@ function updateAlly(a, dt) {
   a.scan -= dt;
   if (a.scan <= 0) {
     a.scan = 0.25; let b = null, bd = a.post ? 330 : 220;
-    for (const e of S.enemies) { const d = dist(a, e); if (!e.dead && d < bd && los(m, a.x, a.y - 2, e.x, e.y - 2)) { b = e; bd = d; } }
+    for (const e of S.enemies) { const d = dist(a, e); if (!e.dead && d < bd && shotClear(m, a.x, a.y - 2, e.x, e.y - 2)) { b = e; bd = d; } }
     if (b && !a.tgt) a.react = S.t + 0.3 + Math.random() * 0.4; a.tgt = b;
   }
   const e = a.tgt && !a.tgt.dead ? a.tgt : null, d = dist(a, p);

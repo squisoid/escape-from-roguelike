@@ -131,6 +131,55 @@ function recoilOf(c) { const k = 1 - (S.t - (c.recT ?? -9)) / 0.1; return k > 0 
 // камеру толкает против выстрела (или от взрыва), и она возвращается
 function kickCam(dx, dy) { const x = (S.kx || 0) + dx, y = (S.ky || 0) + dy, l = Math.hypot(x, y), k = l > 6 ? 6 / l : 1; S.kx = x * k; S.ky = y * k; }
 
+// ---------- Полёт гранаты ----------
+// сплошной след там, где она пролетела, точки там, где полетит, и метка на месте взрыва. Свои светлые, вражеские красные
+const NADE_TAIL = 0.9; // столько секунд держится след: дуга видна целиком, когда граната уже упала
+const NADE_COL = { own: ['255,214,120', '#fff3cf'], foe: ['255,84,50', '#ffc2a8'] };
+// чужую гранату видно только там, куда герой может смотреть; сквозь крыши не видно никакую
+function nadeSeen(n, x, y) {
+  const p = S.player; if (S.m.houses && roofed(x, y)) return false;
+  if (n.own.team === 0 || p.dead) return true;
+  const d = Math.hypot(x - p.x, y - p.y); return d < 60 || d < (S.fogEv ? 150 : 300) && los(S.m, p.x, p.y - 4, x, y - 4);
+}
+function nadeTrail(n) {
+  if (n.quest) return; // заложенная шашка не летит
+  const R = n.tr || (n.tr = []), l = R[R.length - 1];
+  while (R.length && S.t - R[0].t > NADE_TAIL) R.shift();
+  if (!l || Math.hypot(n.x - l.x, n.y - n.z - l.y + l.z) > 0.7) R.push({ x: n.x, y: n.y, z: n.z, t: S.t });
+}
+// путь до взрыва, с отскоками
+function nadeAhead(n) {
+  const q = { x: n.x, y: n.y, z: n.z, vx: n.vx, vy: n.vy, vz: n.vz }, R = [];
+  for (let t = n.fuse; t > 0; t -= 1 / 60) { nadeStep(q, 1 / 60); R.push({ x: q.x, y: q.y, z: q.z }); if (!q.z && !q.vz && Math.hypot(q.vx, q.vy) < 1) break; }
+  return R;
+}
+function drawNadePaths(sx, sy) {
+  for (const n of S.nades) {
+    if (n.quest || !n.tr) continue;
+    const [rgb, core] = NADE_COL[n.own.team === 0 ? 'own' : 'foe'], A = nadeAhead(n), end = A[A.length - 1] || n;
+    let px = n.x, py = n.y - n.z, go = 0;
+    for (const q of A) { // точка через каждые 6 пикселей пути
+      const y = q.y - q.z; go += Math.hypot(q.x - px, y - py); px = q.x; py = y;
+      if (go >= 6) { go = 0; if (nadeSeen(n, q.x, q.y)) P(ctx, `rgba(${rgb},.6)`, Math.round(q.x - sx), Math.round(y - sy) - 2, 1, 1); }
+    }
+    if (nadeSeen(n, end.x, end.y)) { // метка на земле
+      const x = Math.round(end.x - sx), y = Math.round(end.y - sy), k = (S.t * 6 | 0) % 2, c = `rgba(${rgb},.8)`;
+      for (const d of [-1, 1]) { P(ctx, c, x + d * (6 + k) - (d > 0 ? 2 : 0), y, 3, 1); P(ctx, c, x, y + d * (3 + k), 1, 1); }
+    }
+    ctx.lineCap = 'round';
+    for (const [w, al] of [[4, .22], [1.5, .9]]) for (let i = 1; i < n.tr.length; i++) { // свечение, потом сама линия; к хвосту тоньше и бледнее
+      const a = n.tr[i - 1], b = n.tr[i], k = 1 - (S.t - b.t) / NADE_TAIL; if (k <= 0 || !nadeSeen(n, b.x, b.y)) continue;
+      ctx.strokeStyle = `rgba(${rgb},${al * k})`; ctx.lineWidth = w * (0.4 + 0.6 * k); ctx.beginPath(); ctx.moveTo(a.x - sx, a.y - a.z - sy - 2); ctx.lineTo(b.x - sx, b.y - b.z - sy - 2); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    if (nadeSeen(n, n.x, n.y)) { // сама граната: светлый ободок, чтобы не терялась на тёмной земле
+      const x = n.x - sx | 0, y = (n.y - sy | 0) - (n.z | 0);
+      P(ctx, core, x - 2, y - 3, 5, 3); P(ctx, core, x - 1, y - 4, 3, 5); P(ctx, '#3a4a2a', x - 1, y - 3, 3, 3); P(ctx, '#8a8f96', x, y - 4, 1, 1);
+      if (n.fuse < 0.6 && (S.t * 12 | 0) % 2) P(ctx, '#ff4a2a', x, y - 2, 1, 1);
+    }
+  }
+}
+
 // ---------- Взрыв гранаты ----------
 // клубы огня разлетаются, остывают из белого в тёмно-красный и становятся дымом; по земле расходится пыль, летят комья
 function boomFx(x, y) {

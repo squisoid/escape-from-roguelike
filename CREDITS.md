@@ -19,7 +19,7 @@ Recordings are cut, level-matched and packed as MP3 into `src/sfx-data.js` by `t
 
 | What | Pack | Author | License | Source |
 |---|---|---|---|---|
-| Gunshots (AK-47, SKS, Mosin, Bersa, Walther PPQ, Carl Gustav M45, Benelli Nova, Charles Daly shotgun) | The Free Firearm Sound Library | Ben Jaszczak et al. | CC0 | https://opengameart.org/content/the-free-firearm-sound-library |
+| Gunshots (AK-47, SKS, Mosin, Bersa, Walther PPQ, Carl Gustav M45, Benelli Nova, Charles Daly shotgun, AR-15, M1911, Marlin 1894) | The Free Firearm Sound Library | Ben Jaszczak et al. | CC0 | https://opengameart.org/content/the-free-firearm-sound-library |
 | Rifle reload | Gun reload sounds | SpringySpringo | CC0 | https://opengameart.org/content/gun-reload-sounds |
 | Pistol reload | Handgun reload sound effect | zer0_sol | CC0 | https://opengameart.org/content/handgun-reload-sound-effect |
 | Shotgun shells, rack | Shotgun reload sound effects | zer0_sol | CC0 | https://opengameart.org/content/shotgun-reload-sound-effects |
