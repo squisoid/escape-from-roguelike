@@ -288,7 +288,7 @@ function cyl(g, x, y, w, h, pal) { for (let i = 0; i < w; i++) { const u = (i + 
 // верх: генераторная | мастерская | шлюз | медпункт | тир; середина и низ: схрон, спальня | общий зал | связь
 function buildBase(save) {
   const m = newMap(38, 21, 'D'), L = save.modules, g = L.generator;
-  m.name = 'База'; m.ambient = g ? 0.34 : 0.72; m.rain = false; m.seed = 3;
+  m.seeFurn = true; m.name = 'База'; m.ambient = g ? 0.34 : 0.72; m.rain = false; m.seed = 3;
   fill(m, 1, 2, 8, 6, 'M'); fill(m, 9, 2, 8, 7, '_'); fill(m, 17, 0, 5, 9, 'M'); fill(m, 23, 2, 7, 7, 'K'); fill(m, 30, 2, 7, 11, '_'); fill(m, 1, 9, 9, 5, '_'); fill(m, 30, 14, 7, 6, 'M');
   const W = (x, y, w, h, b = 'bw') => blocks(m, x, y, w, h, b);
   W(0, 0, 38, 1); W(0, 1, 38, 1, 'bn'); W(0, 1, 1, 20); W(37, 1, 1, 20); W(0, 20, 38, 1);

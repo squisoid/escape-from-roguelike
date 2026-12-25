@@ -20,8 +20,43 @@ function enemy(m, tx, ty, o = {}) { m.enemies.push(Object.assign({ tx, ty }, o))
 function solidAt(m, tx, ty) { return !inb(m, tx, ty) || !!m.block[ty * m.w + tx]; }
 function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water' && b !== 'low' && !WIN_OF[b]; }
 function solidPx(m, x, y) { return solidAt(m, Math.floor(x / T), Math.floor(y / T)); }
-// прямая видимость: шаги по 4px, забор и барьеры не мешают
-function los(m, x0, y0, x1, y1) {
+// Что не заслоняет обзор и свет, хотя пройти и прострелить нельзя: низкое (бочки, шины), решётчатое (тележка, качели) и тонкие столбы.
+// Новый такой предмет — добавить сюда; остальное закрывает вид целой клеткой
+const SEE_PAST = new Set(['barrel', 'firebarrel', 'lamp', 'd_cart', 'd_bollard', 'd_pallets', 'd_tires', 'd_hedgehog', 'd_sleepers', 'd_pipes', 'd_sandbags', 'd_well', 'd_billboard', 'd_signal',
+  's_planks', 's_coal', 's_sand', 's_swing', 's_slide', 's_crane', 's_flag', 'q_tap', 'q_buoy', 'q_fire', 'q_ant']);
+const TRUNK_R = 4, SPR_W = {}; // ствол дерева — круг, а не клетка; SPR_W — сколько клеток занимает декор
+// клетки с такими предметами: номер → радиус (0 — видно насквозь); пересчёт, когда на карте появился новый предмет
+function seeCells(m) {
+  if (m.see && m.seeN === m.objs.length) return m.see;
+  if (!SPR_W.d_pipes) for (const l of Object.values(DECOR)) for (const [k, w] of l) SPR_W[k] = w;
+  m.see = new Map(); m.seeN = m.objs.length;
+  for (const o of m.objs) {
+    const k = o.type === 'decor' ? o.spr : o.type, r = k === 'tree' ? TRUNK_R : SEE_PAST.has(String(k).replace(/_(on|gen)$/, '')) ? 0 : -1; if (r < 0) continue;
+    const n = o.cells || SPR_W[k] || 1, x0 = Math.round((o.x - n * T / 2) / T); for (let i = 0; i < n; i++) m.see.set(o.ty * m.w + x0 + i, r);
+  }
+  return m.see;
+}
+// закрывает ли клетка вид: −1 целиком, 0 нет, больше 0 — только круг этого радиуса в середине
+function sightCell(m, tx, ty) {
+  if (!bulletSolid(m, tx, ty)) return 0; if (!inb(m, tx, ty) || m.block[ty * m.w + tx] !== 'o') return -1;
+  return m.seeFurn ? 0 : seeCells(m).get(ty * m.w + tx) ?? -1;
+}
+// расстояние до первой преграды для взгляда и света по лучу (обход сетки DDA), не дальше R
+function sightDist(m, ox, oy, c, s, R) {
+  let tx = Math.floor(ox / T), ty = Math.floor(oy / T);
+  const stx = c > 0 ? 1 : -1, sty = s > 0 ? 1 : -1, ddx = Math.abs(T / (c || 1e-9)), ddy = Math.abs(T / (s || 1e-9));
+  let mx = (c > 0 ? (tx + 1) * T - ox : ox - tx * T) / Math.abs(c || 1e-9), my = (s > 0 ? (ty + 1) * T - oy : oy - ty * T) / Math.abs(s || 1e-9);
+  for (;;) {
+    let d; if (mx < my) { d = mx; mx += ddx; tx += stx; } else { d = my; my += ddy; ty += sty; }
+    if (d >= R) return R;
+    const r = sightCell(m, tx, ty); if (r < 0) return d;
+    if (r) { const qx = tx * T + T / 2 - ox, qy = ty * T + T - 5 - oy, side = qx * s - qy * c; if (Math.abs(side) < r) { d = qx * c + qy * s - Math.sqrt(r * r - side * side); if (d > 0) return Math.min(d, R); } }
+  }
+}
+// видно ли точку: то же, что закрывает свет и туман
+function los(m, x0, y0, x1, y1) { const dx = x1 - x0, dy = y1 - y0, R = Math.hypot(dx, dy) - 4; return R <= 0 || sightDist(m, x0, y0, dx / (R + 4), dy / (R + 4), R) >= R; }
+// долетит ли пуля или осколок: шаги по 4px, забор и барьеры не мешают. Видно бывает и то, что прикрыто бочкой
+function shotClear(m, x0, y0, x1, y1) {
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 4);
   for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (bulletSolid(m, Math.floor(x / T), Math.floor(y / T))) return false; }
   return true;
