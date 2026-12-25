@@ -171,7 +171,7 @@ function mkEnemy(e, kind) {
     if (own) c.pack = own[0]; else if (e.pmc || Math.random() < 0.1 * d) c.pack = d >= 4 && Math.random() < .4 ? 'pack3' : Math.random() < .5 ? 'pack2' : 'pack1';
     if (!B && !e.pmc && !C) { if (WEAPONS[w].cls === 'rifle') Object.assign(c, { sight: 300, acc: 0.7 }); else if (WEAPONS[w].cls === 'shotgun') c.spd = 1.25; else if (WEAPONS[w].cls === 'mg') { c.max = c.hp = FOE.gunnerHp; c.spd = 0.85; } }
   }
-  const ap = kind === 'raid' && !e.pmc && !B && Math.random() < Math.max(0, S.m.danger - 3) * FOE.ap && AP_OF[WEAPONS[w].ammo];
+  const ap = kind === 'raid' && Math.random() < (e.pmc || B && S.m.danger >= 3 ? FOE.eliteAp : B ? 0 : Math.max(0, S.m.danger - 3) * FOE.ap) && AP_OF[WEAPONS[w].ammo];
   return Object.assign(c, { weapon: Object.assign({ id: w, mag: magOf({ id: w, mods }), mods }, ap ? { ammo: ap } : {}), boss: !!e.boss, home: { x: c.x, y: c.y }, state: 'idle', path: null, repath: 0, react: 0,
     wait: Math.random() * 2, strafe: 0, sdir: 0, last: null, lost: 0, dmgMul: pro ? 0.6 : B ? FOE.bossDmg : FOE.dmg, sight: c.sight || (B ? B.sight || 240 : e.pmc ? 260 : 200), spd: c.spd || 1, acc: c.acc || 1, burst: 0, aim: Math.random() * 6 });
 }
