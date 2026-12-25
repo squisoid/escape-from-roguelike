@@ -1278,8 +1278,8 @@ function slotPlan(it, src, s) {
 let noteT = 0;
 function dragNote(text, bad, ms) {
   const n = $('dnote'); clearTimeout(noteT); n.className = text ? (bad ? 'bad' : '') : 'hidden'; if (!text) return;
-  n.textContent = text; const b = n.getBoundingClientRect(), x = drag ? drag.x : ptr.x, y = drag ? drag.y : ptr.y;
-  n.style.left = clamp(x + 18, 4, innerWidth - b.width - 4) + 'px'; n.style.top = clamp(y + 26, 4, innerHeight - b.height - 4) + 'px';
+  n.textContent = text; const x = (drag ? drag.x : ptr.x) / UI, y = (drag ? drag.y : ptr.y) / UI;
+  n.style.left = clamp(x + 18, 4, uiW() - n.offsetWidth - 4) + 'px'; n.style.top = clamp(y + 26, 4, uiH() - n.offsetHeight - 4) + 'px';
   if (ms) noteT = setTimeout(() => n.classList.add('hidden'), ms);
 }
 function dropAt(it, src, i, loc, at, cx, cy) {
@@ -1339,7 +1339,7 @@ function dragShow() {
   if (!drag.el) { drag.el = document.createElement('div'); drag.el.id = 'ghost'; document.body.appendChild(drag.el); $('tip').classList.add('hidden'); closeMenu(); }
   drag.el.className = area(drag.ref) > 1 ? 'big' : '';
   if (drag.elR !== drag.r) { drag.el.innerHTML = itemImg(drag.ref, drag.r); drag.elR = drag.r; }
-  drag.el.style.cssText = `--c:${px}px;--w:${w};--h:${h};left:${drag.x - drag.gx * px}px;top:${drag.y - drag.gy * px}px`;
+  drag.el.style.cssText = `--c:${px / UI}px;--w:${w};--h:${h};left:${(drag.x - drag.gx * px) / UI}px;top:${(drag.y - drag.gy * px) / UI}px`;
   document.querySelectorAll('.over').forEach(x => x.classList.remove('over', 'no')); document.querySelectorAll('.tmark').forEach(x => x.remove());
   drag.to = null; let say = null;
   const t = document.elementFromPoint(drag.x, drag.y), g = t && t.closest('.tg[data-drop]'), d = t && t.closest('[data-drop]');
@@ -1443,7 +1443,7 @@ function partMenu(src, it, x, y) {
   };
   placeMenu(x, y);
 }
-function placeMenu(x, y) { const el = $('cmenu'); el.classList.remove('hidden'); el.style.left = Math.min(x, innerWidth - el.offsetWidth - 4) + 'px'; el.style.top = Math.min(y, innerHeight - el.offsetHeight - 4) + 'px'; }
+function placeMenu(x, y) { const el = $('cmenu'); el.classList.remove('hidden'); el.style.left = Math.min(x / UI, uiW() - el.offsetWidth - 4) + 'px'; el.style.top = Math.min(y / UI, uiH() - el.offsetHeight - 4) + 'px'; }
 function itemMenu(src, i) {
   const slot = src.startsWith('slot:'), inv = invOf(src), it = slot ? SAVE[src.slice(5)] : inv && inv[i]; if (!it) return [];
   if (src === 'shop') return [[`Купить в схрон за ${buyCost(it)} ₽`, () => buy(it)], ['Купить в рюкзак', () => buy(it, null, 'bag')]];
@@ -1849,8 +1849,8 @@ addEventListener('mousemove', e => {
   if (!t || drag) { tip.classList.add('hidden'); return; }
   if (tip.dataset.src !== t.dataset.t) { tip.innerHTML = t.dataset.t; tip.dataset.src = t.dataset.t; }
   tip.classList.remove('hidden');
-  tip.style.left = Math.min(e.clientX + 16, innerWidth - tip.offsetWidth - 8) + 'px';
-  tip.style.top = Math.min(e.clientY + 16, innerHeight - tip.offsetHeight - 8) + 'px';
+  tip.style.left = Math.min(e.clientX / UI + 16, uiW() - tip.offsetWidth - 8) + 'px';
+  tip.style.top = Math.min(e.clientY / UI + 16, uiH() - tip.offsetHeight - 8) + 'px';
 });
 
 // ---------- Вызов по рации ----------
@@ -1889,7 +1889,7 @@ function radioClose() { clearTimeout(radioT); typing = typing.filter(j => !$('rp
 function radioDodge() {
   const el = $('rpop'), p = S.player; if (el.classList.contains('off')) return;
   if (TOUCH) { if (toCss(p.x, p.y + 6).y > innerHeight * 0.62) el.classList.add('top'); return; } // по бокам стики: уезжает наверх
-  const W = innerWidth, a = toCss(p.x - 12, p.y - 30), b = toCss(p.x + 12, p.y + 6), w = el.offsetWidth, sw = Math.min(460, W / 2 - 50), top = el.offsetTop;
+  const W = uiW(), a = toCss(p.x - 12, p.y - 30), b = toCss(p.x + 12, p.y + 6), w = el.offsetWidth, sw = Math.min(460, W / 2 - 50), top = el.offsetTop;
   if (b.y < top || a.y > top + el.offsetHeight) return;
   const free = { '': [(W - w) / 2, (W + w) / 2], r: [W - sw - 10, W - 10], l: [10, sw + 10] }, ok = k => b.x < free[k][0] || a.x > free[k][1], now = el.dataset.side || '';
   if (ok(now)) return;
@@ -2442,7 +2442,7 @@ function headCss(c, up) {
   const l = S.lens, x = c.x - S.cx, y = c.y - S.cy; if (!l || Math.hypot(x - l.x, y - 12 - l.y) > l.q) return toCss(c.x, c.y - up);
   return toCss(S.cx + l.x + (x - l.x) * l.M, S.cy + Math.max(l.y - l.R, l.y + (y - 22 - l.y) * l.M) - up + 22);
 }
-function toCss(wx, wy) { const k = scale / zoom; return { x: (wx - S.cx) * k, y: (wy - S.cy) * k }; }
+function toCss(wx, wy) { const k = scale / zoom / UI; return { x: (wx - S.cx) * k, y: (wy - S.cy) * k }; }
 function updateHUD(it) {
   if (screenOn) return;
   const p = S.player, w = p.weapon;
