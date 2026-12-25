@@ -11,6 +11,8 @@ const SFX_CREDITS = [
 const GUN_SND = {
   pm: ['pm', 1, .75], aps: ['aps', 1, .75], kedr: ['smg', 1, .75], ak74: ['ak', 1, .95], akm: ['akm', 1, 1], rpk: ['ak', .95, 1],
   sks: ['sks', 1, 1], svd: ['svd', 1, 1.05], mp133: ['pump', 1, 1.05], toz: ['dbl', 1, 1.05],
+  obrez: ['dbl', 1.05, 1.1], aks74u: ['ak', 1.05, .95], bizon: ['smg', .95, .75], mosin: ['svd', 1, 1.05], saiga: ['pump', 1.04, 1.05], val: ['ak', .9, .9], pkm: ['akm', .95, 1.05],
+  m16: ['ar15', 1, .95], deagle: ['m44', 1, .95], mp5: ['aps', 1, .75], ump: ['c45', 1, .75],
 };
 const SFX = {
   ac: null, nb: null, ambG: null, buf: {}, bus: null, rev: null, last: {},
@@ -86,7 +88,7 @@ const SFX = {
         return;
       }
     }
-    const k = { pm: 0, aps: 0, kedr: 0, mp133: 2, toz: 2 }[id] ?? 1; // записи ещё не готовы
+    const k = { pm: 0, aps: 0, kedr: 0, mp133: 2, toz: 2, obrez: 2, saiga: 2, bizon: 0, mp5: 0, ump: 0, deagle: 0 }[id] ?? 1; // записи ещё не готовы
     this.noise([0.16, 0.22, 0.35][k], [2400, 1600, 900][k] * (h && h.muff ? 0.3 : 1), v * quiet, 'lowpass', 1, pan); this.tone(130, 0.12, v * quiet * 0.5, 'sine', 40, pan);
   },
   boom(h) {
@@ -107,12 +109,13 @@ const SFX = {
   // пуля просвистела рядом
   whiz(pan) { if (this.rare('whiz', 0.06)) { this.noise(0.09, 3200 + Math.random() * 1500, 0.3, 'bandpass', 3, pan); this.noise(0.03, 6000, 0.16, 'highpass', 1, pan); } },
   brass(hull, h) { if (h.v > 0 && this.rare('brass', 0.05)) this.play(hull ? 'hull0' : 'brass' + (Math.random() * 3 | 0), 0.11 * h.v, { pan: h.pan, rate: 0.9 + Math.random() * 0.25 }); },
+  boltAct() { this.play('bolt', 0.42, { wait: 0.35 }); },
   pump() { this.play('pumpact', 0.4, { wait: 0.2 }); },
   // перезарядка по ходу полоски: магазин вынут, вставлен, затвор. n — сколько патронов досылают в дробовик; alive() — не прервана ли
   reloadGun(w, dur, n, h, alive = () => true) {
     const at = (k, name, vol, rate) => setTimeout(() => { if (alive()) this.play(name, vol * (h ? h.v * 0.7 : 1), { rate: rate || 1, pan: h ? h.pan : 0, lp: h && h.muff ? 1700 : 0 }); }, k * dur * 1000);
     const W = WEAPONS[w.id];
-    if (W.cls === 'shotgun') {
+    if (W.cls === 'shotgun' && !W.box) {
       const pumpG = w.id === 'mp133', k = Math.max(1, Math.min(n || 1, Math.floor(dur * 0.8 / 0.3)));
       for (let i = 0; i < k; i++) at(0.04 + i / k * 0.74, 'shell0', 0.42, 0.95 + Math.random() * 0.1);
       at(0.84, pumpG ? 'rack' : 'magin', 0.4);

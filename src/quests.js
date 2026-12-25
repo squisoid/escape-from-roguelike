@@ -125,28 +125,34 @@ const giverOpen = g => !GIVER[g].open || GIVER[g].open(); // задания да
 // Не закрывать то, что нужно для построек (PARTS) и для целей «принести»: задания встанут
 const SHOP_OPEN = {
   stew: ['kedr', 'grenade'],
-  wiring: ['tlight', 'tlight_p', 'comp_p', 'comp_smg'],
+  wiring: ['obrez', 'tlight', 'tlight_p', 'comp_p', 'comp_smg'],
   rivals: ['aps', 'mp133', 'helm1'],
-  caches: ['grip', 'mag_p', 'mag_smg'],
+  caches: ['aks74u', 'grip', 'mag_p', 'mag_smg'],
   iron: ['ak74', 'reddot'],
   sniper: ['sks', 'comp_r'],
-  gold: ['vest2', 'helm2'],
-  tapes: ['laser', 'laser_p', 'cobra'],
-  jack: ['sup', 'sup_p', 'sup_smg', 'sup_r'],
+  purge: ['mosin'],
+  gold: ['bizon', 'vest2', 'helm2'],
+  tapes: ['mp5', 'a919', 'laser', 'laser_p', 'cobra'],
+  jack: ['deagle', 'a50', 'a939', 'sup', 'sup_p', 'sup_smg', 'sup_r'],
   secrets: ['key_city', 'key_port', 'key_rail', 'key_mall', 'key_military'],
   beacons: ['rpk', 'mag_mg', 'comp_mg'],
-  bosun: ['pack3'],
-  antiques: ['helm3'],
-  owner: ['vest3'],
+  bosun: ['saiga', 'pack3'],
+  antiques: ['ump', 'a45', 'helm3'],
+  owner: ['m16', 'a556', 'vest3'],
   foreman: ['pack2'],
   cipher: ['pso'],
   switchman: ['akm', 'extmag', 'comp'],
   colonel: ['svd', 'mag_r'],
+  shmel: ['pkm'],
+  quiet: ['val'],
 };
 const SHOP_LOCK = {}; // товар: [кто даёт задание, само задание]
 for (const g in QUESTS) for (const q of QUESTS[g]) for (const id of SHOP_OPEN[q.id] || []) SHOP_LOCK[id] = [g, q];
 // почему товар ещё не продаётся; пусто — продаётся
-function shopLocked(id) { const L = SHOP_LOCK[id]; return L && !qState(L[0]).done[L[1].id] ? `Появится после задания ${GIVER[L[0]].gen} «${L[1].name}»` : ''; }
+function shopLocked(id) {
+  if (ITEMS[id].type === 'key' && !locOpen(ITEMS[id].loc)) return `Появится, когда откроется локация «${LOCATIONS[ITEMS[id].loc].name}»`; // ключ от закрытой локации не нужен
+  const L = SHOP_LOCK[id]; return L && !qState(L[0]).done[L[1].id] ? `Появится после задания ${GIVER[L[0]].gen} «${L[1].name}»` : '';
+}
 
 // ---------- Состояние ----------
 // SAVE.q[кто] = { done: {id: 1}, cur: id взятого, active, prog }. Раньше хранился номер в списке (i): порядок с тех пор поменялся, номера переводятся в id
@@ -219,6 +225,33 @@ function storyWhy(k) {
   return `Откроется после задания Деда «${QUESTS.ded[QUESTS.ded.findIndex(x => x.id === s.id) - 1].name}».`;
 }
 
+// ---------- Какие локации открыты ----------
+// SAVE.locs = { id: 1 }: сначала только LOC_FIRST, остальные — когда у кого-то появилось задание на них (взято или ещё нет). Открытая больше не закрывается
+const LOC_FIRST = 'forest';
+const questLoc = q => q.goal.type === 'story' ? STORY[q.goal.k].loc : q.goal.loc;
+const questLocs = () => Object.keys(QUESTS).map(curQuest).filter(Boolean).map(questLoc).filter(k => LOCATIONS[k]);
+function openedLocs() {
+  if (SAVE.locs) return SAVE.locs;
+  // сохранение старше этого правила: открыто всё, где игрок бывал. Журнал рейдов вёлся не всегда; если в нём не все рейды, бывал он где угодно — ничего не закрываем
+  const L = { [LOC_FIRST]: 1 }, add = k => { if (LOCATIONS[k]) L[k] = 1; }, runs = SAVE.runs || [];
+  runs.forEach(r => add(r.loc)); Object.keys(SAVE.wanted || {}).forEach(add); questLocs().forEach(add);
+  for (const g in QUESTS) for (const q of QUESTS[g]) if (qState(g).done[q.id]) add(questLoc(q));
+  if (new Set(runs.map(r => r.n)).size < SAVE.raids) Object.keys(LOCATIONS).forEach(add);
+  return SAVE.locs = L;
+}
+const locOpen = k => !LOCATIONS[k] || !!openedLocs()[k];
+// открыть локации, на которых появились задания; возвращает только что открытые
+function openLocs() {
+  const L = openedLocs(), fresh = [...new Set(questLocs())].filter(k => !L[k]);
+  for (const k of fresh) { L[k] = 1; log(`Открыта новая локация: ${LOCATIONS[k].name}`, 'acc'); }
+  if (fresh.length) writeSave(); return fresh;
+}
+// чем открыть закрытую: задание, после которого у кого-то появится первое задание на ней
+function locWhy(loc) {
+  const by = Object.keys(QUESTS).filter(giverOpen).map(g => { const i = QUESTS[g].findIndex(q => questLoc(q) === loc); return i > 0 ? `${GIVER[g].gen} «${QUESTS[g][i - 1].name}»` : ''; }).filter(Boolean);
+  return `Откроется после задания ${by.join(' или ')}.`;
+}
+
 // задание у того, кто его даёт: слова — в рамке с портретом, дело — в карточке под ней
 function questHTML(g, line) {
   const st = qState(g), q = curQuest(g), live = { live: g !== 'trader' };
@@ -238,6 +271,7 @@ const rewardExtra = id => ITEMS[id].type === 'weapon' ? { mag: 0 } : ITEMS[id].d
 function giveReward(r) { SAVE.money = (SAVE.money || 0) + (r.money || 0); for (const [k, n] of r.items || []) giveHome(k, n, rewardExtra(k)); }
 function questDone(g) {
   if (!questReady(g)) return;
+  if (comicWaits(g)) { questComic(() => questDone(g)); return; } // цель была выполнена ещё до взятия задания: картинку показать было негде
   const q = curQuest(g), st = qState(g);
   if (q.goal.type === 'fetch') for (const [k, v] of Object.entries(q.goal.items)) homeTake(k, v);
   if (q.goal.type === 'story') { homeTake(STORY[q.goal.k].item, 1); SAVE.story = q.goal.k + 1; }
@@ -245,8 +279,8 @@ function questDone(g) {
   st.done[q.id] = 1; Object.assign(st, { active: false, cur: null, prog: 0 }); gainExp(EXP.quest);
   if (S.kind === 'base') residents(S.m);
   writeSave();
-  const nx = curQuest(g);
-  showReward({ name: q.name, who: q.who || g, live: g !== 'trader', text: q.done, reward: q.reward, opens: SHOP_OPEN[q.id], next: nx ? `Следующее задание ${GIVER[g].gen}: «${nx.name}».` : '' });
+  const nx = curQuest(g), locs = openLocs();
+  showReward({ name: q.name, who: q.who || g, live: g !== 'trader', text: q.done, reward: q.reward, opens: SHOP_OPEN[q.id], folk: folkCame(g, q.id), locs, next: nx ? `Следующее задание ${GIVER[g].gen}: «${nx.name}».` : '' });
 }
 
 // ---------- Окно награды ----------
@@ -254,15 +288,12 @@ const rewardQ = []; let rewardW = null; // очередь окон и то, чт
 function showReward(w) { rewardQ.push(w); if (!rewardW) rewardNext(); }
 function rewardNext() {
   const w = rewardW = rewardQ.shift(); if (!w) { rewardW = null; hideScreen(); refreshPanel(); return; }
-  questComicLoad(w.name);
   const r = w.reward; TYPED.delete(w.text); SFX.tone(520, 0.12, 0.08, 'triangle'); setTimeout(() => SFX.tone(780, 0.3, 0.08, 'triangle'), 120);
   showScreen(`<div class="box rwd"><h1 class="ok">КВЕСТ ВЫПОЛНЕН</h1><p class="rwn">«${w.name}»</p>${radioCall(w.who, w.text, { live: w.live })}
     <h3>Твоя награда</h3><div class="rwg">${r.money ? `<div class="rwm"><b>+${r.money} ₽</b><small>на счёт</small></div>` : ''}${(r.items || []).map(([id, n]) => itemCell(Object.assign({ id, n }, rewardExtra(id)))).join('')}</div>
-    ${(r.items || []).length ? '<p class="dim">Вещи лежат в схроне.</p>' : ''}${w.opens ? `<h3>Теперь в продаже у Барахольщика</h3><div class="rwg opn">${w.opens.map(id => itemCell(Object.assign({ id, n: 1 }, rewardExtra(id)))).join('')}</div>` : ''}${w.next ? `<p class="rwx">${w.next}</p>` : ''}<button data-a="rwok">Забрать [Пробел]</button></div>`);
+    ${(r.items || []).length ? '<p class="dim">Вещи лежат в схроне.</p>' : ''}${w.locs && w.locs.length ? `<h3>Открыта новая локация</h3>${w.locs.map(k => `<div class="rwl"><b>${LOCATIONS[k].name}</b>${dangerHTML(LOCATIONS[k].danger)}<p>${LOCATIONS[k].desc}</p></div>`).join('')}` : ''}${w.folk && w.folk.length ? `<h3>Новый сосед в убежище</h3>${w.folk.map(k => `<div class="rwl fkn"><img src="${PORTRAITS[k]}"><b>${FOLK[k].n}, ${FOLK[k].job}</b><p>${FOLK[k].came}</p></div>`).join('')}` : ''}${w.opens ? `<h3>Теперь в продаже у Барахольщика</h3><div class="rwg opn">${w.opens.map(id => itemCell(Object.assign({ id, n: 1 }, rewardExtra(id)))).join('')}</div>` : ''}${w.next ? `<p class="rwx">${w.next}</p>` : ''}<button data-a="rwok">Забрать [Пробел]</button></div>`);
 }
-// окно награды закрыто; name — название квеста, next — что показать дальше. Для сюжетных заданий сначала картинка-комикс (comics.js)
-function rewardClosed(name, next) { questComic(name, next); }
-function rewardOk() { const w = rewardW; if (!w) return; typeSkip(); $('tip').classList.add('hidden'); rewardClosed(w.name, rewardNext); }
+function rewardOk() { const w = rewardW; if (!w) return; typeSkip(); $('tip').classList.add('hidden'); rewardNext(); }
 
 // ---------- Вещи для задания ----------
 // что ещё понадобится для оставшихся шагов: { id: сколько }
@@ -499,6 +530,7 @@ function updateFriend(f, dt) {
 }
 // спасённые живут в бункере: Кира у рации, Шмель у телевизора
 function residents(m) {
+  placeFolk(m);
   for (const who in FRIENDS) {
     const [tx, ty] = FRIENDS[who].home, q = Object.keys(QUESTS).find(g => QUESTS[g].some(q => q.goal.who === who && qState(g).done[q.id])); if (!q || m.objs.some(o => o.interact === who)) continue;
     OBJ['q_' + who] = FRIENDS[who].spr().front[0]; m.objs.push({ type: 'decor', spr: 'q_' + who, x: tx * T + 8, y: ty * T + 12, tx, ty, interact: who });
