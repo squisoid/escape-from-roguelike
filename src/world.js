@@ -391,7 +391,7 @@ const WAGON_W = 11, WAGON_DOOR = 7; // дверь — клетки 7 и 8 от �
 function commsWagonAt(m, x, y) { // y — ряд рельсов
   m.wagon = { x, y: y - 2, w: WAGON_W, h: 3 };
   blocks(m, x, y - 2, WAGON_W, 3, 'o'); blocks(m, x + 1, y - 1, WAGON_W - 2, 1, 0); blocks(m, x + WAGON_DOOR, y, 2, 1, 0);
-  cont(m, 'safe', x + 1, y - 1); Object.assign(m.conts[m.conts.length - 1], { x: x * T + 26, y: y * T - 14, story: true });
+  cont(m, 'safe', x + 1, y - 1); Object.assign(m.conts[m.conts.length - 1], { x: x * T + 37, y: y * T - 14, story: true });
   m.lights.push({ x: (x + WAGON_DOOR + 1) * T, y: y * T - 8, r: 44, c: '255,205,130', gy: y * T - 8 }); // свет из двери
   for (const dx of [1, 9]) enemy(m, x + dx, y + 2); // двое сторожат снаружи
 }
