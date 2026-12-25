@@ -18,10 +18,45 @@ function cont(m, type, tx, ty, items) { m.conts.push({ type, tx, ty, x: tx * T +
 function enemy(m, tx, ty, o = {}) { m.enemies.push(Object.assign({ tx, ty }, o)); }
 
 function solidAt(m, tx, ty) { return !inb(m, tx, ty) || !!m.block[ty * m.w + tx]; }
-function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water' && b !== 'low'; }
+function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water' && b !== 'low' && !WIN_OF[b]; }
 function solidPx(m, x, y) { return solidAt(m, Math.floor(x / T), Math.floor(y / T)); }
-// прямая видимость: шаги по 4px, забор и барьеры не мешают
-function los(m, x0, y0, x1, y1) {
+// Что не заслоняет обзор и свет, хотя пройти и прострелить нельзя: низкое (бочки, шины), решётчатое (тележка, качели) и тонкие столбы.
+// Новый такой предмет — добавить сюда; остальное закрывает вид целой клеткой
+const SEE_PAST = new Set(['barrel', 'firebarrel', 'lamp', 'd_cart', 'd_bollard', 'd_pallets', 'd_tires', 'd_hedgehog', 'd_sleepers', 'd_pipes', 'd_sandbags', 'd_well', 'd_billboard', 'd_signal',
+  's_planks', 's_coal', 's_sand', 's_swing', 's_slide', 's_crane', 's_flag', 'q_tap', 'q_buoy', 'q_fire', 'q_ant']);
+const TRUNK_R = 4, SPR_W = {}; // ствол дерева — круг, а не клетка; SPR_W — сколько клеток занимает декор
+// клетки с такими предметами: номер → радиус (0 — видно насквозь); пересчёт, когда на карте появился новый предмет
+function seeCells(m) {
+  if (m.see && m.seeN === m.objs.length) return m.see;
+  if (!SPR_W.d_pipes) for (const l of Object.values(DECOR)) for (const [k, w] of l) SPR_W[k] = w;
+  m.see = new Map(); m.seeN = m.objs.length;
+  for (const o of m.objs) {
+    const k = o.type === 'decor' ? o.spr : o.type, r = k === 'tree' ? TRUNK_R : SEE_PAST.has(String(k).replace(/_(on|gen)$/, '')) ? 0 : -1; if (r < 0) continue;
+    const n = o.cells || SPR_W[k] || 1, x0 = Math.round((o.x - n * T / 2) / T); for (let i = 0; i < n; i++) m.see.set(o.ty * m.w + x0 + i, r);
+  }
+  return m.see;
+}
+// закрывает ли клетка вид: −1 целиком, 0 нет, больше 0 — только круг этого радиуса в середине
+function sightCell(m, tx, ty) {
+  if (!bulletSolid(m, tx, ty)) return 0; if (!inb(m, tx, ty) || m.block[ty * m.w + tx] !== 'o') return -1;
+  return m.seeFurn ? 0 : seeCells(m).get(ty * m.w + tx) ?? -1;
+}
+// расстояние до первой преграды для взгляда и света по лучу (обход сетки DDA), не дальше R
+function sightDist(m, ox, oy, c, s, R) {
+  let tx = Math.floor(ox / T), ty = Math.floor(oy / T);
+  const stx = c > 0 ? 1 : -1, sty = s > 0 ? 1 : -1, ddx = Math.abs(T / (c || 1e-9)), ddy = Math.abs(T / (s || 1e-9));
+  let mx = (c > 0 ? (tx + 1) * T - ox : ox - tx * T) / Math.abs(c || 1e-9), my = (s > 0 ? (ty + 1) * T - oy : oy - ty * T) / Math.abs(s || 1e-9);
+  for (;;) {
+    let d; if (mx < my) { d = mx; mx += ddx; tx += stx; } else { d = my; my += ddy; ty += sty; }
+    if (d >= R) return R;
+    const r = sightCell(m, tx, ty); if (r < 0) return d;
+    if (r) { const qx = tx * T + T / 2 - ox, qy = ty * T + T - 5 - oy, side = qx * s - qy * c; if (Math.abs(side) < r) { d = qx * c + qy * s - Math.sqrt(r * r - side * side); if (d > 0) return Math.min(d, R); } }
+  }
+}
+// видно ли точку: то же, что закрывает свет и туман
+function los(m, x0, y0, x1, y1) { const dx = x1 - x0, dy = y1 - y0, R = Math.hypot(dx, dy) - 4; return R <= 0 || sightDist(m, x0, y0, dx / (R + 4), dy / (R + 4), R) >= R; }
+// долетит ли пуля или осколок: шаги по 4px, забор и барьеры не мешают. Видно бывает и то, что прикрыто бочкой
+function shotClear(m, x0, y0, x1, y1) {
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 4);
   for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (bulletSolid(m, Math.floor(x / T), Math.floor(y / T))) return false; }
   return true;
@@ -63,7 +98,7 @@ function buildPrologue() {
   blocks(m, 44, 16, 8, 1, 'fence'); blocks(m, 57, 16, 15, 1, 'fence'); blocks(m, 44, 8, 1, 8, 'fence');
   blocks(m, 48, 12, 2, 1, 'barrier'); blocks(m, 58, 13, 2, 1, 'barrier'); blocks(m, 64, 10, 2, 1, 'barrier');
   obj(m, 'firebarrel', 57, 11, { light: { r: 70, c: '255,140,50' } }); obj(m, 'lamp', 57, 15, { light: { r: 80, c: '255,220,150' } });
-  enemy(m, 61, 11, { boss: true, w: 'ak74' }); enemy(m, 47, 10, { w: 'pm' }); enemy(m, 67, 13, { w: 'toz' });
+  enemy(m, 61, 11, { boss: true, w: 'toz', bag: [{ id: 'ak74', n: 1, mag: 30 }, { id: 'a545', n: 60 }] }); /* АК у Бригадира в вещах: достаётся герою */ enemy(m, 47, 10, { w: 'pm' }); enemy(m, 67, 13, { w: 'toz' });
   // склад
   box(m, 28, 17, 16, 12, 'wall'); gap(m, 28, 22, 1, 2); gap(m, 35, 28, 2, 1); gap(m, 43, 20, 1, 2);
   blocks(m, 32, 20, 1, 1, 'wall'); blocks(m, 39, 20, 1, 1, 'wall'); blocks(m, 32, 25, 1, 1, 'wall'); blocks(m, 39, 25, 1, 1, 'wall');
@@ -78,7 +113,7 @@ function buildPrologue() {
   ctr(8, 12, 6, 2, 'cr'); ctr(16, 12, 6, 2, 'cg'); ctr(7, 17, 5, 2, 'cu'); ctr(15, 17, 7, 2, 'cr');
   ctr(9, 22, 4, 2, 'cg'); ctr(18, 22, 6, 2, 'cu'); ctr(7, 27, 5, 2, 'cr'); ctr(16, 27, 5, 2, 'cg');
   m.body = { x: 13 * T + 8, y: 20 * T + 14 };
-  cont(m, 'body', 13, 20, [{ id: 'ak74', n: 1, mag: 30 }, { id: 'a545', n: 60 }, { id: 'a545', n: 60 }, { id: 'a545', n: 30 }, { id: 'bandage', n: 1 }, { id: 'pack1', n: 1 }]);
+  cont(m, 'body', 13, 20, [{ id: 'kedr', n: 1, mag: 20 }, { id: 'a9', n: 50 }, { id: 'a9', n: 50 }, { id: 'a9', n: 50 }, { id: 'bandage', n: 1 }, { id: 'pack1', n: 1 }]);
   enemy(m, 11, 15, { w: 'pm' }); enemy(m, 23, 20, { w: 'pm' }); enemy(m, 14, 25, { w: 'toz' });
   cont(m, 'crate', 24, 15); cont(m, 'toolbox', 6, 24); cont(m, 'jacket', 20, 30);
   obj(m, 'barrel', 14, 15, { v: 2 }); obj(m, 'barrel', 25, 26, { v: 0 }); obj(m, 'firebarrel', 19, 20, { light: { r: 60, c: '255,140,50' } });
@@ -88,8 +123,8 @@ function buildPrologue() {
   enemy(m, 10, 10, { w: 'pm' });
   // место крушения
   obj(m, 'uaz', 7, 41, { solid: true }); m.block[41 * m.w + 6] = 'o'; m.block[41 * m.w + 8] = 'o';
-  m.uaz = { x: 7 * T + 8, y: 42 * T + 6 };
-  cont(m, 'uaz', 7, 42, [{ id: 'a9', n: 24 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 4 }, { id: 'stew', n: 1 }]);
+  m.uaz = { x: 7 * T + 8, y: 41 * T + 4 };
+  cont(m, 'uaz', 7, 42, [{ id: 'a9', n: 24 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 4 }, { id: 'stew', n: 1 }]); m.conts[m.conts.length - 1].y = 42 * T - 1; // добыча в кузове, а не на земле перед ним
   obj(m, 'firebarrel', 4, 41, { light: { r: 70, c: '255,120,40' }, hidden: true, fire: true });
   m.start = { x: 11 * T + 8, y: 43 * T + 8 };
   // обстановка
@@ -162,7 +197,7 @@ function placeLake(m, s, e, far) {
         const d = lakeDepth(L, tx * T + 8, ty * T + 8), land = tx * T + 8 - x, quay = land * dir > -5 * T && land * dir < 4 * T && ty * T > y - 3 * T && ty * T < y + 6 * T; // quay — у мостков: деревья не заслоняют лодку
         if (d < -20 && !quay) continue;
         const b = m.block[ty * W + tx], g = m.ground[ty * W + tx];
-        if (b && b !== 'o' && b !== 'barrier' || g === '.' || g === '~' || g === '_') { ok = false; break; }
+        if (b && b !== 'o' && b !== 'barrier' || g === '.' || g === '~' || g === '_' || inSite(m, tx, ty)) { ok = false; break; }
         cells.push([tx, ty, d]);
       }
       if (!ok) continue;
@@ -196,6 +231,7 @@ function siteExit(m, e, blds, taken, r) {
   // прямоугольник без зданий, воды, рельсов, костров, входа и других выходов; деревья, бочки, ящики и контейнеры из него потом убираются
   const ok = (x, y, w, h, o = {}) => {
     if (x < 0 || y < 0 || x + w > W || y + h > H) return false;
+    if ((m.sites || []).some(s => x < s.x + s.w && x + w > s.x && y < s.y + s.h && y + h > s.y)) return false; // особые места остаются целыми
     const V = m.wagon; if (V && x < V.x + V.w + 2 && x + w > V.x - 2 && y < V.y + V.h + 2 && y + h > V.y - 2) return false; // вагон связи из сюжетного рейда
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const n = j * W + i, b = m.block[n]; if (b && !wild[n] || m.ground[n] === 'w' || m.ground[n] === '=' && !o.rail || !o.road && onRoad(i, j) || !o.edge && blds.some(q => i >= q.x && i < q.x + q.w && j >= q.y && j < q.y + q.h)) return false; }
     const hit = (px, py) => px / T > x - 1 && px / T < x + w + 1 && py / T > y - 1 && py / T < y + h + 1;
@@ -308,9 +344,10 @@ function clearRect(m, x, y, w, h) {
 
 // ================= РЕЙД (процедурный) =================
 // story — сюжетный рейд: своя карта, запертой комнаты с сейфами на ней нет
-function buildRaid(loc, seed, story) {
+// pmc — может ли на карте быть дикий ЧВК
+function buildRaid(loc, seed, story, pmc = true) {
   if (loc === 'convoy') return buildConvoy(seed);
-  for (let a = 0; a < 40; a++) { const m = tryRaid(loc, seed + a * 101, story); if (m) return m; }
+  for (let a = 0; a < 40; a++) { const m = tryRaid(loc, seed + a * 101, story, pmc); if (m) return m; }
   throw new Error('raid gen failed');
 }
 // профили генерации: чем застроена локация. pre — особые постройки до общей застройки
@@ -344,23 +381,24 @@ function commsWagonAt(m, x, y) { // y — ряд рельсов
   m.lights.push({ x: (x + WAGON_DOOR + 1) * T, y: y * T - 8, r: 44, c: '255,205,130', gy: y * T - 8 }); // свет из двери
   for (const dx of [1, 9]) enemy(m, x + dx, y + 2); // двое сторожат снаружи
 }
+// floors — у домов есть верхние этажи и крыша (houses.js): [от, до] для каждого материала стен; look — вид построек
 const GEN = {
-  zone: { ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket', 'pc'], safe: .08,
+  zone: { floors: { wall: [2, 3] }, look: 'plant', ground: ',', patches: ['.', '"'], roadsH: 2, roadsV: 1, bld: [7, 8, 16, 6, 12], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'toolbox', 'medbag', 'jacket', 'pc'], safe: .08,
     conts: 40, barriers: 26, barrels: 22, trees: 60, exits: ['Ж/Д мост', 'Блокпост', 'Дыра в заборе', 'Канализация'] },
-  forest: { ground: '"', patches: [','], roadsH: 1, roadsV: 1, bld: [6, 8, 14, 6, 10], mats: ['brick', 'wood'], floor: '_', tables: ['crate', 'toolbox', 'medbag', 'medbag', 'jacket', 'jacket', 'fridge', 'dresser', 'dresser'], safe: .06,
+  forest: { floors: { brick: [1, 2], wood: [1, 1] }, look: 'village', ground: '"', patches: [','], roadsH: 1, roadsV: 1, bld: [6, 8, 14, 6, 10], mats: ['brick', 'wood'], floor: '_', tables: ['crate', 'toolbox', 'medbag', 'medbag', 'jacket', 'jacket', 'fridge', 'dresser', 'dresser'], safe: .06,
     conts: 10, barriers: 10, barrels: 14, trees: 260, exits: ['Лодочная станция', 'Лесная тропа', 'Старая трасса', 'Вышка'] },
-  city: { ground: '.', patches: ['"', ','], roadsH: 2, roadsV: 2, bld: [14, 7, 12, 6, 9], mats: ['brick', 'brick', 'wall'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'medbag', 'crate', 'toolbox', 'fridge', 'fridge', 'dresser', 'dresser', 'pc'], safe: .12,
+  city: { floors: { brick: [1, 3], wall: [2, 3] }, look: 'city', ground: '.', patches: ['"', ','], roadsH: 2, roadsV: 2, bld: [14, 7, 12, 6, 9], mats: ['brick', 'brick', 'wall'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'medbag', 'crate', 'toolbox', 'fridge', 'fridge', 'dresser', 'dresser', 'pc'], safe: .12,
     conts: 4, barriers: 30, barrels: 12, trees: 40, cars: 14, exits: ['Переулок', 'Метро', 'Автобусная остановка', 'Мост через реку'] },
-  port: { ground: ',', patches: ['.'], roadsH: 1, roadsV: 2, bld: [4, 14, 20, 8, 11], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'jacket', 'pc'], safe: .1,
+  port: { floors: { wall: [2, 2] }, look: 'ware', ground: ',', patches: ['.'], roadsH: 1, roadsV: 2, bld: [4, 14, 20, 8, 11], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'toolbox', 'toolbox', 'jacket', 'pc'], safe: .1,
     conts: 70, barriers: 16, barrels: 30, trees: 10, sea: true, exits: ['Причал', 'Таможня', 'Портовые ворота', 'Лодка контрабандиста'] },
-  military: { ground: '"', patches: [',', '.'], roadsH: 1, roadsV: 1, bld: [6, 12, 16, 6, 8], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'crate', 'medbag', 'toolbox', 'pc'], safe: .15,
+  military: { floors: { wall: [2, 2] }, look: 'barrack', ground: '"', patches: [',', '.'], roadsH: 1, roadsV: 1, bld: [6, 12, 16, 6, 8], mats: ['wall'], floor: '_', tables: ['crate', 'crate', 'crate', 'medbag', 'toolbox', 'pc'], safe: .15,
     conts: 16, contCols: ['cg'], barriers: 40, barrels: 10, trees: 90, fence: true, exits: ['КПП', 'Вертолётная площадка', 'Пролом в стене', 'Овраг'] },
-  rail: { ground: ',', patches: ['"'], roadsH: 0, roadsV: 1, bld: [4, 8, 12, 6, 9], mats: ['brick', 'wood'], floor: '_', tables: ['crate', 'toolbox', 'toolbox', 'jacket', 'medbag', 'fridge', 'pc'], safe: .08,
+  rail: { floors: { brick: [1, 2], wood: [1, 1] }, look: 'station', ground: ',', patches: ['"'], roadsH: 0, roadsV: 1, bld: [4, 8, 12, 6, 9], mats: ['brick', 'wood'], floor: '_', tables: ['crate', 'toolbox', 'toolbox', 'jacket', 'medbag', 'fridge', 'pc'], safe: .08,
     conts: 3, barriers: 14, barrels: 18, trees: 80, rails: true, exits: ['Депо', 'Сортировочная', 'Пешеходный мост', 'Водокачка'] },
-  mall: { ground: '.', patches: ['"'], roadsH: 1, roadsV: 1, bld: [3, 8, 12, 6, 9], mats: ['brick'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'toolbox', 'crate', 'fridge', 'dresser', 'pc', 'pc'], safe: .14,
+  mall: { floors: { brick: [1, 2] }, look: 'city', ground: '.', patches: ['"'], roadsH: 1, roadsV: 1, bld: [3, 8, 12, 6, 9], mats: ['brick'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'toolbox', 'crate', 'fridge', 'dresser', 'pc', 'pc'], safe: .14,
     conts: 6, barriers: 20, barrels: 8, trees: 30, cars: 22, mall: true, exits: ['Парковка', 'Погрузочная рампа', 'Служебный выход', 'Остановка'] },
 };
-function tryRaid(loc, seed, story) {
+function tryRaid(loc, seed, story, pmc) {
   const L = LOCATIONS[loc], G = GEN[loc], r = R(seed), W = 84, H = 60;
   const m = newMap(W, H, G.ground); m.name = L.name; m.seed = seed;
   const tod = r(); m.ambient = tod < .35 ? 0.18 : tod < .7 ? 0.48 : 0.72; m.tod = tod < .35 ? 'день' : tod < .7 ? 'сумерки' : 'ночь'; m.rain = r() < .4;
@@ -386,45 +424,43 @@ function tryRaid(loc, seed, story) {
   }
   // ж/д станция: пути с вагонами и перрон
   if (G.rails) {
+    const up = r() < .5, y0 = up ? 18 : 10; // вокзал с перроном — к северу от путей или к югу
     m.rails = []; const wk = story ? 1 + (r() * 2 | 0) : -1; // путь, на котором стоит вагон связи: один из средних
     for (let k = 0; k < 4; k++) {
-      const y = 10 + k * 9 + (r() * 3 | 0); fill(m, 0, y, W, 1, '='); m.rails.push({ y }); mark(0, y - 1, W, 3);
+      const y = y0 + k * 9 + (r() * 3 | 0); fill(m, 0, y, W, 1, '='); m.rails.push({ y }); mark(0, y - 1, W, 3);
       if (k === wk) { const x = 22 + (r() * 22 | 0); commsWagonAt(m, x, y); mark(x - 1, y - 3, WAGON_W + 2, 6); }
       const past = x => k === wk && x + 8 > m.wagon.x && x < m.wagon.x + WAGON_W + 1 ? m.wagon.x + WAGON_W + 1 : x; // состав обходит вагон связи
       // один-два состава по 1-2 вагона, края карты свободны: там выходы и проходы между путями
       for (let x = 10 + (r() * 12 | 0), n = 0; n < 2; n++, x += 14 + (r() * 14 | 0)) for (let q = r() < .4 ? 2 : 1; q > 0 && (x = past(x)) < W - 17; q--) { x += wagon(m, r, x, y); if (q === 1 && r() < .4) loot(x, y, true); }
     }
-    const py = 10 + 4 * 9 + 2; fill(m, 4, py, W - 8, 2, '_'); mark(4, py, W - 8, 2);
-    const bx = 20 + (r() * 30 | 0); box(m, bx, py + 3, 20, 8, 'brick'); gap(m, bx + 9, py + 3, 2, 1); gap(m, bx + 9, py + 10, 2, 1); gap(m, bx, py + 6, 1, 2);
-    rooms.push({ x: bx, y: py + 3, w: 20, h: 8, doors: [[bx + 9, py + 3], [bx + 10, py + 3], [bx + 9, py + 10], [bx + 10, py + 10], [bx, py + 6], [bx, py + 7]] });
-    for (let k = 0; k < 4; k++) loot(bx + 2 + k * 4, py + 5 + (k % 2) * 2);
-    for (let k = 0; k < 3; k++) enemy(m, bx + 3 + k * 5, py + 6);
-    mark(bx - 1, py + 2, 22, 10);
+    const py = up ? 13 : 10 + 4 * 9 + 2, sy = up ? py - 9 : py + 3; fill(m, 4, py, W - 8, 2, '_'); mark(4, py, W - 8, 2);
+    const bx = 20 + (r() * 30 | 0); box(m, bx, sy, 20, 8, 'brick'); gap(m, bx + 9, sy, 2, 1); gap(m, bx + 9, sy + 7, 2, 1); gap(m, bx, sy + 3, 1, 2);
+    rooms.push({ x: bx, y: sy, w: 20, h: 8, doors: [[bx + 9, sy], [bx + 10, sy], [bx + 9, sy + 7], [bx + 10, sy + 7], [bx, sy + 3], [bx, sy + 4]] });
+    for (let k = 0; k < 4; k++) loot(bx + 2 + k * 4, sy + 2 + (k % 2) * 2);
+    for (let k = 0; k < 3; k++) enemy(m, bx + 3 + k * 5, sy + 3);
+    mark(bx - 1, sy - 1, 22, 10);
   }
   // торговый центр: большое здание с секциями-магазинами
   if (G.mall) {
     const bw = 44, bh = 26, bx = (W - bw) >> 1, by = 12;
-    box(m, bx, by, bw, bh, 'brick'); mallB = { x: bx, y: by, w: bw, h: bh };
-    for (let x = bx + 9; x < bx + bw - 4; x += 9) { blocks(m, x, by + 1, 1, 9, 'wall'); blocks(m, x, by + bh - 10, 1, 9, 'wall'); }
-    blocks(m, bx + 1, by + 10, bw - 2, 1, 'wall'); blocks(m, bx + 1, by + bh - 11, bw - 2, 1, 'wall');
-    for (let x = bx + 3; x < bx + bw - 3; x += 9) { gap(m, x, by + 10, 3, 1); gap(m, x, by + bh - 11, 3, 1); }
-    for (const [x, y, w, h] of [[bx + (bw >> 1) - 2, by, 4, 1], [bx + (bw >> 1) - 2, by + bh - 1, 4, 1], [bx, by + (bh >> 1) - 1, 1, 3], [bx + bw - 1, by + (bh >> 1) - 1, 1, 3]]) gap(m, x, y, w, h);
-    for (let x = bx + 2; x < bx + bw - 3; x += 9) for (const y of [by + 3, by + bh - 6]) { loot(x + 2, y); if (r() < .6) loot(x + 4, y + 2); if (r() < .5) enemy(m, x + 3, y + 1); }
+    box(m, bx, by, bw, bh, 'brick'); mallB = { x: bx, y: by, w: bw, h: bh, open: true }; // open — без крыши: внутри галереи и магазины
+    mallInside(m, r() * 3 | 0, r, bx, by, bw, bh, loot);
     for (let x = bx + 4; x < bx + bw - 4; x += 8) { m.lights.push({ x: x * T + 8, y: (by + (bh >> 1)) * T, r: 70, c: '220,230,255', gy: (by + (bh >> 1)) * T }); // свет под потолком: уличным фонарям в здании не место
       }
     mark(bx - 2, by - 2, bw + 4, bh + 4);
   }
   // дороги
-  const hy = 8 + r() * (H - 19) | 0;
+  const hy = G.mall ? (r() < .5 ? 4 : H - 6) : 8 + r() * (H - 19) | 0; // у торгового центра дорога идёт вдоль края: у входов остаётся площадь
   const rowsH = G.roadsH ? Array.from({ length: G.roadsH }, (_, k) => k ? (hy + k * Math.floor((H - 8) / G.roadsH)) % (H - 12) + 4 : hy) : [];
   const colsV = Array.from({ length: G.roadsV }, (_, k) => (8 + r() * (W - 19) + k * 23) % (W - 10) + 3 | 0);
   // дорога не идёт сквозь море и крупные постройки
   const busy = (x, y, w, h) => { let n = 0; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(m, i, j) && (occ[j * W + i] || m.block[j * W + i])) n++; return n / (w * h); };
   for (const y of rowsH) if (busy(0, y, W, 3) < .2) { road(m, 0, y, W, 3, 'h'); mark(0, y, W, 3); }
   for (const x of colsV) { const yEnd = G.sea ? H - 11 : H; if (busy(x, 0, 3, yEnd) < .2) { road(m, x, 0, 3, yEnd, 'v'); mark(x, 0, 3, yEnd); } }
+  const siteLoot = placeSites(m, loc, r, free, mark, G.mall || G.fence || loc === 'city' || r() < .5 ? 2 : 3, G.rails ? 0 : 1); // особые места локации (sites.js)
   // здания
   const [want, wmin, wmax, hmin, hmax] = G.bld; let placed = 0;
-  for (let i = 0; i < 400 && placed < want; i++) {
+  for (let i = 0; i < 2500 && placed < want; i++) {
     const w = wmin + r() * (wmax - wmin) | 0, h = hmin + r() * (hmax - hmin) | 0, x = 3 + r() * (W - w - 6) | 0, y = 3 + r() * (H - h - 6) | 0;
     if (!free(x - 2, y - 2, w + 4, h + 4)) continue;
     box(m, x, y, w, h, G.mats[r() * G.mats.length | 0], G.floor);
@@ -463,8 +499,8 @@ function tryRaid(loc, seed, story) {
     const [spr, w] = DECOR[loc][r() * DECOR[loc].length | 0], x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0;
     if (free(x - 1, y - 1, w + 2, 3)) { obj(m, 'decor', x, y, { spr }); if (w > 1) blocks(m, x, y, w, 1, 'o'); if (w > 1) m.objs[m.objs.length - 1].x += (w - 1) * T / 2; mark(x - 1, y - 1, w + 2, 3); n++; }
   }
-  // лут снаружи
-  for (let i = 0; i < 10; i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0; if (free(x, y, 1, 1)) { loot(x, y, true); mark(x, y, 1, 1); } }
+  // лут снаружи; если часть домов не поместилась, их ящики стоят на улице
+  for (let i = 0; i < Math.max(2, 10 - siteLoot) + (G.rails ? 0 : (want - placed) * 2); i++) { const x = 2 + r() * (W - 4) | 0, y = 2 + r() * (H - 4) | 0; if (free(x, y, 1, 1)) { loot(x, y, true); mark(x, y, 1, 1); } }
   // лагеря бандитов
   let need = L.enemies - m.enemies.length;
   for (let i = 0; i < 80 && need > 0; i++) {
@@ -537,7 +573,7 @@ function tryRaid(loc, seed, story) {
   let car = null, best = 0;
   for (const near of [0, 4, 99]) {
     for (let y = 5; y < H - 5; y++) for (let x = 5; x < W - 5; x++) {
-      if (!seen[y * W + x] || near < 99 && !onRoad(x, y, near) || away(x, y, m.start) < 18 || m.extracts.some(e => away(x, y, e) < 16)) continue;
+      if (!seen[y * W + x] || inSite(m, x, y, 2) || near < 99 && !onRoad(x, y, near) || away(x, y, m.start) < 18 || m.extracts.some(e => away(x, y, e) < 16)) continue;
       let ok = true; for (let j = -1; j <= 1 && ok; j++) for (let i = -2; i <= 2; i++) if (solidAt(m, x + i, y + j) || '=_'.includes(m.ground[(y + j) * W + x + i]) || indoors(m, x + i, y + j) || m.conts.some(c => c.tx === x + i && c.ty === y + j)) { ok = false; break; }
       const save = ok ? m.conts.reduce((a, c, k) => a + Math.max(0, exD[k] - Math.hypot(c.tx - x, c.ty - y)), 0) : 0;
       if (save > best) { best = save; car = { x, y }; }
@@ -551,13 +587,14 @@ function tryRaid(loc, seed, story) {
   if (m.wagon && m.extracts.some(e => Math.hypot(e.x / T - m.wagon.x - WAGON_DOOR - 1, e.y / T - m.wagon.y - 3) < 12)) return null; // машина проводника или выход у самой двери вагона связи
   // дикий ЧВК: ходит по карте, лутает и уходит через выход
   const pc = m.enemies.filter(e => Math.hypot(e.tx - sp.x, e.ty - sp.y) > 25);
-  if (L.danger >= 2 && pc.length && r() < 0.65) Object.assign(pc[r() * pc.length | 0], { pmc: true, w: L.danger >= 4 ? 'akm' : 'ak74' });
+  if (pmc && L.danger >= 2 && pc.length && r() < 0.65) Object.assign(pc[r() * pc.length | 0], { pmc: true, w: L.danger >= 4 ? 'akm' : 'ak74' });
   // босс локации с охраной
   const B = BOSSES[loc], cand = m.enemies.filter(e => !e.pmc && Math.hypot(e.tx - sp.x, e.ty - sp.y) > 30), bo = (cand.length ? cand : m.enemies)[r() * (cand.length || m.enemies.length) | 0];
   if (bo) {
     Object.assign(bo, { boss: loc, w: B.w });
     const C = B.crew; for (let k = 0, n = 0; C && k < 24 && n < C.n; k++) { const tx = bo.tx + (r() * 5 | 0) - 2, ty = bo.ty + (r() * 5 | 0) - 2; if (!solidAt(m, tx, ty) && seen[ty * W + tx] && !(room && tx >= room.x && tx < room.x + room.w && ty >= room.y && ty < room.y + room.h)) { enemy(m, tx, ty, { w: C.w[r() * C.w.length | 0], guard: loc }); n++; } }
   }
+  makeHouses(m, G);
   m.danger = L.danger;
   return m;
 }

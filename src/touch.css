@@ -1,0 +1,97 @@
+/* Игра на телефоне: всё под body.touch (класс ставит src/touch.js), на компьютере не действует.
+   --sl, --sr, --sb — вырез и скругления экрана */
+:root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+body.touch { touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+.touch #c, .touch #hud { touch-action: none; }
+.touch #tip, .touch .itabs kbd, .touch .x kbd, .touch .slot kbd, .touch .lv > button kbd, .touch .hk b, .touch #gun { display: none; }
+
+/* ---------- стики и кнопки ---------- */
+.tstick { position: fixed; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; border: 2px solid rgba(216,207,174,.28); background: rgba(10,12,10,.16); pointer-events: none; }
+.tstick i { position: absolute; left: 24px; top: 24px; width: 40px; height: 40px; border-radius: 50%; background: rgba(216,207,174,.26); border: 2px solid rgba(216,207,174,.4); }
+#tL { left: calc(82px + var(--sl)); top: calc(100% - 78px - var(--sb)); } #tR { left: calc(100% - 82px - var(--sr)); top: calc(100% - 78px - var(--sb)); }
+#tR { border-color: rgba(208,80,63,.4); } #tR::before { content: ''; position: absolute; inset: 8px; border: 1px dashed rgba(208,80,63,.35); border-radius: 50%; }
+.tstick.live { background: rgba(10,12,10,.34); border-color: rgba(216,207,174,.55); } .tstick.live i { background: rgba(216,207,174,.55); }
+#tL.hot { border-color: var(--grn); } #tL.hot i { background: var(--grn); } #tR.hot { border-color: var(--red); } #tR.hot i { background: var(--red); }
+.tbtn, #tBag, .touch #setBtn { position: absolute; pointer-events: auto; touch-action: none; margin: 0; padding: 0; color: var(--ink); background: rgba(12,13,11,.72); border: 1px solid #55533f; box-shadow: 0 0 0 1px #000; display: flex; align-items: center; justify-content: center; }
+.tbtn { width: 58px; height: 58px; border-radius: 50%; } .tbtn svg { width: 28px; height: 28px; } .tbtn:active, #tBag:active { background: #3a3826; border-color: var(--acc); }
+#tUse { right: calc(18px + var(--sr)); bottom: calc(140px + var(--sb)); width: 64px; height: 64px; opacity: .45; } #tUse.on { opacity: 1; color: #14150f; background: var(--acc); border-color: #fff3c4; }
+#tRel { right: calc(142px + var(--sr)); bottom: calc(74px + var(--sb)); flex-direction: column; } #tRel svg { width: 22px; height: 22px; } #tRel b { font: 11px 'PT Mono', monospace; color: var(--ink); margin-top: 1px; } #tRel.low { border-color: var(--red); } #tRel.low b { color: #ff8070; }
+#tBag { width: 42px; height: 38px; top: 8px; right: calc(56px + var(--sr)); } #tBag svg { width: 24px; height: 24px; } .touch #setBtn { width: 42px; height: 38px; top: 8px; right: calc(8px + var(--sr)); font-size: 20px; color: var(--ink); }
+.touch #musicBtn { width: 42px; height: 38px; right: calc(8px + var(--sr)); } body.touch:has(#screen.hidden) #musicBtn, body.touch:has(.comic) #musicBtn { display: none; } /* в игре места мало: музыка выключается в меню и настройках */
+
+/* ---------- HUD ---------- */
+.touch #stat { left: calc(8px + var(--sl)); top: 8px; bottom: auto; width: 190px; padding: 4px 7px; } .touch #stat .row { margin-bottom: 2px; } .touch #needs { font-size: 10px; white-space: nowrap; } .touch #needs:empty { display: none; }
+.touch #tags { left: calc(204px + var(--sl)); top: 38px; bottom: auto; display: flex; flex-direction: column; gap: 3px; } .touch #tags .tag { margin: 0; font-size: 10px; }
+.touch #obj { left: calc(8px + var(--sl)); top: 64px; max-width: 190px; padding: 4px 8px; font-size: 11px; line-height: 1.25; pointer-events: auto; } .touch #obj b { font-size: 8px; letter-spacing: 1px; }
+.touch #objText { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .touch #obj.open { max-width: min(330px, 44vw); background: rgba(10,12,10,.9); z-index: 2; } .touch #obj.open #objText { display: block; }
+.touch #log { left: calc(8px + var(--sl)); top: calc(var(--objH, 60px) + 70px); width: 220px; } .touch #hud:has(#needs:not(:empty)) #obj { top: 80px; } .touch #hud:has(#needs:not(:empty)) #log { top: calc(var(--objH, 60px) + 86px); } .touch .msg { font-size: 11px; margin: 2px 0; padding: 1px 6px; } .touch .msg:nth-child(n + 4) { display: none; }
+.touch #topr { top: 8px; padding: 4px 9px; font-size: 11px; gap: 7px; } .touch #topr #tmr { font-size: 11px; padding-left: 7px; }
+.touch #hotbar { left: 50%; bottom: calc(6px + var(--sb)); transform: translateX(-50%); pointer-events: auto; touch-action: none; gap: 4px; } .touch #hotbar i { width: 2px; }
+.touch .hk { width: 46px; height: 46px; justify-content: center; padding: 0; } .touch .hk.w { width: 62px; } .touch .hk.w img { width: 54px; } .touch .hk:active { background: #3a3826; }
+.touch #prompt { pointer-events: auto; touch-action: none; padding: 5px 10px; font-size: 12px; border-color: var(--acc); }
+.touch #rpop, .touch #rpop.r, .touch #rpop.l { left: 50%; right: auto; bottom: calc(58px + var(--sb)); width: min(330px, calc(100vw - 420px)); min-width: 250px; transform: translateX(-50%); } .touch #rpop.off { transform: translate(-50%, 8px); } .touch #rpop:not(.off) { pointer-events: auto; touch-action: none; } .touch #rpop.top { bottom: auto; top: 42px; }
+.touch #rpop .rcall { padding: 5px; gap: 8px; background: rgba(17,19,15,.92); } .touch #rpop .rscr { width: 46px; height: 46px; } .touch #rpop .rtext { font-size: 11px; line-height: 1.3; } .touch #rpop .rhead { font-size: 9px; margin-bottom: 3px; padding-bottom: 2px; } .touch #rpop .rhead b { font-size: 8px; } .touch #rpop .rhead .sig { display: none; } .touch #rpop .rbody { padding-bottom: 12px; } .touch .rkey { font-size: 9px; bottom: 5px; }
+.touch #brief { top: 54px; right: calc(12px + var(--sr)); font-size: 11px; line-height: 1.45; max-width: 40vw; } .touch #brief div:first-child { font-size: 11px; }
+.touch #ext { top: 27%; } .touch #ext b { font-size: 13px; } .touch #ext strong { font-size: 18px; margin: 6px 0; } .touch #ext small { font-size: 11px; margin-top: 5px; }
+.touch #qfail { padding: 8px 14px; font-size: 12px; } .touch #qfail b { font-size: 14px; }
+.touch #tut { left: 50%; right: auto; top: 40px; transform: translateX(-50%); width: min(330px, calc(100vw - 420px)); min-width: 270px; padding: 5px 9px 7px; pointer-events: none; } .touch #tut header { margin-bottom: 2px; } .touch #tut header b { font-size: 8px; } .touch #tut p { font-size: 12px; } .touch #tut small { font-size: 11px; margin-top: 4px; } .touch .tk { margin: 4px 0; gap: 8px; } .touch .tk kbd { font: 11px 'PT Mono', monospace; padding: 3px 6px; } .touch #tut button { padding: 6px 10px; }
+.touch #tut:not(.hidden) ~ #x, body.touch:has(#tut:not(.hidden)) #rpop.top { top: auto; bottom: calc(58px + var(--sb)); }
+body.touch:has(#panel:not(.hidden)) #tut { top: auto; bottom: 4px; }
+.touch #stations { right: calc(8px + var(--sr)); top: 54px; bottom: 8px; } .touch .st { width: 58px; height: 50px; } .touch.atrange #stations { display: none; }
+.touch:has(#stations:not(:empty)):not(.atrange) #tUse { right: calc(146px + var(--sr)); bottom: calc(66px + var(--sb)); }
+@media (max-height: 385px) { .touch:has(#stations .st:nth-child(11)):not(.atrange) #tUse { right: calc(208px + var(--sr)); } } /* станции в три колонки: кнопка действия левее них */
+
+/* ---------- окна: во весь экран, колонки листаются каждая сама ---------- */
+.touch #panel { background: #0f110f; left: 0; top: 0; right: 0; bottom: 0; transform: none; width: auto !important; max-width: none !important; max-height: none; border: 0; padding: 0 calc(10px + var(--sr)) calc(8px + var(--sb)) calc(10px + var(--sl)); --c: var(--c12) !important; touch-action: pan-x pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.touch #panel [data-src] img { pointer-events: none; }
+.touch #panel .ph { position: sticky; top: 0; z-index: 6; margin: 0 calc(-10px - var(--sr)) 8px calc(-10px - var(--sl)); padding: 0 calc(10px + var(--sr)) 0 calc(10px + var(--sl)); min-height: 40px; flex-wrap: nowrap; }
+.touch .itabs { margin-left: -10px; } .touch .itabs button { padding: 0 13px; font-size: 9px; } .touch #panel h2 { font-size: 13px; } .touch .ph .x { padding: 13px 10px; margin-right: -8px; font-size: 10px; color: var(--ink); } .touch .mname { font-size: 10px; margin-right: 10px; }
+.touch #panel button { min-height: 36px; } .touch #panel .cats button { min-height: 32px; } .touch .hd2 .x { min-height: 0 !important; padding: 8px 4px !important; margin: -8px 0; }
+.touch #panel:has(.cols, .craft) { overflow: hidden; display: flex; flex-direction: column; }
+.touch #panel:has(.cols, .craft) > .stn, .touch .stn .tabbox, .touch .stn .tabbox > div { display: flex; flex-direction: column; flex: 1; min-height: 0; width: auto; } .touch .stn { width: auto !important; } .touch #panel:not(:has(.ph)) { padding-top: 10px; } .touch .stn.workbench, .touch .stn.medstation { min-height: 0; } .touch .tabbox > .off { display: none !important; }
+.touch .cols, .touch .cols.three, .touch .cols.trade, .touch .cols.prep { flex: 1; min-height: 0; display: flex; gap: 12px; overflow-x: auto; overscroll-behavior: contain; }
+.touch .cols > div { flex: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; } .touch .cols .other { padding-left: 12px; }
+.touch .cols .sc { max-height: none !important; min-height: 0 !important; overflow: visible; } .touch .cols > .dim, .touch .cols + .dim, .touch .rcall.mini:has(+ .cols) { display: none; } .touch .rcall.mini + .cols { margin-top: 0; }
+.touch .cols.three > div:first-child { flex: 1 1 196px; min-width: 196px; max-width: 330px; } .touch .cols:not(.three):not(.trade) > div:first-child { flex: 1 1 340px; }
+.touch #panel:has([data-sc=stash]) { --c: var(--c16) !important; } .touch #panel:has(.trade) { --c: 38px !important; }
+.touch .cols.trade:not(.prep) > .other[data-drop=shop] { order: -1; border: 0; padding: 0; } .touch .cols.trade > .mine { border-left: 1px solid var(--line); padding-left: 12px; width: calc(6 * var(--c) + 26px); }
+.touch .cols.prep > div:first-child { flex: none; width: min(440px, 62vw); } .touch .prep .row { position: sticky; bottom: 0; margin: 0; padding: 8px 0 4px; background: #11130f; } .touch .prep .row button { flex: 1; margin: 0; }
+/* ширина колонок — по сетке, а не по заголовку */
+.touch .cols.three > div:nth-child(2) { width: calc(6 * var(--c) + 6px); } .touch .cols > .other[data-drop=stash] { width: calc(10 * var(--c) + 19px); } .touch .cols > .other[data-drop=shop] { width: calc(8 * var(--c) + 6px); }
+.touch .cols .sc[data-sc] { min-width: 0; padding-right: 2px; } .touch .cols .hd2 { flex-wrap: wrap !important; gap: 2px 8px; } .touch .cats { max-width: none; }
+/* у куклы рядом со схроном — две ячейки в ряд, как в торговле */
+.touch .cols.three .doll { grid-template-columns: 1fr 1fr; grid-template-areas: "fig fig" "weapon weapon" "sling sling" "pistol pistol" "helmet armor" "pack pack"; gap: 5px; } .touch .cols.three .fig { flex-direction: row; gap: 10px; padding: 6px; } .touch .cols.three .fig > img { width: 62px; height: 76px; margin: 0; } .touch .cols.three .fig .vit { flex: 1; } .touch .vt { margin-top: 2px; }
+.touch .doll .slot.gun { min-height: 0 !important; } .touch .doll .slot.gun > img { height: 40px !important; } .touch .doll:not(.mini) .mods i { width: 26px !important; height: 26px !important; }
+.touch .ground { display: none; } /* на телефоне выкинуть — через меню вещи */
+.touch .cols > .other[data-drop=cont] { display: flex; flex-direction: column; } .touch [data-a=takeall] { order: 1; flex: none; margin: 0 0 8px; } .touch [data-sc=cont] { order: 2; } /* «Взять всё» — сразу под заголовком: внизу её не видно */
+.touch .ph .money { white-space: nowrap; } .touch .ph .money b { font-size: 14px; }
+.touch .slot[data-a]:hover, .touch .ti:hover { border-color: #45463a; } .touch .held { outline: 2px solid var(--acc) !important; outline-offset: -2px; }
+.touch #cmenu { max-width: min(300px, 60vw); max-height: 92vh; overflow-y: auto; touch-action: pan-y; } .touch #cmenu button { padding: 10px 14px; font-size: 13px; } .touch .part div button { min-width: 26px; text-align: center; }
+.tinfo { padding: 8px 12px; font-size: 12px; border-bottom: 1px solid var(--line); } .tinfo b { color: var(--acc); } .tinfo p { margin: 4px 0; } .tinfo i { color: var(--dim); font-size: 11px; } .tinfo ul { margin: 4px 0 0; padding-left: 16px; color: #c8c0a0; }
+/* станции: список слева, выбранное справа */
+.touch .craft { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) min(290px, 40vw); gap: 12px; } .touch .craft .sc { height: auto; min-height: 0; overscroll-behavior: contain; } .touch .rd { order: 0; min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); padding-left: 12px; font-size: 12px; } .touch .rcs { grid-template-columns: 1fr 1fr; }
+.touch .rpic { height: 74px; flex: none; } .touch .rpic img { height: 62px; } .touch #panel .rd h3 { font-size: 14px; margin-top: 6px; } .touch .rd p { margin: 4px 0; } .touch .med { padding: 5px 10px; margin-bottom: 8px; font-size: 12px; } .touch .med small { min-width: 0; }
+.touch .wts { grid-template-columns: repeat(3, minmax(0, 1fr)); } .touch .wt img { height: 60px; } .touch .wt span { font-size: 11px; } .touch .wview canvas { width: auto; height: 100px; margin: 0 auto; }
+.touch .lvls { grid-auto-flow: column; } .touch .lv { padding: 8px; font-size: 12px; } .touch .lvp { height: 62px; margin-bottom: 6px; } .touch .lvp img { height: 56px; } .touch .lv > p { min-height: 0; } .touch .fixs { grid-template-columns: 1fr 1fr; }
+.touch .rcall:not(.mini) .rscr { width: 72px; height: 72px; } .touch .rtext { font-size: 12px; }
+
+/* ---------- экраны ---------- */
+.touch #screen { touch-action: pan-y; } .touch .box { max-height: 100vh; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: 12px 18px; } .touch #screen button { min-height: 40px; }
+.touch .tbg ~ .title { margin-left: calc(20px + var(--sl)); padding: 6px; } .touch .title h1 { font-size: 24px; margin-bottom: 6px; } .touch .title .sub { font-size: 12px; margin: 0; } .touch .title .tmenu { width: 290px; margin-top: 10px; } .touch .title .tmenu button { margin: 7px 0; padding: 8px 10px; font-size: 11px; } .touch .tmenu small { margin-top: 4px; font-size: 11px; } .touch .tnote { font-size: 12px; margin: 6px 0; }
+.touch .comic > canvas, .touch .comic > img { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 100vw !important; height: 100% !important; object-fit: cover; object-position: 50% 20%; aspect-ratio: auto !important; animation: none !important; }
+.touch .ccap { position: absolute; left: 0; right: 0; bottom: 0; width: auto; min-height: 0; padding: 26px calc(18px + var(--sr)) calc(8px + var(--sb)) calc(18px + var(--sl)); background: linear-gradient(transparent, rgba(5,7,8,.88) 26%); } .touch .ccap p { font-size: 13px; line-height: 1.35; } .touch .ccap .rcall { margin: 6px 0; } .touch .ccap .rtext { font-size: 12px; } .touch .cnav { margin-top: 6px; } .touch .ccap .cname { font-size: 14px; margin-bottom: 3px; }
+.touch .ctrls { width: 100vw; max-width: none; border: 0; padding: 10px calc(18px + var(--sr)) 0 calc(18px + var(--sl)); } .touch .ctrls h1, .touch .set h1 { font-size: 16px; } .touch .dgrid { grid-template-columns: repeat(3, 1fr); } .touch .cgrid { display: block; columns: 2; column-gap: 24px; } .touch .cgrid section { break-inside: avoid; } .touch .cgrid h3 { margin: 4px 0 !important; } .touch .ck { font-size: 12px !important; grid-template-columns: auto 1fr; min-height: 26px; } .touch .ck kbd { font: 11px 'PT Mono', monospace; padding: 4px 6px; }
+.touch .ctrls > button { position: sticky; bottom: 0; width: 100%; margin: 8px 0 0; box-shadow: 0 0 0 6px #0e100e; }
+.touch .box > button:last-child:not(.alt), .touch .box > .row:last-child, .touch #panel:not(:has(.ph)) > .row:last-child { position: sticky; bottom: -4px; z-index: 3; background-color: #11130f; } .touch .box > button:last-child:not(.alt) { background-color: var(--acc); }
+.touch .rwd { width: min(620px, 100vw); max-height: 100dvh; } .touch h1 { font-size: 18px; } .touch .stats div { font-size: 12px; }
+
+/* вертикально играть нельзя: просим повернуть */
+#turn { display: none; position: fixed; inset: 0; z-index: 90; padding: 0 var(--sr) 0 var(--sl); background: #0b0d0b; text-align: center; font-size: 16px; }
+@media (orientation: portrait) { .touch #turn { display: flex; align-items: center; justify-content: center; } }
+#turn i { display: block; width: 46px; height: 84px; margin: 0 auto 26px; border: 3px solid var(--acc); border-radius: 9px; animation: turn 2.2s ease-in-out infinite; } @keyframes turn { 0%, 25% { transform: none; } 60%, 100% { transform: rotate(-90deg); } } #turn button { padding: 14px 20px; }
+@media (prefers-reduced-motion: reduce) { #turn i { animation: none; transform: rotate(-90deg); } }
+
+/* соседи: слова хозяина в одну строку, чтобы осталось место списку */
+.touch .folk .rcall { flex: none; margin: 0 0 6px; padding: 4px; gap: 8px; } .touch .folk .rscr { width: 40px; height: 40px; } .touch .folk .rhead { display: none; } .touch .folk .rtext { font-size: 11px; } .touch .folk .craft { grid-template-columns: minmax(0, 1fr) min(310px, 46vw); } .touch .folk .rd { max-height: none; } .touch .fk { padding: 7px 8px; } .touch .fk.gun > img { height: 34px; } .touch .nick input { font-size: 16px; } /* мельче 16px iOS приближает страницу */ .touch .tn { grid-template-columns: minmax(0, 1fr) auto 76px; gap: 6px; }
+.touch .folk .tn button { font-size: 9px; }
+@media (max-height: 480px) { .touch .folk .rd .rpic { display: none; } .touch .folk .rd h5 { margin: 6px 0 4px; } }

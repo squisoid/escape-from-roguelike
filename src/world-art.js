@@ -4,7 +4,8 @@ const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'firebarrel', 'crate', 'crat
   'd_haystack', 'd_well', 'd_logs', 'd_dumpster', 'd_kiosk', 'd_sedan', 'd_bollard', 'd_pallets', 'd_sandbags', 'd_wreck', 'd_hedgehog', 'd_container', 'd_signal', 'd_sleepers', 'd_cistern', 'd_cart', 'd_billboard', 'd_vending', 'uaz', 'airdrop', 'fridge', 'dresser', 'cabinet',
   'ex_car', 'ex_gate', 'ex_fence', 'ex_boat', 'ex_tower', 'ex_metro', 'ex_trail', 'ex_sewer', 'ex_bus', 'ex_bridge', 'ex_door', 'ex_rail', 'ex_heli',
   'q_valve', 'q_valve_on', 'q_panel', 'q_panel_on', 'q_server', 'q_server_on',
-  'q_radio', 'q_radio_gen', 'q_radio_on', 'q_ant', 'q_ant_on', 'q_tap', 'q_tap_on', 'q_jam', 'q_jam_on', 'q_buoy', 'q_buoy_on', 'q_fire', 'q_fire_on', 'q_meet', 'q_charge', 'q_crater']; // tools/draw_quest.py
+  'q_radio', 'q_radio_gen', 'q_radio_on', 'q_ant', 'q_ant_on', 'q_tap', 'q_tap_on', 'q_jam', 'q_jam_on', 'q_buoy', 'q_buoy_on', 'q_fire', 'q_fire_on', 'q_meet', 'q_charge', 'q_crater', // tools/draw_quest.py
+  's_tank0', 's_tank1', 's_tent0', 's_tent1', 's_mtent', 's_grave0', 's_grave1', 's_grave2', 's_swing', 's_slide', 's_sandbox', 's_stall0', 's_stall1', 's_pump', 's_canopy', 's_statue', 's_bench', 's_coal', 's_sand', 's_crane', 's_radar', 's_flag', 's_tractor', 's_shelf0', 's_shelf1', 's_planks', 's_fountain']; // tools/draw_sites.py
 const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_side', 'cu_side', 'cr_top', 'cg_top', 'cu_top', 'wall_side', 'wall_top', 'brick_side', 'wood_side'];
 const WTEX = {};
 const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер кэша скрипта — и картинкам, иначе браузер покажет старые
@@ -187,10 +188,10 @@ function wagonFog(q, g, sx, sy) {
 const HD_LINE = '#0f1013', _bhd = {};
 const texMod = (g, k, sx, sy, dx, dy, w, h) => { const t = WTEX[k]; g.drawImage(t, sx % (t.width - w + 1), sy % (t.height - h + 1), w, h, dx, dy, w, h); };
 // клетка блока с учётом соседей: контур и края только там, где блок кончается
-function blockHD(m, b, tx, ty) {
-  const same = (x, y) => { if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; const o = m.block[y * m.w + x]; return o === b || (b === 'door' || o === 'door') && !!BLK[o] && BLK[o].h === BLK[b].h; };
+function blockHD(m, b0, tx, ty) {
+  const same = (x, y) => { if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; const o = WIN_OF[m.block[y * m.w + x]] || m.block[y * m.w + x], b = WIN_OF[b0] || b0; return o === b || (b === 'door' || o === 'door') && !!BLK[o] && BLK[o].h === BLK[b].h; };
   const l = !same(tx - 1, ty), r = !same(tx + 1, ty), u = !same(tx, ty - 1), d = !same(tx, ty + 1);
-  const cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, key = [b, ax, ay, +l, +r, +u, +d].join();
+  const b = WIN_OF[b0] || b0, cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, key = [b0, ax, ay, +l, +r, +u, +d].join();
   if (_bhd[key]) return _bhd[key];
   const F = BLK[b].h * 2, c = cnv(32, 32 + F), g = c.getContext('2d'); c.hd = 2;
   if (b === 'fence') {
@@ -221,6 +222,12 @@ function blockHD(m, b, tx, ty) {
   if (l) { P(g, HD_LINE, 0, 0, 1, 32 + F); P(g, 'rgba(255,255,255,.12)', 1, 1, 1, 30 + F); }
   if (r) { P(g, HD_LINE, 31, 0, 1, 32 + F); P(g, 'rgba(0,0,0,.25)', 30, 1, 1, 30 + F); }
   P(g, HD_LINE, 0, 31 + F, 32, 1);
+  if (b0 !== b) { // окно в срезе стены: проём с рамой и осколками стекла
+    const v = l && r; // стена идёт сверху вниз
+    const q = (x, y, w, h, c) => v ? P(g, c, y, x, h, w) : P(g, c, x, y, w, h);
+    q(0, 5, 32, 20, HD_LINE); q(1, 6, 30, 18, '#2b3136'); q(0, 5, 3, 20, '#8f8b7c'); q(29, 5, 3, 20, '#8f8b7c'); q(3, 13, 26, 4, '#a5a294'); q(3, 16, 26, 1, '#5d5b50');
+    for (const [x, y, w, h] of [[4, 11, 5, 3], [11, 15, 3, 4], [18, 10, 4, 4], [23, 15, 5, 3]]) { q(x, y, w, h, '#7fa0ad'); q(x, y, w, 1, '#dcebf0'); }
+  }
   return _bhd[key] = c;
 }
 
