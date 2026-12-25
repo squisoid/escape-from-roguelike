@@ -1771,7 +1771,7 @@ function act(a, ev) {
       break;
     }
     case 'mtab': S.ui.tab = v; break;
-    case 'wtab': case 'wsel': case 'wgear': case 'wear': case 'wbuy': clothAct(k, v); break;
+    case 'wtab': case 'wsel': case 'wgear': case 'wear': case 'wbuy': case 'wset': clothAct(k, v); break;
     case 'rec': S.ui.sel = i; S.ui.q = 1; break;
     case 'qty': S.ui.q = clamp((S.ui.q || 1) + i, 1, Math.max(1, recMax(RECIPES[S.ui.sel]))); break;
     case 'fix': { const L = wornList(); fixItems((v === 'all' ? L : L.filter(e => e[2] === v)).map(e => e[0])); break; }
