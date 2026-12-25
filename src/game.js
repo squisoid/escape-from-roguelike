@@ -254,7 +254,7 @@ function spawnDrop() {
 // ---------- Цикл ----------
 let last = performance.now();
 function frame(now) {
-  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  let dt = Math.min(0.05, (now - last) / 1000); last = now; touchFit();
   if (S && S.slow > 0) { S.slow -= dt; dt *= 0.2; } // короткая задержка кадра на убийстве
   if (S && !screenOn && !touchPause()) update(dt);
   if (S) { S.fogDt = dt; render(dt); }
@@ -1991,7 +1991,7 @@ function camera(dt, snap) {
   if (zoom !== z0) S.holdT = 0.6; else S.holdT = Math.max(0, (S.holdT || 0) - dt); // камера отъезжает или догоняет: точка прицела стоит
   const p = S.player, W = S.m.w * T, H = S.m.h * T;
   const look = 0.25 * modStat(p.weapon, 'look');
-  const pad = S.kind === 'base' ? 28 : 0;
+  const pad = S.kind === 'base' ? 28 : TOUCH ? 36 : 0; // телефон: у нижнего края карты герой не прячется под рацию и ячейки
   let tx = p.x + (mouse.x - VW / 2) * look - VW / 2, ty = p.y - 8 + (mouse.y - VH / 2) * look - VH / 2;
   tx = W < VW ? (W - VW) / 2 : clamp(tx, 0, W - VW + pad); // на базе карта выезжает из-под панелей HUD
   ty = H < VH ? (H - VH) / 2 : clamp(ty, -pad, H - VH + pad);
@@ -2497,7 +2497,8 @@ function updateHUD(it) {
 function resize() {
   // целый масштаб в физических пикселях (учёт масштаба Windows 125%/150%), иначе пиксели разной ширины и мыло
   // кадр на весь экран: масштаб — по меньшей стороне относительно 480x270, лишнее окно показывает больше карты
-  const dpr = devicePixelRatio || 1, W = innerWidth * dpr, H = innerHeight * dpr, k = Math.max(1, Math[TOUCH ? 'round' : 'floor'](Math.min(W / 480, H / 270))); // на телефоне лучше чуть меньше карты, чем мелкие люди
+  const dpr = devicePixelRatio || 1, [iw, ih] = TOUCH ? touchSize() : [innerWidth, innerHeight], W = iw * dpr, H = ih * dpr, fit = Math.min(W / 480, H / 270);
+  const k = TOUCH ? Math.max(Math.round(fit), Math.ceil(dpr * 1.25)) : Math.max(1, Math.floor(fit)); // на телефоне лучше меньше карты, чем мелкие люди: в низком окне Safari тоже
   VW = VW1 = Math.ceil(W / k); VH = VH1 = Math.ceil(H / k); scale = k / dpr; zoom = 1; // если открыта оптика, следующий кадр отодвинет камеру снова
   // DN — точек холста на пиксель мира: наименьший делитель масштаба, чтобы оружие в руках было чётче, а пиксели оставались ровными
   DN = 1; for (let d = 2; d <= k; d++) if (k % d === 0) { DN = d; break; }
