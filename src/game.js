@@ -2230,7 +2230,11 @@ function otherTorches(sx, sy) {
     g.closePath(); g.clip();
   }
   for (const t of out) { const half = 0.42 * (1 + (t.len / 160 - 1) * 0.4); drawBeam(t, beamRays(t.x, t.y, t.gx, t.gy, t.c.aim, half, t.len), t.c.aim, half, t.len); g.drawImage(bcv, 0, 0); }
-  g.restore(); return out;
+  g.restore();
+  // дома с крышами (src/houses.js): свет с земли не ложится на картинку крыши и фасада
+  g.globalCompositeOperation = 'destination-out';
+  for (const q of S.m.houses || []) { const F = q.fl * FLOOR_H; g.fillStyle = `rgba(0,0,0,${1 - (q.cut || 0)})`; g.fillRect(q.x * T - sx, q.y * T - F - sy, q.w * T, q.h * T + F); }
+  g.globalCompositeOperation = 'source-over'; return out;
 }
 function renderLights(sx, sy) {
   const a = S.ambient;
