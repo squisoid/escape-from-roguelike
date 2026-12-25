@@ -93,10 +93,10 @@ const clothMark = () => rewardIds().some(k => !(SAVE.lookSeen || {})[k]); // «!
 function clothTrophy(boss) { for (const cat of CLOTH_CATS) for (const c of Object.values(WARDROBE[cat].L)) if (c.boss === boss) log(`Новая одежда в гардеробе: ${c.n}`, 'acc'); }
 
 // ---------- Окно ----------
-// S.ui: { kind: 'wardrobe', tab, sel — вещь на примерке, gear — показать в шлеме и броне }
+// S.ui: { kind: 'wardrobe', tab, pick: { suit, face, hat, rig } — что на примерке, помнится на всех вкладках, gear — показать в шлеме и броне }
 const _clothPic = {};
 function clothPic(cat, id) { // герой в этой вещи; для лица и убора — крупно голова
-  const o = outfit({ [cat]: id }), k = cat + outfitKey(o); if (_clothPic[k]) return _clothPic[k];
+  const o = Object.assign({}, S.ui.pick, { [cat]: id }), k = cat + outfitKey(o); if (_clothPic[k]) return _clothPic[k];
   const head = cat === 'face' || cat === 'hat', c = cnv(18, head ? 11 : 22); c.getContext('2d').drawImage(heroIn(o).front[0], 0, 0);
   return _clothPic[k] = c.toDataURL();
 }
@@ -104,13 +104,17 @@ const clothNeed = c => c.boss ? `Убей босса: ${BOSSES[c.boss].name}` : 
 function clothTile(cat, id) {
   const c = clothOf(cat, id), has = clothHas(cat, id), on = worn(cat) === id, fresh = S.ui.fresh.includes(cat + '-' + id);
   const st = on ? '<em class="can">надето</em>' : fresh ? '<em class="new">новое</em>' : has ? '<em>есть</em>' : c.pay ? `<em class="${SAVE.money >= c.pay ? 'pay' : 'bad'}">${c.pay} ₽</em>` : `<em>${c.boss ? 'трофей' : 'награда'}</em>`;
-  return `<div class="wt${has ? '' : ' lock'}${S.ui.sel === id ? ' on' : ''}" data-a="wsel:${id}"><img src="${clothPic(cat, id)}" draggable="false"><span>${c.n}</span><small>${bonusList(c.b).join('<br>')}</small>${st}</div>`;
+  return `<div class="wt${has ? '' : ' lock'}${S.ui.pick[cat] === id ? ' on' : ''}" data-a="wsel:${id}"><img src="${clothPic(cat, id)}" draggable="false"><span>${c.n}</span><small>${bonusList(c.b).join('<br>')}</small>${st}</div>`;
 }
+const setLeft = () => CLOTH_CATS.filter(k => S.ui.pick[k] !== worn(k)); // выбрано, но не надето
+const setCost = L => L.reduce((s, k) => s + (clothHas(k, S.ui.pick[k]) ? 0 : clothOf(k, S.ui.pick[k]).pay || 0), 0);
 function clothDetail(cat, id) {
   const c = clothOf(cat, id), has = clothHas(cat, id), on = worn(cat) === id, money = SAVE.money || 0; let go;
-  if (on) go = '<p class="ok">Надето</p>';
-  else if (has) go = `<div class="row"><button class="main" data-a="wear:${id}">Надеть</button></div>`;
-  else if (c.pay) go = `<div class="row"><button class="main" data-a="wbuy:${id}" ${money >= c.pay ? '' : 'disabled'}>${money >= c.pay ? 'Купить и надеть' : 'Не хватает'} · ${c.pay} ₽</button></div>`;
+  const L = setLeft(), sum = setCost(L), all = L.some(k => k !== cat) && L.every(k => clothHas(k, S.ui.pick[k]) || clothOf(k, S.ui.pick[k]).pay); // выбрано и на других вкладках — всё сразу одной кнопкой
+  const btn = (a, name, cost, cls) => `<button class="${cls}" data-a="${a}" ${money >= cost ? '' : 'disabled'}>${name}${cost ? (all ? '<br>' : ' · ') + cost + ' ₽' : ''}</button>`, set = all ? btn('wset', 'Надеть всё', sum, 'alt') : '';
+  if (on) go = `<p class="ok">Надето</p>${all ? `<div class="row">${set}</div>` : ''}`;
+  else if (has) go = `<div class="row">${btn('wear:' + id, 'Надеть', 0, 'main')}${set}</div>`;
+  else if (c.pay) go = `<div class="row">${btn('wbuy:' + id, money < c.pay ? 'Не хватает' : all ? 'Купить' : 'Купить и надеть', c.pay, 'main')}${set}</div>`;
   else go = `<p class="bad">${clothNeed(c)}</p>`;
   const note = cat === 'hat' && SAVE.helmet && id !== 'none' ? 'Под шлемом видно только наушники, но бонус действует.' : cat === 'rig' && SAVE.armor ? 'Бронежилет надевается поверх и закрывает разгрузку, но бонус действует.' : '';
   return `<div class="rd"><div class="wview"><canvas id="wview" width="${WV_W * WV_K}" height="${WV_H * WV_K}"></canvas><button data-a="wgear" class="${S.ui.gear ? 'on' : ''}">${S.ui.gear ? 'Без снаряжения' : 'В шлеме и броне'}</button></div>
@@ -118,12 +122,12 @@ function clothDetail(cat, id) {
 }
 function openWardrobe() {
   const fresh = rewardIds().filter(k => !(SAVE.lookSeen || {})[k]), tab = fresh.length ? fresh[0].split('-')[0] : 'suit';
-  S.ui = { kind: 'wardrobe', tab, sel: fresh.length ? fresh[0].slice(tab.length + 1) : worn(tab), gear: false, fresh };
+  S.ui = { kind: 'wardrobe', tab, pick: outfit(fresh.length ? { [tab]: fresh[0].slice(tab.length + 1) } : {}), gear: false, fresh };
   if (fresh.length) { SAVE.lookSeen = Object.assign({}, SAVE.lookSeen, Object.fromEntries(fresh.map(k => [k, 1]))); writeSave(); }
   showPanel(() => {
     const cat = S.ui.tab, ids = Object.keys(WARDROBE[cat].L);
     return `<div class="stn wardrobe"><div class="ph"><span class="mname">Гардероб</span><div class="itabs">${CLOTH_CATS.map(k => `<button data-a="wtab:${k}" class="${cat === k ? 'on' : ''}">${WARDROBE[k].n}${fresh.some(f => f.startsWith(k + '-')) ? '<i>!</i>' : ''}</button>`).join('')}</div><span class="money"><b>${SAVE.money || 0} ₽</b></span>${xBtn('E')}</div>
-      <div class="craft"><div class="sc" data-sc="cloth"><div class="wts">${ids.map(id => clothTile(cat, id)).join('')}</div><p class="dim">Сейчас на тебе: ${outfitBonus().join(', ')}. При гибели одежда не теряется.</p></div>${clothDetail(cat, S.ui.sel)}</div></div>`;
+      <div class="craft"><div class="sc" data-sc="cloth"><div class="wts">${ids.map(id => clothTile(cat, id)).join('')}</div><p class="dim">Сейчас на тебе: ${outfitBonus().join(', ')}. При гибели одежда не теряется.</p></div>${clothDetail(cat, S.ui.pick[cat])}</div></div>`;
   }, 3);
   const on = document.querySelector('.wt.on'); if (on) on.scrollIntoView({ block: 'nearest' });
   const ui = S.ui, step = now => { if (!S || S.ui !== ui) return; drawFitting(now / 1000); requestAnimationFrame(step); }; requestAnimationFrame(step);
@@ -131,14 +135,14 @@ function openWardrobe() {
 // нажатие на вещь примеряет её: видно и то, чего ещё нет
 function clothAct(k, v) {
   const u = S.ui; if (!u || u.kind !== 'wardrobe') return;
-  if (k === 'wtab') { u.tab = v; u.sel = worn(v); }
-  else if (k === 'wsel') { u.sel = v; SFX.click(); }
+  if (k === 'wtab') u.tab = v;
+  else if (k === 'wsel') { u.pick[u.tab] = v; SFX.click(); }
   else if (k === 'wgear') u.gear = !u.gear;
   else {
-    const c = clothOf(u.tab, v); if (!c) return;
-    if (k === 'wbuy') { if (clothHas(u.tab, v) || !c.pay || SAVE.money < c.pay) return; SAVE.money -= c.pay; (SAVE.looks = SAVE.looks || {})[u.tab + '-' + v] = 1; log(`Куплено: ${c.n}`, 'acc'); }
-    if (!clothHas(u.tab, v)) return;
-    SAVE.look = Object.assign(outfit(), { [u.tab]: v }); writeSave(); SFX.pick();
+    const L = k === 'wset' ? setLeft() : [u.tab], sum = setCost(L); if (k === 'wear' && sum) return;
+    if (SAVE.money < sum || !L.every(c => clothHas(c, u.pick[c]) || clothOf(c, u.pick[c]).pay)) return;
+    for (const c of L) if (!clothHas(c, u.pick[c])) { (SAVE.looks = SAVE.looks || {})[c + '-' + u.pick[c]] = 1; log(`Куплено: ${clothOf(c, u.pick[c]).n}`, 'acc'); }
+    SAVE.money -= sum; SAVE.look = outfit(Object.fromEntries(L.map(c => [c, u.pick[c]]))); writeSave(); SFX.pick();
   }
 }
 // ---------- Примерка: герой поворачивается перед зеркалом ----------
@@ -147,7 +151,7 @@ const FIT_AIMS = [0.35, 0.35, -Math.PI / 2, Math.PI - 0.35]; // вправо, в
 let fitChar = null;
 function drawFitting(t) {
   const el = $('wview'); if (!el) return;
-  const c = fitChar || (fitChar = mkChar(0, 0, SPR.player, 2)), base = heroIn(outfit({ [S.ui.tab]: S.ui.sel })), full = S.ui.gear, n = (t / 1.8 | 0) % FIT_AIMS.length;
+  const c = fitChar || (fitChar = mkChar(0, 0, SPR.player, 2)), base = heroIn(S.ui.pick), full = S.ui.gear, n = (t / 1.8 | 0) % FIT_AIMS.length;
   Object.assign(c, { x: WV_W / 2, y: WV_H - 4, aim: FIT_AIMS[n], moving: n === 1, anim: t * 6, spr: full ? withHelm(base, SAVE.helmet && SAVE.helmet.id) : base, armor: full ? SAVE.armor : null, pack: full && SAVE.pack ? SAVE.pack.id : null, weapon: full ? S.player.weapon : null });
   const g = el.getContext('2d'), old = [ctx, DN]; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, el.width, el.height); g.setTransform(WV_K, 0, 0, WV_K, 0, 0); g.imageSmoothingEnabled = false;
   ctx = g; DN = WV_K; try { drawChar(c, 0, 0); } finally { [ctx, DN] = old; }
