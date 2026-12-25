@@ -1513,11 +1513,12 @@ function questsHTML() {
     const q = curQuest(g), st = qState(g);
     if (loc && !(q && st.active && questHere(q, loc))) return '';
     if (!q) return `<h3>${GIVER[g].n}</h3><p class="ok">Все задания выполнены.</p>`;
-    const s = !st.active ? `<p class="dim">Не взято — поговори с ${GIVER[g].by} на базе.</p>` : questReady(g) ? `<p class="ok">Готово — сдай ${GIVER[g].to} на базе.</p>` : '';
-    return `<h3>${GIVER[g].n} <small>${questDoneN(g) + 1}/${QUESTS[g].length}</small></h3><div class="quest"><b>${q.name}</b><p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}<p>Награда: ${rewardText(q)}</p>${opensText(q)}${s}</div>`;
+    const s = !st.active ? `<p class="dim">Не взято: поговори с ${GIVER[g].by} на базе.</p>` : questReady(g) ? `<p class="ok">Готово: сдай ${GIVER[g].to} на базе.</p>` : '';
+    return `<h3>${GIVER[g].n}</h3>${questCard(g, { foot: s })}`;
   }).join('');
   if (loc && !h) h = '<p class="dim">Для этой локации заданий нет.</p>';
-  if (typeof daily === 'function') h += '<h3>Ежедневные <small>у Барахольщика</small></h3>' + daily().list.filter(d => !loc || !d.loc || d.loc === loc).map(d => `<div class="rec"><b>${d.text}</b> — ${Math.min(d.prog, d.n)}/${d.n} · ${d.pay} ₽ ${d.got ? '<span class="dim">получено</span>' : d.prog >= d.n ? '<span class="ok">готово</span>' : ''}</div>`).join('');
+  const D = daily().list.filter(d => !loc || !d.loc || d.loc === loc);
+  if (D.length) h += '<h3>Ежедневные <small>награда у Барахольщика</small></h3>' + dailyCards(D);
   return h;
 }
 // снаряжение, рюкзак и сетка схрона: окно схрона и инвентарь на базе
@@ -1578,10 +1579,10 @@ function openTrader(tab) {
   S.ui = { kind: 'trader', tab: tab || (S.ui && S.ui.tab) || 'shop' };
   showPanel(() => {
     const t = S.ui.tab, tabs = [['shop', 'Торговля'], ['quest', 'Задания', questMark('trader')], ['daily', 'Ежедневные', daily().list.some(d => !d.got && d.prog >= d.n)]];
-    const h = `<div class="ph"><div class="itabs">${tabs.map(([k, n, mark]) => `<button data-a="ttab:${k}" class="${t === k ? 'on' : ''}">${n}${mark ? '<i>!</i>' : ''}</button>`).join('')}</div><span class="money"><b>${SAVE.money || 0} ₽</b></span>${xBtn('E')}</div>`
-      + radioCall('trader', TRADER_LINES[SAVE.raids % TRADER_LINES.length], { mini: t === 'shop' });
-    if (t === 'daily') return h + `<p class="dim">Обновляются каждый день. Сегодня: ${daily().day}</p>` + daily().list.map((d, k) => `<div class="quest"><b>${d.text}</b><p>${Math.min(d.prog, d.n)}/${d.n} · награда ${d.pay} ₽</p>${d.got ? '<p class="dim">Выполнено</p>' : `<button data-a="dclaim:${k}" ${d.prog >= d.n ? '' : 'disabled'}>Получить</button>`}</div>`).join('');
-    if (t === 'quest') return h + questHTML('trader');
+    const line = TRADER_LINES[SAVE.raids % TRADER_LINES.length], head = `<div class="ph"><div class="itabs">${tabs.map(([k, n, mark]) => `<button data-a="ttab:${k}" class="${t === k ? 'on' : ''}">${n}${mark ? '<i>!</i>' : ''}</button>`).join('')}</div><span class="money"><b>${SAVE.money || 0} ₽</b></span>${xBtn('E')}</div>`;
+    const h = head + radioCall('trader', line, { mini: t !== 'quest' });
+    if (t === 'daily') return h + `<p class="dim">Обновляются каждый день. Сегодня: ${daily().day}</p>` + dailyCards(daily().list, (d, k) => !d.got && d.prog >= d.n ? `<button data-a="dclaim:${k}">Забрать</button>` : '');
+    if (t === 'quest') return head + questHTML('trader', line);
     const buyTag = it => { const out = soldOut(it.id), c = buyCost(it); return { html: out ? 'нет' : c + trend(it.id), cls: out ? 'sold' : buyBlock(it) ? 'poor' : '', tip: out ? `<p class="bad">Раскупил — завоз после рейда</p>${RECIPES.some(r => r.out[0] === it.id) ? '<p>Можно сделать самому на базе.</p>' : ''}` : `<p>Купить${it.n > 1 ? ' ' + it.n + ' шт.' : ''}: ${c} ₽</p>` + (STOCK[it.id] ? `<p class="dim">До завоза осталось: ${stockLeft(it.id) * it.n} шт. Ещё можно найти в рейде${RECIPES.some(r => r.out[0] === it.id) ? ' или сделать на базе' : ''}.</p>` : '') }; };
     const sellTag = it => ({ html: sellPrice(it) + trend(it.id), cls: '', tip: `<p>Продать${it.n > 1 ? ' всё' : ''}: ${sellPrice(it)} ₽</p>` });
     return h + `<div class="cols trade"><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('sellbag:', 'bag', sellTag)}</div>
@@ -1594,11 +1595,11 @@ const DED_LINES = ['Садись, чай остывает. Рассказыва�
 const TRADER_LINES = ['Приём. Барахольщик на связи. Что берём, что сдаём?', 'Деньги вперёд, товар в схрон. Всё по-честному.', 'Есть глушитель, почти новый. Почти.', 'Слышал, на промзоне опять стреляют. Мне же лучше.'];
 function openDed() {
   S.ui = { kind: 'ded' };
-  showPanel(() => `<h2>Дед</h2>${radioCall('ded', DED_LINES[SAVE.raids % DED_LINES.length], { live: true })}${questHTML('ded')}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
+  showPanel(() => `<h2>Дед</h2>${questHTML('ded', DED_LINES[SAVE.raids % DED_LINES.length])}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
 }
 function openKira() {
   S.ui = { kind: 'kira' };
-  showPanel(() => `<h2>Кира</h2>${radioCall('kira', KIRA_LINES[SAVE.raids % KIRA_LINES.length], { live: true })}${questHTML('kira')}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
+  showPanel(() => `<h2>Кира</h2>${questHTML('kira', KIRA_LINES[SAVE.raids % KIRA_LINES.length])}<div class="row"><button data-a="close">Закрыть [E]</button></div>`);
 }
 function dangerHTML(d) { return `<span class="danger" title="Опасность">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= d ? 'on' : ''}"></i>`).join('')}</span> <small class="dim">Опасность: ${DANGER[d].name}</small>`; }
 function storyHTML(k) {
@@ -1670,15 +1671,16 @@ function locTasks(loc) {
   const T = [];
   for (const g in QUESTS) {
     const q = curQuest(g), st = qState(g);
-    if (q && q.goal.loc === loc && !questReady(g)) T.push({ name: q.name, goal: goalText(q, st.active ? st : null).replace(` (${placeOf(loc).name})`, ''), who: g, off: !st.active });
+    if (q && q.goal.loc === loc && !questReady(g)) T.push({ name: q.name, goal: goalText(q, st.active ? st : null).replace(` (${placeOf(loc).name})`, ''), who: g, off: !st.active, tasks: questTasks(q, st.active ? st : null), reward: q.reward });
   }
-  for (const d of daily().list) if (d.loc === loc && dailyOpen(d)) T.push({ name: 'Ежедневное', goal: `${dailyShort(d)}: ${d.prog}/${d.n}` });
+  for (const d of daily().list) if (d.loc === loc && dailyOpen(d)) T.push({ name: 'Ежедневное', goal: `${dailyShort(d)}: ${d.prog}/${d.n}`, tasks: [[dailyShort(d), d.prog, d.n]], reward: { money: d.pay } });
   return T;
 }
 function locQuestsHTML(loc) {
   const T = locTasks(loc), F = Object.keys(QUESTS).filter(g => curQuest(g) && qState(g).active && curQuest(g).goal.type === 'fetch' && !questReady(g));
-  return `<div class="lq"><h3>Задания на локации</h3>${T.map(t => `<p class="${t.off ? 'dim' : ''}"><b>${t.name}</b> · ${t.goal}${t.off ? ` <small>не взято, поговори с ${GIVER[t.who].by}</small>` : ''}</p>`).join('') || '<p class="dim">Заданий здесь нет.</p>'}
-    ${F.length ? `<h3>На подбор <small>на любой локации</small></h3>${F.map(g => `<p><b>${curQuest(g).name}</b> · ${goalText(curQuest(g), qState(g)).replace('Принести в схрон: ', '')}</p>`).join('')}` : ''}</div>`;
+  const item = (name, tasks, reward, note = '') => `<div class="lqi"><p><b>${name}</b>${note ? ` <small>${note}</small>` : ''}</p><ul>${tasks.map(t => taskRow(...t)).join('')}</ul><div class="lqr">${rewardHTML(reward)}</div></div>`;
+  return `<div class="lq"><h3>Задания на локации</h3>${T.map(t => item(t.name, t.tasks, t.reward, t.off ? `не взято, поговори с ${GIVER[t.who].by}` : t.who ? GIVER[t.who].n : '')).join('') || '<p class="dim">Заданий здесь нет.</p>'}
+    ${F.length ? `<h3>На подбор <small>на любой локации</small></h3>${F.map(g => item(curQuest(g).name, questTasks(curQuest(g), qState(g)), curQuest(g).reward, GIVER[g].n)).join('')}` : ''}</div>`;
 }
 
 function act(a, ev) {
@@ -1706,6 +1708,7 @@ function act(a, ev) {
     case 'perk': { const P = PERKS[v]; if (P && !perk(v) && perkPts() > 0 && (!P.prev || perk(P.prev))) { SAVE.perks[v] = 1; writeSave(); SFX.pick(); log(`Перк «${P.name}» взят`, 'acc'); } break; }
     case 'skillup': if (boostSkill(v)) { writeSave(); SFX.pick(); log(`Навык «${SKILLS[v].name}» повышен до ${lvl(v)}`, 'acc'); } break;
     case 'qtake': questTake(v); break;
+    case 'qmap': { const loc = curQuest(v).goal.loc; closePanel(); S.ui = { loc }; openRaid(); return; }
     case 'qdone': questDone(v); return;
     case 'rwok': rewardOk(); return;
     case 'gostory': closePanel(); S.ui = { kind: 'raid', loc: 'zone' }; openRaid(); S.ui.story = curQuest('ded').goal.k; break;

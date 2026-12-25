@@ -147,7 +147,6 @@ const SHOP_LOCK = {}; // товар: [кто даёт задание, само �
 for (const g in QUESTS) for (const q of QUESTS[g]) for (const id of SHOP_OPEN[q.id] || []) SHOP_LOCK[id] = [g, q];
 // почему товар ещё не продаётся; пусто — продаётся
 function shopLocked(id) { const L = SHOP_LOCK[id]; return L && !qState(L[0]).done[L[1].id] ? `Появится после задания ${GIVER[L[0]].gen} «${L[1].name}»` : ''; }
-const opensText = q => SHOP_OPEN[q.id] ? `<p class="opn">Откроет в продаже: ${SHOP_OPEN[q.id].map(id => ITEMS[id].name).join(', ')}</p>` : '';
 
 // ---------- Состояние ----------
 // SAVE.q[кто] = { done: {id: 1}, cur: id взятого, active, prog }. Раньше хранился номер в списке (i): порядок с тех пор поменялся, номера переводятся в id
@@ -208,7 +207,6 @@ function questLine(g) {
   if (G.hint) return `• ${q.name}: ${G.hint}`;
   return `• ${q.name}: ${goalShort(q, st)}`;
 }
-function rewardText(q) { return [q.reward.money ? q.reward.money + ' ₽' : '', ...(q.reward.items || []).map(([k, n]) => `${ITEMS[k].name}${n > 1 ? ' x' + n : ''}`)].filter(Boolean).join(', '); }
 // сюжетный рейд k открыт, пока его задание взято, а предмет ещё не принесён
 const storyDone = k => (SAVE.story || 0) > k;
 // «!» на метке сюжетного рейда: его задание сейчас у Деда, взятое или ещё нет, и предмет не вынесен
@@ -221,14 +219,14 @@ function storyWhy(k) {
   return `Откроется после задания Деда «${QUESTS.ded[QUESTS.ded.findIndex(x => x.id === s.id) - 1].name}».`;
 }
 
-function questHTML(g) {
-  const st = qState(g), q = curQuest(g), Q = QUESTS[g];
-  if (!q) return `<p class="ok">Все задания ${GIVER[g].gen} выполнены.</p>`;
-  let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small>${q.call ? radioCall(q.call[0], q.call[1]) : ''}<p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}${rewardText(q) ? `<p>Награда: ${rewardText(q)}</p>` : ''}${opensText(q)}`;
-  if (specialOn(q.goal.type)) return h + `<button data-a="gofinal:${q.goal.type}">Собраться и выйти</button></div>`;
-  h += !st.active ? `<button data-a="qtake:${g}">Взять задание</button>` : `<button data-a="qdone:${g}" ${questReady(g) ? '' : 'disabled'}>${['fetch', 'story'].includes(q.goal.type) ? 'Сдать' : 'Получить награду'}</button>`;
-  if (q.goal.type === 'story' && storyOpen(q.goal.k)) h += `<button data-a="gostory">Открыть карту</button><p class="dim">Рейд отмечен синей меткой на карте.</p>`;
-  return h + '</div>';
+// задание у того, кто его даёт: слова — в рамке с портретом, дело — в карточке под ней
+function questHTML(g, line) {
+  const st = qState(g), q = curQuest(g), live = { live: g !== 'trader' };
+  if (!q) return radioCall(g, line, live) + `<p class="ok">Все задания ${GIVER[g].gen} выполнены.</p>`;
+  const type = q.goal.type, ready = questReady(g);
+  const foot = specialOn(type) ? `<button data-a="gofinal:${type}">Собраться и выйти</button>` : !st.active ? `<button data-a="qtake:${g}">Взять задание</button>`
+    : ready ? `<button data-a="qdone:${g}">${['fetch', 'story'].includes(type) ? 'Сдать' : 'Получить награду'}</button>` : '';
+  return (q.call ? radioCall(q.call[0], q.call[1]) : '') + radioCall(g, q.text, live) + questCard(g, { lore: true, foot });
 }
 function questTake(g) {
   const q = curQuest(g), st = qState(g); if (!q || st.active) return;
@@ -294,7 +292,7 @@ function questPack(loc) {
   writeSave();
 }
 const packBtn = loc => `<button data-a="qpack:${loc}">Положить в рюкзак</button>`;
-const carryHTML = (q, st) => { const L = Object.entries(questNeeds(q, st.active ? st : { prog: 0 })); return L.length ? `<p>Взять с собой: ${L.map(([id, n]) => ITEMS[id].name + (n > 1 ? ' x' + n : '')).join(', ')}${st.active ? '' : ' (выдадут)'}</p>${st.active && S.kind === 'base' && L.some(([id]) => questMissing(q.goal.loc)[id]) ? `<p class="bad">Лежит в схроне</p>${packBtn(q.goal.loc)}` : ''}` : ''; };
+const carryHTML = (q, st) => { const L = Object.entries(questNeeds(q, st.active ? st : { prog: 0 })); return L.length ? `${L.map(([id, n]) => ITEMS[id].name + (n > 1 ? ' x' + n : '')).join(', ')}${st.active ? '' : ' <span>выдадут</span>'}${st.active && S.kind === 'base' && L.some(([id]) => questMissing(q.goal.loc)[id]) ? `<p class="bad">Лежит в схроне</p>${packBtn(q.goal.loc)}` : ''}` : ''; };
 // чего для заданий на loc нет в рюкзаке — предупреждение перед рейдом
 function questForgot(loc) {
   const out = Object.entries(questMissing(loc)).map(([id, k]) => ITEMS[id].name + (k > 1 ? ' x' + k : ''));
