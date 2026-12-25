@@ -1749,7 +1749,7 @@ function act(a, ev) {
     case 'itab': openInv(v); return;
     case 'perk': { const P = PERKS[v]; if (P && !perk(v) && perkPts() > 0 && (!P.prev || perk(P.prev))) { SAVE.perks[v] = 1; writeSave(); SFX.pick(); log(`Перк «${P.name}» взят`, 'acc'); } break; }
     case 'skillup': if (boostSkill(v)) { writeSave(); SFX.pick(); log(`Навык «${SKILLS[v].name}» повышен до ${lvl(v)}`, 'acc'); } break;
-    case 'qtake': questTake(v); break;
+    case 'qtake': questTake(v); closePanel(); return; // взял — окно закрылось, статус виден в журнале и на HUD
     case 'qmap': { const loc = curQuest(v).goal.loc; closePanel(); S.ui = { loc }; openRaid(); return; }
     case 'qdone': questDone(v); return;
     case 'rwok': rewardOk(); return;

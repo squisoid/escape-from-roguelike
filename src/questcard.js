@@ -1,4 +1,4 @@
-// Карточка задания: слова того, кто его даёт, отдельно, а под ними строки «Задача», «Где», «С собой», «Награда».
+// Карточка задания: слова того, кто его даёт, отдельно, а под ними строки «Задача», «Локация», «С собой», «Награда».
 // Одна и та же у Деда, Киры и Барахольщика, в журнале и в ежедневных.
 
 const RUNG = (have, n) => n > 1 && n <= 10 ? `<span class="qbar">${Array.from({ length: n }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</span>` : '';
@@ -22,7 +22,7 @@ const placeHTML = (L, note = '') => `<b>${L.name}</b>${note ? ` <span>${note}</s
 function questWhere(q) {
   const G = q.goal, L = G.type === 'story' ? LOCATIONS[STORY[G.k].loc] : placeOf(G.loc);
   if (L) return placeHTML(L, G.night ? 'ночью' : '');
-  if (G.type === 'fetch') return '<b>Любая локация</b> <span>вещи отдать на базе</span>';
+  if (G.type === 'fetch') return '<b>Любая</b> <span>вещи отдать на базе</span>';
   if (G.type === 'final') return '<b>Мост</b> <span>отдельная вылазка</span>';
   return '<b>База</b>';
 }
@@ -37,7 +37,7 @@ function questCard(g, o = {}) {
   return `<div class="quest qc"><div class="qh"><b>${q.name}</b><small>${questDoneN(g) + 1}/${QUESTS[g].length}</small><em class="${state[0]}">${state[1]}</em></div>
     ${o.lore ? '' : `<p class="qlore">«${q.text}»</p>`}
     ${qRow('Задача', `<ul>${questTasks(q, on ? st : null).map(t => taskRow(...t)).join('')}</ul>`, 'task')}
-    ${qRow('Где', questWhere(q) + (map ? `<button class="qmap" data-a="${map}">На карте</button>` : ''), 'where')}
+    ${qRow('Локация', questWhere(q) + (map ? `<button class="qmap" data-a="${map}">На карте</button>` : ''), 'where')}
     ${qRow('С собой', carryHTML(q, st))}
     ${qRow('Награда', rewardHTML(q.reward), 'rew')}
     ${qRow('Откроет', opensHTML(q) && `${opensHTML(q)} <span>в продаже</span>`, 'opn')}
@@ -48,7 +48,7 @@ function dailyCard(d, foot = '') {
   const L = d.loc && LOCATIONS[d.loc], have = Math.min(d.prog, d.n), state = d.got ? ['', 'Получено'] : have >= d.n ? ['ok', 'Готово'] : ['on', 'В работе'];
   return `<div class="quest qc"><div class="qh"><b>На сегодня</b><em class="${state[0]}">${state[1]}</em></div>
     ${qRow('Задача', `<ul>${taskRow(dailyShort(d), have, d.n)}</ul>`, 'task')}
-    ${qRow('Где', L ? placeHTML(L) : '<b>Любая локация</b>', 'where')}
+    ${qRow('Локация', L ? placeHTML(L) : '<b>Любая</b>', 'where')}
     ${qRow('Награда', rewardHTML({ money: d.pay }), 'rew')}${foot}</div>`;
 }
 const dailyCards = (list, foot = () => '') => `<div class="qdays">${list.map((d, k) => dailyCard(d, foot(d, k))).join('')}</div>`;
