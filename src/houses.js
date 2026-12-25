@@ -123,7 +123,7 @@ function houseArt(q, lock) {
     if (lock) { for (const i of [0, 1]) { const X = x + i * (w / 2); box(X, y, w / 2, h, '#4b545a'); P(g, '#69757c', X + 1, y + 1, w / 2 - 2, 1); P(g, '#5b666c', X + 4, y + 6, w / 2 - 8, 16); P(g, '#3f474c', X + 4, y + 26, w / 2 - 8, 20); } P(g, '#c9a94a', x + w / 2 - 5, y + 26, 10, 9); P(g, '#5e4c18', x + w / 2 - 1, y + 29, 2, 4); P(g, '#aeb2b3', x + w / 2 - 4, y + 21, 8, 2); for (let i = 1; i < w - 1; i++) for (let j = 0; j < 5; j++) P(g, (i + j) >> 2 & 1 ? '#c99a2c' : '#1c1c1c', x + i, H - 7 + j, 1, 1); }
     else { const s = g.createLinearGradient(0, y, 0, H); s.addColorStop(0, '#050607'); s.addColorStop(.6, '#0d1013'); s.addColorStop(1, '#2a2f34'); g.fillStyle = s; g.fillRect(x + 1, y + 1, w - 2, h - 1); }
     box(x - 9, y - 12, w + 18, 9, '#74787a'); P(g, '#a3a8a9', x - 8, y - 11, w + 16, 2); P(g, 'rgba(0,0,0,.45)', x - 6, y - 3, w + 12, 4);
-    const S0 = signOf(q); if (S0 && !lock && !q.sign && (look !== 'city' || r() < .5)) { // вывеска
+    const S0 = signOf(q); if (S0 && !lock && !q.sign && (look !== 'city' || q.shop)) { // вывеска
       const [t, col] = S0, tw = t.length * 10 + 8, X = clamp(x + w / 2 - tw / 2, 4, W - tw - 4) | 0, Y = y - 32; q.sign = 1; box(X, Y, tw, 21, col); P(g, 'rgba(255,255,255,.25)', X + 2, Y + 2, tw - 4, 1);
       [...t].forEach((ch, i) => [...SIGN_F[ch]].forEach((hxd, j) => { for (let b = 0; b < 4; b++) if (parseInt(hxd, 16) >> (3 - b) & 1) P(g, hash(i * 9 + b, j) % 11 ? '#e4e0cf' : '#8f8c7e', X + 5 + i * 10 + b * 2, Y + 4 + j * 2, 2, 2); }));
     }
