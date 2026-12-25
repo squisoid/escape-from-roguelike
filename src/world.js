@@ -62,11 +62,21 @@ function shotClear(m, x0, y0, x1, y1) {
   return true;
 }
 // BFS по тайлам, 8 направлений без срезания углов
-function findPath(m, sx, sy, tx, ty, maxN = 3000) {
-  if (solidAt(m, tx, ty) || (sx === tx && sy === ty)) return null;
-  const W = m.w, prev = new Int32Array(m.w * m.h).fill(-1), q = [sx + sy * W], goal = tx + ty * W; prev[q[0]] = q[0];
+// клетки, куда можно встать, чтобы оказаться у цели: сама клетка, а если она занята (сервер, шкаф, бочка) — ближайшие свободные вокруг
+function besideOf(m, tx, ty) {
+  if (!solidAt(m, tx, ty)) return [tx + ty * m.w];
+  for (const R of [[[0, 1], [1, 0], [-1, 0], [0, -1]], [[1, 1], [-1, 1], [1, -1], [-1, -1]], [[0, 2], [2, 0], [-2, 0], [0, -2]]]) {
+    const out = R.map(([dx, dy]) => [tx + dx, ty + dy]).filter(([x, y]) => !solidAt(m, x, y)); if (out.length) return out.map(([x, y]) => x + y * m.w);
+  }
+  return [];
+}
+// путь по клеткам в обход стен; [] — уже на месте, null — дороги нет
+function findPath(m, sx, sy, tx, ty) {
+  const W = m.w, goals = besideOf(m, tx, ty), s = sx + sy * W; if (!goals.length || !inb(m, sx, sy)) return null;
+  if (goals.includes(s)) return [];
+  const prev = new Int32Array(m.w * m.h).fill(-1), q = [s]; prev[s] = s; let goal = -1;
   for (let h = 0; h < q.length; h++) {
-    const c = q[h]; if (c === goal) break; if (h > maxN) return null;
+    const c = q[h]; if (goals.includes(c)) { goal = c; break; }
     const cx = c % W, cy = (c / W) | 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy;
@@ -74,7 +84,7 @@ function findPath(m, sx, sy, tx, ty, maxN = 3000) {
       const n = nx + ny * W; if (prev[n] < 0) { prev[n] = c; q.push(n); }
     }
   }
-  if (prev[goal] < 0) return null;
+  if (goal < 0) return null;
   const pts = []; for (let c = goal; c !== prev[c]; c = prev[c]) pts.push({ x: (c % W) * T + T / 2, y: ((c / W) | 0) * T + T / 2 + 4 });
   return pts.reverse();
 }
