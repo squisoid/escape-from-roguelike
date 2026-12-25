@@ -5,7 +5,8 @@ const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'firebarrel', 'crate', 'crat
   'ex_car', 'ex_gate', 'ex_fence', 'ex_boat', 'ex_tower', 'ex_metro', 'ex_trail', 'ex_sewer', 'ex_bus', 'ex_bridge', 'ex_door', 'ex_rail', 'ex_heli',
   'q_valve', 'q_valve_on', 'q_panel', 'q_panel_on', 'q_server', 'q_server_on',
   'q_radio', 'q_radio_gen', 'q_radio_on', 'q_ant', 'q_ant_on', 'q_tap', 'q_tap_on', 'q_jam', 'q_jam_on', 'q_buoy', 'q_buoy_on', 'q_fire', 'q_fire_on', 'q_meet', 'q_charge', 'q_crater', // tools/draw_quest.py
-  's_tank0', 's_tank1', 's_tent0', 's_tent1', 's_mtent', 's_grave0', 's_grave1', 's_grave2', 's_swing', 's_slide', 's_sandbox', 's_stall0', 's_stall1', 's_pump', 's_canopy', 's_statue', 's_bench', 's_coal', 's_sand', 's_crane', 's_radar', 's_flag', 's_tractor', 's_shelf0', 's_shelf1', 's_planks', 's_fountain']; // tools/draw_sites.py
+  's_tank0', 's_tank1', 's_tent0', 's_tent1', 's_mtent', 's_grave0', 's_grave1', 's_grave2', 's_swing', 's_slide', 's_sandbox', 's_stall0', 's_stall1', 's_pump', 's_canopy', 's_statue', 's_bench', 's_coal', 's_sand', 's_crane', 's_radar', 's_flag', 's_tractor', 's_shelf0', 's_shelf1', 's_planks', 's_fountain', // tools/cut_props.py
+  'i_bed', 'i_bench', 'i_books', 'i_boxes', 'i_bunk', 'i_clothes', 'i_cooler', 'i_counter', 'i_lathe', 'i_lockers', 'i_mannequin', 'i_map', 'i_oven', 'i_panel', 'i_press', 'i_rack', 'i_rifles', 'i_sched', 'i_seats', 'i_sink', 'i_sofa', 'i_stove', 'i_table', 'i_ticket', 'i_tv', 'i_wardrobe', 'n_ammo', 'n_anchor', 'n_atm', 'n_boat', 'n_carousel', 'n_clock', 'n_column', 'n_compressor', 'n_cubes', 'n_forklift', 'n_gas', 'n_hive', 'n_howitzer', 'n_hydrant', 'n_kitchen', 'n_luggage', 'n_net', 'n_outhouse', 'n_phone', 'n_planter', 'n_reel', 'n_scare', 'n_ship', 'n_trafo', 'n_tram', 'n_trash', 'n_tribune', 'n_umbrella', 'n_ural', 'n_van', 'n_wheels', 'n_woodpile']; // tools/cut_props.py
 const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_side', 'cu_side', 'cr_top', 'cg_top', 'cu_top', 'wall_side', 'wall_top', 'brick_side', 'wood_side'];
 const WTEX = {};
 const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер кэша скрипта — и картинкам, иначе браузер покажет старые
@@ -194,10 +195,17 @@ function blockHD(m, b0, tx, ty) {
   const b = WIN_OF[b0] || b0, cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, key = [b0, ax, ay, +l, +r, +u, +d].join();
   if (_bhd[key]) return _bhd[key];
   const F = BLK[b].h * 2, c = cnv(32, 32 + F), g = c.getContext('2d'); c.hd = 2;
-  if (b === 'fence') {
-    g.lineWidth = 1; g.strokeStyle = 'rgba(150,158,164,.6)'; g.beginPath(); for (let x = -64; x < 64; x += 8) { g.moveTo(x, 10); g.lineTo(x + F + 22, F + 32); g.moveTo(x + 32, 10); g.lineTo(x + 32 - F - 22, F + 32); } g.stroke();
-    P(g, '#3f4448', 0, 6, 32, 4); P(g, '#8a9096', 0, 6, 32, 2); P(g, '#5f6469', 0, 28 + F, 32, 3);
-    if (tx % 2 === 0 || l) { P(g, HD_LINE, 0, 3, 6, 29 + F); P(g, '#6a7075', 1, 4, 4, 27 + F); P(g, '#9aa0a5', 1, 4, 1, 27 + F); }
+  if (b === 'fence') { // сетка на столбах. Участок вдоль экрана виден целиком, участок сверху вниз — с торца, тонкой полосой; углы сходятся на столбе в середине клетки
+    const side = !u || !d, x0 = side && l ? 13 : 0, x1 = side && r ? 19 : 32, flat = !side || !l || !r, H = 28 + F;
+    if (side && !d) { P(g, HD_LINE, 13, 6, 6, 26 + F); P(g, '#565d62', 14, 6, 4, 26 + F); P(g, '#7d848a', 14, 6, 1, 26 + F); for (let y = 8; y < 32 + F; y += 4) P(g, '#6f767b', 15, y, 2, 1); }
+    if (flat) {
+      g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, 32 + F); g.clip();
+      g.lineWidth = 1; g.strokeStyle = 'rgba(150,158,164,.6)'; g.beginPath(); for (let x = -64; x < 64; x += 8) { g.moveTo(x, 10); g.lineTo(x + F + 22, F + 32); g.moveTo(x + 32, 10); g.lineTo(x + 32 - F - 22, F + 32); } g.stroke();
+      P(g, '#3f4448', 0, 6, 32, 4); P(g, '#8a9096', 0, 6, 32, 2); P(g, '#5f6469', 0, H, 32, 3); g.restore();
+    }
+    const px = side ? 13 : 0; // столбы: в ряду вдоль экрана через клетку, в ряду сверху вниз через три, и всегда на углах и концах
+    if (side ? flat || u || d || !ay : tx % 2 === 0 || l) { P(g, HD_LINE, px, 3, 6, 29 + F); P(g, '#6a7075', px + 1, 4, 4, 27 + F); P(g, '#9aa0a5', px + 1, 4, 1, 27 + F); if (side) P(g, '#b4babe', px + 1, 4, 4, 2); }
+    if (!side && r) { P(g, HD_LINE, 26, 3, 6, 29 + F); P(g, '#6a7075', 27, 4, 4, 27 + F); P(g, '#9aa0a5', 27, 4, 1, 27 + F); }
     return _bhd[key] = c;
   }
   if (cont) { // четверти: у края — рама и углы, внутри — рёбра
