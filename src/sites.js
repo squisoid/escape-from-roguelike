@@ -1,14 +1,14 @@
 // ---------- Особые места ----------
 // У каждой локации пять особых мест; в рейд попадают два-три, каждый раз другие и на новом месте. По ним рейды и отличаются друг от друга.
 // SITES[id]: n — название в сводке, w и h — размер в клетках, make(k) — расстановка (координаты от левого верхнего угла места), paint(g, x, y, s) — разметка на земле, в пикселях мира.
-// Место может лечь зеркально: make пишется один раз, координаты переворачивает siteKit. Предметы img/world/s_*.png рисует tools/draw_sites.py.
+// Место может лечь зеркально: make пишется один раз, координаты переворачивает siteKit. Предметы img/world/s_*.png рисует tools/cut_props.py.
 const LOC_SITES = {
   zone: ['tanks', 'scrap', 'build', 'power', 'coal'], forest: ['graves', 'farm', 'sawmill', 'camp', 'tents', 'yard'], city: ['play', 'market', 'gas', 'square', 'build', 'tram'],
   port: ['maze', 'tanks', 'crane', 'pallets', 'scrap', 'dock'], military: ['parade', 'tents', 'motor', 'radar', 'tanks', 'guns'],
   rail: ['coal', 'goods', 'timber', 'cisterns', 'power2'], mall: ['market', 'gas', 'parking', 'play', 'square', 'fun'],
 };
 // сдвиг картинки, у которой основание не посередине, пикселей мира
-const SITE_DX = { s_crane: 10, s_flag: 8, s_radar: 2 };
+const SITE_DX = { s_crane: 10, s_radar: 2 };
 
 function siteKit(m, r, X, Y, w, h, flip) {
   const fx = (x, n = 1) => X + (flip ? w - x - n : x);

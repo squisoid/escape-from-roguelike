@@ -1,12 +1,12 @@
 // ---------- Обстановка в домах ----------
 // Дома обставляются, когда карта уже готова: своя последовательность случайных чисел, поэтому сама карта от мебели не меняется.
-// Картинки img/world/i_*.png и n_*.png рисует tools/draw_props.py.
+// Картинки img/world/i_*.png и n_*.png вырезает из листов Gemini tools/cut_props.py.
 // PROP[id]: [ширина в клетках, чем загораживает]: 'o' — укрытие, 'low' — видно и можно стрелять поверх
 const PROP = {
   i_bed: [2, 'low'], i_sofa: [2, 'low'], i_stove: [1, 'o'], i_wardrobe: [2, 'o'], i_table: [2, 'low'], i_tv: [1, 'low'], i_books: [2, 'o'], i_sink: [1, 'low'], i_oven: [2, 'o'],
   i_lathe: [3, 'low'], i_press: [2, 'o'], i_bench: [2, 'low'], i_panel: [2, 'o'], i_rack: [3, 'o'], i_boxes: [2, 'o'], n_forklift: [2, 'o'], d_pallets: [1, 'low'],
   i_bunk: [2, 'o'], i_lockers: [2, 'o'], i_rifles: [2, 'low'], i_map: [2, 'o'], i_ticket: [3, 'o'], i_seats: [2, 'low'], i_sched: [2, 'o'], d_vending: [1, 'o'],
-  i_counter: [2, 'low'], i_clothes: [2, 'low'], i_mannequin: [1, 'low'], i_cooler: [2, 'o'], s_shelf0: [2, 'o'], s_shelf1: [2, 'o'], n_atm: [1, 'o'], n_gas: [1, 'o'], n_luggage: [2, 'low'], n_planter: [1, 'low'],
+  i_counter: [2, 'low'], i_clothes: [2, 'low'], i_mannequin: [1, 'low'], i_cooler: [1, 'o'], s_shelf0: [2, 'o'], s_shelf1: [2, 'o'], n_atm: [1, 'o'], n_gas: [1, 'o'], n_luggage: [2, 'low'], n_planter: [1, 'low'],
 };
 // wall — вдоль северной стены, mid — посреди комнаты; повтор в списке значит «чаще», one — такая вещь в комнате только одна
 const ROOM_KITS = {
@@ -41,9 +41,9 @@ function furnishRoom(m, q, kit, r) {
     if (C.length) add(C[r() * C.length | 0], q.y + 1, 1);
   }
   let whole = parts();
-  const put = (id, x, y, gap) => {
+  const put = (id, x, y, gap) => { // высокая вещь посреди комнаты требует двух пустых рядов за собой, иначе закроет соседнюю
     const [n, b] = PROP[id]; if (x + n > q.x + q.w - 1 || y > q.y + q.h - 2) return false;
-    for (let i = -gap; i < n + gap; i++) for (let j = id === 'i_press' ? -2 : -gap; j <= gap; j++) { const u = x + i, v = y + j, own = i >= 0 && i < n && !j; if (own ? at(u, v) || keep.has(v * W + u) : at(u, v) && u > q.x && u < q.x + q.w - 1 && v > q.y && v < q.y + q.h - 1) return false; }
+    for (let i = -gap; i < n + gap; i++) for (let j = gap && b === 'o' ? -2 : -gap; j <= gap; j++) { const u = x + i, v = y + j, own = i >= 0 && i < n && !j; if (own ? at(u, v) || keep.has(v * W + u) : at(u, v) && u > q.x && u < q.x + q.w - 1 && v > q.y && v < q.y + q.h - 1) return false; }
     blocks(m, x, y, n, 1, b); if (parts() !== whole) { blocks(m, x, y, n, 1, 0); return false; }
     const o = obj(m, 'decor', x, y, { spr: id, solid: false }); o.cells = n; o.x = x * T + n * T / 2; if (y === q.y + 1) o.y = y * T + 12; used[id] = (used[id] || 0) + 1; return true;
   };
