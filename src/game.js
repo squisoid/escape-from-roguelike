@@ -151,11 +151,11 @@ function pmcGun() { const r = Math.random(); return S.m.danger >= 4 ? r < 0.3 ? 
 function mkEnemy(e, kind) {
   const pro = kind === 'prologue', bk = e.boss === true ? 'zone' : e.boss, B = bk && bossOf(bk), C = e.guard && bossOf(e.guard) && bossOf(e.guard).crew;
   const gs = C && SPR.guards[e.guard], c = mkChar(e.tx * T + 8, e.ty * T + 12, B ? SPR.bosses[bk] || SPR.boss : gs ? gs[Math.random() * gs.length | 0] : SPR.bandits[Math.random() * SPR.bandits.length | 0], 1);
-  c.max = c.hp = B ? (pro ? 140 : B.hp) : C ? C.hp : (pro ? 50 : 60);
+  c.max = c.hp = B ? (pro ? 140 : B.hp) : C ? C.hp : (pro ? 50 : FOE.hp);
   const w = e.pmc && kind === 'raid' && pmcGun() || e.w || 'pm', mods = B && !pro ? Object.assign({}, B.mods) : C ? Object.assign({}, C.mods) : {};
   if (B) Object.assign(c, { bk, bname: B.name, spd: B.spd || 1, acc: B.acc || 1, nades: pro ? 0 : B.nades || 0 });
   if (C) Object.assign(c, { crew: C, bname: C.name, spd: C.spd || 1, acc: C.acc || 1, nades: C.nades || 0 });
-  if (e.pmc) { Object.assign(c, { spr: SPR.pmc, pmc: true, bname: 'ЧВК', bag: [], looted: 0, spd: 1.1, acc: 0.6, pathN: 6000 }); c.max = c.hp = 150; mods.sight = 'reddot'; mods.grip = 'grip'; }
+  if (e.pmc) { Object.assign(c, { spr: SPR.pmc, pmc: true, bname: 'ЧВК', bag: [], looted: 0, spd: 1.1, acc: FOE.pmcAcc, pathN: 6000 }); c.max = c.hp = FOE.pmcHp; mods.sight = 'reddot'; mods.grip = 'grip'; }
   for (const sl in mods) if (!modFits(w, mods[sl])) { const alt = modAlt(w, mods[sl]); if (alt) mods[sl] = alt; else delete mods[sl]; } // только то, что встаёт на этот ствол
   if (kind === 'raid' && !B) for (const sl of WEAPONS[w].slots) if (Math.random() < DANGER[S.m.danger].mods) { const ok = Object.keys(ITEMS).filter(k => ITEMS[k].slot === sl && modFits(w, k)); if (!ok.length) continue; mods[sl] = ok[Math.random() * ok.length | 0]; }
   if (kind === 'raid') { // снаряжение по опасности; роль по оружию
@@ -168,11 +168,11 @@ function mkEnemy(e, kind) {
     if (h) { c.helmet = { id: h, dur: ITEMS[h].dur }; c.spr = withHelm(c.spr, h); }
     const own = B && B.loot.find(l => ITEMS[l[0]].type === 'pack'); // рюкзак из добычи главаря надет на нём
     if (own) c.pack = own[0]; else if (e.pmc || Math.random() < 0.1 * d) c.pack = d >= 4 && Math.random() < .4 ? 'pack3' : Math.random() < .5 ? 'pack2' : 'pack1';
-    if (!B && !e.pmc && !C) { if (WEAPONS[w].cls === 'rifle') Object.assign(c, { sight: 300, acc: 0.7 }); else if (WEAPONS[w].cls === 'shotgun') c.spd = 1.25; else if (WEAPONS[w].cls === 'mg') { c.max = c.hp = 100; c.spd = 0.85; } }
+    if (!B && !e.pmc && !C) { if (WEAPONS[w].cls === 'rifle') Object.assign(c, { sight: 300, acc: 0.7 }); else if (WEAPONS[w].cls === 'shotgun') c.spd = 1.25; else if (WEAPONS[w].cls === 'mg') { c.max = c.hp = FOE.gunnerHp; c.spd = 0.85; } }
   }
-  const ap = kind === 'raid' && (e.pmc || (B && S.m.danger >= 3) || Math.random() < Math.max(0, S.m.danger - 3) * 0.12) && AP_OF[WEAPONS[w].ammo];
+  const ap = kind === 'raid' && !e.pmc && !B && Math.random() < Math.max(0, S.m.danger - 3) * FOE.ap && AP_OF[WEAPONS[w].ammo];
   return Object.assign(c, { weapon: Object.assign({ id: w, mag: magOf({ id: w, mods }), mods }, ap ? { ammo: ap } : {}), boss: !!e.boss, home: { x: c.x, y: c.y }, state: 'idle', path: null, repath: 0, react: 0,
-    wait: Math.random() * 2, strafe: 0, sdir: 0, last: null, lost: 0, dmgMul: pro ? 0.6 : 0.85, sight: c.sight || (B ? B.sight || 240 : e.pmc ? 260 : 200), spd: c.spd || 1, acc: c.acc || 1, burst: 0, aim: Math.random() * 6 });
+    wait: Math.random() * 2, strafe: 0, sdir: 0, last: null, lost: 0, dmgMul: pro ? 0.6 : B ? FOE.bossDmg : FOE.dmg, sight: c.sight || (B ? B.sight || 240 : e.pmc ? 260 : 200), spd: c.spd || 1, acc: c.acc || 1, burst: 0, aim: Math.random() * 6 });
 }
 // добавка врагов на карту: каждый новый стоит рядом с кем-то из своих, с тем же оружием
 function addFoes(m) {
@@ -531,7 +531,7 @@ function explode(x, y, own = S.player) {
     if (c.dead) continue;
     const d = Math.hypot(c.x - x, c.y - y); if (d > R || !los(S.m, x, y - 2, c.x, c.y - 2)) continue;
     const a = Math.atan2(c.y - y, c.x - x), dmg = 110 * (1 - d / R) + 10;
-    damage(c, dmg, { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, team: own.team, src: own, gun: 'grenade' });
+    damage(c, dmg * (own.team ? FOE.nade : 1), { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, team: own.team, src: own, gun: 'grenade' });
   }
 }
 function alertEnemies(x, y, r) {
@@ -644,7 +644,7 @@ function updateEnemy(e, dt) {
   const sees = !p.dead && d < sight && (d < 50 || fov || e.state === 'combat') && los(m, e.x, e.y - 2, p.x, p.y - 2);
   raiseTo(e, sees && e.reload <= 0, dt); // вскинул — сейчас будет стрелять
   if (sees) {
-    if (e.state !== 'combat') { e.state = 'combat'; e.react = 0.45 + Math.random() * 0.4; alertEnemies(e.x, e.y, 160); if (e.boss) bark(e, null, bossOf(e.bk).say); else if (e.crew) bark(e, 'spot', e.crew.say[Math.random() * e.crew.say.length | 0]); else if (!e.pmc && Math.random() < .6) bark(e, 'spot'); }
+    if (e.state !== 'combat') { e.state = 'combat'; e.react = FOE.react + Math.random() * 0.4; alertEnemies(e.x, e.y, 160); if (e.boss) bark(e, null, bossOf(e.bk).say); else if (e.crew) bark(e, 'spot', e.crew.say[Math.random() * e.crew.say.length | 0]); else if (!e.pmc && Math.random() < .6) bark(e, 'spot'); }
     e.last = { x: p.x, y: p.y }; e.lost = 0;
   }
   if (e.pmc) { e.srchT = e.state === 'search' ? (e.srchT || 0) + dt : 0; if (e.srchT > 25) { e.state = 'idle'; e.srchT = 0; } } // не дошёл до места шума — возвращается к своим делам
