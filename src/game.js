@@ -1555,7 +1555,7 @@ function questsHTML() {
     const q = curQuest(g), st = qState(g);
     if (loc && !(q && st.active && questHere(q, loc))) return '';
     if (!q) return `<h3>${GIVER[g].n}</h3><p class="ok">Все задания выполнены.</p>`;
-    const s = !st.active ? `<p class="dim">Не взято: поговори с ${GIVER[g].by} на базе.</p>` : questReady(g) ? `<p class="ok">Готово: сдай ${GIVER[g].to} на базе.</p>` : '';
+    const s = !st.active ? `<p class="dim">Не взято: поговори с ${GIVER[g].by} на базе.</p>` : questReady(g) ? `<p class="ok">Выполнено: сдай ${GIVER[g].to} на базе.</p>` : '';
     return `<h3>${GIVER[g].n}</h3>${questCard(g, { foot: s })}`;
   }).join('');
   if (loc && !h) h = '<p class="dim">Для этой локации заданий нет.</p>';
@@ -1696,7 +1696,7 @@ function questEvent(type, info = {}) {
     const q = curQuest(g), st = qState(g); if (!q || !st.active || q.goal.type !== type) continue;
     if (q.goal.loc && q.goal.loc !== info.loc) continue;
     if (st.prog >= goalN(q)) continue;
-    st.prog++; log(`Задание «${q.name}»: ${goalShort(q, st)}`, 'acc'); if (questReady(g)) log(`Готово: за наградой к ${GIVER[g].to}`, 'acc');
+    st.prog++; log(`Задание «${q.name}»: ${goalShort(q, st)}`, 'acc'); if (questReady(g)) log(`Выполнено: за наградой к ${GIVER[g].to}`, 'acc');
   }
 }
 // в рейде (loc) видны только задания на подбор и задания этой локации; без loc — все

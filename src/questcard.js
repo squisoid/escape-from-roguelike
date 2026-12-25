@@ -33,7 +33,7 @@ const opensHTML = q => (SHOP_OPEN[q.id] || []).map(id => ITEMS[id].name).join(',
 function questCard(g, o = {}) {
   const q = curQuest(g), st = qState(g), on = st.active, ready = questReady(g), G = q.goal;
   const map = !on || ready || S.kind !== 'base' || specialOn(G.type) ? '' : G.type === 'story' ? (storyOpen(G.k) ? 'gostory' : '') : placeOf(G.loc) ? `qmap:${g}` : '';
-  const state = ready ? ['ok', 'Готово'] : on ? ['on', 'В работе'] : ['', 'Не взято'];
+  const state = ready ? ['ok', 'Выполнено'] : on ? ['on', 'В работе'] : ['', 'Не взято'];
   return `<div class="quest qc"><div class="qh"><b>${q.name}</b><small>${questDoneN(g) + 1}/${QUESTS[g].length}</small><em class="${state[0]}">${state[1]}</em></div>
     ${o.lore ? '' : `<p class="qlore">«${q.text}»</p>`}
     ${qRow('Задача', `<ul>${questTasks(q, on ? st : null).map(t => taskRow(...t)).join('')}</ul>`, 'task')}
@@ -45,7 +45,7 @@ function questCard(g, o = {}) {
 }
 // ежедневное: те же строки, foot — кнопка награды
 function dailyCard(d, foot = '') {
-  const L = d.loc && LOCATIONS[d.loc], have = Math.min(d.prog, d.n), state = d.got ? ['', 'Получено'] : have >= d.n ? ['ok', 'Готово'] : ['on', 'В работе'];
+  const L = d.loc && LOCATIONS[d.loc], have = Math.min(d.prog, d.n), state = d.got ? ['', 'Получено'] : have >= d.n ? ['ok', 'Выполнено'] : ['on', 'В работе'];
   return `<div class="quest qc"><div class="qh"><b>На сегодня</b><em class="${state[0]}">${state[1]}</em></div>
     ${qRow('Задача', `<ul>${taskRow(dailyShort(d), have, d.n)}</ul>`, 'task')}
     ${qRow('Локация', L ? placeHTML(L) : '<b>Любая</b>', 'where')}

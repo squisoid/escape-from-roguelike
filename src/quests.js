@@ -204,7 +204,7 @@ function goalShort(q, st) { const t = goalText(q, st), i = t.lastIndexOf(': '); 
 function questLine(g) {
   const q = curQuest(g), st = qState(g), G = q.goal, n = goalN(q);
   if (G.type === 'story' && S.kind === 'raid') { const n = ITEMS[STORY[G.k].item].name; return `• ${q.name}: ` + (invCount(SAVE.backpack, STORY[G.k].item) ? `«${n}» у тебя, неси Деду` : `найди «${n}» (синяя стрелка)`); }
-  if (questReady(g)) return `• ${q.name}: готово, вернись к ${GIVER[g].to}`;
+  if (questReady(g)) return `• ${q.name}: выполнено, вернись к ${GIVER[g].to}`;
   if (S.kind === 'raid' && G.type === 'hunt' && S.trap) return `• ${q.name}: ` + ['иди на место встречи', `засада! Отбейся, осталось ${trapLeft()}`, G.text.toLowerCase().replace('убить', 'убей').replace(HUNT[G.who].name.toLowerCase(), HUNT[G.who].name)][S.trap.stage];
   if (S.kind === 'raid' && G.quiet && S.alarm > 0) return `• ${q.name}: ТРЕВОГА через ${Math.ceil(ALARM_T - S.alarm)} с! Убери того, кто видит, или спрячься`;
   if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? `удержи точку, ${Math.ceil(h.dur - h.t)} с` : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
@@ -427,7 +427,7 @@ const pick = a => a[Math.random() * a.length | 0];
 function huntKill(e) {
   if (e !== S.prey) return;
   const g = Object.keys(QUESTS).find(g => { const q = curQuest(g); return q && qState(g).active && q.goal.type === 'hunt' && q.goal.who === e.bk; }); if (!g) return;
-  qState(g).prog = 1; log(`Готово: за наградой к ${GIVER[g].to}`, 'acc'); log(HUNT[e.bk].dead, 'radio');
+  qState(g).prog = 1; log(`Выполнено: за наградой к ${GIVER[g].to}`, 'acc'); log(HUNT[e.bk].dead, 'radio');
 }
 // тихое задание: кто-то видит героя ALARM_T секунд подряд — тревога и провал. ЧВК тревогу не поднимает
 const ALARM_T = 8;
