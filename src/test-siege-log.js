@@ -1,4 +1,4 @@
-// ТОЛЬКО ТЕСТОВАЯ СБОРКА, в PR не переносить. Записывает расход патронов по волнам осады.
+// ТОЛЬКО ТЕСТОВАЯ СБОРКА, в PR не переносить. Записывает расход патронов по волнам осады и итог каждого рейда с номером сборки.
 // Запись уходит запросом на свой же локальный сервер и остаётся в его журнале на этом компьютере.
 {
   const AMMO = Object.keys(ITEMS).filter(k => ITEMS[k].type === 'ammo').concat('grenade');
@@ -22,4 +22,7 @@
   siegeDone = wrap(siegeDone, () => end('победа'));
   missionFail = wrap(missionFail, (snap, title, reason) => { if (S.siege) end('поражение: ' + reason); });
   addEventListener('pagehide', () => safe(() => { if (S && S.siege) end('страницу закрыли или обновили'); }));
+  // итог рейда: та же запись, что в SAVE.runs, номер сборки и что было надето
+  const build = +(document.currentScript.src.match(/v=(\d+)/) || [])[1];
+  logRun = wrap(logRun, null, () => fetch('test.html?runlog=' + encodeURIComponent(JSON.stringify({ at: Date.now(), build, run: SAVE.runs[SAVE.runs.length - 1], gear: EQUIP.map(k => SAVE[k] && SAVE[k].id).filter(Boolean) })), { keepalive: true, cache: 'no-store' }).catch(() => {}));
 }
