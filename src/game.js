@@ -2193,6 +2193,33 @@ function renderFog(sx, sy) {
   fctx.closePath(); fctx.fill(); fctx.filter = 'none'; if (S.m.wagon) wagonFog(S.m.wagon, fctx, sx, sy); fctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(fcv, 0, 0);
 }
+// фонарь на стволе: x, y — дуло на экране, gx, gy — точка на земле под ним (у стены дуло не выходит за неё)
+function gunTorch(p, sx, sy) {
+  const w = p.weapon; if (!w || !w.mods || !w.mods.light || ITEMS[w.mods.light].fam !== 'tlight') return null;
+  const c = Math.cos(p.aim), s = Math.sin(p.aim), ps = gunPose(w, p.aim, p.raise), m = ps.muz - recoilOf(p), k = Math.min(m, Math.max(0, rayDist(p.x, p.y, c, s, m + 1) - 1));
+  return { x: p.x - sx + c * m, y: p.y - sy - GUN_Y - ps.up + s * m, gx: p.x + c * k, gy: p.y + s * k };
+}
+// веер лучей от точки (x, y) на экране, стены проверяются от (gx, gy) на земле
+function beamRays(x, y, gx, gy, aim, half, len) {
+  const out = [];
+  for (let i = 0; i <= 40; i++) {
+    const a = aim - half + 2 * half * i / 40, c = Math.cos(a), s = Math.sin(a), d = rayDist(gx, gy, c, s, len), e = d < len ? d + 5 : len; // подсветить край препятствия
+    out.push([x + c * e, y + s * e]);
+  }
+  return out;
+}
+// пучок из ствола на своём холсте: вдоль луча гаснет к концу, поперёк — яркая середина и мягкий край
+const bcv = cnv(VW, VH), bctx = bcv.getContext('2d');
+function drawBeam(t, rays, aim, half, len) {
+  const g = bctx, nx = -Math.sin(aim) * 1.2, ny = Math.cos(aim) * 1.2; // ширина стекла
+  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, VW, VH);
+  const f = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, len); f.addColorStop(0, 'rgba(255,240,205,1)'); f.addColorStop(0.55, 'rgba(255,240,205,.8)'); f.addColorStop(1, 'rgba(255,240,205,0)');
+  g.fillStyle = f; g.beginPath(); g.moveTo(t.x - nx, t.y - ny); for (const [x, y] of rays) g.lineTo(x, y); g.lineTo(t.x + nx, t.y + ny); g.closePath(); g.fill();
+  // центр веера чуть позади стекла, чтобы у самого дула пучок не сходился в точку
+  const w = half / Math.PI, q = g.createConicGradient(aim - half, t.x - Math.cos(aim) * 3, t.y - Math.sin(aim) * 3);
+  for (const [u, v] of [[0, 0], [0.12, 0.2], [0.26, 0.5], [0.4, 0.95], [0.6, 0.95], [0.74, 0.5], [0.88, 0.2], [1, 0]]) q.addColorStop(u * w, `rgba(0,0,0,${v})`);
+  g.globalCompositeOperation = 'destination-in'; g.fillStyle = q; g.fillRect(0, 0, VW, VH);
+}
 function renderLights(sx, sy) {
   const a = S.ambient;
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, VW, VH);
@@ -2202,22 +2229,20 @@ function renderLights(sx, sy) {
   const vis = l => l.x - sx > -l.r && l.x - sx < VW + l.r && l.y - sy > -l.r && l.y - sy < VH + l.r;
   for (const l of S.lights) if (vis(l)) { lightClip(lctx, l, sx, sy); hole(lctx, l.x - sx, l.y - sy, l.r * (l.flick ? 0.9 + Math.random() * 0.1 : 1), 1); lctx.restore(); }
   for (const q of S.parts) if (q.k === 'flash') hole(lctx, q.x - sx, q.y - sy, q.lr, 0.9);
-  const p = S.player;
+  const p = S.player, torch = p.dead ? null : gunTorch(p, sx, sy);
   if (!p.dead) {
     const px = p.x - sx, py = p.y - 8 - sy;
     hole(lctx, px, py, 36, 0.75);
-    if (S.kind !== 'base') {
+    if (S.kind !== 'base' || torch) {
       const cone = modStat(p.weapon, 'cone') * (SAVE.helmet && ITEMS[SAVE.helmet.id].cone || 1), LEN = 160 * cone, HALF = 0.42 * (1 + (cone - 1) * 0.4);
       const g = lctx.createRadialGradient(px, py, 4, px, py, LEN); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(0.7, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      // конус фонаря — веер лучей, каждый обрывается о стену (заборы свет пропускают, как и пули)
-      lctx.fillStyle = g; lctx.beginPath(); lctx.moveTo(px, py);
-      for (let i = 0; i <= 40; i++) {
-        const a = p.aim - HALF + 2 * HALF * i / 40, c = Math.cos(a), sn = Math.sin(a); let d = 4;
-        while (d < LEN && !bulletSolid(S.m, Math.floor((p.x + c * d) / T), Math.floor((p.y + sn * d) / T))) d += 3;
-        if (d < LEN) d += 5; // подсветить край препятствия
-        lctx.lineTo(px + c * d, py + sn * d);
+      // конус обрывается о стену (заборы свет пропускают, как и пули)
+      if (torch) { drawBeam(torch, beamRays(torch.x, torch.y, torch.gx, torch.gy, p.aim, HALF, LEN), p.aim, HALF, LEN); lctx.drawImage(bcv, 0, 0); }
+      else {
+        lctx.fillStyle = g; lctx.beginPath(); lctx.moveTo(px, py);
+        for (const [x, y] of beamRays(px, py, p.x, p.y, p.aim, HALF, LEN)) lctx.lineTo(x, y);
+        lctx.closePath(); lctx.fill();
       }
-      lctx.closePath(); lctx.fill();
     }
   }
   if (S.m.wagon) wagonFog(S.m.wagon, lctx, sx, sy);
@@ -2226,6 +2251,7 @@ function renderLights(sx, sy) {
   ctx.globalCompositeOperation = 'lighter';
   for (const l of S.lights) if (vis(l)) { lightClip(ctx, l, sx, sy); hole(ctx, l.x - sx, l.y - sy, l.r * 0.7, 0.2 * (l.flick ? 0.8 + Math.random() * 0.4 : 1), l.c); ctx.restore(); }
   for (const q of S.parts) if (q.k === 'flash') hole(ctx, q.x - sx, q.y - sy, q.lr * 0.75, 0.4, '255,180,80');
+  if (torch) { ctx.globalAlpha = 0.2 + 0.3 * a; ctx.drawImage(bcv, 0, 0); ctx.globalAlpha = 1; hole(ctx, torch.x, torch.y, 7, 0.7, '255,244,215'); hole(ctx, torch.x, torch.y, 2, 1, '255,255,245'); } // сам пучок и горящее стекло: днём бледнее
   ctx.globalCompositeOperation = 'source-over';
 }
 // метры и направление маркера — от персонажа, а не от центра экрана: у края карты камера стоит, а персонаж идёт
