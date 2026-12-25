@@ -195,10 +195,17 @@ function blockHD(m, b0, tx, ty) {
   const b = WIN_OF[b0] || b0, cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, key = [b0, ax, ay, +l, +r, +u, +d].join();
   if (_bhd[key]) return _bhd[key];
   const F = BLK[b].h * 2, c = cnv(32, 32 + F), g = c.getContext('2d'); c.hd = 2;
-  if (b === 'fence') {
-    g.lineWidth = 1; g.strokeStyle = 'rgba(150,158,164,.6)'; g.beginPath(); for (let x = -64; x < 64; x += 8) { g.moveTo(x, 10); g.lineTo(x + F + 22, F + 32); g.moveTo(x + 32, 10); g.lineTo(x + 32 - F - 22, F + 32); } g.stroke();
-    P(g, '#3f4448', 0, 6, 32, 4); P(g, '#8a9096', 0, 6, 32, 2); P(g, '#5f6469', 0, 28 + F, 32, 3);
-    if (tx % 2 === 0 || l) { P(g, HD_LINE, 0, 3, 6, 29 + F); P(g, '#6a7075', 1, 4, 4, 27 + F); P(g, '#9aa0a5', 1, 4, 1, 27 + F); }
+  if (b === 'fence') { // сетка на столбах. Участок вдоль экрана виден целиком, участок сверху вниз — с торца, тонкой полосой; углы сходятся на столбе в середине клетки
+    const side = !u || !d, x0 = side && l ? 13 : 0, x1 = side && r ? 19 : 32, flat = !side || !l || !r, H = 28 + F;
+    if (side && !d) { P(g, HD_LINE, 13, 6, 6, 26 + F); P(g, '#565d62', 14, 6, 4, 26 + F); P(g, '#7d848a', 14, 6, 1, 26 + F); for (let y = 8; y < 32 + F; y += 4) P(g, '#6f767b', 15, y, 2, 1); }
+    if (flat) {
+      g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, 32 + F); g.clip();
+      g.lineWidth = 1; g.strokeStyle = 'rgba(150,158,164,.6)'; g.beginPath(); for (let x = -64; x < 64; x += 8) { g.moveTo(x, 10); g.lineTo(x + F + 22, F + 32); g.moveTo(x + 32, 10); g.lineTo(x + 32 - F - 22, F + 32); } g.stroke();
+      P(g, '#3f4448', 0, 6, 32, 4); P(g, '#8a9096', 0, 6, 32, 2); P(g, '#5f6469', 0, H, 32, 3); g.restore();
+    }
+    const px = side ? 13 : 0; // столбы: в ряду вдоль экрана через клетку, в ряду сверху вниз через три, и всегда на углах и концах
+    if (side ? flat || u || d || !ay : tx % 2 === 0 || l) { P(g, HD_LINE, px, 3, 6, 29 + F); P(g, '#6a7075', px + 1, 4, 4, 27 + F); P(g, '#9aa0a5', px + 1, 4, 1, 27 + F); if (side) P(g, '#b4babe', px + 1, 4, 4, 2); }
+    if (!side && r) { P(g, HD_LINE, 26, 3, 6, 29 + F); P(g, '#6a7075', 27, 4, 4, 27 + F); P(g, '#9aa0a5', 27, 4, 1, 27 + F); }
     return _bhd[key] = c;
   }
   if (cont) { // четверти: у края — рама и углы, внутри — рёбра

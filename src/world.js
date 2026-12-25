@@ -20,8 +20,43 @@ function enemy(m, tx, ty, o = {}) { m.enemies.push(Object.assign({ tx, ty }, o))
 function solidAt(m, tx, ty) { return !inb(m, tx, ty) || !!m.block[ty * m.w + tx]; }
 function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water' && b !== 'low' && !WIN_OF[b]; }
 function solidPx(m, x, y) { return solidAt(m, Math.floor(x / T), Math.floor(y / T)); }
-// прямая видимость: шаги по 4px, забор и барьеры не мешают
-function los(m, x0, y0, x1, y1) {
+// Что не заслоняет обзор и свет, хотя пройти и прострелить нельзя: низкое (бочки, шины), решётчатое (тележка, качели) и тонкие столбы.
+// Новый такой предмет — добавить сюда; остальное закрывает вид целой клеткой
+const SEE_PAST = new Set(['barrel', 'firebarrel', 'lamp', 'd_cart', 'd_bollard', 'd_pallets', 'd_tires', 'd_hedgehog', 'd_sleepers', 'd_pipes', 'd_sandbags', 'd_well', 'd_billboard', 'd_signal',
+  's_planks', 's_coal', 's_sand', 's_swing', 's_slide', 's_crane', 's_flag', 'q_tap', 'q_buoy', 'q_fire', 'q_ant']);
+const TRUNK_R = 4, SPR_W = {}; // ствол дерева — круг, а не клетка; SPR_W — сколько клеток занимает декор
+// клетки с такими предметами: номер → радиус (0 — видно насквозь); пересчёт, когда на карте появился новый предмет
+function seeCells(m) {
+  if (m.see && m.seeN === m.objs.length) return m.see;
+  if (!SPR_W.d_pipes) for (const l of Object.values(DECOR)) for (const [k, w] of l) SPR_W[k] = w;
+  m.see = new Map(); m.seeN = m.objs.length;
+  for (const o of m.objs) {
+    const k = o.type === 'decor' ? o.spr : o.type, r = k === 'tree' ? TRUNK_R : SEE_PAST.has(String(k).replace(/_(on|gen)$/, '')) ? 0 : -1; if (r < 0) continue;
+    const n = o.cells || SPR_W[k] || 1, x0 = Math.round((o.x - n * T / 2) / T); for (let i = 0; i < n; i++) m.see.set(o.ty * m.w + x0 + i, r);
+  }
+  return m.see;
+}
+// закрывает ли клетка вид: −1 целиком, 0 нет, больше 0 — только круг этого радиуса в середине
+function sightCell(m, tx, ty) {
+  if (!bulletSolid(m, tx, ty)) return 0; if (!inb(m, tx, ty) || m.block[ty * m.w + tx] !== 'o') return -1;
+  return m.seeFurn ? 0 : seeCells(m).get(ty * m.w + tx) ?? -1;
+}
+// расстояние до первой преграды для взгляда и света по лучу (обход сетки DDA), не дальше R
+function sightDist(m, ox, oy, c, s, R) {
+  let tx = Math.floor(ox / T), ty = Math.floor(oy / T);
+  const stx = c > 0 ? 1 : -1, sty = s > 0 ? 1 : -1, ddx = Math.abs(T / (c || 1e-9)), ddy = Math.abs(T / (s || 1e-9));
+  let mx = (c > 0 ? (tx + 1) * T - ox : ox - tx * T) / Math.abs(c || 1e-9), my = (s > 0 ? (ty + 1) * T - oy : oy - ty * T) / Math.abs(s || 1e-9);
+  for (;;) {
+    let d; if (mx < my) { d = mx; mx += ddx; tx += stx; } else { d = my; my += ddy; ty += sty; }
+    if (d >= R) return R;
+    const r = sightCell(m, tx, ty); if (r < 0) return d;
+    if (r) { const qx = tx * T + T / 2 - ox, qy = ty * T + T - 5 - oy, side = qx * s - qy * c; if (Math.abs(side) < r) { d = qx * c + qy * s - Math.sqrt(r * r - side * side); if (d > 0) return Math.min(d, R); } }
+  }
+}
+// видно ли точку: то же, что закрывает свет и туман
+function los(m, x0, y0, x1, y1) { const dx = x1 - x0, dy = y1 - y0, R = Math.hypot(dx, dy) - 4; return R <= 0 || sightDist(m, x0, y0, dx / (R + 4), dy / (R + 4), R) >= R; }
+// долетит ли пуля или осколок: шаги по 4px, забор и барьеры не мешают. Видно бывает и то, что прикрыто бочкой
+function shotClear(m, x0, y0, x1, y1) {
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 4);
   for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (bulletSolid(m, Math.floor(x / T), Math.floor(y / T))) return false; }
   return true;
@@ -63,7 +98,7 @@ function buildPrologue() {
   blocks(m, 44, 16, 8, 1, 'fence'); blocks(m, 57, 16, 15, 1, 'fence'); blocks(m, 44, 8, 1, 8, 'fence');
   blocks(m, 48, 12, 2, 1, 'barrier'); blocks(m, 58, 13, 2, 1, 'barrier'); blocks(m, 64, 10, 2, 1, 'barrier');
   obj(m, 'firebarrel', 57, 11, { light: { r: 70, c: '255,140,50' } }); obj(m, 'lamp', 57, 15, { light: { r: 80, c: '255,220,150' } });
-  enemy(m, 61, 11, { boss: true, w: 'ak74' }); enemy(m, 47, 10, { w: 'pm' }); enemy(m, 67, 13, { w: 'toz' });
+  enemy(m, 61, 11, { boss: true, w: 'toz', bag: [{ id: 'ak74', n: 1, mag: 30 }, { id: 'a545', n: 60 }] }); /* АК у Бригадира в вещах: достаётся герою */ enemy(m, 47, 10, { w: 'pm' }); enemy(m, 67, 13, { w: 'toz' });
   // склад
   box(m, 28, 17, 16, 12, 'wall'); gap(m, 28, 22, 1, 2); gap(m, 35, 28, 2, 1); gap(m, 43, 20, 1, 2);
   blocks(m, 32, 20, 1, 1, 'wall'); blocks(m, 39, 20, 1, 1, 'wall'); blocks(m, 32, 25, 1, 1, 'wall'); blocks(m, 39, 25, 1, 1, 'wall');
@@ -78,7 +113,7 @@ function buildPrologue() {
   ctr(8, 12, 6, 2, 'cr'); ctr(16, 12, 6, 2, 'cg'); ctr(7, 17, 5, 2, 'cu'); ctr(15, 17, 7, 2, 'cr');
   ctr(9, 22, 4, 2, 'cg'); ctr(18, 22, 6, 2, 'cu'); ctr(7, 27, 5, 2, 'cr'); ctr(16, 27, 5, 2, 'cg');
   m.body = { x: 13 * T + 8, y: 20 * T + 14 };
-  cont(m, 'body', 13, 20, [{ id: 'ak74', n: 1, mag: 30 }, { id: 'a545', n: 60 }, { id: 'a545', n: 60 }, { id: 'a545', n: 30 }, { id: 'bandage', n: 1 }, { id: 'pack1', n: 1 }]);
+  cont(m, 'body', 13, 20, [{ id: 'kedr', n: 1, mag: 20 }, { id: 'a9', n: 50 }, { id: 'a9', n: 50 }, { id: 'a9', n: 50 }, { id: 'bandage', n: 1 }, { id: 'pack1', n: 1 }]);
   enemy(m, 11, 15, { w: 'pm' }); enemy(m, 23, 20, { w: 'pm' }); enemy(m, 14, 25, { w: 'toz' });
   cont(m, 'crate', 24, 15); cont(m, 'toolbox', 6, 24); cont(m, 'jacket', 20, 30);
   obj(m, 'barrel', 14, 15, { v: 2 }); obj(m, 'barrel', 25, 26, { v: 0 }); obj(m, 'firebarrel', 19, 20, { light: { r: 60, c: '255,140,50' } });
@@ -88,8 +123,8 @@ function buildPrologue() {
   enemy(m, 10, 10, { w: 'pm' });
   // место крушения
   obj(m, 'uaz', 7, 41, { solid: true }); m.block[41 * m.w + 6] = 'o'; m.block[41 * m.w + 8] = 'o';
-  m.uaz = { x: 7 * T + 8, y: 42 * T + 6 };
-  cont(m, 'uaz', 7, 42, [{ id: 'a9', n: 24 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 4 }, { id: 'stew', n: 1 }]);
+  m.uaz = { x: 7 * T + 8, y: 41 * T + 4 };
+  cont(m, 'uaz', 7, 42, [{ id: 'a9', n: 24 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 4 }, { id: 'stew', n: 1 }]); m.conts[m.conts.length - 1].y = 42 * T - 1; // добыча в кузове, а не на земле перед ним
   obj(m, 'firebarrel', 4, 41, { light: { r: 70, c: '255,120,40' }, hidden: true, fire: true });
   m.start = { x: 11 * T + 8, y: 43 * T + 8 };
   // обстановка
@@ -309,9 +344,10 @@ function clearRect(m, x, y, w, h) {
 
 // ================= РЕЙД (процедурный) =================
 // story — сюжетный рейд: своя карта, запертой комнаты с сейфами на ней нет
-function buildRaid(loc, seed, story) {
+// pmc — может ли на карте быть дикий ЧВК
+function buildRaid(loc, seed, story, pmc = true) {
   if (loc === 'convoy') return buildConvoy(seed);
-  for (let a = 0; a < 40; a++) { const m = tryRaid(loc, seed + a * 101, story); if (m) return m; }
+  for (let a = 0; a < 40; a++) { const m = tryRaid(loc, seed + a * 101, story, pmc); if (m) return m; }
   throw new Error('raid gen failed');
 }
 // профили генерации: чем застроена локация. pre — особые постройки до общей застройки
@@ -366,7 +402,7 @@ const GEN = {
   mall: { floors: { brick: [1, 2] }, look: 'city', ground: '.', patches: ['"'], roadsH: 1, roadsV: 1, bld: [3, 8, 12, 6, 9], mats: ['brick'], floor: '_', tables: ['jacket', 'jacket', 'medbag', 'toolbox', 'crate', 'fridge', 'dresser', 'pc', 'pc'], safe: .14,
     conts: 6, barriers: 20, barrels: 8, trees: 30, cars: 22, mall: true, exits: ['Парковка', 'Погрузочная рампа', 'Служебный выход', 'Остановка'] },
 };
-function tryRaid(loc, seed, story) {
+function tryRaid(loc, seed, story, pmc) {
   const L = LOCATIONS[loc], G = GEN[loc], r = R(seed), W = 84, H = 60;
   const m = newMap(W, H, G.ground); m.name = L.name; m.seed = seed;
   const tod = r(); m.ambient = tod < .35 ? 0.18 : tod < .7 ? 0.48 : 0.72; m.tod = tod < .35 ? 'день' : tod < .7 ? 'сумерки' : 'ночь'; m.rain = r() < .4;
@@ -559,7 +595,7 @@ function tryRaid(loc, seed, story) {
   if (m.wagon && m.extracts.some(e => Math.hypot(e.x / T - m.wagon.x - WAGON_DOOR - 1, e.y / T - m.wagon.y - 3) < 12)) return null; // машина проводника или выход у самой двери вагона связи
   // дикий ЧВК: ходит по карте, лутает и уходит через выход
   const pc = m.enemies.filter(e => Math.hypot(e.tx - sp.x, e.ty - sp.y) > 25);
-  if (L.danger >= 2 && pc.length && r() < 0.65) Object.assign(pc[r() * pc.length | 0], { pmc: true, w: L.danger >= 4 ? 'akm' : 'ak74' });
+  if (pmc && L.danger >= 2 && pc.length && r() < 0.65) Object.assign(pc[r() * pc.length | 0], { pmc: true, w: L.danger >= 4 ? 'akm' : 'ak74' });
   // босс локации с охраной
   const B = BOSSES[loc], cand = m.enemies.filter(e => !e.pmc && Math.hypot(e.tx - sp.x, e.ty - sp.y) > 30), bo = (cand.length ? cand : m.enemies)[r() * (cand.length || m.enemies.length) | 0];
   if (bo) {

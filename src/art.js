@@ -31,6 +31,7 @@ function whiteOf(c) { const w = cnv(c.width, c.height), g = w.getContext('2d'); 
 // ---------- Персонажи ----------
 const LOOKS = {
   // оператор: балаклава и активные наушники; шлем — отдельный предмет, см. HELMS
+  // это вид Сокола на старте; во что он одет сейчас — wardrobe.js
   player: { side: true, mask: '#3c403c', ears: '#23262a', skin: '#c4956c', top: '#8f7d58', camo: '#6b5f40', camo2: '#a8966c', strap: '#4a4630', glove: '#2a2c2c', pants: '#85744f', knee: '#3a3a30', boots: '#4a3a28' },
   bandits: [
     { mask: '#1d1d1f', skin: '#c4956c', top: '#25335c', stripe: '#d8d8d8', pants: '#25335c', boots: '#1c1c1c' },
@@ -138,18 +139,27 @@ function humanFrame(L, back, frame, seed, noArms) {
     for (let y = 9; y < 14; y += 2) P(g, L.tel, 4, y, 8, 1);
     for (let y = 9; y < 13; y += 2) { P(g, L.tel, 2, y - aL, 2, 1); P(g, L.tel, 12, y - aR, 2, 1); }
   }
+  if (L.knit) for (let y = 9; y < 14; y += 2) { P(g, L.knit, 4, y, 8, 1); P(g, L.knit, 2, y - aL, 2, 1); P(g, L.knit, 12, y - aR, 2, 1); } // свитер крупной вязки
+  if (L.patch) { P(g, L.patch, 4, 8, 8, 2); P(g, L.patch, 2, 11 - aL, 2, 2); P(g, L.patch, 12, 11 - aR, 2, 2); } // накладки на плечах и локтях
+  if (L.suit && !back) { P(g, '#e8e4da', 7, 8, 2, 4); P(g, L.suit, 7, 9, 1, 4); P(g, sh(L.top, 1.5), 6, 8, 1, 4); P(g, sh(L.top, 1.5), 9, 8, 1, 4); } // пиджак, рубашка, галстук
   if (L.badge && !back) P(g, L.badge, 9, 9, 2, 1), P(g, sh(L.badge, 0.7), 9, 10, 2, 1);
   if (L.stripe) { P(g, L.stripe, 2, 9 - aL, 1, 5); P(g, L.stripe, 13, 9 - aR, 1, 5); P(g, L.stripe, 5, 14, 1, 4 - lL); P(g, L.stripe, 10, 14, 1, 4 - rL); if (!back) P(g, sh(L.top, 1.5), 7, 8, 1, 7); }
   if (L.vest) { P(g, L.vest, 4, 9, 8, 5); P(g, sh(L.vest, 1.2), 4, 9, 8, 1); if (!back) { P(g, L.vest2, 5, 11, 2, 2); P(g, L.vest2, 9, 11, 2, 2); P(g, L.vest2, 7, 11, 2, 2); } else P(g, L.vest2, 5, 10, 6, 3); }
+  if (L.epaul) { P(g, L.epaul, 2, 9 - aL, 2, 1); P(g, L.epaul, 12, 9 - aR, 2, 1); if (!back) for (let y = 9; y < 14; y += 2) P(g, L.epaul, 7, y, 1, 1); } // погоны и пуговицы
   if (L.strap) { // разгрузка: лямки и подсумки
     if (back) { P(g, L.strap, 5, 8, 1, 5); P(g, L.strap, 10, 8, 1, 5); P(g, L.strap, 6, 10, 4, 1); }
     else { P(g, L.strap, 5, 8, 1, 3); P(g, L.strap, 10, 8, 1, 3); P(g, L.strap, 4, 11, 8, 3); for (const x of [5, 7, 9]) P(g, sh(L.strap, 1.5), x, 11, 1, 2); }
   }
+  if (L.medals && !back) L.medals.forEach((c, i) => P(g, c, 9 + i % 3, 10, 1, 1));
   P(g, '#26231e', 4, 14, 8, 1);
   P(g, L.skin, 5, 2, 6, 6); P(g, sh(L.skin, 0.8), 5, 7, 6, 1);
   if (back) P(g, L.mask || L.hair || L.helmet || L.skin, 5, 2, 6, 6);
   else if (L.mask) { P(g, L.mask, 5, 2, 6, 6); P(g, L.skin, 6, 4, 4, 1); P(g, '#151515', 6, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1); }
   else { P(g, '#151515', 6, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1); if (L.hair) P(g, L.hair, 5, 2, 6, 1); P(g, sh(L.skin, 0.75), 7, 6, 2, 1); }
+  if (L.side && !L.mask && !back) { // открытое лицо: тоже смотрит в сторону прицела
+    P(g, L.skin, 5, 3, 6, 4); P(g, '#151515', 7, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1); P(g, sh(L.skin, 0.75), 8, 6, 2, 1); P(g, sh(L.skin, 1.12), 8, 5, 1, 1); P(g, L.hair, 5, 2, 1, 3); P(g, L.hair, 6, 1, 4, 1); P(g, sh(L.hair, 1.25), 6, 1, 2, 1);
+    if (L.band) { P(g, L.band, 5, 5, 6, 3); P(g, sh(L.band, 1.3), 6, 5, 4, 1); P(g, sh(L.band, 0.7), 7, 7, 2, 1); }
+  } else if (L.side && !L.mask) { P(g, L.hair, 6, 1, 4, 1); P(g, sh(L.hair, 1.25), 6, 1, 2, 1); P(g, L.skin, 5, 7, 6, 1); if (L.band) { P(g, L.band, 5, 5, 6, 1); P(g, sh(L.band, 0.75), 7, 6, 2, 2); } }
   if (L.goggles && !back) P(g, L.goggles, 5, 4, 6, 1), P(g, '#6c8aa0', 6, 4, 1, 1);
   if (L.helmet) { P(g, L.helmet, 4, 1, 8, 3); P(g, L.helmet, 5, 0, 6, 1); P(g, sh(L.helmet, 1.3), 5, 1, 3, 1); P(g, sh(L.helmet, 0.7), 4, 3, 8, 1); }
   if (L.cap) { P(g, L.cap, 4, 1, 8, 2); P(g, L.cap, 5, 0, 6, 1); if (!back) P(g, sh(L.cap, 0.7), 4, 3, 8, 1); }
@@ -157,6 +167,8 @@ function humanFrame(L, back, frame, seed, noArms) {
     P(g, L.mask, 6, 1, 4, 1); P(g, sh(L.mask, 1.35), 6, 1, 3, 1); P(g, sh(L.mask, 0.75), 5, 7, 6, 1);
     if (!back) { P(g, L.mask, 5, 2, 6, 3); P(g, L.skin, 6, 4, 5, 1); P(g, '#151515', 7, 4, 1, 1); P(g, '#151515', 9, 4, 1, 1); P(g, sh(L.mask, 1.25), 8, 5, 2, 1); }
   }
+  if (L.side && L.mask && L.goggles && !back) { P(g, L.goggles, 5, 3, 6, 2); P(g, '#6c8aa0', 7, 3, 1, 1); P(g, '#4d6c7c', 9, 3, 1, 2); P(g, '#4d6c7c', 7, 4, 1, 1); } // очки поверх балаклавы
+  if (L.skull && !L.goggles && !back) { P(g, L.skull, 6, 2, 5, 4); P(g, sh(L.skull, 0.7), 6, 2, 1, 4); for (const x of [7, 9]) { P(g, '#151515', x, 3, 1, 2); P(g, L.skull, x, 6, 1, 1); } P(g, '#151515', 8, 5, 1, 1); } // череп на балаклаве
   if (L.long) { P(g, L.hair, 5, 1, 6, 2); P(g, sh(L.hair, 1.25), 6, 1, 3, 1); P(g, L.hair, 4, 2, 1, 7); P(g, L.hair, 11, 2, 1, 7); if (back) P(g, sh(L.hair, 0.85), 5, 7, 6, 3); }
   if (L.ears) { // наушники: дуга через темя и чашки
     if (!L.helm) { P(g, L.ears, 5, 1, 1, 2); P(g, L.ears, 6, 0, 4, 1); P(g, L.ears, 10, 1, 1, 2); }
@@ -167,6 +179,12 @@ function humanFrame(L, back, frame, seed, noArms) {
     P(g, sh(L.beard, 1.12), 6, 3, 1, 1); P(g, sh(L.beard, 1.12), 9, 3, 1, 1); P(g, L.beard, 5, 6, 6, 2); P(g, sh(L.beard, 1.12), 6, 6, 4, 1); P(g, '#7a5a40', 7, 7, 2, 1); P(g, sh(L.beard, 0.88), 6, 8, 4, 1);
   }
   if (L.ushanka) { P(g, L.ushanka, 5, 0, 6, 1); P(g, L.ushanka, 4, 1, 8, 1); P(g, L.fur, 4, 2, 8, 1); P(g, L.ushanka, 3, 3, 2, 3); P(g, L.ushanka, 11, 3, 2, 3); if (!back) P(g, '#c8a24a', 7, 1, 2, 1); }
+  if (L.beanie && !L.helm) { P(g, L.beanie, 5, 0, 6, 1); P(g, L.beanie, 4, 1, 8, 2); P(g, sh(L.beanie, 1.4), 5, 0, 3, 1); P(g, sh(L.beanie, 1.25), 4, 2, 8, 1); }
+  if (L.boonie && !L.helm) { P(g, L.boonie, 5, 0, 6, 2); P(g, sh(L.boonie, 1.25), 5, 0, 4, 1); P(g, sh(L.boonie, 0.6), 5, 1, 6, 1); P(g, L.boonie, 3, 2, 10, 1); P(g, sh(L.boonie, 0.75), 3, 3, 10, back ? 1 : 0); }
+  if (L.beret && !L.helm) { P(g, L.beret, 4, 0, 7, 1); P(g, L.beret, 3, 1, 9, 1); P(g, sh(L.beret, 1.5), 5, 0, 4, 1); P(g, sh(L.beret, 0.6), 5, 2, 6, 1); if (!back) P(g, '#d8b84a', 9, 1, 1, 1); }
+  if (L.ghil) { // лохматый халат: лоскуты поверх плеч, груди и ног
+    for (let i = 0; i < 26; i++) { const x = 2 + (r() * 12 | 0), arm = x < 4 || x > 11, y = 8 + (r() * (arm ? 5 : 9) | 0); P(g, L.ghil[i % 3], x, y, 1, 2); }
+  }
   if (L.chain && !back) { P(g, '#e0b84a', 6, 8, 4, 1); P(g, '#e0b84a', 7, 9, 2, 1); }
   if (noArms) { g.clearRect(0, 11, 4, 5); g.clearRect(12, 11, 4, 5); } // остаются только плечи
   return outline(rim(c));
@@ -187,7 +205,7 @@ const _helmed = new Map();
 function withHelm(spr, id) {
   if (!id) return spr;
   let m = _helmed.get(spr); if (!m) _helmed.set(spr, m = {});
-  return m[id] || (m[id] = makeCharSprites({ ...spr.look, helmet: undefined, cap: undefined, goggles: undefined, helm: id }, spr.seed));
+  return m[id] || (m[id] = makeCharSprites({ ...spr.look, helmet: undefined, cap: undefined, goggles: undefined, ushanka: undefined, helm: id }, spr.seed));
 }
 // с трупа сняли шлем: голова без каски и того, что было на ней; маска остаётся, без маски видны волосы
 const _bare = new Map();
@@ -508,16 +526,19 @@ const ICON = {};
 const _gi = {};
 // рисованные иконки стволов и модулей (img/guns, img/mods — нарезка листов Gemini)
 // GANCH — точки крепления модулей на иконке ствола: дуло, верх ствольной коробки, низ цевья; mag — задний верхний угол магазина (у пистолетов — задний край низа рукояти)
-const GANCH = {"pm":{"muzzle":[63,6],"sight":[30,1],"light":[51,14],"grip":[39,27],"mag":[2,49]},"aps":{"muzzle":[71,5],"sight":[33,1],"light":[57,13],"grip":[44,15],"mag":[2,48]},"mp133":{"muzzle":[168,3],"sight":[70,1],"light":[135,14],"grip":[104,14]},"rpk":{"muzzle":[176,9],"sight":[66,2],"light":[141,18],"grip":[109,15],"mag":[69,16]},"svd":{"muzzle":[206,10],"sight":[74,3],"light":[165,11],"grip":[128,14],"mag":[75,16]},"kedr":{"muzzle":[79,12],"sight":[34,2],"light":[64,21],"grip":[49,20],"mag":[39,25]},"ak74":{"muzzle":[150,8],"sight":[60,2],"light":[120,11],"grip":[93,13],"mag":[63,15]},"akm":{"muzzle":[149,10],"sight":[61,2],"light":[120,14],"grip":[93,15],"mag":[64,16]},"sks":{"muzzle":[172,8],"sight":[68,2],"light":[138,11],"grip":[107,13]},"toz":{"muzzle":[194,6],"sight":[92,1],"light":[156,13],"grip":[120,16]}};
+const GANCH = {"pm":{"muzzle":[63,6],"sight":[30,1],"light":[51,14],"grip":[39,27],"mag":[2,49]},"aps":{"muzzle":[71,5],"sight":[33,1],"light":[57,13],"grip":[44,15],"mag":[2,48]},"mp133":{"muzzle":[168,3],"sight":[70,1],"light":[135,14],"grip":[104,14]},"rpk":{"muzzle":[176,9],"sight":[66,2],"light":[141,18],"grip":[109,15],"mag":[69,16]},"svd":{"muzzle":[206,10],"sight":[74,3],"light":[165,11],"grip":[128,14],"mag":[75,16]},"kedr":{"muzzle":[79,12],"sight":[34,2],"light":[64,21],"grip":[49,20],"mag":[39,25]},"ak74":{"muzzle":[150,8],"sight":[60,2],"light":[120,11],"grip":[93,13],"mag":[63,15]},"akm":{"muzzle":[149,10],"sight":[61,2],"light":[120,14],"grip":[93,15],"mag":[64,16]},"sks":{"muzzle":[172,8],"sight":[68,2],"light":[138,11],"grip":[107,13]},"toz":{"muzzle":[194,6],"sight":[92,1],"light":[156,13],"grip":[120,16]},
+  "obrez":{"muzzle":[105,5],"sight":[52,1],"light":[80,15],"grip":[70,16]},"aks74u":{"muzzle":[125,12],"sight":[66,2],"light":[98,17],"grip":[92,18],"mag":[64,18]},"bizon":{"muzzle":[125,12],"sight":[62,3],"light":[104,17],"grip":[90,17]},"mosin":{"muzzle":[177,7],"sight":[68,3],"light":[140,13],"grip":[110,15]},"saiga":{"muzzle":[171,12],"sight":[66,2],"light":[122,18],"grip":[104,18]},"val":{"muzzle":[147,8],"sight":[60,2],"light":[106,14],"grip":[90,16]},"pkm":{"muzzle":[197,19],"sight":[72,8],"light":[128,25],"grip":[112,27]},
+  "m16":{"muzzle":[165,14],"sight":[74,9],"light":[118,23],"grip":[97,22]},"deagle":{"muzzle":[83,8],"sight":[40,1],"light":[62,18],"grip":[44,20]},"mp5":{"muzzle":[115,12],"sight":[60,6],"light":[92,19],"grip":[88,18]},"ump":{"muzzle":[119,14],"sight":[66,3],"light":[97,20],"grip":[94,20]}};
 // MAGCUT — где на иконке ствола штатный магазин: его стирают, когда стоит другой магазин
 const MAGCUT = { ak74: [[62, 15], [75, 15], [86, 32], [84, 42], [70, 42], [62, 24]], akm: [[63, 16], [77, 16], [88, 34], [87, 46], [74, 46], [63, 26]],
-  rpk: [[68, 16], [82, 16], [96, 36], [95, 50], [82, 50], [68, 26]], svd: [[75, 16], [93, 16], [93, 30], [89, 37], [74, 37]], kedr: [[38, 25], [48, 25], [48, 51], [38, 51]] };
+  rpk: [[68, 16], [82, 16], [96, 36], [95, 50], [82, 50], [68, 26]], svd: [[75, 16], [93, 16], [93, 30], [89, 37], [74, 37]], kedr: [[38, 25], [48, 25], [48, 51], [38, 51]],
+  aks74u: [[63, 19], [74, 19], [84, 40], [75, 49], [62, 30]] };
 // MODA — точка крепления на картинке модуля (tools/cut_mods.py); у модулей без неё — по старым правилам слота
 const MODA = {"sup":[1,4],"extmag":[3,7],"mag_r":[1,6],"mag_smg":[1,6],"mag_p":[1,4],"mag_mg":[6,11],"sup_p":[1,4],"sup_smg":[1,4],"sup_r":[1,4],"comp_p":[1,3],"comp_smg":[1,3],"comp_mg":[1,4],"comp_r":[1,3],"tlight_p":[9,1],"laser_p":[7,1]};
 // RAIL — боковое крепление на левой стороне ствольной коробки (СВД, АК, РПК — заводская планка, СКС — боковой кронштейн). Стволы нарисованы справа, поэтому кронштейн уходит за коробку, а труба прицела лежит над крышкой
-// у «Кедра» и ружей боковой планки нет: точка подобрана так, чтобы «Кобра» сидела сверху на коробке, низкое крепление спрятано за ней
+// у «Кедра», MP5, UMP, M16 и ружей боковой планки нет: точка подобрана так, чтобы «Кобра» сидела сверху на коробке, низкое крепление спрятано за ней
 // RAILA — точка на картинке прицела, которая ложится на планку; прицелы без неё ставятся сверху, в точку sight
-const RAIL = { svd: [71, 13], ak74: [58, 12], akm: [59, 12], rpk: [64, 12], sks: [66, 12], kedr: [32, 12], mp133: [66, 11], toz: [86, 11] }, RAILA = { pso: [38, 24], cobra: [8, 19] };
+const RAIL = { svd: [71, 13], ak74: [58, 12], akm: [59, 12], rpk: [64, 12], sks: [66, 12], kedr: [32, 12], mp133: [66, 11], toz: [86, 11], aks74u: [58, 12], bizon: [58, 13], mosin: [66, 10], saiga: [62, 12], val: [57, 11], pkm: [68, 18], m16: [72, 18], mp5: [58, 14], ump: [64, 12] }, RAILA = { pso: [38, 24], cobra: [8, 19] };
 const GIMG = {};
 const isHD = id => id in GANCH; // крупная иконка: уменьшать сглаженно, а не по пикселю
 for (const id in GANCH) { ICON[id] = 'img/guns/' + id + '.png'; (GIMG[id] = new Image()).src = ICON[id]; }
@@ -569,7 +590,10 @@ const GUN_K = 8, gunK = id => GHOLD[id].k || GUN_K;
 // out — ствол без приклада: держат на вытянутых руках, число — вынос ладони от груди; остальные упираются прикладом в плечо
 const GHOLD = { pm: { k: 11.5, g: [12, 30], f: [17, 36], out: 6.5 }, aps: { k: 10.5, g: [12, 30], f: [17, 36], out: 6.5 }, kedr: { k: 9, g: [16, 36], f: [43, 36], out: 4 },
   ak74: { g: [43, 26], f: [100, 16] }, akm: { g: [44, 27], f: [98, 18] }, rpk: { g: [47, 27], f: [104, 19] }, svd: { g: [52, 24], f: [120, 16] },
-  sks: { g: [38, 17], f: [104, 15] }, mp133: { g: [42, 15], f: [118, 14] }, toz: { g: [50, 19], f: [122, 15] } };
+  sks: { g: [38, 17], f: [104, 15] }, mp133: { g: [42, 15], f: [118, 14] }, toz: { g: [50, 19], f: [122, 15] },
+  obrez: { k: 9, g: [11, 22], f: [76, 14], out: 5 }, aks74u: { g: [43, 28], f: [94, 16] }, bizon: { g: [44, 28], f: [90, 27] }, mosin: { g: [46, 16], f: [112, 13] },
+  saiga: { g: [53, 28], f: [114, 16] }, val: { g: [45, 24], f: [86, 15] }, pkm: { g: [54, 42], f: [112, 27] },
+  m16: { g: [50, 38], f: [110, 20] }, deagle: { k: 10.5, g: [15, 30], f: [20, 36], out: 6.5 }, mp5: { g: [42, 34], f: [92, 17] }, ump: { g: [47, 33], f: [98, 18] } };
 // хват: ось ствола всегда идёт через (0,0) — точку на груди, откуда летят пули; hold — ладонь вдоль оси, up — насколько ось поднята над этой точкой, muz — дуло, gy и f — руки в осях ствола (вдоль, вниз)
 // raise 0…1: от «у груди» до вскинутого к глазу
 function gunPose(it, aim, raise = 0) {
@@ -696,44 +720,7 @@ const PORTRAITS = (function () {
   };
 })();
 
-// ---------- Карта района для выбора рейда (192×108) ----------
-const REGION_MAP = (function () {
-  const c = cnv(192, 108), g = c.getContext('2d'), r = R(404);
-  P(g, '#3e4a33', 0, 0, 192, 108);
-  for (let i = 0; i < 900; i++) P(g, r() < .5 ? '#384430' : '#44513a', r() * 192 | 0, r() * 108 | 0, 1, 1);
-  // лес вокруг окраины и по краям
-  for (const [cx, cy, n, sp] of [[50, 30, 40, 26], [20, 60, 20, 16], [90, 95, 18, 20], [175, 90, 14, 14], [100, 10, 12, 16]])
-    for (let i = 0; i < n; i++) { const x = cx + (r() - .5) * sp * 2, y = cy + (r() - .5) * sp; disc(g, x, y, 2 + r() * 3 | 0, '#2a3a24'); P(g, '#364a2c', x | 0, (y | 0) - 1, 1, 1); }
-  // река
-  for (let y = 0; y < 108; y++) { const x = 112 + Math.sin(y / 14) * 9 + y * 0.12; P(g, '#2e4a5e', x | 0, y, 5, 1); P(g, '#3e6078', (x | 0) + 1, y, 2, 1); }
-  // дороги
-  const road = (pts) => { for (let k = 0; k < pts.length - 1; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], n = Math.hypot(x1 - x0, y1 - y0) | 0; for (let i = 0; i <= n; i++) P(g, '#7a7462', x0 + (x1 - x0) * i / n | 0, y0 + (y1 - y0) * i / n | 0, 2, 2); } };
-  road([[0, 72], [60, 70], [118, 62], [192, 58]]); road([[32, 84], [40, 70]]); road([[60, 70], [56, 36]]); road([[118, 62], [142, 44]]);
-  // мост
-  P(g, '#8a7a5a', 113, 60, 10, 4); P(g, '#5a4a32', 113, 64, 10, 1);
-  // промзона: цеха и контейнеры
-  for (const [x, y, w, h] of [[128, 24, 18, 10], [150, 22, 14, 14], [134, 38, 10, 8], [156, 40, 20, 9], [168, 26, 8, 8]]) { P(g, '#5a5a56', x, y, w, h); P(g, '#74746c', x, y, w, 2); P(g, '#3a3a36', x, y + h, w, 1); }
-  for (let i = 0; i < 6; i++) P(g, ['#7a3a2a', '#3a5370', '#4a5a34'][i % 3], 128 + i * 6, 52, 5, 2);
-  // дачи на окраине
-  for (const [x, y] of [[44, 24], [54, 22], [60, 32], [46, 36], [38, 30]]) { P(g, '#6a4a30', x, y, 5, 4); P(g, '#8a5a3a', x, y, 5, 1); }
-  // море и порт
-  for (let y = 62; y < 108; y++) { const x0 = 186 - (y - 62) * 0.6 | 0; P(g, '#24465e', x0, y, 192 - x0, 1); if (y % 3 === 0) P(g, '#3e6a84', x0 + 2 + (y * 7) % 6, y, 3, 1); }
-  for (const [x, y] of [[170, 70], [172, 82], [168, 92]]) { P(g, '#6a6a64', x, y, 8, 5); P(g, '#84847c', x, y, 8, 1); }
-  for (let i = 0; i < 8; i++) P(g, ['#7a3a2a', '#3a5370', '#4a5a34'][i % 3], 160 + (i % 4) * 5, 76 + (i >> 2) * 4, 4, 2);
-  // железная дорога со станцией
-  for (let x = 0; x < 192; x += 2) { P(g, '#5a4a3a', x, 100, 1, 3); } P(g, '#9a9ea4', 0, 101, 192, 1);
-  P(g, '#6a4a3a', 138, 92, 16, 6); P(g, '#8a5a3a', 138, 92, 16, 1); for (let i = 0; i < 4; i++) P(g, ['#3a5370', '#7a3a2a'][i % 2], 100 + i * 9, 99, 7, 2);
-  // город: кварталы
-  for (let by = 42; by < 60; by += 7) for (let bx = 72; bx < 98; bx += 8) { P(g, '#5d5a55', bx, by, 6, 5); P(g, '#7a4636', bx, by + 4, 6, 1); P(g, '#84807a', bx, by, 6, 1); }
-  // торговый центр с парковкой
-  P(g, '#55524e', 54, 74, 16, 9); P(g, '#7a766e', 54, 74, 16, 1); P(g, '#c84a3a', 59, 76, 6, 2); P(g, '#4a4a46', 52, 84, 20, 4); for (let i = 0; i < 5; i++) P(g, '#8a8f96', 53 + i * 4, 85, 2, 1);
-  // военная база: забор и казармы
-  for (let x = 6; x < 34; x++) { P(g, '#8a8a80', x, 6, 1, 1); P(g, '#8a8a80', x, 26, 1, 1); } for (let y = 6; y < 27; y++) { P(g, '#8a8a80', 6, y, 1, 1); P(g, '#8a8a80', 33, y, 1, 1); }
-  for (const [x, y] of [[10, 9], [10, 15], [22, 9], [22, 20]]) { P(g, '#4d6b48', x, y, 8, 3); P(g, '#5f8058', x, y, 8, 1); }
-  // бункер — база
-  P(g, '#2a2a26', 28, 84, 8, 6); P(g, '#4a4a42', 28, 84, 8, 1); P(g, '#e3b341', 31, 86, 2, 2);
-  // сетка карты
-  for (let x = 0; x < 192; x += 24) P(g, 'rgba(0,0,0,.18)', x, 0, 1, 108);
-  for (let y = 0; y < 108; y += 24) P(g, 'rgba(0,0,0,.18)', 0, y, 192, 1);
-  return c.toDataURL();
-})();
+// ---------- Карта района для выбора рейда ----------
+// Картинка 1344×756 (Gemini). Метки в data.js и final.js стоят по местам на ней: сменишь картинку — передвинь метки.
+const REGION_MAP = 'img/map/region.webp';
+new Image().src = REGION_MAP; // заранее, чтобы карта не мигала при открытии
