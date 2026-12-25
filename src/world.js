@@ -471,7 +471,7 @@ function tryRaid(loc, seed, story, pmc) {
   const busy = (x, y, w, h) => { let n = 0; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(m, i, j) && (occ[j * W + i] || m.block[j * W + i])) n++; return n / (w * h); };
   for (const y of rowsH) if (busy(0, y, W, 3) < .2) { road(m, 0, y, W, 3, 'h'); mark(0, y, W, 3); }
   for (const x of colsV) { const yEnd = G.sea ? H - 11 : H; if (busy(x, 0, 3, yEnd) < .2) { road(m, x, 0, 3, yEnd, 'v'); mark(x, 0, 3, yEnd); } }
-  const siteLoot = placeSites(m, loc, r, free, mark, G.mall || G.fence || loc === 'city' || r() < .5 ? 2 : 3, G.rails ? 0 : 1); // особые места локации (sites.js)
+  const siteLoot = placeSites(m, loc, r, free, mark, G.mall || G.fence || loc === 'city' || r() < .5 ? 2 : 3, G.rails ? 0 : 1, story); // особые места локации (sites.js)
   // здания
   const [want, wmin, wmax, hmin, hmax] = G.bld; let placed = 0;
   for (let i = 0; i < 2500 && placed < want; i++) {
@@ -557,7 +557,7 @@ function tryRaid(loc, seed, story, pmc) {
     if (!q || Math.hypot(q.x - sp.x, q.y - sp.y) < 25) return null;
     moor(m, e, q.x * T - 3, q.y * T + 26, 1);
   }
-  const placedEx = m.extracts.filter(e => e.kind === 'none'), rs = R(seed + 77), blds = m.blds = [...rooms, mallB, m.wagon].filter(Boolean);
+  const placedEx = m.extracts.filter(e => e.kind === 'none'), rs = R(seed + 77), blds = m.blds = [...rooms, mallB, m.wagon, m.own].filter(Boolean);
   for (const e of m.extracts.filter(e => e.kind !== 'none')) { if (!siteExit(m, e, blds, placedEx, rs)) return null; placedEx.push(e); }
   openView(m);
   sp.x = m.start.x / T | 0; sp.y = m.start.y / T | 0;
@@ -566,6 +566,7 @@ function tryRaid(loc, seed, story, pmc) {
   const seen = reach(m, sp.x, sp.y);
   for (const e of m.extracts) if (!seen[Math.floor(e.y / T) * W + Math.floor(e.x / T)]) return null;
   if (m.wagon && (!seen[(m.wagon.y + 1) * W + m.wagon.x + 1] || Math.hypot(m.wagon.x + 5 - sp.x, m.wagon.y - sp.y) < 24)) return null; // до вагона связи надо дойти, и не с первых шагов
+  const Q = m.storyAt; if (story && STORY_SITE[loc] && (!Q || !m.conts.some(c => c.story && seen[c.ty * W + c.tx] && Math.hypot(c.tx - sp.x, c.ty - sp.y) > 24) || Math.hypot(Q.x - sp.x, Q.y - sp.y) < 24)) return null; // так же и до остальных сюжетных мест
   m.conts = m.conts.filter(c => seen[c.ty * W + c.tx]);
   m.enemies = m.enemies.filter(e => seen[e.ty * W + e.tx] && Math.hypot(e.tx - sp.x, e.ty - sp.y) > 18);
   // оружие бандитов — по рейтингу опасности карты
@@ -603,6 +604,7 @@ function tryRaid(loc, seed, story, pmc) {
     m.enemies = m.enemies.filter(e => Math.hypot(e.tx - car.x, e.ty - car.y) > 6); // у самой машины никто не стоит
   }
   if (m.wagon && m.extracts.some(e => Math.hypot(e.x / T - m.wagon.x - WAGON_DOOR - 1, e.y / T - m.wagon.y - 3) < 12)) return null; // машина проводника или выход у самой двери вагона связи
+  if (Q && m.extracts.some(e => Math.hypot(e.x / T - Q.x, e.y / T - Q.y) < 12)) return null;
   // дикий ЧВК: ходит по карте, лутает и уходит через выход
   const pc = m.enemies.filter(e => Math.hypot(e.tx - sp.x, e.ty - sp.y) > 25);
   if (pmc && L.danger >= 2 && pc.length && r() < 0.65) Object.assign(pc[r() * pc.length | 0], { pmc: true, w: L.danger >= 4 ? 'akm' : 'ak74' });

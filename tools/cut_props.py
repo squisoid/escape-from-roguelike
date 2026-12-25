@@ -14,6 +14,8 @@ SHEETS = {
     'obj-6-camp': (4, 3, [('s_grave0', 34), ('s_grave1', 34), ('s_grave2', 34), ('s_planks', 80), ('s_shelf0', 64), ('s_shelf1', 64), ('s_statue', 56), ('s_tent0', 68), ('s_tent1', 68), ('s_fountain', 108), ('s_radar', 118), ('s_tractor', 92)]),
     'obj-7-vehicles': (3, 2, [('n_tram', 214), ('n_ural', 178), ('n_van', 116), ('n_ship', 134), ('n_howitzer', 136), ('n_carousel', 108)]),
     'obj-8-big': (3, 2, [('s_canopy', 244), ('s_crane', 190), ('s_flag', 84), ('s_mtent', 128), ('s_tank0', 130), ('i_sched', 68)]),
+    'obj-9-command': (3, 2, [('c_uaz', 104), ('c_truck', 164), ('c_crater', 112), ('c_desk', 62), ('c_safe1', 38), ('c_rug', 120)]),
+    'obj-10-office': (4, 3, [('c_safe0', 38), ('c_chair', 28), ('c_trophy', 34), ('c_banner', 32), ('c_coat', 28), ('c_map', 46), ('c_side', 24), ('c_books', 46), ('c_boxes', 56), ('c_debris', 58), ('c_tyre', 32), ('c_sign', 28)]),
 }
 PALE = 's_shelf0', 's_shelf1', 'i_bed', 'i_cooler', 'i_oven', 'i_stove', 'n_planter', 's_canopy', 's_tank0'  # белое на листе в тёмном мире светится: приглушить
 def islands(on):                                               # связные куски рисунка: номер куска в каждой точке, 0 — фон

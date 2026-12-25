@@ -54,6 +54,7 @@ function furnishRoom(m, q, kit, r) {
 function furnish(m, G) {
   const r = R(m.seed + 313), big = m.houses && Math.max(...m.houses.map(q => q.w));
   for (const q of m.houses || []) {
+    if (q.own) continue; // уже обставлен (sites.js)
     const L = LOOK_KITS[G.look], sign = G.look === 'city' && r() < .5 && signOf(q); q.shop = !!sign; // магазин узнаётся по вывеске: внутри то, что на ней написано
     furnishRoom(m, q, G.rails && q.w === big ? 'station' : sign ? { 'ОБУВЬ': 'clothes', 'КНИГИ': 'books' }[sign[0]] || 'grocery' : L[r() * L.length | 0], r);
   }

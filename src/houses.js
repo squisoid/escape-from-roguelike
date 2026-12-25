@@ -17,7 +17,7 @@ function makeHouses(m, G) {
   const W = m.w, r = R(m.seed + 991), at = (x, y) => m.block[y * W + x], K = m.lockedRoom;
   const big = Math.max(...m.blds.map(b => b.w)); // самое длинное здание станции — вокзал
   m.houses = m.blds.filter(b => b !== m.wagon && !b.open).map((b, i) => {
-    const mat = at(b.x, b.y), hall = G.look === 'station' && b.w === big, [lo, hi] = hall ? [2, 2] : G.floors[mat], fl = Math.min(lo + r() * (hi - lo + 1) | 0, b.h >> 1), q = { x: b.x, y: b.y, w: b.w, h: b.h, mat, fl, up: [0, 14, 20, 28][fl], n: m.seed % 9973 + i * 131, look: G.look, main: hall, doors: [], cut: 0 };
+    const mat = at(b.x, b.y), hall = G.look === 'station' && b.w === big, [lo, hi] = hall ? [2, 2] : G.floors[mat], fl = Math.min(lo + r() * (hi - lo + 1) | 0, b.h >> 1), q = { x: b.x, y: b.y, w: b.w, h: b.h, own: b.own, mat, fl, up: [0, 14, 20, 28][fl], n: m.seed % 9973 + i * 131, look: G.look, main: hall, doors: [], cut: 0 };
     // двери — просветы и запертые створки в стенах: сторона 0 север, 1 восток, 2 юг, 3 запад; a — первая клетка вдоль стены, n — длина
     for (const s of [0, 1, 2, 3]) for (let a = 1, L = s % 2 ? b.h : b.w; a < L; a++) {
       const p = k => s % 2 ? at(s === 1 ? b.x + b.w - 1 : b.x, b.y + k) : at(b.x + k, s ? b.y + b.h - 1 : b.y), hole = k => k < L - 1 && (!p(k) || p(k) === 'door');
@@ -28,7 +28,7 @@ function makeHouses(m, G) {
       const C = s % 2 ? Array.from({ length: b.h - 4 }, (_, i) => i + 2) : winCols(b.w), ok = C.filter(a => !q.doors.some(d => d.s === s && a >= d.a - 1 && a <= d.a + d.n) && !(s === 2 && m.extracts.some(e => Math.abs(e.x / T - b.x - a - .5) < 2.5 && Math.abs(e.y / T - b.y - b.h) < 2))); let n = 0; // дверь служебного выхода стоит у стены
       while (n < max && ok.length && r() < p) { const a = ok.splice(r() * ok.length | 0, 1)[0], x = s % 2 ? (s === 1 ? b.x + b.w - 1 : b.x) : b.x + a, y = s % 2 ? b.y + a : s ? b.y + b.h - 1 : b.y; m.block[y * W + x] = WIN_FOR[mat]; n++; }
     };
-    win(2, b.w > 14 ? 3 : b.w > 9 ? 2 : 1, .85); win(0, 1, .7); win(1, 1, .45); win(3, 1, .45);
+    win(2, b.w > 14 ? 3 : b.w > 9 ? 2 : 1, .85); if (!b.own) win(0, 1, .7); win(1, 1, .45); win(3, 1, .45); // у своей обстановки северная стена занята
     return q;
   });
 }
