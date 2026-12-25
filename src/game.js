@@ -208,7 +208,7 @@ function startScene(kind, opt = {}) {
   if (kind !== 'base') addFoes(m);
   for (const e of m.enemies) S.enemies.push(mkEnemy(e, kind));
   if (kind === 'prologue') proSetup();
-  for (const c of m.conts) S.conts.push(Object.assign({}, c, { searched: false, name: CONT_NAMES[c.type], items: c.items ? c.items.map(i => Object.assign({}, i)) : (c.vault ? rollVault(c.vault) : rollLoot(c.type)).concat(kind === 'raid' && perk('lucky') && Math.random() < 0.4 ? rollLoot(c.type).slice(0, 1) : []) }));
+  for (const c of m.conts) S.conts.push(Object.assign({}, c, { searched: false, label: c.name, name: CONT_NAMES[c.type], items: c.items ? c.items.map(i => Object.assign({}, i)) : (c.vault ? rollVault(c.vault) : rollLoot(c.type)).concat(kind === 'raid' && perk('lucky') && Math.random() < 0.4 ? rollLoot(c.type).slice(0, 1) : []) }));
   S.lights = m.lights.concat(m.objs.filter(o => o.light).map(o => ({ x: o.x, y: o.y - (o.type === 'lamp' ? 28 : 10), r: o.light.r, c: o.light.c, flick: o.type === 'firebarrel', gy: o.y - 2 })));
   for (const o of m.objs) if (o.type === 'lamp') S.lights.push({ x: o.x + 26, y: o.y - 72, r: 15, c: o.light ? o.light.c : '255,220,150', gy: o.y - 72 }); // сам плафон
   for (const e of m.extracts) S.lights.push({ x: e.x, y: e.y - 12, r: 56, c: e.cost ? '227,179,65' : '90,220,90', gy: e.y });
@@ -219,7 +219,7 @@ function startScene(kind, opt = {}) {
   if (opt.loc === 'final') finalSetup(opt.snap); else if (opt.loc === 'siege') siegeSetup(opt.snap); else if (kind === 'raid') raidEvent();
   if (opt.story != null) { // сюжет: предмет в своём месте на карте (сейф вагона связи), а где такого нет — в самом дальнем от старта контейнере, до которого можно дойти без ключа
     const seen = reach(m, m.start.x / T | 0, m.start.y / T | 0), st = STORY[S.story = opt.story], own = S.conts.find(c => c.story), c = own || S.conts.filter(c => c.type !== 'body' && seen[c.ty * m.w + c.tx]).sort((a, b) => Math.hypot(b.x - m.start.x, b.y - m.start.y) - Math.hypot(a.x - m.start.x, a.y - m.start.y))[0];
-    c.items = [{ id: st.item, n: 1 }]; c.name = own ? 'Сейф связиста' : 'Тайник'; S.storyCont = c; log(st.intro, 'radio');
+    c.items = [{ id: st.item, n: 1 }]; c.name = own ? own.label || 'Сейф связиста' : 'Тайник'; S.storyCont = c; log(st.intro, 'radio');
   }
   if (kind === 'raid') questSetup(); else if (kind === 'base') { firstQuest(); openLocs(); questGear(); }
   questComicLoad();
@@ -2114,6 +2114,7 @@ function contImg(c) {
     const b = c.body, spr = b ? b.spr : SPR.player, off = b && b.helmet && !c.items.some(it => it && it.id === b.helmet.id);
     return (off ? bareHead(spr) : spr).dead;
   }
+  if (c.look && OBJ[c.look[0]]) return OBJ[c.look[c.items.some(i => i && ITEMS[i.id].type === 'quest') ? 0 : 1]]; // кейс виден в сейфе, пока его не забрали
   if (c.type === 'crate') return c.searched ? OBJ.crateOpen : OBJ.crate;
   if (c.type === 'jacket') return OBJ['jacket' + (hash(c.x, c.y) & 1)] || OBJ.jacket; // две разные куртки, обе брошены на землю
   return OBJ[c.type];

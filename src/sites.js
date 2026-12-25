@@ -27,6 +27,11 @@ function siteKit(m, r, X, Y, w, h, flip) {
     tree(x, y, v = r() * 5 | 0) { obj(m, 'tree', fx(x), Y + y, { v }); }, barrel(x, y) { obj(m, 'barrel', fx(x), Y + y, { v: r() * 3 | 0 }); },
     lamp(x, y) { obj(m, 'lamp', fx(x), Y + y, { light: { r: 90, c: '255,220,150' } }); }, fire(x, y) { obj(m, 'firebarrel', fx(x), Y + y, { light: { r: 70, c: '255,140,50' } }); },
     car(x, y) { if (r() < .5) k.put('d_sedan', x, y, 3); else { obj(m, 'uaz', fx(x, 3) + 1, Y + y, {}); k.wall('o', x, y, 3); } },
+    guard(x, y) { enemy(m, fx(x), Y + y); },
+    own(t, x, y, o) { cont(m, t, fx(x), Y + y); Object.assign(m.conts[m.conts.length - 1], o, { story: true }); }, // ящик с сюжетным предметом
+    light(x, y, R, c) { m.lights.push({ x: fx(x) * T, y: (Y + y) * T, r: R, c, gy: (Y + y) * T }); },
+    // дом с крышей (houses.js), но со своей обстановкой: door — [первая клетка, длина] в южной стене
+    house(b, x, y, a, c, door) { box(m, fx(x, a), Y + y, a, c, b); gap(m, fx(x, a) + door[0] - x, Y + y + c - 1, door[1]); m.own = { x: fx(x, a), y: Y + y, w: a, h: c, own: true }; },
     one: L => L[r() * L.length | 0],
   };
   return k;
@@ -169,17 +174,40 @@ const SITES = {
   }, paint(g, x, y) { for (const j of [.6, 5.6]) { line(g, x + 8, y + j * T, 20 * T, 1.5); for (let i = 0; i < 6; i++) line(g, x + 8 + i * 4 * T, y + j * T, 1.5, 2.2 * T); } } },
 };
 
+// --- места сюжетных предметов: встают только в своём сюжетном рейде, картинки c_* — tools/cut_props.py
+// ящик с story: true получает предмет задания (game.js), name — его название, look — картинки [предмет внутри, пусто]
+const STORY_SITE = { forest: 'command', military: 'office' };
+const onGround = (g, spr, x, y) => { const i = OBJ[spr]; if (i) g.drawImage(i, x, y, i.width / i.hd, i.height / i.hd); }; // плоская вещь лежит на земле, по ней ходят
+Object.assign(SITES, {
+  command: { n: 'Место засады', w: 20, h: 11, door: [8, 6], make(k) { // головная машина колонны подорвалась, грузовик за ней сгорел
+    k.ground(',', 1, 2, 18, 6); const u = k.put('c_uaz', 7, 5, 3), t = k.put('c_truck', 13, 5, 5); u.y -= 2; t.y -= 2;
+    k.put('c_tyre', 5, 8, 1, 1, 0); k.put('c_debris', 10, 8, 2, 1, 'low'); k.put('c_boxes', 15, 8, 2, 1, 'low'); k.put('c_sign', 2, 2); k.put('d_sandbags', 4, 1, 2, 1, 'low'); k.put('d_sandbags', 12, 1, 2, 1, 'low'); k.fire(11, 2);
+    for (const [x, y] of [[0, 0], [9, 0], [19, 1], [0, 9], [19, 9]]) k.tree(x, y);
+    k.own('uaz', 8, 6, { x: u.x - 4, y: u.y, name: 'Машина командира' }); k.loot('crate', 16, 9); k.loot('jacket', 3, 9); k.guard(10, 3); k.guard(12, 7); k.guard(5, 3);
+  }, paint(g, x, y) { onGround(g, 'c_crater', x + 2.4 * T, y + 4 * T); } },
+  office: { n: 'Штаб', w: 17, h: 12, door: [8, 9], make(k) { // кабинет Полковника: домик с одной комнатой, дверь на юг
+    k.ground('.', 1, 8, 15, 3); k.house('wall', 1, 0, 15, 8, [7, 3]);
+    const back = (spr, x, n, b) => { k.put(spr, x, 1, n, 1, b).y -= 3; }; // у северной стены
+    back('c_books', 2, 2, 'o'); back('c_trophy', 4, 1, 'o'); back('c_coat', 11, 1, 'o'); back('c_banner', 10, 1, 'low');
+    const map = k.put('c_map', 7, 0, 2, 1, 0); map.k = map.y + 1; map.flat = true;
+    k.put('c_chair', 7, 2, 2, 1, 'low').y += 2; k.put('c_desk', 7, 3, 2, 1, 'low'); k.put('c_side', 13, 5, 1, 1, 'low'); k.put('i_sofa', 2, 5, 2, 1, 'low');
+    k.own('safe', 13, 1, { name: 'Сейф Полковника', look: ['c_safe1', 'c_safe0'] });
+    k.light(8, 3, 60, '170,230,160'); k.light(8, 5, 90, '255,214,150'); k.light(13, 2, 40, '255,214,150');
+    k.put('s_flag', 4, 10); k.put('n_planter', 6, 9, 1, 1, 'low'); k.put('n_planter', 10, 9, 1, 1, 'low'); k.put('d_sandbags', 12, 10, 2, 1, 'low'); k.lamp(0, 11); k.loot('crate', 14, 9); k.guard(4, 4); k.guard(11, 5); k.guard(6, 11); k.guard(10, 11);
+  }, paint(g, x, y) { onGround(g, 'c_rug', x + 8 * T - 30, y + 2 * T + 12); } },
+});
+
 // расставить места на пустой карте с дорогами: до домов, чтобы хватило простора. want — сколько, pad — отступ от соседей. Возвращает число ящиков в них
-function placeSites(m, loc, r, free, mark, want, pad) {
-  const ids = LOC_SITES[loc].map(id => [r(), id]).sort((a, b) => a[0] - b[0]).map(q => q[1]); let loots = 0; m.sites = [];
+function placeSites(m, loc, r, free, mark, want, pad, story) {
+  const ids = LOC_SITES[loc].map(id => [r(), id]).sort((a, b) => a[0] - b[0]).map(q => q[1]), own = story && STORY_SITE[loc]; if (own) ids.unshift(own); let loots = 0; m.sites = [];
   for (const id of ids) {
     if (m.sites.length >= want) break; const D = SITES[id], { w, h } = D; let at = null;
     for (let i = 0; i < 1500 && !at; i++) {
       const x = 7 + r() * (m.w - w - 14) | 0, y = D.shore && i < 120 ? m.h - 13 - h : 7 + r() * (m.h - h - 13) | 0; // кран стоит у воды
       if (free(x - pad, y - pad, w + pad * 2, h + pad * 2) && m.sites.every(s => Math.hypot(s.x + s.w / 2 - x - w / 2, s.y + s.h / 2 - y - h / 2) > (i < 200 ? 26 : 18))) at = { x, y };
     }
-    if (!at) continue; const s = { id, n: D.n, x: at.x, y: at.y, w, h, flip: r() < .5 }, k = siteKit(m, r, s.x, s.y, w, h, s.flip);
-    D.make(k); mark(s.x - pad, s.y - pad, w + pad * 2, h + pad * 2); loots += k.loots; m.sites.push(s);
+    if (!at) continue; const s = { id, n: D.n, x: at.x, y: at.y, w, h, flip: r() < .5 && id !== own }, k = siteKit(m, r, s.x, s.y, w, h, s.flip);
+    D.make(k); mark(s.x - pad, s.y - pad, w + pad * 2, h + pad * 2); loots += k.loots; m.sites.push(s); if (id === own) m.storyAt = { x: s.x + D.door[0], y: s.y + D.door[1] }; // к сюжетному месту подходят отсюда
   }
   return loots;
 }
