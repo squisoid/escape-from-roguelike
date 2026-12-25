@@ -122,3 +122,4 @@ body.touch:has(#panel:not(.hidden)) #tut { top: auto; bottom: 4px; }
   .touch:has(#stations:not(:empty)):not(.atrange) #tUse { right: calc(204px + var(--sr)); } .touch:has(#stations:not(:empty)):not(.atrange) #prompt { right: calc(276px + var(--sr)); }
   .touch .title h1 { font-size: 18px; } .touch .title:has(.tnote) h1, .touch .title .sub { display: none; } .touch .title .tmenu { margin-top: 2px; } .touch .title .tmenu button { margin: 5px 0; padding: 4px 10px; min-height: 40px; }
 }
+@media (max-height: 480px) { .touch .fkn { padding: 10px 16px; } .touch .rwd.fkn h1 { font-size: 15px; margin: 0 0 8px; } .touch .fkn img { width: 96px; height: 96px; margin-bottom: 6px; } .touch .fkn b { font-size: 18px; } .touch .fkn p { margin: 8px 0; font-size: 13px; } }
