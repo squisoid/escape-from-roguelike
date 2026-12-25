@@ -1030,7 +1030,7 @@ function tipHTML(it) {
   if (I.type === 'money') st.push(`${it.n} ₽`, `В ячейке до ${I.stack} ₽`);
   else st.push(`Вес ${kgOf(Object.assign({}, it, { n: 1 })).toFixed(ITEMS[it.id].kg < 0.1 ? 3 : 1)} кг/шт${it.n > 1 ? ` · всего ${kgOf(it).toFixed(1)} кг` : ''}`);
   if (I.type !== 'money' && I.type !== 'quest') st.push(`Цена ${worth(it)} ₽/шт · продажа ${sellPrice(Object.assign({}, it, { n: 1 }))} ₽/шт`);
-  return `<b>${nameOf(it)}</b><i>${I.tn || TYPE_N[I.type]}</i><p>${I.desc}</p><ul>${st.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul>`;
+  return `<b${kzCls(it)}>${nameOf(it)}</b><i>${I.tn || TYPE_N[I.type]}</i><p>${I.desc}</p><ul>${st.filter(Boolean).map(x => `<li>${x}</li>`).join('')}</ul>`;
 }
 // чертежи на базе, которые ещё не изучены на этой станции
 const newBps = m => BLUEPRINTS.filter(id => ITEMS[id].m === m && !SAVE.bp[id] && homeCount(id) > 0);
@@ -1040,7 +1040,7 @@ const bpTick = id => SAVE.bp[id] ? '<span class="bpk">✓</span>' : '';
 function itemCell(it) {
   const I = ITEMS[it.id], gun = I.type === 'weapon', wear = I.dur && it.dur != null ? clamp(it.dur / I.dur * 100, 0, 100) : null;
   const cnt = gun ? `<span class="n mg">${it.mag || 0}/${magOf(it)}</span>` : it.n > 1 ? `<span class="n">${it.n}</span>` : '';
-  return `<div class="cell t-${I.type}" data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false"${gun ? ` class="w${isHD(it.id) ? ' hd' : ''}"` : ''}>${bpTick(it.id)}${cnt}<span class="nm">${I.name}</span>${wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`}</div>`;
+  return `<div class="cell t-${I.type}" data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}" draggable="false"${gun ? ` class="w${isHD(it.id) ? ' hd' : ''}"` : ''}>${bpTick(it.id)}${cnt}<span class="nm">${shortName(it)}</span>${wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`}</div>`;
 }
 // картинка предмета в сетке; повёрнутая — на бок
 function itemImg(it, r = it.r) { return `<span class="im${r ? ' rot' : ''}"><img src="${iconOf(it)}" draggable="false"${isHD(it.id) ? ' class="hd"' : ''}></span>`; }
@@ -1055,7 +1055,7 @@ function grid(inv, act, loc, cap, tag, only) {
   const cells = pos.map((at, k) => {
     const i = only ? only[k] : k, it = inv[i];
     const I = ITEMS[it.id], gun = I.type === 'weapon', [w, h] = sizeOf(at), one = area(it) === 1, P = tag && tag(it, i), wear = I.dur && it.dur != null ? clamp(it.dur / I.dur * 100, 0, 100) : null;
-    const cap1 = one ? (I.type === 'ammo' ? `<span class="nm">${CAL_N[calOf(it.id)]}${I.pen && calOf(it.id) !== it.id ? '<b>+</b>' : ''}</span>` : '') : `<span class="nm">${it.nick ? `«${it.nick}»` : I.name}</span>`;
+    const cap1 = one ? (I.type === 'ammo' ? `<span class="nm">${CAL_N[calOf(it.id)]}${I.pen && calOf(it.id) !== it.id ? '<b>+</b>' : ''}</span>` : '') : `<span class="nm">${shortName(it)}</span>`;
     return `<div class="ti t-${I.type}${one ? '' : h === 1 ? ' big flat' : ' big'}${at.y >= rows ? ' out' : ''}${P ? ' tagged ' + P.cls : ''}" data-r="${at.r ? 1 : 0}" style="--x:${at.x};--y:${at.y};--w:${w};--h:${h}" ${act ? `data-a="${act}${i}"` : ''} ${loc ? `data-src="${loc}|${i}"` : ''} ${only && gun && loc !== 'shop' ? `data-drop="load:${loc}|${i}"` : ''} data-t="${esc(tipHTML(it) + (P ? P.tip : ''))}">${itemImg(it, at.r)}${bpTick(it.id)}${cap1}${P ? `<span class="pr">${P.html}</span>` : ''}`
       + (gun && !P ? `<span class="n mg">${it.mag || 0}/${magOf(it)}</span>` : it.n > 1 ? `<span class="n">${P ? '×' : ''}${it.n}</span>` : '') + (wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`) + '</div>';
   }).join('');
@@ -1121,7 +1121,7 @@ function dollHTML(mini) {
     const o = SAVE[s], I = o && ITEMS[o.id], gun = GUN_SLOTS.includes(s), wear = WORN[s] && o ? clamp(o.dur / I.dur * 100, 0, 100) : null;
     const info = !o ? '' : gun ? `${o.mag}/${magOf(o)}` : WORN[s] ? `${Math.ceil(o.dur)}/${I.dur}` : `+${I.slots} ячеек`;
     return `<div class="slot s-${s}${gun ? ' gun' : ''}${o ? '' : ' none'}${gun && o && SAVE.hand === s ? ' hand' : ''}" data-drop="slot:${s}" ${o ? `data-a="unequip:${s}" data-src="slot:${s}|0" data-t="${esc(tipHTML(Object.assign({ n: 1 }, o)) + (mini && S.ui.kind === 'trader' ? `<p>Продать: ${sellPrice(Object.assign({ n: 1 }, o))} ₽ — перетащи в товары</p>` : ''))}"` : ''}><small>${label}${key ? ` <kbd>${key}</kbd>` : ''}${gun && o && SAVE.hand === s ? '<em>в руках</em>' : ''}</small>`
-      + (o ? `<img src="${iconOf(o)}" draggable="false"${isHD(o.id) ? ' class="hd"' : ''}><div class="si"><span>${I.name}</span><b>${info}</b></div>` : '<span class="dim">пусто</span>')
+      + (o ? `<img src="${iconOf(o)}" draggable="false"${isHD(o.id) ? ' class="hd"' : ''}><div class="si"><span>${shortName(o)}</span><b>${info}</b></div>` : '<span class="dim">пусто</span>')
       + (wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`)
       + (gun && o ? `<div class="mods">${WEAPONS[o.id].slots.map(sl => { const m = o.mods && o.mods[sl]; return m
         ? `<i data-a="unmod:${s}-${sl}" data-t="${esc(tipHTML({ id: m, n: 1 }) + '<p>Клик — снять</p>')}"><img src="${ICON[m]}" draggable="false"></i>`
@@ -1498,7 +1498,7 @@ function inspBack() { const b = S.ui && S.ui.insp && S.ui.insp.back; if (S.ui) S
 function inspHTML() {
   const w = S.ui.insp.w, I = ITEMS[w.id], W = WEAPONS[w.id], m = w.mods || {};
   const tot = Object.keys(MODFX).map(k => [k, modStat(w, k)]).filter(([, v]) => Math.abs(v - 1) > 0.004).map(([k, v]) => fxTag(k, v)), sec = v => v.toFixed(2).replace('.', ',');
-  let h = `<h2>Осмотр: ${nameOf(w)} <small>${CLASS_N[W.cls] || TYPE_N.weapon}</small></h2>
+  let h = `<h2>Осмотр: <span${kzCls(w)}>${nameOf(w)}</span> <small>${CLASS_N[W.cls] || TYPE_N.weapon}</small></h2>
     <div class="insp"><img src="${iconOf(w)}" draggable="false"${isHD(w.id) ? ' class="hd"' : ''}></div>
     <p class="dim">${I.desc}</p>
     <ul class="istat"><li>Урон ${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''} · ${W.auto ? 'автоматический' : 'одиночный'} огонь</li><li>Магазин ${w.mag ?? 0}/${magOf(w)} · ${ITEMS[ammoOf(w)].name}</li><li>Перезарядка ${sec(reloadT(w))} с · прицеливание ${sec(aimT(w))} с</li>${W.quiet ? '<li>Встроенный глушитель: выстрел слышно гораздо ближе</li>' : ''}
@@ -1862,7 +1862,7 @@ function parseRadio(t) { const m = /^(Дед|Барахольщик|Кира|Ш�
 function radioCall(who, text, o = {}) {
   const C = CALLERS[who] || { name: 'ЭФИР', f: '---.---' };
   return `<div class="rcall ${o.live ? 'live' : ''} ${o.mini ? 'mini' : ''}"><div class="rscr">${who ? `<img src="${PORTRAITS[who]}">` : '<b class="nosig">НЕТ<br>ИЗОБР.</b>'}<i class="nz"></i></div>
-    <div class="rbody"><div class="rhead"><b>${C.name}</b>${o.live ? '<span>рядом</span>' : `<span><i class="rdot"></i>ПРИЁМ · ${C.f} МГц</span><span class="sig">▂▄▆█</span>`}</div><p class="rtext">${text}</p></div></div>`;
+    <div class="rbody"><div class="rhead"><b>${C.name}</b>${o.live ? '' : `<span><i class="rdot"></i>ПРИЁМ · ${C.f} МГц</span><span class="sig">▂▄▆█</span>`}</div><p class="rtext">${text}</p></div></div>`;
 }
 // текст печатается один раз: при перерисовке панели уже показанный текст выводится целиком
 const TYPED = new Set(); let typing = [];

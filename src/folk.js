@@ -5,15 +5,15 @@
 
 // q — после чьего и какого задания приходит, home — где стоит в убежище, look — поля для humanFrame (art.js)
 const FOLK = {
-  luba: { n: 'Тётя Люба', to: 'с тётей Любой', job: 'повар', q: ['ded', 'pump'], home: [23, 11], came: 'Вода пошла, значит, будет и кухня.',
+  luba: { n: 'Тётя Люба', to: 'с тётей Любой', job: 'повар', fem: 1, q: ['ded', 'pump'], home: [23, 11], came: 'Вода пошла, значит, будет и кухня.', gives: 'Готовит еду перед рейдом. Одно блюдо даёт прибавку на весь следующий рейд.',
     look: { cap: '#a8322a', hair: '#7a5636', skin: '#dcae8e', top: '#6a4a5a', vest: '#e4dccb', vest2: '#cfc6b2', pants: '#5a3e4c', boots: '#2a2018' },
     hello: 'Это ты воду пустил? Тогда садись, накормлю. Я тётя Люба. Продукты твои, руки мои.',
     say: ['Кастрюлю помой, потом спасай мир.', 'Голодный боец никуда не добежит. Проверено на Деде.', 'Крупа своя, соль своя. Тушёнку неси ты.', 'Кто опять кормил кота с моей тарелки?'] },
-  kuz: { n: 'Кузьмич', to: 'с Кузьмичом', job: 'оружейник', q: ['ded', 'switchman'], home: [14, 5], came: 'Чинил Машинисту бронепоезд под дулом. Теперь свободен.',
+  kuz: { n: 'Кузьмич', to: 'с Кузьмичом', job: 'оружейник', q: ['ded', 'switchman'], home: [14, 5], came: 'Чинил Машинисту бронепоезд под дулом. Теперь свободен.', gives: 'Дорабатывает оружие: кучность, отдача, перезарядка. Может выбить имя на стволе.',
     look: { cap: '#3a3a34', hair: '#8a8780', beard: '#8a8780', skin: '#c4906a', top: '#3e4a58', vest: '#6a4428', vest2: '#7d5333', pants: '#2e3640', boots: '#1c1a16' },
     hello: 'Кузьмич. Полгода чинил Машинисту бронепоезд, а он мне дулом в спину. Спасибо тебе. Клади ствол, посмотрю.',
     say: ['Ствол не виноват. Виноват тот, кто его песком чистил.', 'Быстро, дёшево, хорошо. Я делаю хорошо.', 'Не дыши на пружину. Улетит, вместе искать будем.', 'Имя на стволе дисциплинирует. Безымянный и потерять не жалко.'] },
-  prof: { n: 'Профессор', to: 'с Профессором', job: 'меняла', q: ['trader', 'antiques'], home: [17, 11], came: 'Тот самый коллекционер. Приехал со своим самоваром.',
+  prof: { n: 'Профессор', to: 'с Профессором', job: 'меняла', q: ['trader', 'antiques'], home: [17, 11], came: 'Тот самый коллекционер. Приехал со своим самоваром.', gives: 'Меняет ценности на редкие вещи, чертежи и ключи. Денег не берёт.',
     look: { cap: '#3a3034', hair: '#b4b0a8', beard: '#b4b0a8', skin: '#cfa283', top: '#4c3e34', badge: '#d8a83a', pants: '#35291f', boots: '#1a1412' },
     hello: 'Так это вы нашли мою икону! Голубчик, я плакал. Денег не возьму и не дам, а вот поменяться могу.',
     say: ['Деньги? Голубчик, ими скоро печку топить будут.', 'Эта монета пережила трёх царей. Переживёт и нас.', 'Не трите орден рукавом, умоляю.', 'Барахольщик даёт вам меньше половины цены? Какой острый ум.'] },
@@ -23,6 +23,8 @@ const folkIds = () => Object.keys(FOLK).filter(folkHere);
 const folkNew = who => folkHere(who) && !(SAVE.met || {})[who];
 const folkMark = () => folkIds().some(folkNew);
 const folkCame = (g, id) => Object.keys(FOLK).filter(k => FOLK[k].q[0] === g && FOLK[k].q[1] === id); // кто приходит после этого задания
+// окно «Новый сосед»: показывает очередь наград (showReward в quests.js)
+const folkCard = who => { const F = FOLK[who]; return `<div class="box rwd fkn"><h1 class="ok">${F.fem ? 'НОВАЯ СОСЕДКА' : 'НОВЫЙ СОСЕД'}</h1><img src="${PORTRAITS[who]}" draggable="false"><b>${F.n}</b><small>${F.job}</small><p>${F.came}</p><p class="rwx">${F.gives}</p><button data-a="rwok">Хорошо [Пробел]</button></div>`; };
 function placeFolk(m) {
   for (const who of folkIds()) {
     if (m.objs.some(o => o.who === who)) continue;
@@ -121,6 +123,8 @@ const tuneStat = (w, k) => TUNES[k] ? Math.pow(TUNES[k].v, tuneOf(w, k)) : 1; //
 const tuneCost = (w, k) => Math.round((5000 + ITEMS[w.id].value * 1.5) * (tuneOf(w, k) + 1) / 100) * 100;
 const tuned = w => !!(w.nick || w.tune && Object.keys(w.tune).length);
 const nameOf = it => it.nick ? `${ITEMS[it.id].name} «${it.nick}»` : ITEMS[it.id].name;
+const kzCls = it => tuned(it) ? ' class="kz"' : ''; // название ствола после Кузьмича — зелёное
+const shortName = it => { const n = it.nick ? `«${it.nick}»` : ITEMS[it.id].name; return tuned(it) ? `<em class="kz">${n}</em>` : n; }; // для ячеек, где мало места
 const cleanNick = s => String(s).replace(/[^\p{L}\p{N} .!-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NICK_LEN).trim(); // попадает в разметку окон: только буквы, цифры и простые знаки
 // всё оружие дома: на герое, в рюкзаке, в схроне
 const homeGuns = () => [...GUN_SLOTS.map(s => [SAVE[s], 'на тебе']), ...SAVE.backpack.map(it => [it, 'в рюкзаке']), ...SAVE.stash.map(it => [it, 'в схроне'])].filter(([it]) => it && WEAPONS[it.id]);
@@ -137,13 +141,13 @@ function nickGun() {
 function kuzHTML() {
   const G = homeGuns(), w = selGun(), money = SAVE.money || 0; if (!w) return ['<p class="empty0">Дома нет ни одного ствола. Принеси, тогда поговорим.</p>', ''];
   const lvl = x => Object.keys(TUNES).reduce((s, k) => s + tuneOf(x, k), 0), all = Object.keys(TUNES).length * TUNE_MAX;
-  const list = G.map(([x, where], i) => `<div class="fk gun${x === w ? ' on' : ''}" data-a="fgun:${i}"><img src="${iconOf(x)}" draggable="false"${hd(x.id)}><b>${nameOf(x)}</b><div>${where}${lvl(x) ? `<em class="can">${lvl(x)}/${all}</em>` : ''}</div></div>`).join('');
+  const list = G.map(([x, where], i) => `<div class="fk gun${x === w ? ' on' : ''}" data-a="fgun:${i}"><img src="${iconOf(x)}" draggable="false"${hd(x.id)}><b${kzCls(x)}>${nameOf(x)}</b><div>${where}${lvl(x) ? `<em class="can">${lvl(x)}/${all}</em>` : ''}</div></div>`).join('');
   const rows = Object.entries(TUNES).map(([k, U]) => {
     const l = tuneOf(w, k), c = tuneCost(w, k), now = Math.pow(U.v, l), nx = Math.pow(U.v, l + 1);
     return `<div class="tn"><span>${U.n}<small>${MODFX[k]} ${[l ? pct(now) : '', l < TUNE_MAX ? pct(nx) : ''].filter(Boolean).join(' → ')}</small></span><i>${'▮'.repeat(l)}${'▯'.repeat(TUNE_MAX - l)}</i>${l < TUNE_MAX ? `<button data-a="ftune:${k}" ${money >= c ? '' : 'disabled'}>${c} ₽</button>` : '<b class="ok">готово</b>'}</div>`;
   }).join('');
   const nick = S.ui.nick == null ? w.nick || '' : S.ui.nick;
-  return [`<div class="fks two">${list}</div>`, `<div class="rpic t-weapon"><img src="${iconOf(w)}" draggable="false"${hd(w.id)}></div><h3>${nameOf(w)}</h3>${rows}
+  return [`<div class="fks two">${list}</div>`, `<div class="rpic t-weapon"><img src="${iconOf(w)}" draggable="false"${hd(w.id)}></div><h3${kzCls(w)}>${nameOf(w)}</h3>${rows}
     <h5>Имя на стволе</h5><div class="nick"><input type="text" id="nick" maxlength="${NICK_LEN}" value="${cleanNick(nick)}" placeholder="Например, Гроза" autocomplete="off" spellcheck="false"><button data-a="fnick" ${money >= NICK_PAY ? '' : 'disabled'}>Выбить · ${NICK_PAY} ₽</button></div>
     <p class="dim">Работа остаётся на этом стволе. Потеряешь его, пропадёт и она.</p>`];
 }
