@@ -74,7 +74,7 @@ function buildFinal() {
 // ---------- Отряд ----------
 function mkAlly(A, x, y, o = {}) {
   const c = mkChar(x, y, A.spr(), 2), mods = Object.assign({}, A.mods);
-  return Object.assign(c, { ally: A, hp: A.hp, max: A.hp, weapon: { id: A.w, mods, mag: magOf({ id: A.w, mods }) }, dmgMul: A.dmg, spd: A.spd, acc: 1, repath: 0, pathN: 6000, scan: Math.random() * 0.3, strafe: 0, sdir: 0, burst: 0, hurtT: -9, down: 0, far: 0 }, o);
+  return Object.assign(c, { ally: A, hp: A.hp, max: A.hp, weapon: { id: A.w, mods, mag: magOf({ id: A.w, mods }) }, dmgMul: A.dmg, spd: A.spd, acc: 1, repath: 0, scan: Math.random() * 0.3, strafe: 0, sdir: 0, burst: 0, hurtT: -9, down: 0, far: 0 }, o);
 }
 // зовётся из startScene
 function finalSetup(snap) {
@@ -163,7 +163,7 @@ function chase(n) {
   const m = S.m, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0), x0 = S.player.x / T | 0;
   for (let k = 0; k < 400 && n > 0; k++) {
     const x = x0 - 24 - (Math.random() * 10 | 0), y = 13 + (Math.random() * 10 | 0); if (!inb(m, x, y) || !seen[y * m.w + x]) continue;
-    const e = mkEnemy({ tx: x, ty: y, w: pick(HUNT.block.crew.w), guard: 'block' }, 'raid'); Object.assign(e, { state: 'search', last: { x: S.player.x, y: S.player.y }, wait: 0, pathN: 6000 }); S.enemies.push(e); n--;
+    const e = mkEnemy({ tx: x, ty: y, w: pick(HUNT.block.crew.w), guard: 'block' }, 'raid'); Object.assign(e, { state: 'search', last: { x: S.player.x, y: S.player.y }, wait: 0 }); S.enemies.push(e); n--;
   }
 }
 // у наших ждут, пока подойдут все: своих не бросаем

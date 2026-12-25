@@ -481,7 +481,7 @@ function questWave(o, n, make = at => ({ ...at, w: raidGun() })) {
     const x = 1 + Math.random() * (m.w - 2) | 0, y = 1 + Math.random() * (m.h - 2) | 0, d = Math.hypot(x - o.tx, y - o.ty);
     if (!seen[y * m.w + x] || d < 17 || d > 30 + k / 40 || (k < 800 && los(m, p.x, p.y - 4, x * T + 8, y * T + 8))) continue;
     const e = mkEnemy(make({ tx: x, ty: y }), 'raid');
-    Object.assign(e, { state: 'search', last: { x: o.x, y: o.y + 6 }, wait: 0, pathN: 6000 }); S.enemies.push(e); out.push(e); n--;
+    Object.assign(e, { state: 'search', last: { x: o.x, y: o.y + 6 }, wait: 0 }); S.enemies.push(e); out.push(e); n--;
   }
   return out;
 }

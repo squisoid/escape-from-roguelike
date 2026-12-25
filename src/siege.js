@@ -76,7 +76,7 @@ function siegeSpawn(W) {
     for (let n = W.from[k], i = 0; n > 0 && i < 400; i++) {
       const x = ax + Math.random() * aw | 0, y = ay + Math.random() * ah | 0; if (!seen[y * m.w + x]) continue;
       const e = mkEnemy({ tx: x, ty: y, w: raidGun() }, 'raid'), far = lag * SG_SPD / T; // кто идёт позже, начинает дальше
-      Object.assign(e, { pathN: 9000, side: k, way: 'out', gate: { x: e.x, y: e.y }, x: e.x + (ox + Math.sign(ox) * far) * T, y: e.y + (oy + Math.sign(oy) * far) * T, state: 'search' });
+      Object.assign(e, { side: k, way: 'out', gate: { x: e.x, y: e.y }, x: e.x + (ox + Math.sign(ox) * far) * T, y: e.y + (oy + Math.sign(oy) * far) * T, state: 'search' });
       e.acc *= SG_ACC; e.last = e.gate; e.wait = 0; S.enemies.push(e); G.foes.push(e); lag += SG_GAP; n--;
     }
   }

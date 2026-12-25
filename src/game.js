@@ -156,7 +156,7 @@ function mkEnemy(e, kind) {
   if (B) Object.assign(c, { bk, bname: B.name, spd: B.spd || 1, acc: B.acc || 1, nades: pro ? 0 : B.nades || 0 });
   if (C) Object.assign(c, { crew: C, bname: C.name, spd: C.spd || 1, acc: C.acc || 1, nades: C.nades || 0 });
   if (e.bag && pro) c.stash = e.bag.map(i => Object.assign({}, i));
-  if (e.pmc) { Object.assign(c, { spr: SPR.pmc, pmc: true, bname: 'ЧВК', bag: [], looted: 0, spd: 1.1, acc: FOE.pmcAcc, pathN: 6000 }); c.max = c.hp = FOE.pmcHp; mods.sight = 'reddot'; mods.grip = 'grip'; }
+  if (e.pmc) { Object.assign(c, { spr: SPR.pmc, pmc: true, bname: 'ЧВК', bag: [], looted: 0, spd: 1.1, acc: FOE.pmcAcc }); c.max = c.hp = FOE.pmcHp; mods.sight = 'reddot'; mods.grip = 'grip'; }
   for (const sl in mods) if (!modFits(w, mods[sl])) { const alt = modAlt(w, mods[sl]); if (alt) mods[sl] = alt; else delete mods[sl]; } // только то, что встаёт на этот ствол
   if (kind === 'raid' && !B) for (const sl of WEAPONS[w].slots) if (Math.random() < DANGER[S.m.danger].mods) { const ok = Object.keys(ITEMS).filter(k => ITEMS[k].slot === sl && modFits(w, k)); if (!ok.length) continue; mods[sl] = ok[Math.random() * ok.length | 0]; }
   if (kind === 'raid') { // снаряжение по опасности; роль по оружию
@@ -637,10 +637,12 @@ function die(reason) {
 }
 
 // ---------- ИИ бандитов ----------
+// true — пришёл или дороги нет вовсе (тогда e.noWay): в стену никто не упирается
 function goTo(e, x, y, sp, dt) {
-  if (Math.hypot(x - e.x, y - e.y) < 7) return true;
+  if (Math.hypot(x - e.x, y - e.y) < 7) { e.noWay = false; return true; }
   const key = (x / T | 0) + ',' + (y / T | 0);
-  if (e.repath <= 0 || !e.path || e.pathKey !== key) { e.path = findPath(S.m, e.x / T | 0, (e.y - 2) / T | 0, x / T | 0, (y - 2) / T | 0, e.pathN) || []; e.repath = 0.8; e.pathKey = key; }
+  if (e.repath <= 0 || !e.path || e.pathKey !== key) { const p = findPath(S.m, e.x / T | 0, (e.y - 2) / T | 0, x / T | 0, (y - 2) / T | 0); e.noWay = !p; e.path = p || []; e.repath = 0.8; e.pathKey = key; }
+  if (e.noWay || !e.path.length && solidAt(S.m, x / T | 0, (y - 2) / T | 0)) return true; // сама точка занята предметом — хватит клетки рядом
   const pt = e.path[0] || { x, y }, dx = pt.x - e.x, dy = pt.y - e.y, l = Math.hypot(dx, dy);
   if (l < 3) { e.path.shift(); return false; }
   if (!moveChar(e, dx / l * sp * (e.spd || 1) * dt, dy / l * sp * (e.spd || 1) * dt)) e.repath = 0;
@@ -674,7 +676,8 @@ function updateEnemy(e, dt) {
     } else if (Math.random() < dt * 0.5) e.walkA = e.aim + (Math.random() - .5) * 2;
     if (e.walkA != null) turnTo(e, e.walkA, dt, 4);
   } else if (e.state === 'idle') { /* в засаде: не бродит */ } else if (e.state === 'search') {
-    if (goTo(e, e.last.x, e.last.y, 46, dt)) { e.wait -= dt; e.walkA = e.aim + Math.sin(S.t * 2) * 0.1 + dt * 2; if (e.wait < -4) { e.state = 'idle'; e.wait = 1; e.goal = null; } }
+    const near = Math.hypot(e.last.x - e.x, e.last.y - e.y) < 26 && shotClear(m, e.x, e.y - 2, e.last.x, e.last.y - 2); // толпе на одной клетке не встать: хватит подойти вплотную
+    if (near || goTo(e, e.last.x, e.last.y, 46, dt)) { e.wait -= dt; e.walkA = e.aim + Math.sin(S.t * 2) * 0.1 + dt * 2; if (e.wait < -4) { e.state = 'idle'; e.wait = 1; e.goal = null; } }
     else e.wait = 0;
     if (e.walkA != null) turnTo(e, e.walkA, dt, 6);
   } else {
@@ -747,6 +750,7 @@ function pmcRoam(e, dt) {
     if (l > 1) { moveChar(e, dx / l * 34 * dt, dy / l * 34 * dt); e.moving = true; return; } e.toC = 0;
   }
   if (goTo(e, e.stand.x, e.stand.y, 34, dt)) {
+    if (e.noWay) { e.tgtT = 99; return; }
     e.fails = e.stuck = 0; e.px = -99;
     if (e.tgt.items) { e.bag.push(...e.tgt.items); e.tgt.items = []; e.tgt.searched = true; e.looted++; e.tgt = null; e.rest = 2 + Math.random() * 3; }
     else if (e.tgt.walk) { e.tgt = null; e.rest = 3 + Math.random() * 5; }
@@ -2005,7 +2009,16 @@ function camera(dt, snap) {
 
 // ---------- Отрисовка ----------
 // видит ли игрок врага
-function seen(e) { const p = S.player, d = dist(e, p); if (S.m.houses) return p.dead || inSight(e.x, e.y) || !roofed(e.x, e.y) && (e.shotT > S.t || d < 60); return S.kind === 'base' || e.shotT > S.t || d < 60 || (d < (S.fogEv ? 150 : 300) && los(S.m, p.x, p.y - 4, e.x, e.y - 4)); }
+function seen(e) {
+  const p = S.player, d = dist(e, p); if (S.kind === 'base') return true; if (S.m.houses && p.dead) return true;
+  if (S.m.houses ? inSight(e.x, e.y) : d < (S.fogEv ? 150 : 300) && los(S.m, p.x, p.y - 4, e.x, e.y - 4)) return true;
+  return !(S.m.houses && roofed(e.x, e.y)) && (e.shotT > S.t || d < 60 && noWall(p, e));
+}
+// совсем рядом и не за стеной: мебель и деревья вблизи не прячут. Хватает одной из линий — в середину или в край фигуры, чтобы на углу враг не мигал
+function noWall(p, e) {
+  const d = dist(p, e) || 1, nx = -(e.y - p.y) / d * 5, ny = (e.x - p.x) / d * 5, n = Math.ceil(d / 3);
+  return [0, 1, -1].some(k => { for (let i = 1; i <= n; i++) { const x = p.x + (e.x + nx * k - p.x) * i / n, y = p.y - 3 + (e.y + ny * k - p.y) * i / n, tx = Math.floor(x / T), ty = Math.floor(y / T); if (bulletSolid(S.m, tx, ty) && !(inb(S.m, tx, ty) && S.m.block[ty * S.m.w + tx] === 'o')) return false; } return true; });
+}
 function render(dt) {
   const m = S.m, sx = Math.round(S.cam.x + (S.kx || 0) + (Math.random() - .5) * S.shake), sy = Math.round(S.cam.y + (S.ky || 0) + (Math.random() - .5) * S.shake);
   S.cx = sx; S.cy = sy;
