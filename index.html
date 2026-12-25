@@ -324,7 +324,7 @@
   @media (max-width: 1270px) { .cols.three { grid-template-columns: 340px auto; grid-template-rows: auto auto 1fr; } .cols.three > div:nth-child(2) { grid-row: 2; } .cols.three .other { grid-area: 1 / 2 / span 3; } .cols.three .sc { --lim: 9999px; } }
   /* гардероб: плитки с героем, справа примерка */
   .wts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .wt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px 7px; cursor: pointer; background: #1b1d18; border: 1px solid #33342b; text-align: center; }
-  .wt img { height: 88px; max-width: 100%; object-fit: contain; image-rendering: pixelated; } .wt span { flex: 1; font-size: 12px; line-height: 1.2; } .wt em { font-style: normal; font-size: 11px; color: var(--dim); } .wt em.can { color: var(--grn); } .wt em.pay { color: var(--acc); } .wt em.bad { color: var(--red); } .wt em.new { color: #111; background: var(--acc); padding: 0 4px; }
+  .wt img { height: 88px; max-width: 100%; object-fit: contain; image-rendering: pixelated; } .wt span { flex: 1; font-size: 12px; line-height: 1.2; } .wt small { font-size: 11px; line-height: 1.2; color: #a9c48a; } .wt em { font-style: normal; font-size: 11px; color: var(--dim); } .wt em.can { color: var(--grn); } .wt em.pay { color: var(--acc); } .wt em.bad { color: var(--red); } .wt em.new { color: #111; background: var(--acc); padding: 0 4px; }
   .wt:hover { border-color: #77745a; } .wt.on { background: #2a2a1e; outline: 2px solid var(--acc); outline-offset: -1px; } .wt.lock { background: #121310; } .wt.lock img { filter: brightness(.7); } .wt.lock span { color: var(--dim); }
   .wview { position: relative; flex: none; background: radial-gradient(#3a3c2f, #141512 74%); border: 1px solid #3a3b31; } .wview canvas { display: block; width: 100%; image-rendering: pixelated; } #panel .wview button { display: block; width: 100%; margin: 0; padding: 7px 8px; font-size: 11px; background: #26281f; color: var(--ink); box-shadow: none; border: 0; border-top: 1px solid #3a3b31; } #panel .wview button.on { color: var(--acc); }
   /* станции базы: верстак, медпункт, тир, генератор */
@@ -355,7 +355,7 @@
   @media (max-width: 900px) { .craft, .fixs { grid-template-columns: minmax(0, 1fr); } .rcs { grid-template-columns: 1fr 1fr; } .craft .sc { height: auto; } .rd { order: -1; border-left: 0; padding-left: 0; } .lvls { grid-auto-flow: row; } .ph:has(.mname) { flex-wrap: wrap; } }
   @media (max-width: 760px) { .cols, .cols.three, .cols.trade { grid-template-columns: minmax(0, 1fr); } .cols.three .other { grid-area: auto; border-left: 0; padding-left: 0; } }
 </style>
-<link rel="stylesheet" href="src/touch.css?v=201">
+<link rel="stylesheet" href="src/touch.css?v=210">
 </head>
 <body>
 <canvas id="c" width="480" height="270"></canvas>
@@ -383,25 +383,25 @@
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
-<script src="src/touch.js?v=201"></script>
-<script src="src/data.js?v=201"></script>
-<script src="src/grid.js?v=201"></script>
-<script src="src/art.js?v=201"></script>
-<script src="src/world.js?v=201"></script>
-<script src="src/base.js?v=201"></script>
-<script src="src/world-art.js?v=201"></script>
-<script src="src/houses.js?v=201"></script>
-<script src="src/music.js?v=201"></script>
-<script src="src/comics.js?v=201"></script>
-<script src="src/quests.js?v=201"></script>
-<script src="src/siege.js?v=201"></script>
-<script src="src/final.js?v=201"></script>
-<script src="src/wardrobe.js?v=201"></script>
-<script src="src/station.js?v=201"></script>
-<script src="src/sfx-data.js?v=201"></script>
-<script src="src/sfx.js?v=201"></script>
-<script src="src/impact.js?v=201"></script>
-<script src="src/tutorial.js?v=201"></script>
-<script src="src/game.js?v=201"></script>
+<script src="src/touch.js?v=210"></script>
+<script src="src/data.js?v=210"></script>
+<script src="src/grid.js?v=210"></script>
+<script src="src/art.js?v=210"></script>
+<script src="src/world.js?v=210"></script>
+<script src="src/base.js?v=210"></script>
+<script src="src/world-art.js?v=210"></script>
+<script src="src/houses.js?v=210"></script>
+<script src="src/music.js?v=210"></script>
+<script src="src/comics.js?v=210"></script>
+<script src="src/quests.js?v=210"></script>
+<script src="src/siege.js?v=210"></script>
+<script src="src/final.js?v=210"></script>
+<script src="src/wardrobe.js?v=210"></script>
+<script src="src/station.js?v=210"></script>
+<script src="src/sfx-data.js?v=210"></script>
+<script src="src/sfx.js?v=210"></script>
+<script src="src/impact.js?v=210"></script>
+<script src="src/tutorial.js?v=210"></script>
+<script src="src/game.js?v=210"></script>
 </body>
 </html>
