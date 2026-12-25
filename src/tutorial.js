@@ -22,7 +22,7 @@ function proRunners() {
   const p = S.player, m = S.m, ok = reach(m, p.x / T | 0, (p.y - 2) / T | 0), C = [];
   for (let tx = 1; tx < m.w - 1; tx++) if ([...Array(PRO_IN + 1).keys()].every(ty => ok[ty * m.w + tx])) C.push(tx);
   C.sort((a, b) => Math.abs(a * T + 8 - p.x) - Math.abs(b * T + 8 - p.x)); const a = C[0], b = C.find(x => Math.abs(x - a) >= 3);
-  return [a, b].map((tx, i) => proFoe(tx, -1 - i * 2, { hp: 40, max: 40, spd: 1.5, acc: 1.3, dmgMul: 0.45, pathN: 6000, enter: true })); // второй чуть позади
+  return [a, b].map((tx, i) => proFoe(tx, -1 - i * 2, { hp: 40, max: 40, spd: 1.5, acc: 1.3, dmgMul: 0.45, enter: true })); // второй чуть позади
 }
 function proEnter(e, dt) { e.y += 69 * dt; e.aim = Math.PI / 2; e.moving = true; e.anim += dt * 8; if (e.y >= PRO_IN * T + 12) e.enter = false; }
 // первый выстрел из засады ранит всегда: на этом показываем лечение
