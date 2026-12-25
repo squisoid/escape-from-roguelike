@@ -6,7 +6,7 @@ QUESTS.kira.push({ id: 'final', name: 'Прорыв', reward: {}, goal: { type: 
   text: 'Наши! Живые! До моста рукой подать, но всё забито людьми Грома. Один не пройдёшь, так что идём все: я, Шмель и Дед. Он уже чистит карабин и делает вид, что не волнуется.',
   give: 'Возьми побольше патронов и аптечек. Мы готовы, ждём только тебя.' });
 // взято особое задание со своей картой: 'siege' (siege.js) или 'final'
-const SPECIAL = { siege: { g: 'ded', name: 'Осада', at: 'left:17%;top:67%' }, final: { g: 'kira', name: 'Прорыв', at: 'left:90%;top:14%' } }; // g — кто даёт, at — где метка на карте района
+const SPECIAL = { siege: { g: 'ded', name: 'Осада', at: 'left:26%;top:60%' }, final: { g: 'kira', name: 'Прорыв', at: 'left:88.5%;top:15%' } }; // g — кто даёт, at — где метка на карте района
 const specialOn = t => { const g = SPECIAL[t] && SPECIAL[t].g, q = g && curQuest(g); return !!q && q.goal.type === t && qState(g).active && !questReady(g); };
 
 // ---------- Кто где ----------
