@@ -282,7 +282,8 @@ function questDone(g) {
   if (S.kind === 'base') residents(S.m);
   writeSave();
   const nx = curQuest(g), locs = openLocs();
-  showReward({ name: q.name, who: q.who || g, live: g !== 'trader', text: q.done, reward: q.reward, opens: SHOP_OPEN[q.id], folk: folkCame(g, q.id), locs, next: nx ? `Следующее задание ${GIVER[g].gen}: «${nx.name}».` : '' });
+  showReward({ name: q.name, who: q.who || g, live: g !== 'trader', text: q.done, reward: q.reward, opens: SHOP_OPEN[q.id], locs, next: nx ? `Следующее задание ${GIVER[g].gen}: «${nx.name}».` : '' });
+  for (const who of folkCame(g, q.id)) showReward({ folk: who }); // новый сосед — своим окном, после награды
 }
 
 // ---------- Окно награды ----------
@@ -290,10 +291,11 @@ const rewardQ = []; let rewardW = null; // очередь окон и то, чт
 function showReward(w) { rewardQ.push(w); if (!rewardW) rewardNext(); }
 function rewardNext() {
   const w = rewardW = rewardQ.shift(); if (!w) { rewardW = null; hideScreen(); refreshPanel(); return; }
+  if (w.folk) { showScreen(folkCard(w.folk)); SFX.tone(440, 0.12, 0.08, 'triangle'); setTimeout(() => SFX.tone(660, 0.3, 0.08, 'triangle'), 120); return; }
   const r = w.reward; TYPED.delete(w.text); SFX.tone(520, 0.12, 0.08, 'triangle'); setTimeout(() => SFX.tone(780, 0.3, 0.08, 'triangle'), 120);
   showScreen(`<div class="box rwd"><h1 class="ok">КВЕСТ ВЫПОЛНЕН</h1><p class="rwn">«${w.name}»</p>${radioCall(w.who, w.text, { live: w.live })}
     <h3>Твоя награда</h3><div class="rwg">${r.money ? `<div class="rwm"><b>+${r.money} ₽</b><small>на счёт</small></div>` : ''}${(r.items || []).map(([id, n]) => itemCell(Object.assign({ id, n }, rewardExtra(id)))).join('')}</div>
-    ${(r.items || []).length ? '<p class="dim">Вещи лежат в схроне.</p>' : ''}${w.locs && w.locs.length ? `<h3>Открыта новая локация</h3>${w.locs.map(k => `<div class="rwl"><b>${LOCATIONS[k].name}</b>${dangerHTML(LOCATIONS[k].danger)}<p>${LOCATIONS[k].desc}</p></div>`).join('')}` : ''}${w.folk && w.folk.length ? `<h3>Новый сосед в убежище</h3>${w.folk.map(k => `<div class="rwl fkn"><img src="${PORTRAITS[k]}"><b>${FOLK[k].n}, ${FOLK[k].job}</b><p>${FOLK[k].came}</p></div>`).join('')}` : ''}${w.opens ? `<h3>Теперь в продаже у Барахольщика</h3><div class="rwg opn">${w.opens.map(id => itemCell(Object.assign({ id, n: 1 }, rewardExtra(id)))).join('')}</div>` : ''}${w.next ? `<p class="rwx">${w.next}</p>` : ''}<button data-a="rwok">Забрать [Пробел]</button></div>`);
+    ${(r.items || []).length ? '<p class="dim">Вещи лежат в схроне.</p>' : ''}${w.locs && w.locs.length ? `<h3>Открыта новая локация</h3>${w.locs.map(k => `<div class="rwl"><b>${LOCATIONS[k].name}</b>${dangerHTML(LOCATIONS[k].danger)}<p>${LOCATIONS[k].desc}</p></div>`).join('')}` : ''}${w.opens ? `<h3>Теперь в продаже у Барахольщика</h3><div class="rwg opn">${w.opens.map(id => itemCell(Object.assign({ id, n: 1 }, rewardExtra(id)))).join('')}</div>` : ''}${w.next ? `<p class="rwx">${w.next}</p>` : ''}<button data-a="rwok">Забрать [Пробел]</button></div>`);
 }
 function rewardOk() { const w = rewardW; if (!w) return; typeSkip(); $('tip').classList.add('hidden'); rewardNext(); }
 

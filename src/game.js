@@ -1862,7 +1862,7 @@ function parseRadio(t) { const m = /^(Дед|Барахольщик|Кира|Ш�
 function radioCall(who, text, o = {}) {
   const C = CALLERS[who] || { name: 'ЭФИР', f: '---.---' };
   return `<div class="rcall ${o.live ? 'live' : ''} ${o.mini ? 'mini' : ''}"><div class="rscr">${who ? `<img src="${PORTRAITS[who]}">` : '<b class="nosig">НЕТ<br>ИЗОБР.</b>'}<i class="nz"></i></div>
-    <div class="rbody"><div class="rhead"><b>${C.name}</b>${o.live ? '<span>рядом</span>' : `<span><i class="rdot"></i>ПРИЁМ · ${C.f} МГц</span><span class="sig">▂▄▆█</span>`}</div><p class="rtext">${text}</p></div></div>`;
+    <div class="rbody"><div class="rhead"><b>${C.name}</b>${o.live ? '' : `<span><i class="rdot"></i>ПРИЁМ · ${C.f} МГц</span><span class="sig">▂▄▆█</span>`}</div><p class="rtext">${text}</p></div></div>`;
 }
 // текст печатается один раз: при перерисовке панели уже показанный текст выводится целиком
 const TYPED = new Set(); let typing = [];
