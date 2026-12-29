@@ -29,9 +29,3 @@ Recordings are cut, level-matched and packed as MP3 into `src/sfx-data.js` by `t
 | Explosion | 2 High Quality Explosions | Michel Baradari | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://opengameart.org/content/2-high-quality-explosions |
 | Close thunder | Thunder, Very Close, Rain, 01.wav | InspectorJ (www.jshaw.co.uk) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://opengameart.org/content/thunder-very-close-rain-01 |
 | Distant thunder | Rain, long thunder | opengameart.org | CC0 | https://opengameart.org/content/rain-long-thunder |
-
-# Code credits
-
-| What | Library | License | Source |
-|---|---|---|---|
-| Lighting (`src/light.js`): holographic radiance cascades, ported to plain WebGL2 | pixi-rcgi 0.3.1, pixi-rcgi contributors | MIT (text in the file) | https://www.npmjs.com/package/pixi-rcgi |
