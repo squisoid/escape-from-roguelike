@@ -104,8 +104,8 @@ const QUESTS = {
       goal: { type: 'do', loc: 'rail', n: 1, night: true, text: 'Записать разговор бандитов', step: { spr: 'q_tap', after: 'q_tap_on', act: 'Подключить жучок', work: 'Подключаю жучок…', t: 4, item: 'qbug', hold: 30, wave: 2, loud: 420, light: '120,220,255', holdT: 'Запись',
         say: 'Кира: «Есть линия! Пишу. Тридцать секунд, не подпускай их.»', end: 'Кира: «Стоп. Я знаю этот голос… Возвращайся. Расскажу на базе.»' } }, reward: { money: 4500, items: [['a545bp', 60]] },
       done: 'Это Гром. Я этот голос два года слушала. Только он не в плену. Он приказывает, а бандиты отвечают: «Есть». Почему они его слушаются?' },
-    { id: 'shmel', name: 'Ещё один голос', text: 'Тот, кто нажимал кнопку, ответил. Это Шмель, наш водитель! Ранен, лежит где-то на Окраине. Отнеси ему аптечку и выведи. И спроси про Грома.', give: 'Аптечка в схроне. Она для него, сам не трогай.',
-      goal: { type: 'escort', loc: 'forest', who: 'shmel', item: 'qmed', text: 'Вывести Шмеля живым' }, reward: { money: 5000, items: [['sup', 1], ['stim', 1]] }, who: 'shmel',
+    { id: 'shmel', name: 'Ещё один голос', text: 'Тот, кто нажимал кнопку, ответил. Это Шмель, наш водитель! Ранен, лежит где-то на Окраине. Отнеси ему аптечку и вывези: у него там УАЗ спрятан. И спроси про Грома.', give: 'Аптечка в схроне. Она для него, сам не трогай.',
+      goal: { type: 'escort', loc: 'forest', who: 'shmel', item: 'qmed', text: 'Вывезти Шмеля на его УАЗе' }, reward: { money: 5000, items: [['sup', 1], ['stim', 1]] }, who: 'shmel',
       done: 'Гром ехал со мной в головной. За минуту до взрыва велел встать, вышел, сказал: дорогу проверит. И рукой махнул, езжай, мол. А потом рвануло.' },
     { id: 'quiet', name: 'Тихий час', text: 'Гром нас продал. Хочу знать, где он сидит, но две глушилки на Военной базе забивают его частоту. Отключи обе тихо. Поднимут тревогу, и он сразу сменит место. Да, я знаю, кого прошу.', give: 'Заметили? Успей убрать того, кто видел, или спрячься. Глушитель возьми.',
       goal: { type: 'do', loc: 'military', n: 2, quiet: true, text: 'Отключить глушилки без тревоги', step: { spr: 'q_jam', after: 'q_jam_on', act: 'Отключить глушилку', work: 'Отключаю глушилку…', t: 4 } }, reward: { money: 6000, items: [['a762bp', 40], ['repkit', 1]] },
@@ -208,7 +208,7 @@ function questLine(g) {
   if (S.kind === 'raid' && G.type === 'hunt' && S.trap) return `• ${q.name}: ` + ['иди на место встречи', `засада! Отбейся, осталось ${trapLeft()}`, G.text.toLowerCase().replace('убить', 'убей').replace(HUNT[G.who].name.toLowerCase(), HUNT[G.who].name)][S.trap.stage];
   if (S.kind === 'raid' && G.quiet && S.alarm > 0) return `• ${q.name}: ТРЕВОГА через ${Math.ceil(ALARM_T - S.alarm)} с! Убери того, кто видит, или спрячься`;
   if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? `удержи точку, ${Math.ceil(h.dur - h.t)} с` : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
-  if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? FRIENDS[G.who].wait : 'веди к выходу и береги' : 'найди и поговори');
+  if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? FRIENDS[G.who].wait : `веди к ${S.jeep ? 'джипу' : 'выходу'} и береги` : 'найди и поговори');
   if (S.kind === 'raid' && G.type === 'crew') { const n = crewLeft().length; return `• ${q.name}: ` + (n ? `охраны осталось ${n}, ${BOSSES[S.loc].name} нужен живым` : `охраны нет. Уходи, ${BOSSES[S.loc].name} нужен живым`); }
   if (G.hint) return `• ${q.name}: ${G.hint}`;
   return `• ${q.name}: ${goalShort(q, st)}`;
@@ -394,7 +394,7 @@ function questSetup() {
   for (const g in QUESTS) {
     const q = curQuest(g), st = qState(g); if (!q || !st.active || questReady(g) || q.goal.loc !== S.loc) continue;
     const G = q.goal;
-    if (G.type === 'escort') { const [at] = questSpots(1); if (at) { const F = FRIENDS[G.who]; S.friend = Object.assign(mkChar(at.x * T + 8, at.y * T + 13, F.spr(), 2), { g, who: G.who, repath: 0, spd: F.spd || 1, far: 0, hidden: true, stay: true }); putQuest(g, { spr: '', act: F.act, escort: G.who, item: G.item }, at); } }
+    if (G.type === 'escort') { const [at] = questSpots(1); if (at) { const F = FRIENDS[G.who]; S.friend = Object.assign(mkChar(at.x * T + 8, at.y * T + 13, F.spr(), 2), { g, who: G.who, repath: 0, spd: F.spd || 1, far: 0, hidden: true, stay: true }); putQuest(g, { spr: '', act: F.act, escort: G.who, item: G.item }, at); if (G.who === 'shmel') jeepSetup(); } }
     if (G.type === 'crew') crewFill();
     if (G.type === 'hunt') huntSetup(G.who);
     if (G.type !== 'do') continue;
@@ -499,7 +499,7 @@ function updateQuest(dt) {
 const FRIENDS = {
   kira: { n: 'Кира', act: 'Поговорить: Кира', spr: () => SPR.kira, hello: 'Сокол?! Живой! Веди, я за тобой.', go: 'Кира идёт за тобой. [E] рядом с ней: ждать или идти следом', wait: 'Кира ждёт, вернись за ней',
     dead: { nade: 'Кира погибла от взрыва.', own: 'Ты попал в Киру.', shot: 'Киру застрелили.' }, radio: 'Дед: «Не уберегли… Возвращайся. Возьмёшь задание у меня и пройдёшь заново.»', home: [34, 16] },
-  shmel: { n: 'Шмель', act: 'Отдать аптечку Шмелю', spr: () => SPR.shmel, spd: 0.85, hello: 'Сокол… А я уж с белками прощался. Идти могу, бежать не обещаю.', go: 'Шмель идёт за тобой. [E] рядом с ним: ждать или идти следом', wait: 'Шмель ждёт, вернись за ним',
+  shmel: { n: 'Шмель', act: 'Отдать аптечку Шмелю', spr: () => SPR.shmel, spd: 0.85, hello: 'Сокол… А я уж с белками прощался. Идём к моему УАЗу, ключи со мной.', go: 'Шмель идёт за тобой к джипу. [E] рядом с ним: ждать или идти следом', wait: 'Шмель ждёт, вернись за ним',
     dead: { nade: 'Шмель погиб от взрыва.', own: 'Ты попал в Шмеля.', shot: 'Шмеля застрелили.' }, radio: 'Кира: «Шмель?.. Шмель, ответь! Нет… Возвращайся. Попробуем ещё раз.»', home: [23, 15] },
 };
 // спутник: идёт следом или ждёт. Бандиты целятся в героя, но шальная пуля и взрыв его убивают
@@ -539,5 +539,5 @@ function residents(m) {
   }
 }
 const KIRA_LINES = ['Тише, ловлю волну. Кто-то живой на 146-й.', 'Дед храпит так, что эфир глушит.', 'Если услышишь меня в рейде, слушай внимательно. Два раза не повторяю.', 'Кот спит на передатчике. Зато тёплый.'];
-const SHMEL_LINES = ['Нога заживает. Дед говорит, до свадьбы. Чьей, не говорит.', 'Мне бы колёса. Хоть какие. Я бы вас отсюда за час вывез.', 'Кира меня нашла по тому, как я кнопку жму. Представляешь?', 'Чай у Деда крепкий. Ложка стоит и честь отдаёт.'];
+const SHMEL_LINES = ['Нога заживает. Дед говорит, до свадьбы. Чьей, не говорит.', 'УАЗ мой отъездился: двигатель стуканул у самых ворот. Мне бы новые колёса, я бы вас отсюда за час вывез.', 'Кира меня нашла по тому, как я кнопку жму. Представляешь?', 'Чай у Деда крепкий. Ложка стоит и честь отдаёт.'];
 function shmelTalk() { log(`Шмель: «${SHMEL_LINES[(S.shmelN = (S.shmelN || 0) + 1) % SHMEL_LINES.length]}»`, 'radio'); }
