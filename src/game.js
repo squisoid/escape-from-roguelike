@@ -209,9 +209,9 @@ function startScene(kind, opt = {}) {
   for (const e of m.enemies) S.enemies.push(mkEnemy(e, kind));
   if (kind === 'prologue') proSetup();
   for (const c of m.conts) S.conts.push(Object.assign({}, c, { searched: false, name: CONT_NAMES[c.type], items: c.items ? c.items.map(i => Object.assign({}, i)) : (c.vault ? rollVault(c.vault) : rollLoot(c.type)).concat(kind === 'raid' && perk('lucky') && Math.random() < 0.4 ? rollLoot(c.type).slice(0, 1) : []) }));
-  S.lights = m.lights.concat(m.objs.filter(o => o.light).map(o => ({ x: o.x, y: o.y - (o.type === 'lamp' ? 28 : 10), r: o.light.r, c: o.light.c, flick: o.type === 'firebarrel', gy: o.y - 2 })));
-  for (const o of m.objs) if (o.type === 'lamp') S.lights.push({ x: o.x + 26, y: o.y - 72, r: 15, c: o.light ? o.light.c : '255,220,150', gy: o.y - 72 }); // сам плафон
-  for (const e of m.extracts) S.lights.push({ x: e.x, y: e.y - 12, r: 56, c: e.cost ? '227,179,65' : '90,220,90', gy: e.y });
+  S.lights = m.lights.concat(m.objs.filter(o => o.light).map(o => ({ x: o.x, y: o.y - (o.type === 'lamp' ? 28 : 10), r: o.light.r, c: o.light.c, flick: o.type === 'firebarrel', gy: o.y - 2, k: o.type === 'lamp' ? 'lamp' : 0 })));
+  for (const o of m.objs) if (o.type === 'lamp') S.lights.push({ x: o.x + 26, y: o.y - 72, r: 15, c: o.light ? o.light.c : '255,220,150', gy: o.y - 72, k: 'bulb' }); // сам плафон
+  for (const e of m.extracts) S.lights.push({ x: e.x, y: e.y - 12, r: 56, c: e.cost ? '227,179,65' : '90,220,90', gy: e.y, k: 'exit' });
   for (const l of S.lights) l.poly = lightPoly(l);
   S.rain = m.rain ? Array.from({ length: 260 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
   SFX.amb(m.rain);
@@ -261,7 +261,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function update(dt) {
-  S.t += dt; touchTick(dt);
+  S.t += dt; touchTick(dt); stormTick(dt);
   const p = S.player;
   if (!p.dead) updatePlayer(p, dt);
   for (const e of S.enemies) if (!e.dead) updateEnemy(e, dt);
@@ -1818,6 +1818,7 @@ function act(a, ev) {
     case 'new': showTitle(SAVE.prologue ? 'wipe' : 'diff'); return;
     case 'newok': showTitle('diff'); return;
     case 'newdiff': setDiff(v); newGame(); return;
+    case 'setlight': setLight(v === 'on'); drawDiff(); return;
     case 'setdiff': setDiff(v); drawDiff(); return;
     case 'title': showTitle(); return;
     case 'cont': questComic(() => { hideScreen(); startScene('base'); }); return;
@@ -1932,7 +1933,8 @@ function showControls(next, btn = 'Дальше', title = 'УПРАВЛЕНИЕ'
 function showSettings(next, btn) { showControls(next, btn, 'НАСТРОЙКИ', '<div id="diff"></div>'); drawDiff(); }
 function drawDiff() {
   $('diff').innerHTML = `<h3>Сложность</h3><div class="dgrid">${Object.entries(DIFF).map(([id, D]) => `<button data-a="setdiff:${id}" class="${id === diffId ? 'on' : 'alt'}" aria-pressed="${id === diffId}">${D.name}<small>${D.desc}</small></button>`).join('')}</div>
-    <p class="dim">Урон меняется сразу${S.kind === 'base' ? '' : ', число врагов — со следующего выхода'}.</p>`;
+    <p class="dim">Урон меняется сразу${S.kind === 'base' ? '' : ', число врагов — со следующего выхода'}.</p>
+    <h3>Свет</h3><div class="dgrid two">${[['on', 'Красивый', 'Мягкие тени, солнце, свечение.'], ['off', 'Простой', 'Для слабых компьютеров.']].map(([id, n, d]) => { const on = (id === 'on') === (LT.on && !LT.slow && !LT.dead); return `<button data-a="setlight:${id}" class="${on ? 'on' : 'alt'}" aria-pressed="${on}">${n}<small>${d}</small></button>`; }).join('')}</div>`;
 }
 function openSettings() { if (screenOn || !S || S.player.dead) return; closePanel(); showSettings(hideScreen, 'Вернуться в игру'); }
 function closeControls() { const f = ctrlNext; ctrlNext = null; if (f) f(); }
@@ -2316,14 +2318,14 @@ function otherTorches(sx, sy) {
   g.globalCompositeOperation = 'source-over'; return out;
 }
 function renderLights(sx, sy) {
-  const a = S.ambient;
+  const hq = lightOn(), a = hq ? 1 : S.ambient; // hq — настоящий свет (light.js): здесь остаются только лучи фонарей
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, VW, VH);
   lctx.fillStyle = `rgba(5,9,20,${a})`; lctx.fillRect(0, 0, VW, VH);
   lctx.globalCompositeOperation = 'destination-out';
   const hole = (g2, x, y, r, s, col) => { const g = g2.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col ? `rgba(${col},${s})` : `rgba(0,0,0,${s})`); g.addColorStop(1, col ? `rgba(${col},0)` : 'rgba(0,0,0,0)'); g2.fillStyle = g; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.fill(); };
   const vis = l => l.x - sx > -l.r && l.x - sx < VW + l.r && l.y - sy > -l.r && l.y - sy < VH + l.r;
-  for (const l of S.lights) if (vis(l)) { lightClip(lctx, l, sx, sy); hole(lctx, l.x - sx, l.y - sy, l.r * (l.flick ? 0.9 + Math.random() * 0.1 : 1), 1); lctx.restore(); }
-  for (const q of S.parts) if (q.k === 'flash' && !(S.m.houses && roofed(q.x, q.y))) hole(lctx, q.x - sx, q.y - sy, q.lr, 0.9);
+  if (!hq) for (const l of S.lights) if (vis(l)) { lightClip(lctx, l, sx, sy); hole(lctx, l.x - sx, l.y - sy, l.r * (l.flick ? 0.9 + Math.random() * 0.1 : 1), 1); lctx.restore(); }
+  if (!hq) for (const q of S.parts) if (q.k === 'flash' && !(S.m.houses && roofed(q.x, q.y))) hole(lctx, q.x - sx, q.y - sy, q.lr, 0.9);
   const p = S.player, torch = p.dead ? null : gunTorch(p, sx, sy);
   const others = otherTorches(sx, sy); if (others.length) lctx.drawImage(acv, 0, 0); // до луча героя: холст пучка у них общий
   if (!p.dead) {
@@ -2344,13 +2346,13 @@ function renderLights(sx, sy) {
   } else if (S.m.houses) houseLight(lctx, sx, sy);
   if (S.m.wagon) wagonFog(S.m.wagon, lctx, sx, sy);
   lctx.globalCompositeOperation = 'source-over';
-  ctx.drawImage(lcv, 0, 0);
+  if (hq) lightDraw(sx, sy, lcv, !!torch); else { ctx.drawImage(lcv, 0, 0); stormSimple(); }
   ctx.globalCompositeOperation = 'lighter';
-  for (const l of S.lights) if (vis(l)) { lightClip(ctx, l, sx, sy); hole(ctx, l.x - sx, l.y - sy, l.r * 0.7, 0.2 * (l.flick ? 0.8 + Math.random() * 0.4 : 1), l.c); ctx.restore(); }
-  for (const q of S.parts) if (q.k === 'flash' && !(S.m.houses && roofed(q.x, q.y))) hole(ctx, q.x - sx, q.y - sy, q.lr * 0.75, 0.4, '255,180,80');
+  if (!hq) for (const l of S.lights) if (vis(l)) { lightClip(ctx, l, sx, sy); hole(ctx, l.x - sx, l.y - sy, l.r * 0.7, 0.2 * (l.flick ? 0.8 + Math.random() * 0.4 : 1), l.c); ctx.restore(); }
+  if (!hq) for (const q of S.parts) if (q.k === 'flash' && !(S.m.houses && roofed(q.x, q.y))) hole(ctx, q.x - sx, q.y - sy, q.lr * 0.75, 0.4, '255,180,80');
   const lens = t => { hole(ctx, t.x, t.y, 7, 0.7, '255,244,215'); hole(ctx, t.x, t.y, 2, 1, '255,255,245'); };
-  if (others.length) { ctx.globalAlpha = 0.2 + 0.3 * a; ctx.drawImage(acv, 0, 0); ctx.globalAlpha = 1; for (const t of others) if (t.lens) lens(t); }
-  if (torch) { ctx.globalAlpha = 0.2 + 0.3 * a; ctx.drawImage(bcv, 0, 0); ctx.globalAlpha = 1; lens(torch); } // сам пучок и горящее стекло: днём бледнее
+  if (others.length) { ctx.globalAlpha = 0.2 + 0.3 * S.ambient; ctx.drawImage(acv, 0, 0); ctx.globalAlpha = 1; for (const t of others) if (t.lens) lens(t); }
+  if (torch) { ctx.globalAlpha = 0.2 + 0.3 * S.ambient; ctx.drawImage(bcv, 0, 0); ctx.globalAlpha = 1; lens(torch); } // сам пучок и горящее стекло: днём бледнее
   ctx.globalCompositeOperation = 'source-over';
 }
 // метры и направление маркера — от персонажа, а не от центра экрана: у края карты камера стоит, а персонаж идёт
