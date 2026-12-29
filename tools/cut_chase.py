@@ -1,11 +1,12 @@
 # Машины погони (src/chase.js): img/world/v_*.png, 2 точки картинки на пиксель мира.
-# Запуск: python3 tools/cut_chase.py ПАПКА_С_ЛИСТАМИ   (листы Gemini: world-exits1, world-decor1, world-decor2, obj-7-vehicles; chase-moto)
+# Запуск: python3 tools/cut_chase.py ПАПКА_С_ЛИСТАМИ   (листы Gemini: world-exits1, world-decor1, world-decor2, obj-7-vehicles, chase-moto, chase-gun)
 # Колёса вырезаны из кузовов и лежат отдельными лентами по 8 поворотов: в игре они крутятся, а кузов подпрыгивает. Печатает места колёс для VEH в chase.js.
 import sys, os
 import numpy as np
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cut_world import unpink, cell, OUT
+from cut_items import cut
 MG, LINE, DARK = (255, 0, 255), (15, 16, 19), (20, 20, 22)
 SRC = sys.argv[1]; opn = lambda n: Image.open(os.path.join(SRC, n + '.png')).convert('RGB')
 
@@ -47,21 +48,29 @@ for y in range(0, 89):
     x1 = 184 if y < 50 else int(184 + (y - 50) * .42); a[y, 30:x1] = MG
 a[87:89, 31:200] = LINE; a[89:91, 34:199] = (150, 160, 120)
 a[0:87, 34:200][(a[0:87, 34:200] != MG).any(2) & (np.arange(34, 200)[None, :] < 183)] = MG
-ADD = 84; ins = np.concatenate([two] * 3, 1)[:, :ADD]
+ADD = 24; ins = np.concatenate([two] * 3, 1)[:, :ADD]
 def widen(a):
     m = np.full((a.shape[0], ADD, 3), 255, 'uint8'); m[..., 1] = 0; return m
 mid = widen(a); mid[89:144] = ins; mid[87:89] = LINE; mid[89:91] = (150, 160, 120); mid[138:144] = a[138:144, 128:129]
 body = np.concatenate([a[:, :118], mid, a[:, 118:]], 1)
 bk = np.full_like(body, 255); bk[..., 1] = 0                   # дальний борт и спинка сиденья: рисуются до людей
-bk[70:92, 36:222] = (44, 48, 36); bk[72:75, 36:222] = (112, 122, 88); bk[70:72, 36:222] = LINE; bk[76:92, 60:222:27] = (32, 34, 28)
-seat = np.asarray(J0)[54:90, 143:160]; s = (seat != MG).any(2) & (seat[..., 0] > seat[..., 2] + 4); tgt = bk[54:90, 227:244]; tgt[s] = seat[s]
+bk[70:92, 36:138 + ADD] = (44, 48, 36); bk[72:75, 36:138 + ADD] = (112, 122, 88); bk[70:72, 36:138 + ADD] = LINE; bk[76:92, 60:138 + ADD:27] = (32, 34, 28)
+seat = np.asarray(J0)[54:90, 143:160]; s = (seat != MG).any(2) & (seat[..., 0] > seat[..., 2] + 4); tgt = bk[54:90, 143 + ADD:160 + ADD]; tgt[s] = seat[s]
 JW = [(76, 147, 28), (247 + ADD, 147, 28)]; K = .36
 body = arches(Image.fromarray(body), JW, 143)
 save(shrink(body, K), 'v_jeep'); save(shrink(Image.fromarray(bk), K), 'v_jeep_in'); places('jeep', JW, K, body)
 wheel(J0, 76, 147, 28, K, 'v_wheel')
 q = shrink(Image.fromarray(bk), K); q.alpha_composite(shrink(body, K)); w8 = Image.open(os.path.join(OUT, 'v_wheel.png')); n = w8.height   # стоящий джип целиком: выход на Окраине
 for x, y, r in JW: q.alpha_composite(w8.crop((0, 0, n, n)), (round(x * K - n / 2), round(y * K - n / 2)))
-save(q.crop((0, 0, q.width, round((147 + 28) * K) + 1)), 'v_parked')
+q = q.crop((0, 0, q.width, round((147 + 28) * K) + 1))
+# пулемёт: ствол с коробом лежит с остальным оружием, стойка отдельно. На стоящем джипе они нарисованы сразу
+G = cell(opn('chase-gun'), 2, 2, 0); B = cell(opn('chase-gun'), 2, 2, 2); B = B.resize((round(B.width * .3), round(B.height * .3)), Image.LANCZOS)
+b = np.asarray(B).astype(int); m = Image.fromarray((~((b[..., 0] - b[..., 1] > 45) & (b[..., 2] - b[..., 1] > 45)) * 255).astype('uint8')); ys, xs = np.where(np.asarray(m)); G.paste(B, (172 - xs.min(), 238 - ys.min()), m)
+g = cut(G, 210); g.save(os.path.join(OUT, '..', 'guns', 'utes.png')); print('utes', g.size)
+P = unpink(cell(opn('chase-gun'), 2, 2, 1)); a = np.asarray(P); ys, xs = np.where((a != MG).any(2)); P = P.crop((xs.min() - 4, ys.min() - 4, xs.max() + 5, ys.max() + 5)); P = shrink(P.resize((round(P.width * 1.5), P.height), Image.LANCZOS), 28 / P.height); save(P, 'v_post')
+UP = 20; w = Image.new('RGBA', (q.width, q.height + UP)); px = q.width // 2 - 30; by = w.height - 18                      # -30 точек = CH_POST в chase.js
+w.alpha_composite(P, (px - P.width // 2, by - P.height)); s = 60 / g.width; g2 = g.transpose(Image.FLIP_LEFT_RIGHT).resize((60, round(g.height * s)), Image.LANCZOS); g2.putalpha(g2.getchannel('A').point(lambda v: 255 if v > 120 else 0))
+w.alpha_composite(g2, (max(0, px - 44), by - P.height - 6)); w.alpha_composite(q, (0, UP)); save(w, 'v_parked')
 
 # ---------- УАЗ бандитов: зад каркаса срезан, там стоит стрелок ----------
 u = unpink(cell(opn('world-decor2'), 4, 3, 6)).transpose(Image.FLIP_LEFT_RIGHT).crop((0, 40, 243, 200)); a = np.asarray(u).copy()

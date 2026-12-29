@@ -4,8 +4,14 @@
 
 const CH_L = 2048, CH_X = 1130, CH_V = 250; // длина петли дороги, место джипа, скорость (пикселей мира в секунду; 12,8 — метр)
 const CH_TOP = 278, CH_BOT = 366, CH_MID = 322; // дорога по высоте: верхний и нижний край для колёс, середина
-const CH_ACC = 1.45, CH_JEEP = 0.17; // враги трясутся в машинах и мажут чаще; доля урона пули, которую получает джип (у него 100)
-const CH_WARN = 10; // секунд до первой волны: осмотреть ящик
+const CH_ACC = 2, CH_JEEP = 0.105; // враги трясутся в машинах и мажут чаще; доля урона пули, которую получает джип (у него 100)
+const CH_WARN = 7; // секунд до первой волны
+// пулемёт на турели: CH_POST — где стойка от середины джипа, CH_ARM — от стойки до груди стрелка. Свои стволы и патроны в погоне не нужны
+const CH_POST = -15, CH_ARM = 9;
+Object.assign(ITEMS, { utes: { name: 'НСВ «Утёс»', type: 'weapon', stack: 1, size: [5, 2], kg: 0 }, a127: { name: 'Патроны 12.7', type: 'ammo', stack: 100, size: [1, 1], kg: 0 } });
+WEAPONS.utes = { cls: 'mg', kick: 0.8, ammo: 'a127', mag: 100, dmg: 40, rate: 0.1, spread: 0.06, pellets: 1, auto: true, reload: 4, life: 1.1, snd: 1, slots: [], belt: true }; // belt — лента не из рюкзака, короба не кончаются
+GANCH.utes = { muzzle: [211, 26], sight: [40, 12], light: [140, 38], grip: [100, 40] }; GHOLD.utes = { k: 7, g: [5, 31], f: [26, 52], out: 5 };
+ICON.utes = 'img/guns/utes.png'; (GIMG.utes = new Image()).src = ICON.utes;
 let chaseRun = null; // с чем герой сел в джип: { snap, snap0, st, kills, timer, t, seed, tod, ambient, rain, fog, meal, body }
 
 // ---------- Джип на Окраине ----------
@@ -67,46 +73,46 @@ function chaseLoop(src) {
 
 // ---------- Машины ----------
 // картинки — tools/cut_chase.py. h — от середины и от земли: половина ширины и высота, куда попадают пули; wh — колёса; seats — [место, высота ног, край, ниже которого человека не видно];
-// near, far — где держится за джипом; bed — картинка дальнего борта
+// near, far — где держится за джипом; ag — вёрткость; bed — картинка дальнего борта
 const VEH = {
-  jeep: { spr: 'v_jeep', bed: 'v_jeep_in', wheel: 'v_wheel', wh: [[-21.8, 5], [24.1, 5]], off: 1.8, h: [33, 17] },
-  moto: { spr: 'v_moto', wh: [], off: 0, h: [12, 13], hp: 60, seats: [[-3, 6]], near: 45, far: 170, w: ['kedr', 'pm', 'aks74u'], n: 'Мотоцикл' },
-  sedan: { spr: 'v_sedan', wheel: 'v_wheels', wh: [[-13.4, 3.5], [18.6, 3.5]], off: 1.2, h: [26, 22], hp: 170, seats: [[-8, 3, 12], [5, 3, 12]], near: 80, far: 190, w: ['kedr', 'toz', 'ak74'], n: 'Легковушка', ram: true },
-  uaz: { spr: 'v_uaz', wheel: 'v_wheel', wh: [[-15.9, 5], [16.9, 5]], off: 2, h: [27, 19], hp: 260, seats: [[-19, 9], [-5, 21]], near: 90, far: 200, w: ['ak74', 'aks74u', 'mp133'], n: 'УАЗ', ram: true },
+  jeep: { spr: 'v_jeep', bed: 'v_jeep_in', wheel: 'v_wheel', wh: [[-16.4, 5], [18.7, 5]], off: 1.8, h: [28, 17] },
+  moto: { spr: 'v_moto', wh: [], off: 0, h: [12, 13], hp: 60, seats: [[-3, 6]], near: 45, far: 170, w: ['kedr', 'pm', 'aks74u'], n: 'Мотоцикл', ag: 2 },
+  sedan: { spr: 'v_sedan', wheel: 'v_wheels', wh: [[-13.4, 3.5], [18.6, 3.5]], off: 1.2, h: [26, 22], hp: 170, seats: [[-8, 3, 12], [5, 3, 12]], near: 80, far: 190, w: ['kedr', 'toz', 'ak74'], n: 'Легковушка', ram: true, ag: 1.5 },
+  uaz: { spr: 'v_uaz', wheel: 'v_wheel', wh: [[-15.9, 5], [16.9, 5]], off: 2, h: [27, 19], hp: 260, seats: [[-19, 9], [-5, 21]], near: 90, far: 200, w: ['ak74', 'aks74u', 'mp133'], n: 'УАЗ', ram: true, ag: 1.3 },
   ural: { spr: 'v_ural', bed: 'v_ural_in', wheel: 'v_wheelt', wh: [[-29.4, 7.5], [-12.9, 7.5], [30, 7.5]], off: 2.6, h: [46, 25], hp: 620, seats: [[-39, 17], [-26, 17], [-13, 17]], near: 125, far: 220, w: ['ak74', 'rpk', 'ak74'], n: 'Грузовик' },
 };
-for (const k of ['v_jeep', 'v_jeep_in', 'v_parked', 'v_uaz', 'v_sedan', 'v_ural', 'v_ural_in', 'v_moto', 'v_moto2', 'v_motow', 'v_block', 'v_wheel', 'v_wheels', 'v_wheelt']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
+for (const k of ['v_jeep', 'v_jeep_in', 'v_parked', 'v_uaz', 'v_sedan', 'v_ural', 'v_ural_in', 'v_moto', 'v_moto2', 'v_motow', 'v_block', 'v_post', 'v_wheel', 'v_wheels', 'v_wheelt']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 SEE_PAST.add('v_parked');
 // волны: кто едет и что кричит Шмель. Число мотоциклов растёт со сложностью (moreFoes)
 const CH_WAVES = [
-  { v: ['moto', 'moto'], say: 'Сзади! На мотоциклах! Стреляй, я веду!' },
-  { v: ['sedan', 'moto'], say: 'Легковушка! Из окон лупят, пригнись!' },
-  { v: ['moto', 'moto', 'moto'], say: 'Ещё мотоциклы! Да где они их берут?' },
-  { v: ['uaz', 'moto'], say: 'УАЗ! Почти как мой, только злой!' },
-  { v: ['sedan', 'sedan', 'moto'], say: 'Две машины! Сейчас таранить будут, держись!' },
-  { v: ['ural', 'moto', 'moto'], say: 'Мать честная, грузовик! Сокол, до бункера чуть-чуть, не подпускай!' },
+  { v: ['moto', 'moto', 'moto'], say: 'Сзади! На мотоциклах! Стреляй, я веду!' },
+  { v: ['sedan', 'moto', 'moto', 'moto'], say: 'Легковушка! Из окон лупят, пригнись!' },
+  { v: ['moto', 'moto', 'moto', 'moto', 'moto'], say: 'Ещё мотоциклы! Да где они их берут?' },
+  { v: ['uaz', 'sedan', 'moto', 'moto'], say: 'УАЗ! Почти как мой, только злой!' },
+  { v: ['sedan', 'sedan', 'uaz', 'moto', 'moto'], say: 'Три машины! Сейчас таранить будут, держись!' },
+  { v: ['ural', 'uaz', 'moto', 'moto', 'moto'], say: 'Мать честная, грузовик! Сокол, до бункера чуть-чуть, не подпускай!' },
 ];
-const CH_REST = 4, CH_NEXT = 32, CH_LAST = 55; // передышка; через сколько секунд волна сменится, даже если кто-то жив; когда отстанут последние
+const CH_REST = 3, CH_NEXT = 28, CH_LAST = 55; // передышка; через сколько секунд волна сменится, даже если кто-то жив; когда отстанут последние
 
 // ---------- Начало ----------
 function chaseSetup() {
   const Q = chaseRun, p = S.player, J = { k: 'jeep', x: CH_X, y: CH_MID, vx: 0, vy: 0, ty: CH_MID, lane: 6, hp: 100, max: 100, ph: 0 };
-  const C = S.chase = { J, px: -16, go: 0, scroll: 0, V: 60, wave: -1, t: CH_WARN, veh: [], junk: [], block: [], blockT: 24, end: 0, ground: chaseLoop(S.ground), lamps: [] };
+  const C = S.chase = { J, gun: { id: 'utes', n: 1, mag: 100, mods: {} }, go: 0, scroll: 0, V: 60, wave: -1, t: CH_WARN, veh: [], junk: [], block: [], blockT: 24, end: 0, ground: chaseLoop(S.ground), lamps: [] };
   S.ground = cnv(4, 4); // кровь и гильзы на едущей земле не остаются
   S.st = Object.assign(JSON.parse(Q.st)); S.kills = Q.kills; S.timer = 1e6; S.brief = { done: true }; $('brief').classList.add('off'); S.meal = Q.meal; S.fogEv = false; Object.assign(p, Q.body); p.aim = Math.PI;
+  // Шмель перевязал при посадке и дал аптечку, если своей нет: после тяжёлого рейда у погони тоже есть шанс
+  p.hp = Math.max(p.hp, Math.round(p.max * 0.7)); p.bleed = false; if (!invCount(SAVE.backpack, 'medkit')) putItem(SAVE.backpack, { id: 'medkit', n: 1 }, capFor(SAVE.backpack)); syncHand();
   for (const o of S.m.objs) o.bx = o.x; for (const l of S.lights) { l.bx = l.x; l.poly = ring(l.r); }
-  C.box = { type: 'crate', x: 0, y: 0, searched: true, name: 'Ящик Шмеля', items: [
-    { id: 'ak74', n: 1, mag: 45, mods: { muzzle: 'comp', sight: 'cobra', grip: 'grip', mag: 'extmag' } }, { id: 'a545', n: 60 }, { id: 'a545', n: 60 }, { id: 'a545', n: 60 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }] };
-  S.conts = [C.box]; C.driver = Object.assign(mkChar(0, 0, SPR.shmel, 2), { weapon: null });
+  S.conts = []; C.driver = Object.assign(mkChar(0, 0, SPR.shmel, 2), { weapon: null });
   headlamp(J); chasePlace(); chaseHum(true);
-  log('Шмель: «Держись, поехали! В кузове ящик, там мой автомат и патроны. Бери, сейчас пригодится!»', 'radio');
+  log('Шмель: «Держись, поехали! Становись к пулемёту, лента на сто. Кончится: короба под ногами, меняй!»', 'radio');
 }
 const ring = (r, flat = 1) => Array.from({ length: 144 }, (_, i) => (i % 2 ? Math.sin((i - 1) / 144 * Math.PI * 2) * flat : Math.cos(i / 144 * Math.PI * 2)) * r);
 function headlamp(v) { const l = { r: 54, c: '255,236,180', v, poly: ring(54, 0.5), x: v.x, y: v.y, gy: v.y }; S.lights.push(l); S.chase.lamps.push(l); }
 // всё, что едет в джипе, стоит на своих местах
 function chasePlace() {
-  const C = S.chase, J = C.J, p = S.player; p.x = J.x + C.px; p.y = J.y - 9; C.box.x = J.x - 3; C.box.y = J.y - 13;
-  Object.assign(C.driver, { x: J.x + 10, y: J.y - 7, aim: 0 });
+  const C = S.chase, J = C.J, p = S.player; p.x = J.x + CH_POST - Math.cos(p.aim) * CH_ARM; p.y = J.y - 12 - Math.sin(p.aim) * 6; p.raise = 0; // ходит вокруг стойки
+  Object.assign(C.driver, { x: J.x + 5, y: J.y - 7, aim: 0 });
   for (const l of C.lamps) { l.x = l.v.x + VEH[l.v.k].h[0] + 26; l.y = l.gy = l.v.y - 4; }
 }
 
@@ -114,7 +120,6 @@ function chasePlace() {
 function updateChase(dt) {
   const C = S.chase, J = C.J, p = S.player;
   C.go += dt; C.V += ((p.dead ? 0 : CH_V) - C.V) * Math.min(1, dt * (p.dead ? 1.2 : 0.7)); const dx = C.V * dt; C.scroll += dx;
-  C.px = clamp(p.x - J.x, -23, -11); // по кузову можно ходить
   // мимо едет всё, что стоит на земле
   const off = Math.round(C.scroll) % CH_L, wrap = x => { const q = ((x - off + 300) % CH_L + CH_L) % CH_L - 300; return q < CH_X - 1000 ? q + CH_L : q; };
   for (const o of S.m.objs) if (o.bx != null) o.x = wrap(o.bx); for (const l of S.lights) if (l.bx != null) l.x = wrap(l.bx);
@@ -132,9 +137,8 @@ function updateChase(dt) {
   if (p.dead) { chaseHum(false); return; }
   if (J.hp <= 0) { chaseBang(J.x, J.y - 8); C.junk.push({ x: J.x, y: J.y, car: 'jeep', z: 0, vz: 0, t: 0, fire: true }); C.jeepOut = true; die('Джип взорвали.'); return; }
   // волны
-  if (!C.took && !C.box.items.some(i => i.id === 'ak74')) { C.took = true; const h = LONG_SLOTS.find(k => SAVE[k] && SAVE[k].id === 'ak74'); if (h && SAVE.hand === 'pistol') setHand(h); } // взял автомат — он сразу в руках
   if (C.end) { C.end -= dt; if (C.end <= 0) chaseDone(); return; }
-  const left = C.veh.filter(v => !v.out).length, over = C.wave === CH_WAVES.length - 1; if (C.wave >= 0 || !S.ui) C.t -= dt; // пока герой в ящике, первая волна ждёт
+  const left = C.veh.filter(v => !v.out).length, over = C.wave === CH_WAVES.length - 1; if (C.wave >= 0 || !S.ui) C.t -= dt; // пока открыт рюкзак, первая волна ждёт
   if (C.wave >= 0 && !left && !C.rest) { C.rest = true; if (over) { C.end = 6; log('Шмель: «Оторвались! Все целы? Деду скажи, пусть ворота открывает, мы с ветерком!»', 'radio'); return; } C.t = Math.min(C.t, CH_REST); }
   if (over) { if (C.t <= 0 && left) { for (const v of C.veh) if (!v.out) leave(v); log('Шмель: «Отстают! Не тянет ихний драндулет!»', 'radio'); } return; }
   if (C.t <= 0 && left < 4) chaseWave(CH_WAVES[++C.wave]);
@@ -151,7 +155,7 @@ function addVeh(k, x, y) {
 }
 function seat(v) { for (const e of v.riders) { e.x = v.x + e.sx; e.y = v.y - e.h; } }
 // рулёжка: плавно к полосе ty
-function steer(v, dt, ty) { v.vy += ((ty - v.y) * 5 - v.vy * 3.6) * dt; v.vy = clamp(v.vy, -70, 70); v.y = clamp(v.y + v.vy * dt, CH_TOP - 4, CH_BOT + 4); }
+function steer(v, dt, ty) { const q = VEH[v.k].ag || 1; v.vy += ((ty - v.y) * 5 * q * q - v.vy * 3.6 * q) * dt; v.vy = clamp(v.vy, -70 * q, 70 * q); v.y = clamp(v.y + v.vy * dt, CH_TOP - 4, CH_BOT + 4); }
 // объезд завалов: если впереди на этой полосе что-то стоит — взять выше или ниже
 function dodge(v, ty) { for (const b of S.chase.block) if (b.x > v.x - 45 && b.x < v.x + 330 && Math.abs(ty - b.y) < 30) return b.y > CH_MID ? b.y - 36 : b.y + 36; return ty; }
 function chaseBlocks(dt, dx) {
@@ -163,16 +167,20 @@ function chaseBlocks(dt, dx) {
 function updateVeh(v, dt) {
   const C = S.chase, J = C.J, V = VEH[v.k];
   if (v.out) { v.x -= (v.slow = Math.min(C.V, (v.slow || 0) + 130 * dt)) * dt; v.y += v.vy * dt * 0.3; seat(v); return; }
-  v.t -= dt; v.ramT -= dt;
-  if (v.t <= 0) { v.t = 2.2 + Math.random() * 3; v.ram = false; v.dx = -(V.near + Math.random() * (V.far - V.near)); if (v.k === 'moto' && Math.random() < .25) v.dx = 20 + Math.random() * 70; v.ty = CH_TOP + Math.random() * (CH_BOT - CH_TOP); if (V.ram && v.ramT <= 0) { v.ram = true; v.t = 4; v.ramT = 10 + Math.random() * 6; } }
-  let tx = J.x + v.dx, ty = v.ty; const w = V.h[0] + 34;
+  v.t -= dt; v.ramT -= dt; v.jukeT = (v.jukeT || 0) - dt; const q = V.ag || 1;
+  if (v.t <= 0) { v.t = (2.2 + Math.random() * 3) / q; v.ram = false; v.dx = -(V.near + Math.random() * (V.far - V.near)); if (v.k === 'moto' && Math.random() < .35) v.dx = 20 + Math.random() * 80; v.ty = CH_TOP + Math.random() * (CH_BOT - CH_TOP); if (V.ram && v.ramT <= 0) { v.ram = true; v.t = 4; v.ramT = 10 + Math.random() * 6; } }
+  // под прицелом или под пулями бросает машину в сторону; тяжёлый грузовик так не умеет
+  if (q > 1 && !v.ram && v.jukeT <= 0 && (S.t - (v.hitT ?? -9) < 0.2 || mouse.down && Math.abs(mouse.x + S.cx - v.x) < V.h[0] + 6 && Math.abs(mouse.y + S.cy - v.y + 10) < 22)) {
+    v.jukeT = (1.6 + Math.random() * 1.4) / q; const s = v.y < CH_TOP + 22 ? 1 : v.y > CH_BOT - 22 ? -1 : Math.random() < .5 ? -1 : 1; v.ty = clamp(v.y + s * (26 + Math.random() * 30), CH_TOP, CH_BOT); v.dx = clamp(v.dx + (Math.random() - .5) * 90, -V.far, v.dx > 0 ? 100 : -V.near); v.t = Math.max(v.t, 0.7);
+  }
+  let tx = J.x + v.dx, ty = v.ty + (q > 1 && !v.ram ? Math.sin(S.t * (1.6 + q * 0.7) + v.ph) * 5 * q : 0); const w = V.h[0] + 34;
   if (v.ram) { tx = J.x - w + 6; ty = J.y; } else if (Math.abs(v.x - J.x) < w + 8 && Math.abs(ty - J.y) < 27) ty = J.y + (v.y >= J.y ? 27 : -27) * (J.y > CH_BOT - 24 && v.y >= J.y || J.y < CH_TOP + 24 && v.y < J.y ? -1 : 1);
   if (!v.ram && v.x < J.x - w && tx > J.x - w && Math.abs(v.y - J.y) < 22) tx = J.x - w - 8; // сначала встаёт на свободную полосу, потом обгоняет
-  v.vx += clamp((tx - v.x) * 1.6 - v.vx * 2.2, -170, 170) * dt; v.x += v.vx * dt;
+  v.vx += clamp((tx - v.x) * 1.6 * q - v.vx * 2.2 * Math.sqrt(q), -170 * q, 170 * q) * dt; v.x += v.vx * dt;
   for (const o of C.veh) if (o !== v && !o.out && Math.abs(o.x - v.x) < VEH[o.k].h[0] + V.h[0] && Math.abs(o.y - v.y) < 20) { const s = (v.y - o.y || v.ph - o.ph) > 0 ? 1 : -1; v.vy += s * 150 * dt; v.vx += (v.x < o.x ? -1 : 1) * 60 * dt; }
   steer(v, dt, dodge(v, ty)); dust(v, dt); seat(v);
   if (v.ram && v.x > J.x - w - 1 && Math.abs(v.y - J.y) < 16) { // удар в задний борт
-    v.ram = false; v.t = 2.5; v.dx = -V.far; v.vx = -120; J.vy += (Math.random() - .5) * 90; J.hp -= 9 * Math.min(1, diff().dmg); S.shake = 7; SFX.noise(0.25, 420, 0.5); SFX.play('metal0', 0.6); for (let i = 0; i < 14; i++) S.parts.push({ k: 'spark', x: J.x - 34, y: J.y, z: 8, vx: -Math.random() * 120, vy: Math.random() * 60 - 30, vz: 60, t: 0.4 });
+    v.ram = false; v.t = 2.5; v.dx = -V.far; v.vx = -120; J.vy += (Math.random() - .5) * 90; J.hp -= 7 * Math.min(1, diff().dmg); S.shake = 7; SFX.noise(0.25, 420, 0.5); SFX.play('metal0', 0.6); for (let i = 0; i < 14; i++) S.parts.push({ k: 'spark', x: J.x - 34, y: J.y, z: 8, vx: -Math.random() * 120, vy: Math.random() * 60 - 30, vz: 60, t: 0.4 });
     S.bubbles.push({ c: C.driver, t: 1.8, text: pick(['Таранит, гад!', 'Мой бампер!', 'Сними его!']) });
   }
   for (const b of C.block) if (Math.abs(b.x - v.x) < V.h[0] + 14 && Math.abs(b.y - v.y) < 13) { wreck(v); break; }
@@ -225,14 +233,12 @@ function chaseGround(sx, sy) {
 const half = v => Math.round(v * DN) / DN;
 function vehImg(k, x, y, off) { const i = OBJ[k], w = i.width / 2, h = i.height / 2; ctx.drawImage(hdSprite(i, DN), half(x - w / 2), half(y - h + off), half(w), half(h)); }
 function wheels(V, x, y, way, ph = 0) { const i = V.wheel && OBJ[V.wheel], n = i && i.height; if (n > 2) for (const [wx, r] of V.wh) ctx.drawImage(i, n * ((way / (r * 0.785) + ph | 0) % 8), 0, n, n, half(x + wx - n / 4), half(y - r - n / 4 + 0.5), n / 2, n / 2); }
-// в бою подсказка про ящик не закрывает прицел; [E] работает и без неё
-const chaseBusy = () => !!S.chase && !!S.chase.took && S.chase.veh.some(v => !v.out);
 function drawVeh(v, sx, sy) {
   const V = VEH[v.k], x = Math.round(v.x - sx), y = Math.round(v.y - sy), run = S.chase.V > 40, b = run ? ((S.t * 13 + v.ph * 3 | 0) % 3 ? 0 : 0.5) + (Math.sin(S.t * 3.1 + v.ph) > 0.93 ? 1 : 0) : 0;
   ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.beginPath(); ctx.ellipse(x + 2, y, V.h[0] + 3, 4.5, 0, 0, 7); ctx.fill();
   if (V.bed) vehImg(V.bed, x, y - b, V.off);
   const J = v === S.chase.J, R = J ? [] : v.riders.filter(e => !e.dead && !e.gone), low = V.seats && V.seats[0][2];
-  if (J) { drawChar(S.chase.driver, sx, sy + b); drawCont(S.chase.box, sx, sy + b, S.chase.boxOn); if (!S.player.dead) drawChar(S.player, sx, sy + b); } else if (!low) for (const e of R) drawChar(e, sx, sy + b);
+  if (J) { drawChar(S.chase.driver, sx, sy + b); { const i = OBJ.v_post; ctx.drawImage(hdSprite(i, DN), half(x + CH_POST - i.width / 4), half(y - 9 - i.height / 2 - b), i.width / 2, i.height / 2); } if (!S.player.dead) drawChar(S.player, sx, sy + b); } else if (!low) for (const e of R) drawChar(e, sx, sy + b);
   vehImg(v.spr || V.spr, x, y - b, V.off);
   if (low) for (const e of R) { ctx.save(); ctx.beginPath(); ctx.rect(x - 60, y - 60, 120, 60 - low); ctx.clip(); drawChar(e, sx, sy + b); ctx.restore(); } // высунулись из окна
   wheels(V, x, y, S.chase.scroll, v.ph);
@@ -240,7 +246,7 @@ function drawVeh(v, sx, sy) {
 }
 // всё, что едет, — в общий список, который рисуется по порядку глубины
 function chaseDraw(L, sx, sy, it) {
-  const C = S.chase; C.boxOn = !!it && it.kind === 'cont';
+  const C = S.chase;
   for (const b of C.block) L.push([b.y, () => { const i = OBJ[b.spr]; ctx.drawImage(hdSprite(i, DN), half(b.x - sx - i.width / 4), half(b.y - sy - i.height / 2), i.width / 2, i.height / 2); }]);
   for (const v of C.veh) if (!v.boom) L.push([v.y, () => drawVeh(v, sx, sy)]);
   for (const b of C.junk) L.push([b.y - 1, () => {
@@ -251,16 +257,15 @@ function chaseDraw(L, sx, sy, it) {
   }]);
   if (!C.jeepOut) L.push([C.J.y, () => drawVeh(C.J, sx, sy)]); else if (S.player.dead) L.push([C.J.y + 1, () => {}]);
 }
-// прочность джипа и стрелка к ящику, пока автомат в нём
+// прочность джипа
 function chaseMarks(sx, sy) {
   const C = S.chase, J = C.J, x = Math.round(J.x - sx) - 21, y = Math.round(J.y - sy) + 5; if (C.jeepOut) return;
   P(ctx, 'rgba(0,0,0,.6)', x - 1, y - 1, 44, 4); P(ctx, J.hp < 35 ? '#ff5a4a' : '#6fd36f', x, y, Math.ceil(42 * Math.max(0, J.hp) / 100), 2);
-  if (C.box.items.some(i => i.id === 'ak74') && !S.ui) arrowTo(C.box.x, C.box.y, sx, sy, '#e3b341');
 }
 function chaseText() {
   const C = S.chase, left = C.veh.filter(v => !v.out).length, n = Math.max(0, Math.ceil(C.J.hp));
   if (C.end) return 'Погоня отстала\n• Шмель везёт вас в бункер';
-  return `Отстреливайся из кузова. Джип: ${n}%\n• ` + (C.wave < 0 ? 'В ящике автомат и патроны: [E]' : `Волна ${C.wave + 1} из ${CH_WAVES.length}: ` + (left ? `машин ${left}` : 'передышка, проверь ящик [E]'));
+  return `Отстреливайся из пулемёта. Джип: ${n}%\n• ` + (C.wave < 0 ? 'Лента на 100 выстрелов, [R]: новая лента' : `Волна ${C.wave + 1} из ${CH_WAVES.length}: ` + (left ? `машин ${left}` : 'передышка, смени ленту [R]'));
 }
 // мотор: низкая пила и шум дороги
 let humN = null;

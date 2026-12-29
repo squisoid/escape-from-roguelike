@@ -296,6 +296,7 @@ function playerSpread(wd) {
 function updatePlayer(p, dt) {
   let dx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), dy = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
   if (TC.mx || TC.my) { dx = TC.mx; dy = TC.my; } // стик телефона
+  if (S.chase) dx = dy = 0; // стоит у пулемёта
   const mv = !!(dx || dy); if (mv) { const l = Math.hypot(dx, dy); dx /= l; dy /= l; }
   p.ads = mouse.aim && !S.ui && (S.kind !== 'base' || inRange()); // ПКМ: прицеливание
   // перегруз: до 150% лимита — медленнее и выносливость тратится быстрее, дальше бег недоступен
@@ -320,7 +321,7 @@ function updatePlayer(p, dt) {
   const w = { x: mouse.x + S.cx, y: mouse.y + S.cy };
   p.aim = Math.atan2(w.y - (p.y - GUN_Y), w.x - p.x);
   if (p.bleed) { p.hp -= dt * 1.2; if (Math.random() < dt * 1.5) bloodDecal(S.ground, p.x, p.y, false); if (p.hp <= 0) return die('Истёк кровью.'); }
-  raiseTo(p, p.ads && p.reload <= 0 && !S.heal, dt, p.weapon ? 1 / (aimT(p.weapon) * clothB('aim')) : 7);
+  raiseTo(p, p.ads && p.reload <= 0 && !S.heal && !S.chase, dt, p.weapon ? 1 / (aimT(p.weapon) * clothB('aim')) : 7);
   p.cool -= dt;
   if (p.reload > 0) { p.reload -= dt; if (p.reload <= 0) finishReload(p); }
   if (S.heal) { S.heal.t += dt; if (S.heal.t >= S.heal.dur) finishHeal(); }
@@ -357,6 +358,7 @@ function returnRounds(w, inv, cap) { if (!w.mag) return; const id = ammoOf(w), n
 function startReload(p, want) {
   const w = p.weapon; if (!w || p.reload > 0) return;
   if (inRange()) { rangeReload(p); return; }
+  if (WEAPONS[w.id].belt) { if (w.mag < magOf(w)) { p.reload = p.reloadDur = reloadT(w); SFX.reloadGun(w, p.reload, 1, null, () => p.reload > 0 && p.weapon === w && !p.dead); } return; }
   const cur = ammoOf(w), am = want || (invCount(SAVE.backpack, cur) ? cur : ammoTypes(w).find(k => invCount(SAVE.backpack, k)));
   if (!want && w.mag >= magOf(w)) return;
   if (!am) { log('Нет патронов: ' + ITEMS[WEAPONS[w.id].ammo].name, 'red'); return; }
@@ -365,7 +367,7 @@ function startReload(p, want) {
 }
 function finishReload(p) {
   if (p.reloadAmmo === 'range') { S.rng.mag = magOf(p.weapon); return; }
-  const w = p.weapon, am = p.reloadAmmo || ammoOf(w);
+  const w = p.weapon, am = p.reloadAmmo || ammoOf(w); if (WEAPONS[w.id].belt) { w.mag = magOf(w); return; }
   if (am !== ammoOf(w)) { returnRounds(w, SAVE.backpack, bagSlots()); setAmmo(w, am); }
   w.mag += invTake(SAVE.backpack, am, magOf(w) - w.mag);
 }
@@ -417,14 +419,16 @@ const wearSlot = it => { const s = slotOf(it); return s === 'weapon' && SAVE.wea
 // пустой слот, в который вещь сама наденется, когда её подбирают или покупают
 const freeSlot = it => { const s = wearSlot(it); return EQUIP.includes(s) && !SAVE[s] ? s : null; };
 // длинные стволы, которые сейчас не в руках, — висят за спиной
-const slung = () => LONG_SLOTS.filter(s => s !== SAVE.hand && SAVE[s]).map(s => SAVE[s]);
+const slung = () => LONG_SLOTS.filter(s => (s !== SAVE.hand || S.chase) && SAVE[s]).map(s => SAVE[s]);
 function swapSling() { [SAVE.weapon, SAVE.sling] = [SAVE.sling, SAVE.weapon]; syncHand(); SFX.pick(); }
 // в руках — выбранный слот, а если он пуст — другой
 function syncHand() {
+  if (S && S.chase) { S.player.weapon = S.chase.gun; return; } // в погоне в руках всегда пулемёт
   if (!SAVE[SAVE.hand]) SAVE.hand = GUN_SLOTS.find(s => SAVE[s]) || 'pistol';
   if (S && S.player && S.player.weapon !== SAVE[SAVE.hand]) { S.player.weapon = SAVE[SAVE.hand]; S.player.reload = S.player.raise = 0; }
 }
 function setHand(h) {
+  if (S.chase) { log('Ты за пулемётом: свой ствол не нужен'); return; }
   if (!SAVE[h]) { log({ weapon: 'Нет основного оружия', sling: 'На ремне ничего нет', pistol: 'Нет пистолета' }[h]); return; }
   if (SAVE.hand === h) return;
   SAVE.hand = h; syncHand(); SFX.click(); log('В руках: ' + ITEMS[SAVE[h].id].name); refreshPanel();
@@ -458,6 +462,7 @@ function unequip(s, inv, max, at) {
   SAVE[s] = null; syncHand();
 }
 function swapWeapon() {
+  if (S.chase) { setHand(); return; }
   const have = GUN_SLOTS.filter(s => SAVE[s]); // по кругу: основное, на ремне, пистолет
   if (have.length > 1) { setHand(have[(have.indexOf(SAVE.hand) + 1) % have.length]); return; }
   const i = SAVE.backpack.findIndex(it => ITEMS[it.id].type === 'weapon');
@@ -2055,7 +2060,7 @@ function render(dt) {
   for (const e of m.extracts) if (e.kind !== 'none' && e.kind !== 'heli' && e.kind !== 'sewer' && inView(e.x, e.y)) { const i = OBJ['ex_' + e.kind] || OBJ.extract; if (i.hd) drawShade(i, Math.round(e.x - sx - i.width / i.hd / 2), Math.round(e.y - sy - Math.round(i.height / i.hd) - 4), true); }
   if (m.wagon) commsWagon(m.wagon, L, hid, sx, sy, dt);
   if (m.houses) houseTops(L, hid, sx, sy, dt);
-  const it = !S.player.dead && !screenOn && !chaseBusy() && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
+  const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
   if (S.chase) chaseDraw(L, sx, sy, it); else {
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.type === 'uaz' ? c.y + 1 : c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.y, () => drawChar(e, sx, sy)]);
@@ -2480,8 +2485,8 @@ function updateHUD(it) {
   // панель быстрых клавиш
   const slot = (k, id, txt, on, src = ICON[id]) => `<div class="hk${on ? ' on' : ''}${id ? '' : ' off'}${WEAPONS[id] ? ' w' : ''}" title="${txt}">${id ? `<img src="${src}"${isHD(id) ? ' class="hd"' : ''}>` : ''}<span>${id && /×/.test(txt) ? txt.replace(/.*×/, '×') : ''}</span><b>[${k}]</b></div>`;
   const wp = SAVE.weapon, sl = SAVE.sling, ps = SAVE.pistol, nMed = invCount(SAVE.backpack, 'medkit'), nNade = invCount(SAVE.backpack, 'grenade'), nBand = invCount(SAVE.backpack, 'bandage');
-  const hb = slot('1', wp && wp.id, wp ? ITEMS[wp.id].name : 'пусто', SAVE.hand === 'weapon' && wp, wp && iconOf(wp)) + slot('2', sl && sl.id, sl ? ITEMS[sl.id].name : 'пусто', SAVE.hand === 'sling' && sl, sl && iconOf(sl)) + slot('3', ps && ps.id, ps ? ITEMS[ps.id].name : 'пусто', SAVE.hand === 'pistol' && ps, ps && iconOf(ps))
-    + '<i></i>' + slot('4', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + '<i></i>' + slot('X', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
+  const hb = (S.chase ? '' : slot('1', wp && wp.id, wp ? ITEMS[wp.id].name : 'пусто', SAVE.hand === 'weapon' && wp, wp && iconOf(wp)) + slot('2', sl && sl.id, sl ? ITEMS[sl.id].name : 'пусто', SAVE.hand === 'sling' && sl, sl && iconOf(sl)) + slot('3', ps && ps.id, ps ? ITEMS[ps.id].name : 'пусто', SAVE.hand === 'pistol' && ps, ps && iconOf(ps))
+    + '<i></i>') + slot('4', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + '<i></i>' + slot('X', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
   if ($('hotbar').dataset.h !== hb) { $('hotbar').innerHTML = hb; $('hotbar').dataset.h = hb; }
   for (const b of S.bubbles) {
     if (!b.el) { b.el = document.createElement('div'); b.el.className = 'bubble' + (b.boss ? ' boss' : ''); b.el.textContent = b.text; $('hud').appendChild(b.el); }
@@ -2490,7 +2495,7 @@ function updateHUD(it) {
   $('gunN').textContent = w ? nameOf(w) : 'Без оружия';
   const gi = w ? iconOf(w) : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
   $('mag').textContent = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) : '-';
-  $('res').textContent = w ? (inRange() ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
+  $('res').textContent = w ? (inRange() ? '∞' : w && WEAPONS[w.id].belt ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
   stationBar();
   const vt = panel && $('panel').querySelector('.vit'); if (vt) { const h = vitHTML(); if (vt.dataset.h !== h) { vt.innerHTML = h; vt.dataset.h = h; } }
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
