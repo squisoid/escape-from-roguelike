@@ -119,7 +119,7 @@ function chasePlace() {
 // ---------- Ход погони ----------
 function updateChase(dt) {
   const C = S.chase, J = C.J, p = S.player;
-  C.go += dt; C.V += ((p.dead ? 0 : CH_V) - C.V) * Math.min(1, dt * (p.dead ? 1.2 : 0.7)); const dx = C.V * dt; C.scroll += dx;
+  chaseHush(false); C.go += dt; C.V += ((p.dead ? 0 : CH_V) - C.V) * Math.min(1, dt * (p.dead ? 1.2 : 0.7)); const dx = C.V * dt; C.scroll += dx;
   // мимо едет всё, что стоит на земле
   const off = Math.round(C.scroll) % CH_L, wrap = x => { const q = ((x - off + 300) % CH_L + CH_L) % CH_L - 300; return q < CH_X - 1000 ? q + CH_L : q; };
   for (const o of S.m.objs) if (o.bx != null) o.x = wrap(o.bx); for (const l of S.lights) if (l.bx != null) l.x = wrap(l.bx);
@@ -331,6 +331,13 @@ function chaseHum(on) {
   if (!a || humN) return; const g = a.createGain(), f = a.createBiquadFilter(), o = a.createOscillator(), o2 = a.createOscillator(), n = a.createBufferSource(), nf = a.createBiquadFilter(), ng = a.createGain();
   o.type = o2.type = 'sawtooth'; o.frequency.value = 46; o2.frequency.value = 69.7; f.type = 'lowpass'; f.frequency.value = 210; n.buffer = SFX.nb; n.loop = true; nf.type = 'lowpass'; nf.frequency.value = 420; ng.gain.value = 0.7;
   g.gain.value = 0; g.gain.setTargetAtTime(0.075, a.currentTime, 0.8); o.connect(f); o2.connect(f); f.connect(g); n.connect(nf).connect(ng).connect(g); g.connect(a.destination); for (const s of [o, o2, n]) s.start(); humN = { g, s: [o, o2, n] };
+}
+
+// пауза: мотор и дроны замолкают, с первым кадром игры возвращаются
+let hushed = false;
+function chaseHush(on) {
+  if (on === hushed || !SFX.ac) return; hushed = on; const t = SFX.ac.currentTime;
+  if (humN) humN.g.gain.setTargetAtTime(on ? 0 : 0.075, t, 0.08); if (on && buzN) buzN.g.gain.setTargetAtTime(0, t, 0.05);
 }
 
 // ---------- Конец ----------

@@ -256,7 +256,7 @@ let last = performance.now();
 function frame(now) {
   let dt = clamp((now - last) / 1000, 0, 0.05); last = now;
   if (S && S.slow > 0) { S.slow -= dt; dt *= 0.2; } // короткая задержка кадра на убийстве
-  if (S && !screenOn && !touchPause()) update(dt);
+  if (S && !screenOn && !touchPause()) update(dt); else if (S && S.chase) chaseHush(true);
   if (S) { S.fogDt = dt; render(dt); }
   requestAnimationFrame(frame);
 }
