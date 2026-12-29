@@ -245,7 +245,7 @@ function houseLight(g, sx, sy, beam, LEN, half) {
   for (const q of S.m.houses) {
     if (q.cut >= 1 || !houseView(q, sx, sy)) continue; const x0 = q.x * T, x1 = x0 + q.w * T, y1 = (q.y + q.h) * T, F = q.fl * FLOOR_H;
     g.save(); g.beginPath(); g.rect(x0 - sx, y1 - F - sy, x1 - x0, F); g.clip(); g.globalAlpha = 1 - q.cut;
-    for (const l of S.lights) if ((l.gy ?? l.y) >= y1 && l.x > x0 - l.r && l.x < x1 + l.r && l.y - l.r < y1) { const f = g.createRadialGradient(l.x - sx, l.y - sy, 0, l.x - sx, l.y - sy, l.r); f.addColorStop(0, 'rgba(0,0,0,.8)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(l.x - sx - l.r, l.y - sy - l.r, l.r * 2, l.r * 2); }
+    if (!lightOn()) for (const l of S.lights) if ((l.gy ?? l.y) >= y1 && l.x > x0 - l.r && l.x < x1 + l.r && l.y - l.r < y1) { const f = g.createRadialGradient(l.x - sx, l.y - sy, 0, l.x - sx, l.y - sy, l.r); f.addColorStop(0, 'rgba(0,0,0,.8)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(l.x - sx - l.r, l.y - sy - l.r, l.r * 2, l.r * 2); }
     if (beam && p.y > y1) { g.fillStyle = beam; g.beginPath(); g.moveTo(px, py);
       for (let i = 0; i <= 40; i++) { const a = p.aim - half + 2 * half * i / 40, c = Math.cos(a), s = Math.sin(a); let d = rayDist(p.x, p.y, c, s, LEN); const X = p.x + c * (d + 1), Y = p.y + s * (d + 1); if (Y > y1 - T && Y < y1 && X > x0 && X < x1) d = LEN; g.lineTo(px + c * d, py + s * d); } // луч упёрся в эту стену — идёт вверх по фасаду
       g.closePath(); g.fill(); }

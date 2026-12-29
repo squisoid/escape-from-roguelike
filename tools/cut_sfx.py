@@ -1,5 +1,5 @@
 # Собирает src/sfx-data.js: режет записи, ровняет пиковую громкость, пакует в MP3 (нужны ffmpeg и numpy).
-# Запуск: python3 tools/cut_sfx.py ПАПКА [имя ...] — в ней распакованные архивы из CREDITS.md (lib, sg, foley, misc, cc, bang, boom).
+# Запуск: python3 tools/cut_sfx.py ПАПКА [имя ...] — в ней распакованные архивы из CREDITS.md (lib, sg, foley, misc, cc, bang, boom, storm).
 # С именами записей (ar150 ar151 ...) пересобираются только они, остальные остаются как есть: нужен лишь их архив.
 import subprocess,numpy as np,os,base64,json,sys,tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -34,6 +34,7 @@ for i,f in enumerate(['hit_01','hit_02','slam_04']): s(f'stone{i}',D+f'cc/{f}.og
 for i,f in enumerate(['wooden_02','wooden_03']): s(f'wood{i}',D+f'cc/{f}.ogg',[.04,.02][i],.35)
 s('glass0',D+'cc/glass_01.ogg',0,.36)
 s('flesh0',D+'cc/hit_03.ogg',0,.3);s('flesh1',D+'cc/hit_04.ogg',.05,.3)
+C['thun0']=(D+'storm/close.wav',0.7,6.5,'t');C['thun1']=(D+'storm/far.ogg',21.2,9.5,'t') # гром: близкий и дальний
 C['boom0']=(D+'boom/explosions/explode.wav',0,1.6,'b');C['boom1']=(D+'bang/cannon_02.ogg',0,1.1,'b')
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','sfx-data.js');ONLY=sys.argv[2:]
 def load(f,ch=1):
@@ -44,10 +45,10 @@ def make(kv):
     n,(f,a,l,k)=kv;ch=2 if k=='r' else 1;x=load(f,ch)[int(a*SR):][:int(l*SR)].astype(float);p0=np.abs(x).max()
     if k=='b': x=shelf(x[:,0]-x.mean(),140,4);x/=np.abs(x).max();x=(np.tanh(x*2.4)/np.tanh(2.4))[:,None]
     m=np.abs(x).max(1); on=max(0,int(np.argmax(m>(.25 if k=='r' else .06)*m.max()))-(88 if k=='r' else 40)); x=x[on:]
-    N=len(x);t=np.arange(N)/N; env=np.minimum(1,(1-t)/.3) if k=='r' else np.where(t>.45,np.cos((t-.45)/.55*np.pi/2)**1.5,1.) if k=='b' else np.minimum(1,(1-t)/.2)
+    N=len(x);t=np.arange(N)/N; env=np.minimum(1,(1-t)/.5) if k=='t' else np.minimum(1,(1-t)/.3) if k=='r' else np.where(t>.45,np.cos((t-.45)/.55*np.pi/2)**1.5,1.) if k=='b' else np.minimum(1,(1-t)/.2)
     env[:20]*=np.linspace(0,1,20); x=x*env[:,None]; x*=.95/np.abs(x).max()
     o=f'{TMP}/{n}.mp3'
-    subprocess.run(['ffmpeg','-y','-v','error','-f','f32le','-ar',str(SR),'-ac',str(ch),'-i','-','-b:a',{'r':'192k','b':'80k'}.get(k,'64k'),o],input=x.astype(np.float32).tobytes(),check=True)
+    subprocess.run(['ffmpeg','-y','-v','error','-f','f32le','-ar',str(SR),'-ac',str(ch),'-i','-','-b:a',{'r':'192k','b':'80k','t':'56k'}.get(k,'64k'),o],input=x.astype(np.float32).tobytes(),check=True)
     r=lambda q:20*np.log10(np.sqrt((q**2).mean())+1e-9)
     return n,os.path.getsize(o),f'{N/SR:.2f}s src_pk={p0:.2f} rms200={r(x[:8820]):.1f} rms400+={r(x[17640:]) if N>18000 else 0:.1f}'
 with ThreadPoolExecutor(4) as p: R=list(p.map(make,[(n,v) for n,v in C.items() if not ONLY or n in ONLY]))

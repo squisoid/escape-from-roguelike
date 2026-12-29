@@ -5,6 +5,8 @@ const SFX_CREDITS = [
   ['Перезарядка', 'Gun reload sounds', 'SpringySpringo, zer0_sol (opengameart.org)', 'CC0'],
   ['Попадания', '100 CC0 SFX, 25 CC0 bang SFX', 'rubberduck (opengameart.org)', 'CC0'],
   ['Гильзы, помпа', 'Real Foley SFX', 'Sound effects by DailySounds (dailysounds.org)', 'CC BY 4.0'],
+  ['Гром', 'Thunder, Very Close, Rain, 01', 'InspectorJ, www.jshaw.co.uk (opengameart.org)', 'CC BY 3.0'],
+  ['Дальний гром', 'Rain, long thunder', 'opengameart.org', 'CC0'],
   ['Взрыв', '2 High Quality Explosions', 'Michel Baradari (opengameart.org)', 'CC BY 3.0'],
 ];
 // оружие → запись, скорость (ниже 1 — басовитее), громкость. Записан тот же ствол или ближайший по патрону
@@ -95,6 +97,11 @@ const SFX = {
     const v = h ? h.v : 1, o = { pan: h ? h.pan : 0, lp: h && h.muff ? 700 : 0, echo: 0.35, bus: true };
     if (!this.play('boom0', 0.85 * v, o)) this.noise(0.5, 700, 0.6 * v); else this.play('boom1', 0.5 * v, { ...o, rate: 0.85 });
     this.tone(70, 0.5, 0.35 * v, 'sine', 28);
+  },
+  // гром: far 0 — рядом, 1 — у горизонта; wait — через сколько секунд после вспышки
+  thunder(far, wait) {
+    const near = far < .4, v = near ? .75 - far * .5 : .5 - far * .25, o = { wait, pan: Math.random() * 1.2 - .6, rate: .88 + Math.random() * .2, lp: 9000 - far * 7600, bus: true };
+    this.play(near ? 'thun0' : 'thun1', v, o);
   },
   // пуля попала в предмет: mat — stone, metal, wood, dirt, flesh
   impact(mat, h) {
