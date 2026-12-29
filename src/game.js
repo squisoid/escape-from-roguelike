@@ -9,7 +9,10 @@ const $ = id => document.getElementById(id);
 const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, pressed: false };
 const SPR = { kira: makeCharSprites(LOOKS.kira, 3), shmel: makeCharSprites(LOOKS.shmel, 4), pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), guards: Object.fromEntries(Object.entries(LOOKS.guards).map(([k, ls], i) => [k, ls.map((l, j) => makeCharSprites(l, 70 + i * 5 + j))])), ded: makeCharSprites({ hair: '#c8c8c0', ushanka: '#5a4a38', fur: '#8a7a60', beard: '#b4b4ac', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
 const heroSpr = () => withHelm(heroIn(outfit()), SAVE.helmet && SAVE.helmet.id); // герой в своей одежде (wardrobe.js) и в надетом шлеме
-let SAVE = loadSave(), S = null, scale = 2, DN = 1, panel = null, screenOn = true;
+// три сейва; первый лежит под прежним именем, поэтому игра, начатая до появления сейвов, оказывается в нём
+const SLOTS = [0, 1, 2], slotKey = (name, i) => name + (i ? '-' + (i + 1) : '');
+let slot = lastSlot(); // сейв, в который пишет writeSave
+let SAVE = loadSave(slot), S = null, scale = 2, DN = 1, panel = null, screenOn = true;
 // вскидка оружия: raise плавно идёт к 1 (целится) или к 0
 const raiseTo = (c, on, dt, up = 7) => { c.raise += clamp((on ? 1 : 0) - c.raise, -dt * 5, dt * up); };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -35,17 +38,29 @@ function slowExp(s) {
   if (s.slow) return;
   s.slow = 1; s.exp *= EXP_LVL / 80; for (const k in SKILL_EXP) s.skills[k] *= SKILL_EXP[k] / 25;
 }
-function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.sling = s.sling || null; s.exp = s.exp || 0; s.perks = s.perks || {}; s.skillPts = s.skillPts || 0; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; s.runs = s.runs || []; slowExp(s); fixMods(s); return s; } } catch (e) { }
+// сейв, в котором играли последним; если его нет — первый занятый
+function lastSlot() {
+  const i = +localStorage.getItem('efr_slot') || 0, busy = k => loadSave(k).prologue;
+  return SLOTS.includes(i) && busy(i) ? i : Math.max(0, SLOTS.findIndex(busy));
+}
+function loadSave(i) {
+  try { const s = JSON.parse(localStorage.getItem(slotKey('efr-save', i))); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.sling = s.sling || null; s.exp = s.exp || 0; s.perks = s.perks || {}; s.skillPts = s.skillPts || 0; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; s.runs = s.runs || []; slowExp(s); fixMods(s); return s; } } catch (e) { }
   return newSave();
 }
 // сложность хранится отдельно от сохранения: миссии с откатом возвращают SAVE целиком, а выбор игрока должен остаться
-let diffId = DIFF[localStorage.getItem('efr_diff')] ? localStorage.getItem('efr_diff') : 'mid';
+const loadDiff = i => { const d = localStorage.getItem(slotKey('efr_diff', i)); return DIFF[d] ? d : 'mid'; };
+let diffId = loadDiff(slot);
 const diff = () => DIFF[diffId];
-function setDiff(id) { diffId = id; localStorage.setItem('efr_diff', id); }
+function setDiff(id) { diffId = id; if (SAVE.prologue) localStorage.setItem(slotKey('efr_diff', slot), id); }
 // сколько врагов вместо n; дробная часть — шанс на ещё одного
 const moreFoes = n => { const x = n * diff().foes; return Math.floor(x) + (Math.random() < x % 1 ? 1 : 0); };
-function writeSave() { localStorage.setItem('efr-save', JSON.stringify(SAVE)); }
+// до конца пролога сейв не пишется: если бросить новую игру в прологе, прежняя игра в этом сейве останется цела
+function writeSave() {
+  if (!SAVE.prologue) return;
+  localStorage.setItem(slotKey('efr-save', slot), JSON.stringify(SAVE));
+  localStorage.setItem(slotKey('efr_diff', slot), diffId); localStorage.setItem('efr_slot', slot);
+}
+function openSlot(i) { slot = i; SAVE = loadSave(i); diffId = loadDiff(i); localStorage.setItem('efr_slot', i); }
 const lvl = s => Math.min(10, Math.floor(Math.sqrt(SAVE.skills[s] / SKILL_EXP[s])));
 function xp(s, n) {
   if (s === 'shooting') n *= [1, 1.5, 2][SAVE.modules.range];
@@ -66,7 +81,7 @@ const stamMax = () => (3 + 0.5 * lvl('endurance')) * clothB('stam') + mealFx('st
 // перки и уровень персонажа: сколько опыта на уровень — EXP_LVL в data.js
 const perk = k => !!SAVE.perks[k];
 const expFor = L => EXP_LVL / 2 * L * (L + 1);
-const charLvl = () => { let L = 0; while (SAVE.exp >= expFor(L + 1)) L++; return L; };
+const charLvl = (s = SAVE) => { let L = 0; while (s.exp >= expFor(L + 1)) L++; return L; };
 const perkPts = () => charLvl() - Object.keys(SAVE.perks).length - SAVE.skillPts; // skillPts — очки, вложенные в навыки
 const perkMark = () => perkPts() > 0 && (Object.keys(SAVE.perks).length < Object.keys(PERKS).length || Object.keys(SKILLS).some(k => lvl(k) < 10)); // есть очко и есть куда его деть
 // очко перка в навык: ровно +1 уровень, накопленная доля до следующего уровня сохраняется
@@ -1815,12 +1830,14 @@ function act(a, ev) {
       return;
     }
     // экраны
-    case 'new': showTitle(SAVE.prologue ? 'wipe' : 'diff'); return;
-    case 'newok': showTitle('diff'); return;
-    case 'newdiff': setDiff(v); newGame(); return;
+    case 'new': showTitle('new'); return;
+    case 'newslot': showTitle(loadSave(+v).prologue ? 'wipe' : 'diff', +v); return;
+    case 'newok': showTitle('diff', +v); return;
+    case 'newdiff': newGame(+a.split(':')[2], v); return;
     case 'setdiff': setDiff(v); drawDiff(); return;
     case 'title': showTitle(); return;
-    case 'cont': questComic(() => { hideScreen(); startScene('base'); }); return;
+    case 'load': showTitle('load'); return;
+    case 'cont': openSlot(+v); questComic(() => { hideScreen(); startScene('base'); }); return;
     case 'settings': showSettings(showTitle, 'Назад'); return;
     case 'credits': showScreen(MUSIC.creditsHTML()); return;
     case 'comic': if (!comicEarly()) showComic(comicI + 1); return;
@@ -1931,24 +1948,29 @@ function showControls(next, btn = 'Дальше', title = 'УПРАВЛЕНИЕ'
 // настройки: сложность и клавиши; из меню, в игре по F1, Esc или кнопке ⚙
 function showSettings(next, btn) { showControls(next, btn, 'НАСТРОЙКИ', '<div id="diff"></div>'); drawDiff(); }
 function drawDiff() {
-  $('diff').innerHTML = `<h3>Сложность</h3><div class="dgrid">${Object.entries(DIFF).map(([id, D]) => `<button data-a="setdiff:${id}" class="${id === diffId ? 'on' : 'alt'}" aria-pressed="${id === diffId}">${D.name}<small>${D.desc}</small></button>`).join('')}</div>
+  $('diff').innerHTML = `<h3>Сложность${SLOTS.filter(k => loadSave(k).prologue).length > 1 ? ` · сейв ${slot + 1}` : ''}</h3><div class="dgrid">${Object.entries(DIFF).map(([id, D]) => `<button data-a="setdiff:${id}" class="${id === diffId ? 'on' : 'alt'}" aria-pressed="${id === diffId}">${D.name}<small>${D.desc}</small></button>`).join('')}</div>
     <p class="dim">Урон меняется сразу${S.kind === 'base' ? '' : ', число врагов — со следующего выхода'}.</p>`;
 }
 function openSettings() { if (screenOn || !S || S.player.dead) return; closePanel(); showSettings(hideScreen, 'Вернуться в игру'); }
 function closeControls() { const f = ctrlNext; ctrlNext = null; if (f) f(); }
-// стартовый экран; ask: 'wipe' — переспросить, прежде чем новая игра затрёт сохранение, 'diff' — выбор сложности новой игры
-function showTitle(ask) {
-  const has = SAVE.prologue, menu = ask === 'diff'
-    ? `<p class="tnote">Выбери сложность. Её можно поменять в настройках в любой момент.</p>${Object.entries(DIFF).map(([id, D]) => `<button data-a="newdiff:${id}"${id === 'mid' ? '' : ' class="alt"'}>${D.name}<small>${D.desc}</small></button>`).join('')}<button data-a="title" class="alt">Назад</button>`
+const slotInfo = s => `уровень ${charLvl(s)} · ${s.money} ₽ · рейдов: ${s.raids}${s.finished ? ' · игра пройдена' : ''}`;
+// стартовый экран; ask: 'load' — какой сейв продолжить, 'new' — в какой сейв начать новую игру,
+// 'wipe' — переспросить, прежде чем новая игра займёт сейв i с другой игрой, 'diff' — выбор сложности новой игры в сейве i
+function showTitle(ask, i) {
+  const L = SLOTS.map(loadSave), busy = SLOTS.filter(k => L[k].prologue), back = to => `<button data-a="${to}" class="alt">Назад</button>`;
+  const row = (a, k) => `<button data-a="${a}:${k}"${(a === 'cont' ? k === slot : k === SLOTS.find(j => !busy.includes(j))) ? ' data-first' : ' class="alt"'}>Сейв ${k + 1}<small>${busy.includes(k) ? slotInfo(L[k]) : 'пусто'}</small></button>`;
+  const menu = ask === 'diff'
+    ? `<p class="tnote">Сейв ${i + 1}. Выбери сложность, её можно поменять в настройках в любой момент.</p>${Object.entries(DIFF).map(([id, D]) => `<button data-a="newdiff:${id}:${i}"${id === 'mid' ? ' data-first' : ' class="alt"'}>${D.name}<small>${D.desc}</small></button>`).join('')}${back('new')}`
     : ask === 'wipe'
-    ? `<p class="tnote">Начать заново? База, схрон, деньги и навыки пропадут.</p><button data-a="title">Назад</button><button data-a="newok" class="dngr">Стереть и начать</button>`
-    : `${has ? `<button data-a="cont">Продолжить<small>уровень ${charLvl()} · ${SAVE.money} ₽ · рейдов: ${SAVE.raids}${SAVE.finished ? ' · игра пройдена' : ''}</small></button>` : ''}
-      <button data-a="new"${has ? ' class="alt"' : ''}>Новая игра</button>
-      ${has ? '' : '<button disabled>Продолжить<small>сохранения пока нет</small></button>'}
+    ? `<p class="tnote">В сейве ${i + 1} уже есть игра: ${slotInfo(L[i])}. Начать в нём заново? Прежняя игра пропадёт, когда пройдёшь пролог.</p><button data-a="new">Назад</button><button data-a="newok:${i}" class="dngr">Начать заново</button>`
+    : ask === 'load' ? `<p class="tnote">Какую игру продолжить?</p>${busy.map(k => row('cont', k)).join('')}${back('title')}`
+    : ask === 'new' ? `<p class="tnote">Выбери сейв для новой игры.</p>${SLOTS.map(k => row('newslot', k)).join('')}${back('title')}`
+    : `${busy.length ? `<button data-a="${busy.length > 1 ? 'load' : 'cont:' + busy[0]}">Продолжить игру<small>${busy.length > 1 ? 'сохранённых игр: ' + busy.length : slotInfo(L[busy[0]])}</small></button>` : ''}
+      <button data-a="new"${busy.length ? ' class="alt"' : ''}>Новая игра</button>
       <button data-a="settings" class="alt">Настройки</button>
       <button data-a="credits" class="alt">Музыка и звуки</button>`;
   showScreen(`<div class="tbg"></div><div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p><nav class="tmenu">${menu}</nav></div>`);
-  ($('screen').querySelector('[data-a="newdiff:mid"]') || $('screen').querySelector('.tmenu button:not(:disabled)')).focus({ preventScroll: true });
+  ($('screen').querySelector('[data-first]') || $('screen').querySelector('.tmenu button:not(:disabled)')).focus({ preventScroll: true });
 }
 // завязка пролога: три картинки с подписями, листаются кликом, Enter или пробелом, Esc пропускает
 const COMIC = [
@@ -1958,7 +1980,7 @@ const COMIC = [
 ];
 let comicSet = COMIC, comicEnd = null; // какие картинки показываем и что после них
 let comicI = -1; // номер картинки на экране, −1 — комикс закрыт
-function newGame() { SAVE = newSave(); COMIC.forEach((c, i) => { new Image().src = comicSrc(i); }); playComic(COMIC, () => { startScene('prologue'); showControls(() => act('start'), 'Начать'); }); }
+function newGame(i, d) { slot = i; SAVE = newSave(); setDiff(d); COMIC.forEach((c, i) => { new Image().src = comicSrc(i); }); playComic(COMIC, () => { startScene('prologue'); showControls(() => act('start'), 'Начать'); }); }
 function playComic(list, end) { comicSet = list; comicEnd = end; comicAt = performance.now(); for (const c of list) TYPED.delete(c.say); showComic(0); }
 const comicSrc = i => `img/story/${i + 1}.webp`;
 function showComic(i) {
