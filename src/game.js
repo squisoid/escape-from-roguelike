@@ -311,7 +311,7 @@ function updatePlayer(p, dt) {
   if (p.leg && !numb(p)) sp *= 0.65;
   p.recoil *= Math.exp(-5 * dt);
   // голод и жажда: только в рейде
-  if (S.kind === 'raid') {
+  if (S.kind === 'raid' && !S.chase) {
     const hung = (perk('camel') ? 0.65 : 1) * clothB('food') * mealFx('hung', 1); p.food = Math.max(0, p.food - 0.07 * hung * dt); p.water = Math.max(0, p.water - (sprint ? 0.22 : 0.1) * hung * dt);
     if (!p.food || !p.water) { p.hp -= 0.6 * dt; if (p.hp <= 0) return die(p.water ? 'Умер от истощения.' : 'Умер от обезвоживания.'); }
   }
@@ -581,6 +581,7 @@ function updateBullets(dt) {
   }
 }
 function damage(c, dmg, b) {
+  if (S.chase && c === S.player) { heroShield(dmg, b); return; }
   if (c === S.friend) { friendHit(c, b); return; }
   if (c.ally) { allyHit(c, dmg, b); return; }
   { const v = Math.hypot(b.vx, b.vy); if (v > 480) b = Object.assign({}, b, { vx: b.vx / v * 430, vy: b.vy / v * 430 }); } // от быстрой пули кровь и искры летят не дальше обычного
@@ -2013,7 +2014,7 @@ function camera(dt, snap) {
   let tx = p.x + (mouse.x - VW / 2) * look - VW / 2, ty = p.y - 8 + (mouse.y - VH / 2) * look - VH / 2;
   tx = W < VW ? (W - VW) / 2 : clamp(tx, 0, W - VW + pad); // на базе карта выезжает из-под панелей HUD
   ty = H < VH ? (H - VH) / 2 : clamp(ty, -pad, H - VH + pad);
-  if (S.chase) { const J = S.chase.J; tx = J.x - VW * 0.64 + (mouse.x - VW / 2) * look * 0.6; ty = CH_MID + (J.y - CH_MID) * 0.4 - 14 - VH / 2 + (mouse.y - VH / 2) * look * 0.6; } // джип правее середины: погоня идёт слева
+  if (S.chase) { const J = S.chase.J; tx = J.x - VW * S.chase.camK + (mouse.x - VW / 2) * look * 0.6; ty = CH_MID + (J.y - CH_MID) * 0.4 - 14 - VH / 2 + (mouse.y - VH / 2) * look * 0.6; } // джип правее середины: погоня идёт слева
   const k = snap ? 1 : Math.min(1, dt * 8);
   S.cam.x += (tx - S.cam.x) * k; S.cam.y += (ty - S.cam.y) * k;
   if (S.holdT > 0 && !snap) { // у края карты кадр упирается сразу, а сдвиг берёт на себя курсор
@@ -2477,9 +2478,10 @@ function updateHUD(it) {
   if (screenOn) return;
   const p = S.player, w = p.weapon;
   const ot = forTouch(objectiveText()); if ($('objText').textContent !== ot) { $('objText').textContent = ot; $('hud').style.setProperty('--objH', $('obj').offsetHeight + 'px'); }
-  $('hpN').textContent = Math.max(0, Math.ceil(p.hp)) + '/' + p.max;
-  $('hpB').style.width = clamp(p.hp / p.max * 100, 0, 100) + '%';
-  $('hpB').className = p.hp < p.max * 0.3 ? 'low' : '';
+  const hpK = S.chase ? S.chase.J.hp / S.chase.J.max : p.hp / p.max; // в погоне полоска показывает джип
+  $('hpN').textContent = S.chase ? `Джип ${Math.max(0, Math.ceil(hpK * 100))}%` : Math.max(0, Math.ceil(p.hp)) + '/' + p.max;
+  $('hpB').style.width = clamp(hpK * 100, 0, 100) + '%';
+  $('hpB').className = hpK < 0.3 ? 'low' : '';
   $('stB').style.width = clamp(p.stam / stamMax() * 100, 0, 100) + '%';
   $('bleed').classList.toggle('hidden', !p.bleed);
   $('leg').classList.toggle('hidden', !p.leg); $('arm').classList.toggle('hidden', !p.arm);
@@ -2488,7 +2490,7 @@ function updateHUD(it) {
   const slot = (k, id, txt, on, src = ICON[id]) => `<div class="hk${on ? ' on' : ''}${id ? '' : ' off'}${WEAPONS[id] ? ' w' : ''}" title="${txt}">${id ? `<img src="${src}"${isHD(id) ? ' class="hd"' : ''}>` : ''}<span>${id && /×/.test(txt) ? txt.replace(/.*×/, '×') : ''}</span><b>[${k}]</b></div>`;
   const wp = SAVE.weapon, sl = SAVE.sling, ps = SAVE.pistol, nMed = invCount(SAVE.backpack, 'medkit'), nNade = invCount(SAVE.backpack, 'grenade'), nBand = invCount(SAVE.backpack, 'bandage');
   const hb = (S.chase ? '' : slot('1', wp && wp.id, wp ? ITEMS[wp.id].name : 'пусто', SAVE.hand === 'weapon' && wp, wp && iconOf(wp)) + slot('2', sl && sl.id, sl ? ITEMS[sl.id].name : 'пусто', SAVE.hand === 'sling' && sl, sl && iconOf(sl)) + slot('3', ps && ps.id, ps ? ITEMS[ps.id].name : 'пусто', SAVE.hand === 'pistol' && ps, ps && iconOf(ps))
-    + '<i></i>') + slot('4', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + '<i></i>' + slot('X', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
+    + '<i></i>') + (S.chase ? '' : slot('4', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + '<i></i>') + slot('X', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
   if ($('hotbar').dataset.h !== hb) { $('hotbar').innerHTML = hb; $('hotbar').dataset.h = hb; }
   for (const b of S.bubbles) {
     if (!b.el) { b.el = document.createElement('div'); b.el.className = 'bubble' + (b.boss ? ' boss' : ''); b.el.textContent = b.text; $('hud').appendChild(b.el); }
@@ -2519,7 +2521,7 @@ function updateHUD(it) {
     pg.firstChild.style.width = clamp(job.t / job.dur * 100, 0, 100) + '%';
     pg.lastChild.textContent = S.search ? S.search.label || 'Обыск…' : S.heal ? ITEMS[S.heal.id].name + '…' : job.label;
   } else pg.classList.add('hidden');
-  const low = p.hp < p.max * 0.3 && !p.dead ? 0.25 + Math.sin(S.t * 5) * 0.1 : 0;
+  const low = hpK < 0.3 && !p.dead ? 0.25 + Math.sin(S.t * 5) * 0.1 : 0;
   $('fx').style.boxShadow = `inset 0 0 ${60 + S.flash * 120}px rgba(160,20,10,${Math.max(S.flash, low)})`;
 }
 
