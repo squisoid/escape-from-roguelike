@@ -45,6 +45,7 @@ function touchTarget(ang) {
   };
   if (inRange()) for (const o of S.m.targets || []) see(o, o.x, o.y - o.cy, 0.06, 1e9);
   else for (const e of S.enemies) if (!e.dead && seen(e)) see(e, e.x, e.y - 10, 0.26, 1e9);
+  if (S.chase) for (const d of S.chase.fpv) see(d, d.x, d.y, 0.26, 1e9);
   return best;
 }
 function touchAimAt(x, y) { mouse.x = clamp(x - S.cx, 0, VW - 1); mouse.y = clamp(y - S.cy, 0, VH - 1); }
@@ -120,7 +121,7 @@ function touchHUD(it) {
   show($('tL'), TC.L, 1.3); show($('tR'), TC.R, 0.8);
   $('tR').classList.toggle('hidden', !shootOk()); $('tRel').classList.toggle('hidden', !shootOk() || !w);
   $('tUse').classList.toggle('on', !!it && !p.dead);
-  const a = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) + '/' + (inRange() ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '', am = $('tAmmo'); if (am.textContent !== a) am.textContent = a;
+  const a = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) + '/' + (inRange() || WEAPONS[w.id].belt ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '', am = $('tAmmo'); if (am.textContent !== a) am.textContent = a;
   $('tRel').classList.toggle('low', !!w && p.reload <= 0 && !inRange() && w.mag <= magOf(w) / 4);
   document.body.classList.toggle('atrange', inRange());
 }
