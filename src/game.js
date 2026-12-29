@@ -1831,7 +1831,6 @@ function act(a, ev) {
     case 'new': showTitle(SAVE.prologue ? 'wipe' : 'diff'); return;
     case 'newok': showTitle('diff'); return;
     case 'newdiff': setDiff(v); newGame(); return;
-    case 'setlight': setLight(v === 'on'); drawDiff(); return;
     case 'setdiff': setDiff(v); drawDiff(); return;
     case 'title': showTitle(); return;
     case 'cont': questComic(() => { hideScreen(); startScene('base'); }); return;
@@ -1946,8 +1945,7 @@ function showControls(next, btn = 'Дальше', title = 'УПРАВЛЕНИЕ'
 function showSettings(next, btn) { showControls(next, btn, 'НАСТРОЙКИ', '<div id="diff"></div>'); drawDiff(); }
 function drawDiff() {
   $('diff').innerHTML = `<h3>Сложность</h3><div class="dgrid">${Object.entries(DIFF).map(([id, D]) => `<button data-a="setdiff:${id}" class="${id === diffId ? 'on' : 'alt'}" aria-pressed="${id === diffId}">${D.name}<small>${D.desc}</small></button>`).join('')}</div>
-    <p class="dim">Урон меняется сразу${S.kind === 'base' ? '' : ', число врагов — со следующего выхода'}.</p>
-    <h3>Свет</h3><div class="dgrid two">${[['on', 'Красивый', 'Мягкие тени, солнце, свечение.'], ['off', 'Простой', 'Для слабых компьютеров.']].map(([id, n, d]) => { const on = (id === 'on') === (LT.on && !LT.slow && !LT.dead); return `<button data-a="setlight:${id}" class="${on ? 'on' : 'alt'}" aria-pressed="${on}">${n}<small>${d}</small></button>`; }).join('')}</div>`;
+    <p class="dim">Урон меняется сразу${S.kind === 'base' ? '' : ', число врагов — со следующего выхода'}.</p>`;
 }
 function openSettings() { if (screenOn || !S || S.player.dead) return; closePanel(); showSettings(hideScreen, 'Вернуться в игру'); }
 function closeControls() { const f = ctrlNext; ctrlNext = null; if (f) f(); }

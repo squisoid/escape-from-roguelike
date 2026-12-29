@@ -16,7 +16,7 @@
 // Нет WebGL2, слабая видеокарта или выключено в настройках — игра рисует прежний простой свет (renderLights в game.js).
 
 const LE = 256, LN = 8;                       // сторона карты света в точках и число каскадов (2^LN = LE)
-const LT = { gl: null, on: localStorage.getItem('efr_light') !== 'off', slow: false, dead: false, n: 0, ft: 16, fn: 0, at: 0, ox: 0, oy: 0, px: 2.5 };
+const LT = { gl: null, on: false, slow: false, dead: false, n: 0, ft: 16, fn: 0, at: 0, ox: 0, oy: 0, px: 2.5 };
 
 const L_VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
