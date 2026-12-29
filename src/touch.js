@@ -45,6 +45,7 @@ function touchTarget(ang) {
   };
   if (inRange()) for (const o of S.m.targets || []) see(o, o.x, o.y - o.cy, 0.06, 1e9);
   else for (const e of S.enemies) if (!e.dead && seen(e)) see(e, e.x, e.y - 10, 0.26, 1e9);
+  if (S.heli && heliUp()) see(S.heli, S.heli.x, S.heli.y - S.heli.z, 0.3, 1e9);
   if (S.chase) for (const d of S.chase.fpv) see(d, d.x, d.y, 0.26, 1e9);
   return best;
 }
@@ -67,7 +68,8 @@ function touchTick(dt) {
     const t = touchTarget(TC.ang); if (t) TC.done = false; else if (TC.tgt && TC.tgt.dead) TC.done = true; // цель убита, а палец ещё у края: не жечь патроны впустую, пока его не вернут
     if (vr.d < STICK * 0.8) TC.done = false; if (t !== TC.tgt) { TC.tgt = t; TC.lockT = 0; } else if (t && p.raise > 0.9) TC.lockT += dt;
     fire = vr.d > STICK * 0.8 && TC.hold > 0.1 && !TC.done;
-    if (t && t.cy != null) { tx = t.x - p.x; ty = t.y - t.cy - p.y; }
+    if (t && t === S.heli) { const f = Math.hypot(t.x - p.x, t.y - t.z - p.y) / 430; tx = t.x + t.vx * f - p.x; ty = t.y - t.z + t.vy * f - p.y; }
+    else if (t && t.cy != null) { tx = t.x - p.x; ty = t.y - t.cy - p.y; }
     else if (t) { tx = t.x - p.x; ty = t.y - p.y - 10 - 7 * clamp((TC.lockT - 0.5) * 4, 0, 1); } // подержал на цели — прицел поднимается на голову
     else { const far = Math.min(VW, VH * 1.3) * (0.24 + 0.16 * Math.min(1, vr.d / STICK)); tx = Math.cos(TC.ang) * far; ty = Math.sin(TC.ang) * far - GUN_Y; }
   } else {
