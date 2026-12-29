@@ -68,7 +68,7 @@ G = cell(opn('chase-gun'), 2, 2, 0); B = cell(opn('chase-gun'), 2, 2, 2); B = B.
 b = np.asarray(B).astype(int); m = Image.fromarray((~((b[..., 0] - b[..., 1] > 45) & (b[..., 2] - b[..., 1] > 45)) * 255).astype('uint8')); ys, xs = np.where(np.asarray(m)); G.paste(B, (172 - xs.min(), 238 - ys.min()), m)
 g = cut(G, 210); g.save(os.path.join(OUT, '..', 'guns', 'utes.png')); print('utes', g.size)
 P = unpink(cell(opn('chase-fpv'), 2, 2, 3)); a = np.asarray(P); ys, xs = np.where((a != MG).any(2)); P = P.crop((xs.min() - 4, ys.min() - 4, xs.max() + 5, ys.max() + 5)); P = shrink(P, 40 / P.height); save(P, 'v_post')
-UP = 34; w = Image.new('RGBA', (q.width, q.height + UP)); px = q.width // 2 - 30; by = w.height - 20                      # -30 точек = CH_POST в chase.js
+UP = 34; w = Image.new('RGBA', (q.width, q.height + UP)); px = q.width // 2 - 22; by = w.height - 20                      # -22 точки = CH_POST в chase.js
 w.alpha_composite(P, (px - P.width // 2, by - P.height)); s = 60 / g.width; g2 = g.transpose(Image.FLIP_LEFT_RIGHT).resize((60, round(g.height * s)), Image.LANCZOS); g2.putalpha(g2.getchannel('A').point(lambda v: 255 if v > 120 else 0))
 w.alpha_composite(g2, (max(0, px - 44), by - P.height - 6)); w.alpha_composite(q, (0, UP)); save(w, 'v_parked')
 
