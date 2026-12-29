@@ -288,6 +288,8 @@ function update(dt) {
 }
 
 // ---------- Игрок ----------
+// куда смотрит ствол: указатель плюс качка джипа в погоне (chase.js)
+const aimX = () => S.chase ? clamp(mouse.x + S.chase.swx, 0, VW - 1) : mouse.x, aimY = () => S.chase ? clamp(mouse.y + S.chase.swy, 0, VH - 1) : mouse.y;
 const numb = p => p.numb > S.t; // обезболен: переломы не мешают
 function playerSpread(wd) {
   const p = S.player;
@@ -318,7 +320,7 @@ function updatePlayer(p, dt) {
   if (mv && S.search) S.search = null;
   moveChar(p, dx * sp * dt, dy * sp * dt);
   p.moving = mv; p.sprint = sprint; if (mv) p.anim += dt * (sprint ? 12 : 8);
-  const w = { x: mouse.x + S.cx, y: mouse.y + S.cy };
+  const w = { x: aimX() + S.cx, y: aimY() + S.cy };
   p.aim = Math.atan2(w.y - (p.y - GUN_Y), w.x - p.x);
   if (p.bleed) { p.hp -= dt * 1.2; if (Math.random() < dt * 1.5) bloodDecal(S.ground, p.x, p.y, false); if (p.hp <= 0) return die('Истёк кровью.'); }
   raiseTo(p, p.ads && p.reload <= 0 && !S.heal && !S.chase, dt, p.weapon ? 1 / (aimT(p.weapon) * clothB('aim')) : 7);
@@ -487,7 +489,7 @@ function fire(c, ang, wd, spread) {
   // тип патронов: бронебойные режут броню, пуля 12к — один тяжёлый снаряд вместо дроби
   const A = ITEMS[c.weapon ? ammoOf(c.weapon) : wd.ammo], slug = A.slug && wd.pellets > 1, n = slug ? 1 : wd.pellets;
   const dmg = (slug ? wd.dmg * wd.pellets * 0.6 : wd.dmg * (A.dmg || 1)) * mul, pen = (A.pen || 0) + (c.team === 0 && perk('pierce') ? 0.15 : 0);
-  const aim = c.team === 0 && S.kind !== 'base' ? { x: mouse.x + S.cx, y: mouse.y + S.cy } : null, mark = aim && headUnder(aim.x, aim.y);
+  const aim = c.team === 0 && S.kind !== 'base' ? { x: aimX() + S.cx, y: aimY() + S.cy } : null, mark = aim && headUnder(aim.x, aim.y);
   const far = mark ? Math.max(1, Math.hypot(aim.x - ox, aim.y - oy)) : 0, lift = mark ? mark.y - aim.y - 8 : 0; // пуля в голову поднимается к ней: иначе врага у стены спасала бы стена
   const fast = c === S.player && wd.vel ? wd.vel / 430 : 1; // у врагов пуля прежняя: от неё ещё можно уйти
   for (let i = 0; i < n; i++) {
@@ -2422,8 +2424,8 @@ function drawMarkers(sx, sy) {
 }
 function drawCrosshair() {
   if (!touchCross()) return;
-  const p = S.player, w = p.weapon && WEAPONS[p.weapon.id], g = 3 + (w ? playerSpread(w) * 60 : 2) | 0, x = mouse.x | 0, y = mouse.y | 0;
-  const hd = w && S.kind !== 'base' && !p.dead && headUnder(mouse.x + S.cx, mouse.y + S.cy);
+  const p = S.player, w = p.weapon && WEAPONS[p.weapon.id], g = 3 + (w ? playerSpread(w) * 60 : 2) | 0, x = aimX() | 0, y = aimY() | 0;
+  const hd = w && S.kind !== 'base' && !p.dead && headUnder(aimX() + S.cx, aimY() + S.cy);
   ctx.fillStyle = hd && seen(hd) ? '#ffd23a' : S.kind === 'base' && !inRange() ? '#8f876c' : '#efe6c4';
   ctx.fillRect(x - g - 3, y, 3, 1); ctx.fillRect(x + g + 1, y, 3, 1); ctx.fillRect(x, y - g - 3, 1, 3); ctx.fillRect(x, y + g + 1, 1, 3); ctx.fillRect(x, y, 1, 1);
   if (S.hitT > 0) { ctx.fillStyle = S.hitHead ? '#ffd23a' : '#ff5a4a'; for (let i = 2; i < (S.hitHead ? 7 : 5); i++) { ctx.fillRect(x - i, y - i, 1, 1); ctx.fillRect(x + i, y - i, 1, 1); ctx.fillRect(x - i, y + i, 1, 1); ctx.fillRect(x + i, y + i, 1, 1); } }

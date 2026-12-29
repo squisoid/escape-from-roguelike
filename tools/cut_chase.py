@@ -1,5 +1,5 @@
 # Машины погони (src/chase.js): img/world/v_*.png, 2 точки картинки на пиксель мира.
-# Запуск: python3 tools/cut_chase.py ПАПКА_С_ЛИСТАМИ   (листы Gemini: world-exits1, world-decor1, world-decor2, obj-7-vehicles, chase-moto, chase-gun)
+# Запуск: python3 tools/cut_chase.py ПАПКА_С_ЛИСТАМИ   (листы Gemini: world-exits1, world-decor1, world-decor2, obj-7-vehicles, chase-moto, chase-gun, chase-fpv)
 # Колёса вырезаны из кузовов и лежат отдельными лентами по 8 поворотов: в игре они крутятся, а кузов подпрыгивает. Печатает места колёс для VEH в chase.js.
 import sys, os
 import numpy as np
@@ -67,8 +67,8 @@ q = q.crop((0, 0, q.width, round((147 + 28) * K) + 1))
 G = cell(opn('chase-gun'), 2, 2, 0); B = cell(opn('chase-gun'), 2, 2, 2); B = B.resize((round(B.width * .3), round(B.height * .3)), Image.LANCZOS)
 b = np.asarray(B).astype(int); m = Image.fromarray((~((b[..., 0] - b[..., 1] > 45) & (b[..., 2] - b[..., 1] > 45)) * 255).astype('uint8')); ys, xs = np.where(np.asarray(m)); G.paste(B, (172 - xs.min(), 238 - ys.min()), m)
 g = cut(G, 210); g.save(os.path.join(OUT, '..', 'guns', 'utes.png')); print('utes', g.size)
-P = unpink(cell(opn('chase-gun'), 2, 2, 1)); a = np.asarray(P); ys, xs = np.where((a != MG).any(2)); P = P.crop((xs.min() - 4, ys.min() - 4, xs.max() + 5, ys.max() + 5)); P = shrink(P.resize((round(P.width * 1.5), P.height), Image.LANCZOS), 28 / P.height); save(P, 'v_post')
-UP = 20; w = Image.new('RGBA', (q.width, q.height + UP)); px = q.width // 2 - 30; by = w.height - 18                      # -30 точек = CH_POST в chase.js
+P = unpink(cell(opn('chase-fpv'), 2, 2, 3)); a = np.asarray(P); ys, xs = np.where((a != MG).any(2)); P = P.crop((xs.min() - 4, ys.min() - 4, xs.max() + 5, ys.max() + 5)); P = shrink(P, 40 / P.height); save(P, 'v_post')
+UP = 34; w = Image.new('RGBA', (q.width, q.height + UP)); px = q.width // 2 - 30; by = w.height - 20                      # -30 точек = CH_POST в chase.js
 w.alpha_composite(P, (px - P.width // 2, by - P.height)); s = 60 / g.width; g2 = g.transpose(Image.FLIP_LEFT_RIGHT).resize((60, round(g.height * s)), Image.LANCZOS); g2.putalpha(g2.getchannel('A').point(lambda v: 255 if v > 120 else 0))
 w.alpha_composite(g2, (max(0, px - 44), by - P.height - 6)); w.alpha_composite(q, (0, UP)); save(w, 'v_parked')
 
@@ -110,3 +110,8 @@ def crumbs(im, least=26):                                      # обрывки 
 for i, (n, w, sat, dim) in enumerate([('v_moto', 56, 1, 1), ('v_moto2', 56, 1, 1), ('v_motow', 58, .8, .9), ('v_block', 92, .85, .8)]):   # ширина в точках: 56 = 2,2 м
     m = unpink(cell(opn('chase-moto'), 2, 2, i)); q = (np.asarray(m) != MG).any(2); ys, xs = np.where(q)
     m = m.crop((xs.min() - 4, ys.min() - 4, xs.max() + 5, ys.max() + 5)); save(crumbs(shrink(m, w / m.width, sat, dim)), n)
+
+# ---------- FPV-дрон: ровно, в пике, сбитый ----------
+for i, (n, w) in enumerate([('v_fpv', 30), ('v_fpv2', 30), ('v_fpvx', 28)]):
+    m = unpink(cell(opn('chase-fpv'), 2, 2, i)); q = (np.asarray(m) != MG).any(2); ys, xs = np.where(q)
+    m = m.crop((xs.min() - 4, ys.min() - 4, xs.max() + 5, ys.max() + 5)); save(crumbs(shrink(m, w / m.width, 1.2, 1.7 if n != 'v_fpvx' else 1.1), 9), n)

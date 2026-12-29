@@ -62,6 +62,7 @@ function touchTarget(ang) {
   };
   if (inRange()) for (const o of S.m.targets || []) see(o, o.x, o.y - o.cy, 0.06, 1e9);
   else for (const e of S.enemies) if (!e.dead && seen(e)) see(e, e.x, e.y - 10, 0.26, 1e9);
+  if (S.chase) for (const d of S.chase.fpv) see(d, d.x, d.y, 0.26, 1e9);
   return best;
 }
 function touchAimAt(x, y) { mouse.x = clamp(x - S.cx, 0, VW - 1); mouse.y = clamp(y - S.cy, 0, VH - 1); }
