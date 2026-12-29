@@ -174,6 +174,7 @@
   .hk img { width: 28px; height: 28px; } .hk b { position: static; order: 3; color: var(--dim); font-size: 10px; } .hk span { position: absolute; right: 2px; top: 0; font-size: 10px; color: var(--ink); }
   .hk.on { border-color: var(--acc); box-shadow: 0 0 0 1px #000; } .hk.on b { color: var(--acc); }
   #topr { left: 50%; right: auto; top: 10px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 5px 12px; font-size: 12px; white-space: nowrap; }
+  #hbar { position: absolute; left: 50%; top: 48px; transform: translateX(-50%); width: min(460px, 40vw); text-align: center; pointer-events: none; } #hbar b { font: 10px 'Press Start 2P', monospace; color: #ff8a72; text-shadow: 0 1px 0 #000, 0 0 6px #000; } #hbar div { height: 8px; margin-top: 5px; background: rgba(12,13,11,.86); border: 1px solid #5a3a32; } #hbar i { display: block; height: 100%; background: #d0453a; }
   #topr #loc { color: #8fbf8a; text-transform: uppercase; } #topr #tmr { font-size: 12px; border-left: 1px solid #3a3b31; padding-left: 10px; } #topr #tmr:empty { display: none; }
   #gun { right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-right: 1px solid #3a3b31; }
   #gunI { height: auto; image-rendering: pixelated; } #gunI:not([src]), #gunI[src=""] { display: none; }
@@ -384,7 +385,7 @@
   .qdays { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; } .qdays .qc { display: flex; flex-direction: column; margin: 0; } .qdays .qh b { font-size: 15px; } .qdays .qr { grid-template-columns: 62px minmax(0, 1fr); gap: 8px; padding: 8px 10px; } .qdays .qr li { font-size: 14px; } .qdays .task { flex: 1; } .qdays .danger + small { display: none; } .qdays .qc > button { margin: 8px 10px 2px; }
   .lqi { margin: 8px 0 12px; } .lqi p { margin: 0 0 5px !important; } .lqi li { font-size: 14px; } .lqr { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; } .lqr .qpay, .lqr .qit { min-height: 26px; padding: 0 7px; font-size: 12px; } .lqr .qit img { width: 24px; height: 20px; }
 </style>
-<link rel="stylesheet" href="src/touch.css?v=260">
+<link rel="stylesheet" href="src/touch.css?v=271">
 </head>
 <body>
 <canvas id="c" width="480" height="270"></canvas>
@@ -413,33 +414,34 @@
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
 <script>/* ТОЛЬКО ТЕСТОВАЯ СБОРКА: копия сохранения до пересчёта опыта (PR 75): если что-то пропадёт, её можно вернуть */ { const s = localStorage.getItem('efr-save'), k = 'efr-save-before-138'; if (s && !localStorage.getItem(k) && !JSON.parse(s).slow) localStorage.setItem(k, s); }</script>
-<script src="src/touch.js?v=260"></script>
-<script src="src/uiscale.js?v=260"></script>
-<script src="src/data.js?v=260"></script>
-<script src="src/grid.js?v=260"></script>
-<script src="src/art.js?v=260"></script>
-<script src="src/world.js?v=260"></script>
-<script src="src/sites.js?v=260"></script>
-<script src="src/base.js?v=260"></script>
-<script src="src/world-art.js?v=260"></script>
-<script src="src/houses.js?v=260"></script>
-<script src="src/props.js?v=260"></script>
-<script src="src/music.js?v=260"></script>
-<script src="src/comics.js?v=260"></script>
-<script src="src/quests.js?v=260"></script>
-<script src="src/questcard.js?v=260"></script>
-<script src="src/siege.js?v=260"></script>
-<script src="src/final.js?v=260"></script>
-<script src="src/chase.js?v=260"></script>
-<script src="src/wardrobe.js?v=260"></script>
-<script src="src/station.js?v=260"></script>
-<script src="src/folk.js?v=260"></script>
-<script src="src/sfx-data.js?v=260"></script>
-<script src="src/sfx.js?v=260"></script>
-<script src="src/impact.js?v=260"></script>
-<script src="src/tutorial.js?v=260"></script>
-<script src="src/storm.js?v=260"></script>
-<script src="src/game.js?v=260"></script>
-<script src="src/test-siege-log.js?v=260"></script>
+<script src="src/touch.js?v=271"></script>
+<script src="src/uiscale.js?v=271"></script>
+<script src="src/data.js?v=271"></script>
+<script src="src/grid.js?v=271"></script>
+<script src="src/art.js?v=271"></script>
+<script src="src/world.js?v=271"></script>
+<script src="src/sites.js?v=271"></script>
+<script src="src/base.js?v=271"></script>
+<script src="src/world-art.js?v=271"></script>
+<script src="src/houses.js?v=271"></script>
+<script src="src/props.js?v=271"></script>
+<script src="src/music.js?v=271"></script>
+<script src="src/comics.js?v=271"></script>
+<script src="src/quests.js?v=271"></script>
+<script src="src/questcard.js?v=271"></script>
+<script src="src/siege.js?v=271"></script>
+<script src="src/final.js?v=271"></script>
+<script src="src/chase.js?v=271"></script>
+<script src="src/heli.js?v=271"></script>
+<script src="src/wardrobe.js?v=271"></script>
+<script src="src/station.js?v=271"></script>
+<script src="src/folk.js?v=271"></script>
+<script src="src/sfx-data.js?v=271"></script>
+<script src="src/sfx.js?v=271"></script>
+<script src="src/impact.js?v=271"></script>
+<script src="src/tutorial.js?v=271"></script>
+<script src="src/storm.js?v=271"></script>
+<script src="src/game.js?v=271"></script>
+<script src="src/test-siege-log.js?v=271"></script>
 </body>
 </html>
