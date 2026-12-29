@@ -388,6 +388,7 @@ function mkObj(name, w, h, fn, out = true) { const c = cnv(w, h), g = c.getConte
   });
   const barrel = (g, col) => { P(g, col, 0, 2, 10, 11); P(g, sh(col, 1.25), 2, 2, 2, 11); P(g, sh(col, .7), 0, 5, 10, 1); P(g, sh(col, .7), 0, 9, 10, 1); P(g, sh(col, .6), 1, 0, 8, 3); P(g, sh(col, .85), 2, 1, 6, 1); };
   ['#3a5370', '#7a3a2a', '#4a5a34'].forEach((col, i) => mkObj('barrel' + i, 10, 13, g => { barrel(g, col); P(g, '#7a5a30', 6, 7, 2, 3); }));
+  for (let i = 0; i < 3; i++) mkObj('barrel_x' + i, 12, 9, g => { barrel(g, '#4a2a20'); g.clearRect(0, 0, 12, 3); P(g, '#0e0d0b', 1, 3, 8, 3); P(g, '#7a3a2a', 0, 2 + i % 2, 2, 3); P(g, '#7a3a2a', 8, 1 + i, 2, 3); }); // взорванная красная бочка
   mkObj('firebarrel', 10, 13, g => { barrel(g, '#4a3a30'); P(g, '#1a1210', 2, 0, 6, 2); P(g, '#ff9a3a', 3, 1, 4, 1); });
   mkObj('lamp', 10, 34, g => { P(g, '#4a4f55', 4, 4, 2, 30); P(g, '#5a6066', 4, 3, 6, 1); P(g, '#2a2e33', 6, 3, 4, 2); P(g, '#ffe9a8', 7, 5, 2, 1); P(g, '#3a3e44', 3, 32, 4, 2); });
   mkObj('crate', 16, 14, g => { P(g, '#5d6a3e', 0, 0, 16, 6); P(g, '#6a784a', 0, 0, 16, 1); P(g, '#4c5833', 0, 3, 16, 1); P(g, '#4a5532', 0, 6, 16, 8); P(g, '#3a4426', 0, 9, 16, 1); P(g, '#2a2f1e', 2, 8, 2, 2); P(g, '#2a2f1e', 12, 8, 2, 2); P(g, '#c9c08a', 6, 10, 4, 1); P(g, '#c9c08a', 7, 11, 2, 1); });

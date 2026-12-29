@@ -265,7 +265,7 @@ function update(dt) {
   const p = S.player;
   if (!p.dead) updatePlayer(p, dt);
   for (const e of S.enemies) if (!e.dead) updateEnemy(e, dt);
-  separate(); updateBullets(dt); updateNades(dt); updateParts(dt);
+  separate(); updateBullets(dt); updateNades(dt); updateBarrels(dt); updateParts(dt);
   for (let i = S.bubbles.length - 1; i >= 0; i--) { const b = S.bubbles[i]; b.t -= dt; if (b.t <= 0 || b.c.dead) { if (b.el) b.el.remove(); S.bubbles.splice(i, 1); } }
   if (S.dropT > 0 && (S.dropT -= dt) <= 0) spawnDrop();
   if (S.fight && S.fight.t > 0) { S.fight.t -= dt; if (Math.random() < dt * 4) { const h = hear(S.fight.x, S.fight.y, 1400); SFX.shot(['pm', 'ak74', 'mp133'][Math.random() * 3 | 0], { v: h.v * 0.55, pan: h.pan, muff: true }); } }
@@ -528,7 +528,27 @@ function updateNades(dt) {
     if (n.fuse <= 0) { S.nades.splice(i, 1); if (n.quest) n.quest.spr = 'q_crater'; explode(n.x, n.y, n.own); }
   }
 }
-function explode(x, y, own = S.player) {
+// ---------- Красные бочки ----------
+// красная бочка (v: 1) взрывается от пули и от любого взрыва рядом; остаётся рваная, пройти нельзя, но стрелять поверх можно
+const isFuel = o => o.type === 'barrel' && o.v === 1 && !o.burnt && !o.lit;
+// own — кто подорвал, gun — из чего; соседние рвутся по очереди, а не разом
+function lightBarrel(o, own, gun, t) { o.lit = true; (S.lit || (S.lit = [])).push({ o, own, gun, t }); }
+function shotBarrel(tx, ty, b) { const o = S.m.objs.find(q => q.tx === tx && q.ty === ty && isFuel(q)); if (o) lightBarrel(o, b.src, b.gun, 0.04); }
+function updateBarrels(dt) {
+  for (const q of (S.lit || []).slice()) {
+    if ((q.t -= dt) > 0) continue;
+    const o = q.o; S.lit.splice(S.lit.indexOf(q), 1);
+    o.burnt = true; o.bh = null; S.m.block[o.ty * S.m.w + o.tx] = 'low'; // сначала клетка открывается, иначе бочка заслонила бы всех от своего же взрыва
+    explode(o.x, o.y - 6, q.own, { gun: q.gun, barrel: true });
+  }
+}
+// долетит ли взрыв до предмета: его собственная клетка не мешает
+function blastReach(x, y, o) {
+  const ex = o.x, ey = o.ty * T + T / 2, n = Math.ceil(Math.hypot(ex - x, ey - y) / 4);
+  for (let i = 1; i < n; i++) { const tx = Math.floor((x + (ex - x) * i / n) / T), ty = Math.floor((y + (ey - y) * i / n) / T); if (tx === o.tx && ty === o.ty) return true; if (bulletSolid(S.m, tx, ty)) return false; }
+  return true;
+}
+function explode(x, y, own = S.player, by = { gun: 'grenade' }) {
   const R = 52;
   S.shake = Math.min(8, S.shake + 7); S.flash = Math.min(0.6, S.flash + 0.3); SFX.boom(hear(x, y, 900)); { const p = S.player, d = Math.max(20, Math.hypot(p.x - x, p.y - y)), k = Math.max(0, 1 - d / 320) * 6; kickCam((p.x - x) / d * k, (p.y - y) / d * k); }
   S.parts.push({ k: 'flash', cls: 'boom', lr: 130, x, y: y - 4, t: 0.12, a: 0, z: 0 }); boomFx(x, y);
@@ -539,11 +559,12 @@ function explode(x, y, own = S.player) {
   for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 140; S.parts.push({ k: 'spark', x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 40 + Math.random() * 80, t: 0.4 }); }
   const g = S.ground.getContext('2d'); g.globalAlpha = 0.5; disc(g, x, y, 9, '#141412'); g.globalAlpha = 0.35; disc(g, x, y, 14, '#1c1c1a'); g.globalAlpha = 1;
   alertEnemies(x, y, 360);
+  for (const o of S.m.objs) if (isFuel(o)) { const d = Math.hypot(o.x - x, o.y - 6 - y); if (d <= R && blastReach(x, y, o)) lightBarrel(o, own, by.gun, 0.1 + d / R * 0.15); }
   for (const c of [S.player, ...S.enemies, ...(S.friend ? [S.friend] : []), ...(S.allies || [])]) {
     if (c.dead) continue;
     const d = Math.hypot(c.x - x, c.y - y); if (d > R || !shotClear(S.m, x, y - 2, c.x, c.y - 2)) continue;
     const a = Math.atan2(c.y - y, c.x - x), dmg = 110 * (1 - d / R) + 10;
-    damage(c, dmg * (own.team ? FOE.nade : 1), { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, team: own.team, src: own, gun: 'grenade' });
+    damage(c, dmg * (own.team ? FOE.nade : 1), { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, team: own.team, src: own, gun: by.gun, blast: true, barrel: by.barrel });
   }
 }
 function alertEnemies(x, y, r) {
@@ -561,7 +582,7 @@ function updateBullets(dt) {
       const h = b.far ? 8 + b.lift * Math.min(1, (b.fly += Math.hypot(b.vx, b.vy) * dt / steps) / b.far) : 8; // высота пули над землёй
       if (b.shot && rangeHit(b, b.y - b.vy * dt / steps)) { dead = true; break; }
       if (bulletSolid(S.m, Math.floor(b.x / T), Math.floor((b.y + h) / T))) {
-        bulletImpact(b, b.x, b.y + h, h, b.x - b.vx * dt / steps, b.y + h - b.vy * dt / steps);
+        bulletImpact(b, b.x, b.y + h, h, b.x - b.vx * dt / steps, b.y + h - b.vy * dt / steps); shotBarrel(Math.floor(b.x / T), Math.floor((b.y + h) / T), b);
         dead = true; break;
       }
       for (const c of targets) if (c.team !== b.team && !c.dead && !pal(c, b) && Math.abs(b.x - c.x) < 5 && b.y > c.y - (c === b.mark ? 22 : 17) && b.y < c.y - 1) { damage(c, b.dmg, b); dead = true; break; }
@@ -577,7 +598,7 @@ function damage(c, dmg, b) {
   { const v = Math.hypot(b.vx, b.vy); if (v > 480) b = Object.assign({}, b, { vx: b.vx / v * 430, vy: b.vy / v * 430 }); } // от быстрой пули кровь и искры летят не дальше обычного
   if (c.team === 0) dmg *= diff().dmg;
   // попадание в голову — только пулей; взрыв бьёт по корпусу
-  const head = b.gun !== 'grenade' && (c.team === 0 ? Math.random() < HEAD.foe : headshot(c, b)), part = head ? 'helmet' : 'armor';
+  const head = !b.blast && (c.team === 0 ? Math.random() < HEAD.foe : headshot(c, b)), part = head ? 'helmet' : 'armor';
   const arm = c.team === 0 ? SAVE[part] : c[part]; if (head) dmg *= c.team === 0 ? HEAD.foeDmg : HEAD.crit;
   if (arm && arm.dur > 0) {
     const full = dmg * ITEMS[arm.id].prot, ab = full * (1 - Math.min(1, b.pen || 0)); arm.dur = Math.max(0, arm.dur - full); dmg -= ab;
@@ -585,8 +606,8 @@ function damage(c, dmg, b) {
     if (head) { SFX.tone(1500, 0.12, 0.08, 'triangle', 700); for (let k = 0; k < 5; k++) S.parts.push({ k: 'spark', x: c.x, y: c.y, z: 17, vx: -b.vx * .1 + (Math.random() - .5) * 70, vy: (Math.random() - .5) * 50, vz: 30 + Math.random() * 40, t: 0.25 }); } // звон и искры
   }
   const real = Math.min(dmg, Math.max(0, c.hp));
-  if (c.team === 0) { S.st.taken += real; S.killer = b.src; } else if (b.team === 0) { S.st.hits++; S.st.dmg += real; const g = gunSt(b.gun); g.hits++; g.dmg += real; S.lastGun = b.gun; }
-  c.hp -= dmg; c.flash = 0.08; SFX.hit(); if (c.sure && c.hp <= 0) c.hp = 1; // засада пролога успевает выстрелить
+  if (c.team === 0) { S.st.taken += real; S.killer = b.src; } else if (b.team === 0) { const g = gunSt(b.gun); if (!b.barrel) { S.st.hits++; g.hits++; } S.st.dmg += real; g.dmg += real; S.lastGun = b.gun; }
+  c.hp -= dmg; c.byBarrel = b.barrel; c.flash = 0.08; SFX.hit(); if (c.sure && c.hp <= 0) c.hp = 1; // засада пролога успевает выстрелить
   for (let k = 0; k < 6; k++) S.parts.push({ k: 'blood', x: c.x, y: c.y, z: 8, vx: b.vx * .08 + (Math.random() - .5) * 50, vy: b.vy * .08 + (Math.random() - .5) * 30, vz: 20 + Math.random() * 40, t: 0.6 });
   puff(c.x + b.vx * .01, c.y, 9, '#7a1a1a', 2, 0.3, b.vx * .05, 0.5);
   bloodDecal(S.ground, c.x + b.vx * .02, c.y + b.vy * .02, false);
@@ -597,7 +618,7 @@ function damage(c, dmg, b) {
     if (!c.bleed && Math.random() < (arm && arm.dur > 0 ? 0.15 : 0.3) * tough * diff().bleed) { c.bleed = true; log('Кровотечение! [H] — бинт', 'red'); }
     if (dmg >= 12 && Math.random() < 0.1 * tough) { if (Math.random() < .5) { if (!c.leg) { c.leg = true; log('Перелом ноги! Хромаешь, бег недоступен. Нужна шина', 'red'); } } else if (!c.arm) { c.arm = true; log('Ранена рука! Разброс больше. Нужна шина', 'red'); } }
     if (c.hp <= 0 && S.kind === 'raid' && perk('second') && !S.second) { S.second = true; c.hp = 25; c.bleed = false; log('Второе дыхание! Последний шанс — уходи.', 'acc'); }
-    if (c.hp <= 0) die('Убит в перестрелке.');
+    if (c.hp <= 0) die(b.barrel ? 'Рядом взорвалась бочка с горючим.' : 'Убит в перестрелке.');
   } else {
     const mine = b.team === 0; if (mine) { S.hitT = head ? 0.3 : 0.15; S.hitHead = head; if (head) { S.st.heads++; S.parts.push({ k: 'crit', x: c.x, y: c.y, z: 30, t: 0.7 }); if (!arm) SFX.tone(1100, 0.1, 0.07, 'triangle', 1700); } xp('shooting', 1.5); }
     if (!c.pmc && c.hp > 0 && c.hp < c.max * 0.4 && !c.hurt) { c.hurt = 1; bark(c, 'hurt'); }
@@ -627,7 +648,7 @@ function killEnemy(e, mine = true, ally) { // ally — кто из отряда 
   if (e.stash) items.push(...e.stash); // вещи при себе, не в руках
   if (e.pmc) items.push(...e.bag, { id: 'medkit', n: 1 }, { id: 'water', n: 1 });
   S.conts.push({ type: 'body', x: e.x, y: e.y, items, searched: false, name: e.bname || 'Бандит', body: e });
-  log(((e.bname || 'Бандит') + ' убит') + (mine ? '!' : ally ? ` (${ally.n})` : ' своей же гранатой'), e.boss ? 'acc' : '');
+  log(((e.bname || 'Бандит') + ' убит') + (e.byBarrel ? ' взрывом бочки' : '') + (mine ? '!' : ally ? ` (${ally.n})` : e.byBarrel ? '' : ' своей же гранатой'), e.boss ? 'acc' : '');
   if (S.kind === 'raid' && mine) { questEvent('kill', { loc: S.loc }); if (locBoss) questEvent('boss', { loc: S.loc }); const g = S.lastGun; if (g === 'grenade') dailyEvent('nkill', {}); else if (WEAPONS[g] && WEAPONS[g].pistol) dailyEvent('pkill', {}); }
 }
 function die(reason) {
@@ -2101,7 +2122,7 @@ function grade() {
 // картинка предмета карты (сидящий Дед и мишени рисуются отдельно)
 function objImg(o) {
   if (o.type === 'tree') return o.v < 3 ? OBJ['tree' + o.v] : OBJ['spruce' + (o.v - 3)];
-  if (o.type === 'barrel') return OBJ['barrel' + (o.v || 0)];
+  if (o.type === 'barrel') return OBJ[o.burnt ? 'barrel_x' + (o.tx + o.ty) % 3 : 'barrel' + (o.v || 0)];
   if (o.type === 'firebarrel') return o.hidden ? null : OBJ.firebarrel;
   if (o.type === 'module') { const l = SAVE.modules[o.id]; return OBJ[o.id + (o.id === 'stash' ? 2 + l : l)]; }
   if (o.type === 'decor') return OBJ[o.fx === 'cat' ? 'b_cat' + ((S.t * 1.5 | 0) % 2) : o.spr];
