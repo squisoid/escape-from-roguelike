@@ -9,7 +9,7 @@ const HL = {
   gun: 5, runDmg: 9, // урон пули носового пулемёта и урон прохода с пушкой
   dodge: [0.3, 0.45, 0.6], flare: [0.3, 0.4, 0.5], flareT: 1.8, flareCd: 9, // по фазам: шанс увернуться от ракеты и ответить ловушками; сколько горят и как часто
   rpgV: 390, rpgFar: 430, // скорость и дальность ракеты
-  men: 2, menT: 22, menMax: 4, menHp: 30, menAcc: 2.5, menDmg: 0.45, menSee: 150, dropDmg: 0.6, // солдаты с края карты: сколько в группе на средней, раз в сколько секунд, больше стольких живых не бывает; слабее десанта: без брони, мажут, урон меньше (dropDmg — урон десанта); menSee — видят недалеко, чтобы не стреляли из-за кадра
+  men: 2, menT: 30, menHp: 30, menAcc: 2.5, menDmg: 0.45, menSee: 150, dropDmg: 0.6, // солдаты с края карты: сколько в группе на средней, раз в сколько секунд, живы прежние или нет; слабее десанта: без брони, мажут, урон меньше (dropDmg — урон десанта); menSee — видят недалеко, чтобы не стреляли из-за кадра
   rpg: 1000, rpgT: 14, // урон попадания из гранатомёта; через сколько секунд ящик снова полон
   bags: 0.5,          // доля урона пуль, пока герой за мешками у пулемёта
 };
@@ -261,7 +261,7 @@ function heliRopes(dt) {
 function heliMen(dt) {
   const H = S.heli, p = S.player, m = S.m, live = S.enemies.filter(e => !e.dead);
   for (const e of live) if (e.edge && e.state !== 'combat' && (e.edge -= dt) <= 0) { e.edge = 4; e.last = { x: p.x, y: p.y }; e.state = 'search'; } // не теряют героя надолго
-  if ((H.menT -= dt) > 0) return; H.menT = HL.menT; const n = Math.min(moreFoes(HL.men), HL.menMax - live.length); if (n <= 0) { H.menT = 4; return; }
+  if ((H.menT -= dt) > 0) return; H.menT = HL.menT; const n = moreFoes(HL.men);
   const ok = S.reach = S.reach || reach(m, m.start.x / T | 0, m.start.y / T | 0), C = [];
   for (let y = 5; y < m.h - 4; y++) for (let x = 1; x < m.w - 1; x++) { if (x > 4 && x < m.w - 5 && y > 8 && y < m.h - 8 || !ok[y * m.w + x]) continue; const q = { x: x * T + 8, y: y * T + 12 }, dx = Math.abs(q.x - p.x), dy = Math.abs(q.y - p.y); if ((dx > VW / 2 + 20 || dy > VH / 2 + 20) && Math.hypot(dx, dy) < 560) C.push(q); }
   if (!C.length) { H.menT = 4; return; } const a = pick(C), L = C.sort((u, v) => dist(u, a) - dist(v, a)).filter((q, i) => i % 2 === 0).slice(0, n);
