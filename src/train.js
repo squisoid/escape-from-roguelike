@@ -167,38 +167,49 @@ function updateTrain(dt) {
   if (!Q.bossDown && !trainBoss()) { Q.bossDown = true; radioCut(); log('Дед: «Машинист готов? Тогда шашку под тендер, и бегом назад, на платформу с лесом. Оттуда прыгнешь.»', 'radio'); Q.bomb = trainSpot('bomb', TR_LOCO * T - 5, 15 * T + 6); }
   const next = Q.fuse != null ? Q.jump : Q.bomb; if (radioT && next && dist(next, p) < 40) { // E здесь нужна для дела
     radioQ.length = 0; radioClose(); }
+  trainJeep(dt);
   if (Q.fuse != null) {
     if (!Q.last && Q.fuse < TR_FUSE - 3) { Q.last = 1; trainCar('gun', 142); }
     const s = Math.ceil(Q.fuse); Q.fuse -= dt; if (Math.ceil(Q.fuse) < s && s <= 10) SFX.tone(980, 0.06, 0.07, 'square');
     if (Q.fuse <= 0) { Q.fuse = null; chaseBang(lx + 20, 16 * T); chaseBang(p.x + 20, p.y); die('Взорвался вместе с бронепоездом.'); }
   }
 }
-const trainPrompt = o => ({ bomb: '[E] Заложить шашку под тендер', jump: '[E] Прыгать!', weld: '[E] Заложить заряд под дверь', gun: S.train.gun ? '[E] Отойти от орудия' : '[E] Встать к орудию' })[o.act];
+const trainPrompt = o => ({ bomb: '[E] Заложить шашку под тендер', jump: '[E] Прыгать в УАЗ!', weld: '[E] Заложить заряд под дверь', gun: S.train.gun ? '[E] Отойти от орудия' : '[E] Встать к орудию' })[o.act];
 function trainUse(o) {
   const Q = S.train;
   if (o.act === 'gun') { trainMan(!Q.gun); return; }
   if (o.act === 'weld') { S.search = { t: 0, dur: 2, label: 'Закладываю заряд…', done: () => { m1(o); Q.weld = 16; Q.weldT = 16; SFX.tone(660, .2, .08, 'square'); log('Дверь рванёт через 16 секунд. С хвоста лезут, держись!', 'red'); trainCar('board', 74); Q.waves.push({ t: 6, a: ['board', 78] }); } }; return; }
   if (o.act === 'bomb') { S.search = { t: 0, dur: 3, label: 'Закладываю шашку…', done: () => {
-    m1(o); S.m.objs.push({ type: 'decor', spr: 'q_charge', x: o.x + 3, y: o.y - 2, tx: o.tx, ty: o.ty, wg: TR_LAST }); Q.fuse = TR_FUSE; if (Q.tun) Q.tun.b = Math.min(Q.tun.b, S.cam.x + VW + 600); Q.jump = trainSpot('jump', 143 * T, 17 * T - 3); SFX.tone(660, 0.2, 0.08, 'square');
-    log('Фитиль горит! Беги на платформу с лесом и прыгай', 'red'); log('Дед: «Горит? Беги, чего стоишь!»', 'radio');
+    m1(o); S.m.objs.push({ type: 'decor', spr: 'q_charge', x: o.x + 3, y: o.y - 2, tx: o.tx, ty: o.ty, wg: TR_LAST }); Q.fuse = TR_FUSE; if (Q.tun) Q.tun.b = Math.min(Q.tun.b, S.cam.x + VW + 600); Q.jump = trainSpot('jump', 143 * T, 17 * T - 3); Q.jeep = { x: Math.min(S.cam.x - 80, 136 * T), y: 21.6 * T, t: 0, lamp: { x: 0, y: 0, r: 80, c: '255,235,190', poly: ring(80) } }; S.lights.push(Q.jeep.lamp); for (const c of Q.cars) c.leave = true; SFX.tone(660, 0.2, 0.08, 'square');
+    log('Фитиль горит! Беги на платформу с лесом и прыгай в УАЗ', 'red'); log('Шмель: «Эй, на поезде! Я Шмель, водила из вашей колонны! УАЗ внизу, у платформы с брёвнами. Прыгай ко мне!»', 'radio');
     for (let i = 0, n = moreFoes(2); i < n; i++) { const e = mkEnemy({ tx: 124 + i * 2, ty: 14 + i % 2, w: ['kedr', 'mp133', 'ak74'][i % 3] }, 'raid'); Object.assign(e, { wg: 6, state: 'search', last: { x: 152 * T, y: 15 * T }, wait: 0 }); S.enemies.push(e); } } }; return; }
   // прыжок
-  const p = S.player; S.heal = S.search = null; closePanel(); m1(o); p.reload = 0; Q.fuse = null; Q.out = { t: 0, y: p.y }; S.bullets = []; for (let i = 0; i < WAG.length; i++) freeWagon(i); S.m.block.fill('low');
+  const p = S.player; S.heal = S.search = null; closePanel(); m1(o); p.reload = 0; Q.fuse = null; Q.out = { t: 0, x: p.x, y: p.y }; S.bullets = []; for (let i = 0; i < WAG.length; i++) freeWagon(i); S.m.block.fill('low');
   for (const e of S.enemies) e.away = true; radioCut(); SFX.noise(0.3, 900, 0.2);
 }
 const m1 = o => S.m.objs.splice(S.m.objs.indexOf(o), 1);
-// герой катится по насыпи, камера догоняет паровоз, взрыв, конец
+// УАЗ Шмеля идёт вровень с платформой: то обгоняет, то отстаёт. Прыгать надо, когда он под бортом, место прыжка едет вместе с ним
+const TR_BED = -14, TR_RIDE = 1.7; // где в кузове стоит герой; сколько секунд едут рядом с поездом после прыжка
+function trainJeep(dt) {
+  const Q = S.train, J = Q.jeep, p = S.player; if (!J) return; J.t += dt;
+  if (!Q.out) { const to = clamp(p.x, 139 * T, 145 * T) + Math.sin(J.t * 1.5) * 40; J.x += clamp((to - J.x) * 2, -140, 170) * dt; Q.jump.x = clamp(J.x + TR_BED, 137 * T, 147 * T); Q.jump.tx = Q.jump.x / T | 0; }
+  Object.assign(J.lamp, { x: J.x + 34, y: J.y - 8, gy: J.y }); // фары: в тоннеле УАЗ видно
+  if (Q.V > 40 && Math.random() < dt * 22) puff(J.x - 26, J.y, 2, '#8a8478', 3, .5, -60, .5);
+}
+// герой в кузове, УАЗ отстаёт от поезда, камера догоняет паровоз, взрыв, конец
 function trainJump(dt) {
-  const Q = S.train, O = Q.out, p = S.player, was = O.t; O.t += dt; p.hp = Math.max(p.hp, 1); p.bleed = false; p.moving = false;
-  const k = Math.min(1, O.t / .7); p.y = O.y + (22 * T - O.y) * k; O.z = Math.sin(k * Math.PI) * 16; p.aim = O.t < .7 ? O.t * 9 : -0.4;
-  Q.V = TR_V * Math.max(0, 1 - O.t / .8); let v = TR_V - Q.V; if (Q.boom) v *= Math.max(0, 1 - (O.t - Q.boom) / 1.6);
+  const Q = S.train, O = Q.out, p = S.player, J = Q.jeep, was = O.t - TR_RIDE; O.t += dt; const t1 = O.t - TR_RIDE; p.hp = Math.max(p.hp, 1); p.bleed = false; p.moving = false; trainJeep(dt);
+  const k = Math.min(1, O.t / .55), jolt = k === 1 && Q.V > 40 ? Math.sin(S.t * 30) * .5 : 0; p.x = O.x + (J.x + TR_BED - O.x) * k; p.y = O.y + (J.y - 9 - O.y) * k - Math.sin(k * Math.PI) * 18 + jolt; p.aim = -.5;
+  for (const c of Q.cars) { c.x -= 170 * dt; for (const e of S.enemies) if (e.car === c) e.x -= 170 * dt; }
+  if (!O.in && k === 1) { O.in = true; SFX.noise(0.15, 300, 0.4); S.shake = 5; log('Шмель: «Поймал! Держись, отваливаю!»', 'radio'); }
+  if (!O.bye && t1 > 3.9) { O.bye = true; radioCut(); log('Шмель: «Красиво горит… Дальше ты пешком: за мной хвост, уведу его к Окраине. Свидимся, Сокол!»', 'radio'); }
+  Q.V = TR_V * clamp(1 - t1 / .9, 0, 1); let v = TR_V - Q.V; if (Q.boom) v *= Math.max(0, 1 - (t1 - Q.boom) / 1.6);
   for (let i = 0; i < Q.wag.length; i++) if (!(Q.gone && i < 2)) moveWagon(i, v * dt); Q.away += v * dt;
-  if (was < .7 && O.t >= .7) { SFX.noise(0.15, 300, 0.4); S.shake = 4; for (let i = 0; i < 14; i++) S.parts.push({ k: 'puff', c: '#6a6456', a: 0.4, x: p.x + Math.random() * 30 - 15, y: p.y, z: 3, dx: 0, dy: 0, up: 9, t: 0.8, T: 0.8, r: 2 }); }
   const lx = TR_LOCO * T + Q.away, bang = [2.4, 2.6, 2.8, 3, 3.3, 3.5, 3.8, 4.1, 4.6, 5.1];
-  bang.forEach((t, i) => { if (was < t && O.t >= t) { Q.boom = Q.boom || O.t; chaseBang(lx + [30, 150, 260, -40, 200, 90, 300, 20, 170, 240][i], 18 * T - [6, 44, 10, 4, 60, 30, 50, 40, 8, 40][i]); S.flash = 0; if (!i) for (const k of [30, 150, 270]) S.lights.push({ x: lx + k, y: 17 * T, r: 170, c: '255,150,60', poly: ring(170), fire: true }); } });
+  bang.forEach((t, i) => { if (was < t && t1 >= t) { Q.boom = Q.boom || t1; chaseBang(lx + [30, 150, 260, -40, 200, 90, 300, 20, 170, 240][i], 18 * T - [6, 44, 10, 4, 60, 30, 50, 40, 8, 40][i]); S.flash = 0; if (!i) for (const k of [30, 150, 270]) S.lights.push({ x: lx + k, y: 17 * T, r: 170, c: '255,150,60', poly: ring(170), fire: true }); } });
   for (const l of S.lights) if (l.fire) { l.x += v * dt; l.r = 150 + Math.random() * 25; }
   if (Q.boom && Math.random() < dt * 60) S.parts.push({ k: 'puff', c: Math.random() < .5 ? '#1c1d1f' : '#3a3835', a: 0.5, x: lx + Math.random() * 300, y: 18 * T, z: 20 + Math.random() * 30, dx: 0, dy: 0, up: 34, t: 1.3, T: 1.3, r: 4 });
-  if (O.t > 6 && !O.done) { O.done = true; trainDone(); }
+  if (t1 > 8 && !O.done) { O.done = true; trainDone(); }
 }
 // враг в ещё не открытом вагоне не бежит на шум через весь поезд
 // и не замечает героя издалека через открытые двери, пока тот не подошёл или не попал в него
@@ -207,14 +218,14 @@ const trainDeaf = e => !!S.train && !e.boss && e.wg > S.train.far || !!S.train &
 // обратный отсчёт в большом окошке эвакуации: [заголовок, секунды, доля, подпись]
 function trainClock() {
   const Q = S.train; if (!Q || S.player.dead) return null;
-  if (Q.fuse != null) return ['ВЗРЫВ ЧЕРЕЗ', Q.fuse, Q.fuse / TR_FUSE, 'Беги на платформу с лесом и прыгай'];
+  if (Q.fuse != null) return ['ВЗРЫВ ЧЕРЕЗ', Q.fuse, Q.fuse / TR_FUSE, 'Беги на платформу с лесом и прыгай в УАЗ'];
   if (Q.weld > 0) return ['ДВЕРЬ РВАНЁТ', Q.weld, Q.weld / Q.weldT, 'Держись, лезут с хвоста'];
   if (Q.cut > 0 && S.player.x < 48 * T) return ['ХВОСТ ОТЦЕПЛЯЮТ', Q.cut, Q.cut / TR_CUT, 'Беги вперёд, в следующий вагон'];
   return null;
 }
 function trainText() {
-  const Q = S.train; if (Q.out) return 'Бронепоезд уходит без тебя';
-  if (Q.fuse != null) return 'Прыгай с платформы с лесом, пока не рвануло';
+  const Q = S.train; if (Q.out) return 'Бронепоезд уходит без вас';
+  if (Q.fuse != null) return 'Прыгай к Шмелю в УАЗ, пока не рвануло\n• Он едет вдоль платформы с лесом';
   if (Q.bossDown) return 'Машинист мёртв\n• Заложи шашку под тендер паровоза';
   if (Q.gun) return 'Бей из орудия по грузовикам' + (Q.door ? '' : '\n• Выбей дверь спального вагона') + '\n• [E] отойти';
   if (Q.far === TR_GUN && !Q.door) return 'Дверь впереди заперта\n• Встань к орудию и выбей её';
@@ -325,6 +336,7 @@ function trainDraw(L, sx, sy) {
     trainWagon(L, w, x, sx, sy, img);
   }
   for (const c of Q.cars) L.push([c.y - 50, () => { const i = OBJ.n_ural; if (!i) return; P(ctx, 'rgba(0,0,0,.4)', c.x - 44 - sx, c.y - 3 - sy, 88, 5); if (c.dead) ctx.filter = 'brightness(.3)'; else if (c.hit > S.t) ctx.filter = 'brightness(1.7)'; ctx.drawImage(i, half(c.x - i.width / 4 - sx), half(c.y - i.height / 2 - sy), i.width / 2, i.height / 2); ctx.filter = 'none'; if (c.dead) for (let k = 0; k < 16; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], c.x - sx - 36 + Math.random() * 66 | 0, c.y - sy - 30 - Math.random() ** 2 * 26 | 0, 2, 3); }]);
+  if (Q.jeep) { const J = Q.jeep, i = OBJ.v_parked, x = J.x - sx, y = J.y - sy + (Q.V > 40 ? Math.sin(S.t * 32) * .5 : 0); L.push([J.y, () => { P(ctx, 'rgba(0,0,0,.4)', x - 28, J.y - 2 - sy, 56, 4); ctx.drawImage(SPR.shmel.front[0], 0, 0, 18, 13, half(x - 1), half(y - 32), 18, 13); img(i, x + sx - i.width / 4, y + sy - i.height / 2 + 1); }]); }
   if (Q.manned) L.push([16 * T - 1, () => { const p = S.player, a = Q.gun ? Math.atan2(aimY() + S.cy - 14 * T, aimX() + S.cx - 108 * T) : Q.gunA || Math.PI; if (Q.gun) Q.gunA = a; ctx.save(); ctx.translate(108 * T - sx, 14 * T - sy); ctx.rotate(a); const q = 6 * (Q.kick || 0); P(ctx, '#12150f', 14 - q, -4, 34, 8); P(ctx, '#5c6549', 15 - q, -3, 32, 5); P(ctx, '#7b8561', 15 - q, -3, 32, 1); P(ctx, '#12150f', 44 - q, -5, 7, 10); P(ctx, '#4c543d', 45 - q, -4, 5, 8); ctx.restore(); }]);
   const lx = TR_LOCO * T + Q.away, i = OBJ.tr_loco; if (lx < sx + VW + 20) L.push([y0 + 6 * T + 2, () => { P(ctx, 'rgba(0,0,0,.5)', lx - sx + 14, 18 * T - sy, 322, 20); if (Q.boom) ctx.filter = 'brightness(.35) saturate(.5)'; img(i, lx, TR_RAIL * T + 14 - i.height / 2); ctx.filter = 'none'; if (Q.boom) for (let k = 0; k < 40; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], lx - sx + 20 + Math.random() * 300 | 0, 18 * T - sy - 52 - Math.random() ** 2 * 40 | 0, 2, 3); }]);
 }
