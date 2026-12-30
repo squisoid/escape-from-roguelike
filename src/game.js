@@ -2502,7 +2502,7 @@ function updateHUD(it) {
     + '<i></i>') + (S.chase ? '' : slot('4', nMed && 'medkit', 'Аптечка ×' + nMed) + slot('H', nBand && 'bandage', 'Бинт ×' + nBand) + '<i></i>') + slot('X', S.kind !== 'base' && nNade && 'grenade', 'Граната ×' + nNade);
   if ($('hotbar').dataset.h !== hb) { $('hotbar').innerHTML = hb; $('hotbar').dataset.h = hb; }
   for (const b of S.bubbles) {
-    if (!b.el) { b.el = document.createElement('div'); b.el.className = 'bubble' + (b.boss ? ' boss' : ''); b.el.textContent = b.text; $('hud').appendChild(b.el); }
+    if (!b.el) { b.el = document.createElement('div'); b.el.className = 'bubble' + (b.boss ? ' boss' : ''); b.el.textContent = b.text; $('hud').prepend(b.el); } // под панелями: реплика не закрывает задачу
     const c = headCss(b.c, 28); b.el.style.left = c.x + 'px'; b.el.style.top = c.y + 'px'; b.el.style.opacity = Math.min(1, b.t * 2);
   }
   $('gunN').textContent = w ? nameOf(w) : 'Без оружия';
