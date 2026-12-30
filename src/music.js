@@ -57,14 +57,16 @@ const MUSIC = {
   },
   btn() { const b = document.getElementById('musicBtn'); if (b) { b.classList.toggle('off', !this.on); b.title = this.on ? 'Музыка: вкл (M)' : 'Музыка: выкл (M)'; } },
 
+  duck: 1, // музыка тише, пока говорят по рации
   tick() {
     const c = this.deck[this.d];
+    this.duck += ((VOICE.talking() ? VOICE.DUCK : 1) - this.duck) * 0.15;
     // петля: за XF секунд до конца запускаем тот же трек с начала на второй деке
     if (this.on && c.name && c.to === 1 && c.el.duration && c.el.currentTime > c.el.duration - this.XF) this.start(c.name, this.XF);
     for (const k of this.deck) {
       const goal = this.on ? k.to : 0, step = 0.05 / (k.rate || 1);
       k.v = k.v < goal ? Math.min(goal, k.v + step) : Math.max(goal, k.v - step);
-      k.el.volume = Math.max(0, Math.min(1, k.v * k.v * (this.vol || 0.4))); // квадрат — затухание звучит ровнее
+      k.el.volume = Math.max(0, Math.min(1, k.v * k.v * (this.vol || 0.4) * this.duck)); // квадрат — затухание звучит ровнее
       if (k.v === 0 && !k.el.paused) k.el.pause();
     }
   },

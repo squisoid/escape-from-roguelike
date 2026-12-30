@@ -1903,7 +1903,7 @@ function typeIn(root) {
   for (const el of root.querySelectorAll('.rtext')) {
     const full = el.textContent; if (TYPED.has(full)) continue; TYPED.add(full);
     const job = { el, full, n: 0 }; el.textContent = ''; typing.push(job);
-    if (!el.closest('.live')) SFX.radio();
+    if (!el.closest('.live')) { SFX.radio(); VOICE.say(full); }
   }
 }
 function typeSkip() { for (const j of typing) j.el.textContent = j.full; typing = []; }
@@ -1911,10 +1911,10 @@ setInterval(() => { typing = typing.filter(j => { j.n = Math.min(j.full.length, 
 // всплывающий вызов в HUD, сообщения идут очередью
 const radioQ = []; let radioT = 0, radioAt = 0;
 function radioPop(t) { radioQ.push(t); if (!radioT) radioNext(); }
-function radioCut() { clearTimeout(radioT); radioT = 0; radioQ.length = 0; } // срочное: следующие слова прозвучат сразу, не дожидаясь прежних
+function radioCut() { VOICE.stop(); clearTimeout(radioT); radioT = 0; radioQ.length = 0; } // срочное: следующие слова прозвучат сразу, не дожидаясь прежних
 // E закрывает вызов и показывает следующий в очереди. Вызов, что пришёл сам, первые 0,4 с не закрывается: игрок жал E ещё на предмет рядом
 const radioHeld = () => radioT && performance.now() - radioAt > 400;
-function radioClose() { clearTimeout(radioT); typing = typing.filter(j => !$('rpop').contains(j.el)); radioNext(); radioAt = 0; }
+function radioClose() { VOICE.stop(); clearTimeout(radioT); typing = typing.filter(j => !$('rpop').contains(j.el)); radioNext(); radioAt = 0; }
 // рация внизу по центру; если герой оказался под ней, уезжает вбок и там дозвучит, чтобы не прыгать туда-сюда
 function radioDodge() {
   const el = $('rpop'), p = S.player; if (el.classList.contains('off')) return;
@@ -1931,7 +1931,7 @@ function radioNext() {
   if (t == null) { el.classList.add('off'); radioT = 0; return; }
   radioSide(''); el.classList.remove('top');
   const r = parseRadio(t); TYPED.delete(r.text); el.innerHTML = radioCall(r.who, r.text, { mini: true }) + (TOUCH ? '<div class="rkey">Нажми сюда, чтобы закрыть</div>' : '<div class="rkey">Нажми <kbd>E</kbd> чтобы закрыть</div>'); el.classList.remove('off'); typeIn(el);
-  radioAt = performance.now(); radioT = setTimeout(radioNext, 3500 + r.text.length * 45);
+  radioAt = performance.now(); radioT = setTimeout(radioNext, Math.max(3500 + r.text.length * 45, VOICE.ms(r.text) + 800));
 }
 
 // ---------- Экраны ----------
@@ -1987,10 +1987,11 @@ const COMIC = [
 ];
 let comicSet = COMIC, comicEnd = null; // какие картинки показываем и что после них
 let comicI = -1; // номер картинки на экране, −1 — комикс закрыт
-function newGame() { SAVE = newSave(); COMIC.forEach((c, i) => { new Image().src = comicSrc(i); }); playComic(COMIC, () => { startScene('prologue'); showControls(() => act('start'), 'Начать'); }); }
+function newGame() { SAVE = newSave(); VOICE.preload(); COMIC.forEach((c, i) => { new Image().src = comicSrc(i); }); playComic(COMIC, () => { startScene('prologue'); showControls(() => act('start'), 'Начать'); }); }
 function playComic(list, end) { comicSet = list; comicEnd = end; comicAt = performance.now(); for (const c of list) TYPED.delete(c.say); showComic(0); }
 const comicSrc = i => `img/story/${i + 1}.webp`;
 function showComic(i) {
+  VOICE.stop();
   if (i >= comicSet.length) { comicI = -1; typeSkip(); comicEnd(); return; }
   const c = comicSet[comicI = i];
   showScreen(`<div class="comic" data-a="comic">${c.art != null ? '<canvas></canvas>' : `<img src="${comicSrc(i)}" alt="">`}<div class="ccap"><p>${c.text}</p>${c.say ? radioCall(c.who, c.say, { mini: true, live: c.art != null }) : ''}
