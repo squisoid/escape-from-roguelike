@@ -1,6 +1,9 @@
 // Бронепоезд: задание Деда «Конец ветки». Герой запрыгнул на хвост идущего поезда, пробивается по вагонам к Машинисту, минирует паровоз и прыгает под откос.
 // Поезд стоит на месте карты, а земля, деревья и встречные вагоны уезжают назад: стены, пути и пули работают как в обычном рейде.
 // Отцепленный хвост и поезд после прыжка едут по-настоящему: вагон сдвигается целиком, со всем, что на нём (moveWagon).
+// По дороге: за поездом гонятся грузовики (Q.cars: стрелки в кузове и десант на платформу), дверь арсенала заварена (Q.weld), на орудийной
+// платформе герой сам встаёт к пушке (Q.gun) и вышибает ею дверь, у Машиниста на половине здоровья экстренное торможение.
+// На орудийной платформе миссия запоминается (trainCp): «Ещё раз» начинает оттуда.
 // Провал — погиб, остался в отцепленном хвосте или не успел спрыгнуть; сохранение возвращается, как было до выхода (S.train.snap).
 
 SPECIAL.train = { g: 'ded', name: 'Бронепоезд', at: 'left:76%;top:78%' };
@@ -19,14 +22,20 @@ const WAG = [
   { n: 'Хвостовая платформа', x: 16, w: 14, link: 2, open: true },
   { n: 'Грузовой вагон', x: 32, w: 14, link: 2, wall: 'trw' },
   { n: 'Вагон охраны', x: 48, w: 16, link: 2, wall: 'trn' },
-  { n: 'Орудийная платформа', x: 66, w: 14, link: 2, open: true },
-  { n: 'Вагон Машиниста', x: 82, w: 16, link: 3, wall: 'trn' },
+  { n: 'Платформа с горючим', x: 66, w: 16, link: 2, open: true },
+  { n: 'Арсенал', x: 84, w: 14, link: 2, wall: 'trn' },
+  { n: 'Орудийная платформа', x: 100, w: 16, link: 2, open: true },
+  { n: 'Спальный вагон', x: 118, w: 16, link: 2, wall: 'trn' },
+  { n: 'Платформа с лесом', x: 136, w: 12, link: 2, open: true },
+  { n: 'Вагон Машиниста', x: 150, w: 16, link: 3, wall: 'trn' },
 ];
-const TR_LOCO = 100.4, TR_V = 300; // клетка, где начинается тендер; скорость, пикселей мира в секунду
+const TR_LAST = WAG.length - 1, TR_GUN = 5, TR_JUMP = 7, TR_ARS = 4, TR_W = 200, TR_LAND = CH_L / T + 4; // последний вагон, орудие, откуда прыгать, арсенал; ширина карты и петли земли
+const TR_LOCO = 168.4, TR_V = 300; // клетка, где начинается тендер; скорость, пикселей мира в секунду
+const TR_CAR = { y: 22.4 * T, hp: 230, gun: 2.4, near: 46 }; // грузовики погони: дорога, прочность, разброс стрелков, как близко ровняются
 const TR_CUT = 20, TR_FUSE = 24, TR_TUN = 4300; // секунд до отцепки хвоста, до взрыва; длина тоннеля в пикселях
 const wagOf = x => { const tx = x / T; for (let i = WAG.length - 1; i >= 0; i--) if (tx >= WAG[i].x - 1) return i; return 0; };
 function buildTrain() {
-  const W = CH_L / T + 4, H = 34, m = newMap(W, H, '"'), r = R(7331), Y = TR_Y;
+  const W = TR_W, H = 34, m = newMap(W, H, '"'), r = R(7331), Y = TR_Y;
   Object.assign(m, { name: 'Бронепоезд', tod: 'сумерки', ambient: 0.36, rain: true, seed: 7331, danger: 1 });
   // земля вокруг: лес, насыпь, вторая колея
   for (let i = 0; i < 70; i++) fill(m, r() * W | 0, r() * H | 0, 2 + r() * 6 | 0, 1 + r() * 3 | 0, ',');
@@ -54,23 +63,35 @@ function buildTrain() {
   for (const [x, y] of [[35, 13], [36, 13], [35, 14], [39, 16], [40, 16], [43, 13]]) put('d_pallets', x, y); box('crate', 38, 13, [{ id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }, { id: 'a9', n: 30 }]); box('toolbox', 42, 16); lamp(37, 13.5); lamp(43, 14.5);
   // охрана: койки и столы вдоль стен
   put('s_bench', 51, 13, 2); box('dresser', 54, 13); box('cabinet', 57, 13); box('fridge', 61, 13); put('d_pallets', 53, 16); put('d_sandbags', 56, 15, 2); put('d_pallets', 60, 16); box('medbag', 50, 16, [{ id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }, { id: 'splint', n: 1 }]); lamp(52, 13.5); lamp(60, 13.5);
+  // горючее: бочки рвутся от пуль
+  for (const [x, y] of [[71, 13], [75, 16], [79, 13]]) obj(m, 'barrel', x, y, { v: 1 }); put('d_sandbags', 68, 16, 2); put('d_sandbags', 73, 13, 2); put('d_pallets', 78, 16); box('crate', 80, 16, [{ id: 'bandage', n: 2 }, { id: 'grenade', n: 2 }, { id: 'a545', n: 60 }]); lamp(69, 13.5, 50); lamp(80, 13.5, 50);
+  // арсенал: восточная дверь заварена
+  put('i_rifles', 86, 13, 2); put('n_ammo', 89, 13, 2); put('d_pallets', 88, 16); put('d_sandbags', 91, 16, 2); box('crate', 94, 13, [{ id: 'medkit', n: 2 }, { id: 'bandage', n: 2 }, { id: 'grenade', n: 3 }]); box('crate', 86, 16, [{ id: 'a545', n: 60 }, { id: 'a762', n: 60 }, { id: 'a9', n: 60 }, { id: 'a12', n: 20 }]); lamp(88, 13.5); lamp(95, 13.5);
+  blocks(m, 97, 14, 1, 2, 'trn');
+  // спальный вагон: темно
+  put('b_bunk', 120, 13, 2); put('b_bunk', 124, 13, 2); put('b_bunk', 128, 16, 2); put('d_pallets', 123, 16); put('s_bench', 126, 16, 2); put('b_bunk', 130, 13, 2); box('medbag', 132, 16, [{ id: 'medkit', n: 2 }, { id: 'bandage', n: 3 }]); lamp(121, 14.5, 34);
+  blocks(m, 118, 14, 1, 2, 'trn');
+  // лес
+  put('d_logs', 138, 13, 2); put('d_logs', 141, 16, 2); put('d_sandbags', 144, 13, 2); box('crate', 146, 16, [{ id: 'medkit', n: 1 }, { id: 'a545', n: 60 }, { id: 'a762', n: 40 }]); lamp(142, 13.5, 50);
   // орудие: башня посередине, проходы по краям
-  const t = obj(m, 'decor', 71, 15, { spr: 'tr_turret', solid: false }); t.x = 73 * T; t.y = 16 * T - 2; t.cells = 4; blocks(m, 71, 14, 4, 2, 'o');
-  put('d_sandbags', 68, 13, 2); put('d_sandbags', 77, 16, 2); put('d_sandbags', 68, 16, 2); box('crate', 76, 13, [{ id: 'medkit', n: 2 }, { id: 'a545', n: 60 }, { id: 'grenade', n: 2 }]); lamp(78, 13.5, 50); lamp(67, 13.5, 50);
+  const t = obj(m, 'decor', 106, 15, { spr: 'tr_turret', solid: false }); t.x = 108 * T; t.y = 16 * T - 2; t.cells = 4; blocks(m, 106, 14, 4, 2, 'o'); m.turret = t;
+  put('d_sandbags', 102, 13, 2); put('d_sandbags', 112, 16, 2); box('crate', 113, 13, [{ id: 'medkit', n: 2 }, { id: 'a545', n: 60 }, { id: 'a762', n: 60 }, { id: 'grenade', n: 2 }]); lamp(114, 13.5, 50); lamp(101, 13.5, 50);
   // Машинист
-  box('safe', 95, 13); box('pc', 90, 13); box('cabinet', 86, 13); put('d_sandbags', 85, 15, 2); put('d_sandbags', 89, 16, 2); put('d_pallets', 93, 15); box('crate', 84, 16, [{ id: 'a545', n: 40 }, { id: 'a762', n: 30 }, { id: 'medkit', n: 1 }]); lamp(86, 13.5); lamp(94, 13.5, 62, '255,190,120');
-  for (const [x, y, w] of [[25, 14, 'pm'], [28, 13, 'pm'], [41, 14, 'pm'], [45, 15, 'pm'], [55, 14, 'pm'], [60, 14, 'toz'], [70, 13, 'pm'], [78, 15, 'kedr']]) enemy(m, x, y, { w });
-  enemy(m, 89, 14, { guard: 'rail', w: 'kedr' }); enemy(m, 94, 14, { boss: 'rail', w: 'ak74' });
+  box('safe', 163, 13); box('pc', 158, 13); box('cabinet', 154, 13); put('d_sandbags', 153, 15, 2); put('d_sandbags', 157, 16, 2); put('d_pallets', 161, 15); box('crate', 152, 16, [{ id: 'a545', n: 40 }, { id: 'a762', n: 30 }, { id: 'medkit', n: 1 }]); lamp(154, 13.5); lamp(162, 13.5, 62, '255,190,120');
+  for (const [x, y, w] of [[25, 14, 'pm'], [28, 13, 'pm'], [41, 14, 'pm'], [55, 14, 'kedr'], [61, 14, 'toz'], [80, 14, 'kedr'], [88, 14, 'pm'], [93, 14, 'mp133'],
+    [111, 13, 'ak74'], [122, 15, 'pm'], [127, 14, 'mp133'], [131, 15, 'kedr'], [143, 14, 'ak74']]) enemy(m, x, y, { w });
+  enemy(m, 157, 14, { guard: 'rail', w: 'kedr' }); enemy(m, 162, 14, { boss: 'rail', w: 'ak74' });
   m.start = { x: 17 * T + 8, y: 15 * T + 8 };
   return m;
 }
 
 // ---------- Начало ----------
 // зовётся из startScene: земля карты уходит на петлю, а S.ground становится палубой поезда — кровь и гильзы ложатся только на неё
-function trainSetup(snap) {
+function trainSetup(snap, cp) {
   const m = S.m, W = m.w * T * 2, H = m.h * T * 2, deck = cnv(W, H), g = deck.getContext('2d'); g.scale(2, 2);
-  const back = Object.assign({}, m, { ground: m.wild, block: new Array(m.w * m.h).fill(0), objs: [] });
-  S.train = { snap, t: 0, land: chaseLoop(renderGround(back, m.seed)), V: TR_V, away: 0, far: 0, scroll: 0, cut: null, fuse: null, tun: null, dark: 0, clack: 0, out: null, say: 0, wag: m.wag };
+  const wild = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < TR_LAND; x++) wild.push(m.wild[y * m.w + x]);
+  const back = Object.assign({}, m, { w: TR_LAND, ground: wild, block: new Array(TR_LAND * m.h).fill(0), objs: [] });
+  S.train = { snap, t: 0, land: chaseLoop(renderGround(back, m.seed)), V: TR_V, away: 0, far: 0, scroll: 0, cut: null, fuse: null, tun: null, dark: 0, clack: 0, out: null, say: 0, wag: m.wag, cars: [], shells: [], waves: [], col: 0 };
   const hd = WTEX.wood_side && WTEX.g_floor;
   for (const w of m.wag) {
     const x = w.x * T, y = TR_Y * T, iron = w.wall === 'trn'; // доски или стальной настил
@@ -86,7 +107,9 @@ function trainSetup(snap) {
   for (const c of S.conts) c.wg = inTrain(c);
   for (const e of S.enemies) e.wg = inTrain(e);
   for (const l of S.lights) { const y = l.gy ?? l.y; if (y > 11 * T && y < 19 * T) l.wg = inTrain(l); else { l.bx = l.x; l.poly = ring(l.r); } }
-  S.timer = 12 * 60; S.player.aim = 0; trainScenery();
+  S.timer = S.timer0 = 20 * 60; S.player.aim = 0; trainScenery();
+  { const b = trainBoss(); if (b) b.max = b.hp = Math.round(b.hp * 1.2); }
+  if (cp) { trainResume(cp); return; }
   log('Дед: «Запрыгнул? Молодец, сынок! Паровоз впереди, пробивайся по вагонам. Шашка у тебя за пазухой, её под тендер.»', 'radio');
 }
 
@@ -134,22 +157,26 @@ function updateTrain(dt) {
     if (p.x < 47.7 * T) { Q.lost = true; die('Хвост отцепили вместе с тобой. Поезд ушёл.'); } sealWagon(0); sealWagon(1);
     if (!Q.lost) log('Дед: «Хвост отстал. Ну, теперь только вперёд, сынок.»', 'radio');
   }
-  if (!Q.tunOn && p.x > 65 * T) { Q.tunOn = true; const a = S.cam.x + VW + 420; Q.tun = { a, b: a + TR_TUN }; log('Дед: «Впереди тоннель! Темно будет, как у меня в погребе. Башку береги.»', 'radio'); }
-  if (!Q.bossDown && !trainBoss()) { Q.bossDown = true; radioCut(); log('Дед: «Машинист готов? Тогда шашку под тендер, и бегом назад, к орудию. Оттуда прыгнешь.»', 'radio'); Q.bomb = trainSpot('bomb', TR_LOCO * T - 5, 15 * T + 6); }
+  trainEvents(dt); if (p.dead) return;
+  if (!Q.tunOn && p.x > 119 * T) { Q.tunOn = true; const a = S.cam.x + VW + 420; Q.tun = { a, b: a + TR_TUN }; log('Дед: «Впереди тоннель! Темно будет, как у меня в погребе. Башку береги.»', 'radio'); }
+  if (!Q.bossDown && !trainBoss()) { Q.bossDown = true; radioCut(); log('Дед: «Машинист готов? Тогда шашку под тендер, и бегом назад, на платформу с лесом. Оттуда прыгнешь.»', 'radio'); Q.bomb = trainSpot('bomb', TR_LOCO * T - 5, 15 * T + 6); }
   const next = Q.fuse != null ? Q.jump : Q.bomb; if (radioT && next && dist(next, p) < 40) { // E здесь нужна для дела
     radioQ.length = 0; radioClose(); }
   if (Q.fuse != null) {
+    if (!Q.last && Q.fuse < TR_FUSE - 3) { Q.last = 1; trainCar('gun', 142); }
     const s = Math.ceil(Q.fuse); Q.fuse -= dt; if (Math.ceil(Q.fuse) < s && s <= 10) SFX.tone(980, 0.06, 0.07, 'square');
     if (Q.fuse <= 0) { Q.fuse = null; chaseBang(lx + 20, 16 * T); chaseBang(p.x + 20, p.y); die('Взорвался вместе с бронепоездом.'); }
   }
 }
-const trainPrompt = o => o.act === 'bomb' ? '[E] Заложить шашку под тендер' : '[E] Прыгать!';
+const trainPrompt = o => ({ bomb: '[E] Заложить шашку под тендер', jump: '[E] Прыгать!', weld: '[E] Заложить заряд под дверь', gun: S.train.gun ? '[E] Отойти от орудия' : '[E] Встать к орудию' })[o.act];
 function trainUse(o) {
   const Q = S.train;
+  if (o.act === 'gun') { trainMan(!Q.gun); return; }
+  if (o.act === 'weld') { S.search = { t: 0, dur: 2, label: 'Закладываю заряд…', done: () => { m1(o); Q.weld = 16; Q.weldT = 16; SFX.tone(660, .2, .08, 'square'); log('Дверь рванёт через 16 секунд. С хвоста лезут, держись!', 'red'); trainCar('board', 74); Q.waves.push({ t: 6, a: ['board', 78] }); } }; return; }
   if (o.act === 'bomb') { S.search = { t: 0, dur: 3, label: 'Закладываю шашку…', done: () => {
-    m1(o); S.m.objs.push({ type: 'decor', spr: 'q_charge', x: o.x + 3, y: o.y - 2, tx: o.tx, ty: o.ty, wg: 4 }); Q.fuse = TR_FUSE; if (Q.tun) Q.tun.b = Math.min(Q.tun.b, S.cam.x + VW + 600); Q.jump = trainSpot('jump', 74.5 * T, 17 * T - 3); SFX.tone(660, 0.2, 0.08, 'square');
-    log('Фитиль горит! Беги к орудийной платформе и прыгай', 'red'); log('Дед: «Горит? Беги, чего стоишь!»', 'radio');
-    for (let i = 0, n = moreFoes(2); i < n; i++) { const e = mkEnemy({ tx: 50 + i * 2, ty: 14 + i % 2, w: ['kedr', 'mp133', 'ak74'][i % 3] }, 'raid'); Object.assign(e, { wg: 2, state: 'search', last: { x: 84 * T, y: 15 * T }, wait: 0 }); S.enemies.push(e); } } }; return; }
+    m1(o); S.m.objs.push({ type: 'decor', spr: 'q_charge', x: o.x + 3, y: o.y - 2, tx: o.tx, ty: o.ty, wg: TR_LAST }); Q.fuse = TR_FUSE; if (Q.tun) Q.tun.b = Math.min(Q.tun.b, S.cam.x + VW + 600); Q.jump = trainSpot('jump', 143 * T, 17 * T - 3); SFX.tone(660, 0.2, 0.08, 'square');
+    log('Фитиль горит! Беги на платформу с лесом и прыгай', 'red'); log('Дед: «Горит? Беги, чего стоишь!»', 'radio');
+    for (let i = 0, n = moreFoes(2); i < n; i++) { const e = mkEnemy({ tx: 124 + i * 2, ty: 14 + i % 2, w: ['kedr', 'mp133', 'ak74'][i % 3] }, 'raid'); Object.assign(e, { wg: 6, state: 'search', last: { x: 152 * T, y: 15 * T }, wait: 0 }); S.enemies.push(e); } } }; return; }
   // прыжок
   const p = S.player; S.heal = S.search = null; closePanel(); m1(o); p.reload = 0; Q.fuse = null; Q.out = { t: 0, y: p.y }; S.bullets = []; for (let i = 0; i < WAG.length; i++) freeWagon(i); S.m.block.fill('low');
   for (const e of S.enemies) e.away = true; radioCut(); SFX.noise(0.3, 900, 0.2);
@@ -171,23 +198,101 @@ function trainJump(dt) {
 // враг в ещё не открытом вагоне не бежит на шум через весь поезд
 // и не замечает героя издалека через открытые двери, пока тот не подошёл или не попал в него
 const trainIdle = e => !!S.train && !e.dead && e.wg > S.train.far && e.hp >= (e.max || e.hp) && dist(e, S.player) > 100;
-const trainDeaf = e => !!S.train && !e.boss && e.wg > S.train.far || !!S.train && e.boss && S.train.far < 4;
+const trainDeaf = e => !!S.train && !e.boss && e.wg > S.train.far || !!S.train && e.boss && S.train.far < TR_LAST;
 // обратный отсчёт в большом окошке эвакуации: [заголовок, секунды, доля, подпись]
 function trainClock() {
   const Q = S.train; if (!Q || S.player.dead) return null;
-  if (Q.fuse != null) return ['ВЗРЫВ ЧЕРЕЗ', Q.fuse, Q.fuse / TR_FUSE, 'Беги к орудийной платформе и прыгай'];
+  if (Q.fuse != null) return ['ВЗРЫВ ЧЕРЕЗ', Q.fuse, Q.fuse / TR_FUSE, 'Беги на платформу с лесом и прыгай'];
+  if (Q.weld > 0) return ['ДВЕРЬ РВАНЁТ', Q.weld, Q.weld / Q.weldT, 'Держись, лезут с хвоста'];
   if (Q.cut > 0 && S.player.x < 48 * T) return ['ХВОСТ ОТЦЕПЛЯЮТ', Q.cut, Q.cut / TR_CUT, 'Беги вперёд, в следующий вагон'];
   return null;
 }
 function trainText() {
   const Q = S.train; if (Q.out) return 'Бронепоезд уходит без тебя';
-  if (Q.fuse != null) return 'Прыгай с орудийной платформы, пока не рвануло';
+  if (Q.fuse != null) return 'Прыгай с платформы с лесом, пока не рвануло';
   if (Q.bossDown) return 'Машинист мёртв\n• Заложи шашку под тендер паровоза';
-  return `Доберись до паровоза\n• Вагон ${wagOf(S.player.x) + 1} из ${WAG.length}: ${WAG[wagOf(S.player.x)].n.toLowerCase()}` + (Q.far >= 4 ? '\n• Убей Машиниста' : '');
+  if (Q.gun) return 'Бей из орудия по грузовикам' + (Q.door ? '' : '\n• Выбей дверь спального вагона') + '\n• [E] отойти';
+  if (Q.far === TR_GUN && !Q.door) return 'Дверь впереди заперта\n• Встань к орудию и выбей её';
+  if (Q.weldSpot && !Q.weldOk) return Q.weld > 0 ? 'Держись, пока не рванёт дверь' : 'Дверь заварена\n• Заложи заряд';
+  return `Доберись до паровоза\n• Вагон ${wagOf(S.player.x) + 1} из ${WAG.length}: ${WAG[wagOf(S.player.x)].n.toLowerCase()}` + (Q.far >= TR_LAST ? '\n• Убей Машиниста' : '');
 }
 function trainMarks(sx, sy) {
-  const Q = S.train; if (Q.out || S.player.dead) return; const o = Q.fuse != null ? Q.jump : Q.bomb;
-  if (o) arrowTo(o.x, o.y, sx, sy, Q.fuse != null ? '#ff5a4a' : '#e3b341'); else if (Q.far < 4) { const w = WAG[wagOf(S.player.x)]; arrowTo((w.x + w.w + 1) * T, 15 * T, sx, sy, '#e3b341'); }
+  const Q = S.train; if (Q.out || S.player.dead) return; const o = Q.fuse != null ? Q.jump : Q.bomb || (!Q.weldOk && !(Q.weld > 0) && Q.weldSpot) || (Q.far === TR_GUN && !Q.door && !Q.gun && Q.gunSpot);
+  for (const c of Q.cars) if (c.x < sx + 10) arrowTo(c.x, c.y - 30, sx, sy, '#ff9a4a');
+  for (const q of Q.shells) { ctx.save(); ctx.translate(q.x - sx, q.y - sy); ctx.rotate(q.a); P(ctx, '#ffdf9a', -9, -2, 10, 3); P(ctx, '#ff9a3a', -16, -1, 7, 2); ctx.restore(); }
+  if (o) arrowTo(o.x, o.y, sx, sy, Q.fuse != null ? '#ff5a4a' : '#e3b341'); else if (Q.gun && !Q.door) arrowTo(118.5 * T, 15 * T, sx, sy, '#e3b341'); else if (Q.far < TR_LAST && !Q.gun) { const w = WAG[wagOf(S.player.x)]; arrowTo((w.x + w.w + 1) * T, 15 * T, sx, sy, '#e3b341'); }
+}
+
+// ---------- Погоня, орудие, двери ----------
+// грузовик догоняет поезд по дороге и ровняется с клеткой at. gun — двое стрелков над кузовом, board — десант прыгает на платформу и грузовик отстаёт
+function trainCar(kind, at) {
+  const Q = S.train, c = { kind, at: at * T, x: Math.min(S.cam.x, at * T - 300) - 130, y: TR_CAR.y, hp: TR_CAR.hp, t: 0, v: 0, wob: Math.random() * 6 }; Q.cars.push(c);
+  if (kind === 'gun') for (const k of [-32, -12]) { const e = mkEnemy({ tx: 1, ty: 1, w: k < -20 ? 'ak74' : 'kedr' }, 'raid'); Object.assign(e, { car: c, k, wg: -1, x: c.x + k, y: c.y - 27, still: true, state: 'combat', fireT: 1 + Math.random(), armor: null }); S.enemies.push(e); }
+  SFX.noise(.8, 180, .14);
+}
+// ход врага на грузовике и в прыжке; true — обычный ИИ не нужен
+function trainFoe(e, dt) {
+  const p = S.player;
+  if (e.hop) { const h = e.hop; h.t += dt; const k = Math.min(1, h.t / .55); e.x = h.x0 + (h.x1 - h.x0) * k; e.y = h.y0 + (h.y1 - h.y0) * k - Math.sin(k * Math.PI) * 22; e.moving = true; e.anim += dt * 6; if (k >= 1) { e.hop = null; e.y = h.y1; e.home = { x: e.x, y: e.y }; SFX.noise(.06, 240, .2); } return true; }
+  if (!e.car) return false; const c = e.car; e.x = c.x + e.k; e.y = c.y - 27; e.cool -= dt; e.fireT -= dt; if (e.reload > 0) { e.reload = 0; e.weapon.mag = magOf(e.weapon); }
+  const on = !p.dead && !c.leave && c.x > S.cam.x - 10 && dist(e, p) < 330 && shotClear(S.m, e.x, e.y - 2, p.x, p.y - 2); raiseTo(e, on, dt); turnTo(e, Math.atan2(p.y - e.y, p.x - e.x), dt, 8);
+  if (on && e.fireT <= 0 && e.cool <= 0 && e.raise > .8) { const wd = WEAPONS[e.weapon.id]; fire(e, e.aim, wd, wd.spread * 1.6 + .06 * TR_CAR.gun); e.weapon.mag = 20; e.cool = wd.rate * 1.4; if (++e.burst >= 5) { e.burst = 0; e.fireT = 1.1 + Math.random() * .9; } }
+  return true;
+}
+function trainCarHit(c, dmg) { if (c.dead) return; c.hp -= dmg; c.hit = S.t + .06; if (c.hp > 0) return; c.dead = true; c.leave = true; chaseBang(c.x, c.y - 10); chaseBang(c.x - 24, c.y - 16); S.slow = .2; for (const e of S.enemies) if (e.car === c && !e.dead) killEnemy(e); S.kills++; bodyOff(); }
+const bodyOff = () => { S.conts = S.conts.filter(c => !(c.body && c.body.car)); }; // убитый в кузове остаётся в кузове
+// пуля героя попала в грузовик
+function trainHit(b) { if (b.team !== 0) return false; const c = S.train.cars.find(c => !c.dead && Math.abs(b.x - c.x) < 45 && b.y > c.y - 40 && b.y < c.y - 2 && !(b.y < c.y - 26 && b.x < c.x)); if (!c) return false; trainCarHit(c, b.dmg); for (let i = 0; i < 3; i++) S.parts.push({ k: 'spark', x: b.x, y: b.y + 8, z: 8, vx: (Math.random() - .5) * 90, vy: 20, vz: 40, t: .25 }); return true; }
+function trainBlast(x, y, own) {
+  const Q = S.train; if (own.team) return; for (const c of Q.cars) if (Math.hypot(c.x - x, c.y - 16 - y) < 74) trainCarHit(c, 400);
+  if (!Q.door && Math.hypot(118.5 * T - x, 15 * T - y) < 56) { Q.door = true; trainOpen(118); log('Дверь вынесло! Дальше спальный вагон', 'acc'); if (Q.gun) trainMan(false); }
+}
+function trainOpen(x) { blocks(S.m, x, 14, 1, 2, 0); S.reach = null; for (const l of S.lights) if (l.bx == null) l.poly = lightPoly(l); chaseBang(x * T + 8, 15 * T); }
+// герой у пушки: снаряд рвётся там, куда навёл
+function trainMan(on) { const Q = S.train; Q.gun = on ? { id: 'rpg', mag: 1, mods: {} } : null; Q.held = true; if (on) { S.player.x = 108 * T; S.player.y = 16 * T + 13; } S.heal = S.search = null; S.player.reload = 0; syncHand(); SFX.pick(); if (on && !Q.manned) { Q.manned = true; log('Дед: «Вот это калибр! Целься по грузовикам, а потом дверь вышиби.»', 'radio'); } }
+function trainHold(mv) { const Q = S.train; if (!Q.gun) return false; if (!mv) Q.held = false; if (mv && !Q.held) { trainMan(false); return false; } return true; }
+function trainShot() {
+  const Q = S.train, p = S.player, a = p.aim, x = 108 * T, y = 14 * T, tx = aimX() + S.cx, ty = aimY() + S.cy + 6, b = Math.atan2(ty - y, tx - x); Q.shells.push({ x: x + Math.cos(b) * 34, y: y + Math.sin(b) * 34, tx, ty, a: b });
+  S.st.shots++; S.st.pellets++; p.cool = .95; Q.kick = 1; SFX.boom({ v: .6, pan: 0, muff: false }); S.shake = 6; kickCam(-Math.cos(b) * 5, -Math.sin(b) * 5); S.parts.push({ k: 'flash', cls: 'boom', lr: 90, x: x + Math.cos(b) * 40, y: y + Math.sin(b) * 40, t: .09, a: 0, z: 0 }); puff(x + Math.cos(b) * 44, y + Math.sin(b) * 44, 6, '#b9b4a8', 4, .5, 0, .7);
+}
+function trainEvents(dt) {
+  const Q = S.train, p = S.player, at = wagOf(p.x); Q.kick = Math.max(0, (Q.kick || 0) - dt * 4);
+  if (p.hp < (Q.hp ?? p.hp) - .5) Q.calm = 0; else Q.calm = (Q.calm || 0) + dt; if (Q.calm > 3.5 && !p.bleed && p.hp < p.max * .8) p.hp += 9 * dt; Q.hp = p.hp; // в затишье герой приходит в себя: поезд длинный
+  for (const w of Q.waves) if ((w.t -= dt) <= 0) trainCar(...w.a); Q.waves = Q.waves.filter(w => w.t > 0);
+  // платформа с горючим: первая погоня
+  if (!Q.ev3 && p.x > 68 * T) { Q.ev3 = 1; trainCar('gun', 72); Q.waves.push({ t: 5, a: ['board', 77] }); log('Дед: «За вами хвост! Грузовики по насыпи! Бей по кабине. И не стой у бочек, рванут.»', 'radio'); }
+  if (!Q.weldSpot && Q.far >= TR_ARS) { Q.weldSpot = trainSpot('weld', 96.5 * T, 15 * T + 6); }
+  if (Q.weld > 0 && (Q.weld -= dt) <= 0) { Q.weldOk = true; trainOpen(97); log('Дверь вынесло! Вперёд, к орудию', 'acc'); }
+  // орудие: колонна грузовиков
+  if (!Q.gunSpot && p.x > 101 * T) {
+    Q.gunSpot = trainSpot('gun', 108 * T, 16 * T + 12); trainCp = { save: trainSave(), kills: S.kills }; log('Половина пути: погибнешь дальше, начнёшь отсюда', 'acc');
+    const n = moreFoes(5); for (let i = 0; i < n; i++) Q.waves.push({ t: 3 + i * 6.5, a: [i === 3 ? 'board' : 'gun', [103, 111, 106, 113, 104][i % 5]] }); log('Дед: «Целая колонна! А у тебя под носом пушка, вот и вставай к ней!»', 'radio');
+  }
+  // Машинист тормозит
+  const b = trainBoss(); if (b && !Q.brake && Q.far >= TR_LAST && b.hp < b.max * .55) { Q.brake = 2.4; radioCut(); log('Машинист: «Экстренное! Держись, гнида!»', 'radio'); SFX.noise(1.6, 2600, .22); SFX.tone(1900, 1.4, .05, 'sawtooth', 700);
+    for (let i = 0, n = moreFoes(2); i < n; i++) trainHop(137 * T, 20 * T, (138 + i * 3) * T, 14.7 * T, ['kedr', 'pm', 'kedr'][i % 3], { x: 152 * T, y: 15 * T }, 7); }
+  if (Q.brake > 0) { Q.brake -= dt; const k = Q.brake > 1.2 ? 1 : Q.brake / 1.2; Q.V = TR_V * (1 - .65 * Math.max(0, k)); S.shake = Math.max(S.shake, 3 * k); if (Q.brake > 1.5) for (const c of [p, ...S.enemies]) if (!c.dead && !c.car && !c.hop && Math.abs(c.x - p.x) < 300) moveChar(c, 95 * dt, 0); if (Q.brake <= 0) Q.V = TR_V; }
+  // снаряды
+  for (const q of Q.shells.slice()) { const dx = q.tx - q.x, dy = q.ty - q.y, d = Math.hypot(dx, dy), v = 760 * dt; if (d <= v) { Q.shells.splice(Q.shells.indexOf(q), 1); explode(q.tx, q.ty, S.player, { gun: 'rpg' }); } else { q.x += dx / d * v; q.y += dy / d * v; } }
+  // грузовики
+  for (const c of Q.cars) {
+    c.t += dt; if (c.dead) { c.x -= Q.V * dt; if (Math.random() < dt * 40) S.parts.push({ k: 'puff', c: '#24262a', a: .5, x: c.x, y: c.y, z: 26, dx: 0, dy: 0, up: 30, t: 1, T: 1, r: 4 }); continue; }
+    if (c.kind === 'gun' && c.t > 2 && !S.enemies.some(e => e.car === c && !e.dead) || c.t > 26 || Q.tun && Q.tun.a < c.x + 260) c.leave = true;
+    if (c.leave) { c.v = Math.max(-240, c.v - 160 * dt); c.x += c.v * dt; continue; }
+    let to = c.at + Math.sin(c.t * .7 + c.wob) * 14; for (const o of Q.cars) { if (o === c) break; if (!o.leave && Math.abs(to - o.x) < 106) to = o.x + (to < o.x ? -106 : 106); } const d = to - c.x; c.x += clamp(d * 1.6, -120, 190) * dt; c.y = TR_CAR.y + Math.sin(c.t * 9) * .7; if (Math.random() < dt * 16) S.parts.push({ k: 'puff', c: '#8a8478', a: .35, x: c.x - 44, y: c.y, z: 2, dx: 0, dy: 0, up: 8, t: .7, T: .7, r: 3 });
+    if (c.kind === 'board' && Math.abs(d) < TR_CAR.near) { c.ready = (c.ready || 0) + dt; if (c.ready > .7) { const n = moreFoes(2); bodyOff(); for (let i = 0; i < n; i++) trainHop(c.x - 30 + i * 14, c.y - 24, c.x - 30 + i * 22, 16.8 * T, ['kedr', 'pm', 'mp133'][i % 3], { x: p.x, y: p.y }, wagOf(c.x)); c.leave = true; log('Прыгают на поезд!', 'red'); } }
+  }
+  for (const c of Q.cars) if (c.x < S.cam.x - 260 && (c.dead || c.leave)) { c.gone = true; for (const e of S.enemies) if (e.car === c && !e.dead) e.dead = e.gone = true; }
+  Q.cars = Q.cars.filter(c => !c.gone); if (S.conts.length && S.conts.some(c => c.body && c.body.car)) bodyOff();
+}
+function trainHop(x0, y0, x1, y1, w, last, wg) { const m = S.m; let x = x1; for (let i = 0; i < 6 && solidPx(m, x, y1 - 3); i++) x += T; const e = mkEnemy({ tx: x / T | 0, ty: y1 / T | 0, w }, 'raid'); Object.assign(e, { x: x0, y: y0, wg, state: 'search', last, wait: 0, hop: { t: -Math.random() * .4, x0, y0, x1: x, y1 } }); S.enemies.push(e); return e; }
+
+// ---------- Середина пути ----------
+let trainCp = null; // { save, kills } — вещи и патроны на орудийной платформе
+const trainSave = () => { const hp = SAVE.hp; SAVE.hp = Math.max(Math.round(S.player.hp), Math.round(S.player.max * .7)); const s = JSON.stringify(SAVE); SAVE.hp = hp; return s; };
+function trainResume(cp) {
+  const Q = S.train, p = S.player; Q.cut = -1; Q.far = TR_GUN; Q.ev3 = 1; Q.weldOk = true; Q.weldSpot = {}; Q.t = 2; S.kills = cp.kills; p.x = 101.6 * T; p.y = 15 * T + 6; blocks(S.m, 97, 14, 1, 2, 0);
+  for (const e of S.enemies) if (e.wg < TR_GUN) e.dead = e.gone = true; for (const i of [0, 1]) { freeWagon(i); sealWagon(i); moveWagon(i, -1600); } log('Дед: «Очухался? Ты у орудия. Работаем дальше.»', 'radio');
 }
 
 // ---------- Отрисовка ----------
@@ -220,6 +325,8 @@ function trainDraw(L, sx, sy) {
     if (w.open) L.push([y0 + 8, () => trainBoard(x - sx, y0 - sy - 2, w.w * T, 8)]);
     if (w.art) for (const [cx, cy, t] of w.art) L.push([cy * T + T, () => { const h = t.height / 2; ctx.drawImage(hdSprite(t, DN), half(cx * T + w.off - sx), cy * T + T - h - sy, T, h); }]);
   }
+  for (const c of Q.cars) L.push([c.y, () => { const i = OBJ.n_ural; if (!i) return; P(ctx, 'rgba(0,0,0,.4)', c.x - 44 - sx, c.y - 3 - sy, 88, 5); if (c.dead) ctx.filter = 'brightness(.3)'; else if (c.hit > S.t) ctx.filter = 'brightness(1.7)'; ctx.drawImage(i, half(c.x - i.width / 4 - sx), half(c.y - i.height / 2 - sy), i.width / 2, i.height / 2); ctx.filter = 'none'; if (c.dead) for (let k = 0; k < 16; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], c.x - sx - 36 + Math.random() * 66 | 0, c.y - sy - 30 - Math.random() ** 2 * 26 | 0, 2, 3); }]);
+  if (Q.manned) L.push([16 * T - 1, () => { const p = S.player, a = Q.gun ? Math.atan2(aimY() + S.cy - 14 * T, aimX() + S.cx - 108 * T) : Q.gunA || Math.PI; if (Q.gun) Q.gunA = a; ctx.save(); ctx.translate(108 * T - sx, 14 * T - sy); ctx.rotate(a); const q = 6 * (Q.kick || 0); P(ctx, '#12150f', 14 - q, -4, 34, 8); P(ctx, '#5c6549', 15 - q, -3, 32, 5); P(ctx, '#7b8561', 15 - q, -3, 32, 1); P(ctx, '#12150f', 44 - q, -5, 7, 10); P(ctx, '#4c543d', 45 - q, -4, 5, 8); ctx.restore(); }]);
   const lx = TR_LOCO * T + Q.away, i = OBJ.tr_loco; if (lx < sx + VW + 20) L.push([y0 + 6 * T + 2, () => { P(ctx, 'rgba(0,0,0,.5)', lx - sx + 14, 18 * T - sy, 322, 20); if (Q.boom) ctx.filter = 'brightness(.35) saturate(.5)'; img(i, lx, TR_RAIL * T + 14 - i.height / 2); ctx.filter = 'none'; if (Q.boom) for (let k = 0; k < 40; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], lx - sx + 20 + Math.random() * 300 | 0, 18 * T - sy - 52 - Math.random() ** 2 * 40 | 0, 2, 3); }]);
 }
 // низкий борт платформы
@@ -229,17 +336,17 @@ function trainBoard(x, y, w, h) {
 }
 
 // ---------- Старт и конец ----------
-function trainStart() {
-  if (!specialOn('train')) return;
-  const snap = JSON.stringify(SAVE); SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); hideScreen(); startScene('raid', { loc: 'train', snap });
+function trainStart(cp) {
+  if (!specialOn('train')) return; if (!cp) trainCp = null;
+  const snap = JSON.stringify(SAVE); SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); if (cp) SAVE = JSON.parse(cp.save); hideScreen(); startScene('raid', { loc: 'train', snap, cp });
 }
-const trainFail = reason => missionFail(S.train.snap, 'ПОЕЗД УШЁЛ', reason, 'Живой… Я уж думал, увезли. У водокачки он опять сбавит ход. Отдышись, и попробуем ещё раз.', 'traingo');
+const trainFail = reason => missionFail(S.train.snap, 'ПОЕЗД УШЁЛ', reason, 'Живой… Я уж думал, увезли. У водокачки он опять сбавит ход. ' + (trainCp ? 'Отдышись, начнёшь от орудия.' : 'Отдышись, и попробуем ещё раз.'), 'traingo');
 function trainDone() {
   qState('ded').prog = 1; radioQ.length = 0; const report = raidReport(true, 'прыжок').replace('ЭВАКУАЦИЯ', 'БРОНЕПОЕЗД ВЗОРВАН').replace('</h1>', '</h1><div class="storyend"><b>Конец ветки</b><p>Поговори с Дедом на базе: он ждёт с наградой.</p></div>');
   SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); SAVE.hp = Math.max(1, Math.round(S.player.hp)); logRun('win'); bankCash(); arriveBase();
   questComic(() => showScreen(report));
 }
-const trainHTML = () => `<div class="loc sel story"><b>Бронепоезд</b>${dangerHTML(3)}<p>${WAG.length} вагонов на ходу, в голове Машинист. Пробейся к паровозу, заложи шашку и прыгай, пока не рвануло.</p><p class="dim">Назад дороги нет: выйти можно только прыжком в конце. Возьми патронов на долгий бой в тесноте, пригодится фонарь.</p></div>`;
+const trainHTML = () => `<div class="loc sel story"><b>Бронепоезд</b>${dangerHTML(3)}<p>${WAG.length} вагонов на ходу, в голове Машинист. Пробейся к паровозу через погоню, встань к орудию, заложи шашку и прыгай, пока не рвануло.</p><p class="dim">Назад дороги нет: выйти можно только прыжком в конце. Возьми патронов на долгий бой в тесноте, пригодится фонарь.</p></div>`;
 // проверка без прохождения: адрес игры с ?test=train. Настоящее сохранение не меняется
 function trainTest() {
   writeSave = () => {}; SAVE = JSON.parse(JSON.stringify(SAVE)); SAVE.prologue = true; const d = qState('ded'); for (const q of QUESTS.ded) if (q.id === 'tracks') break; else d.done[q.id] = 1; Object.assign(d, { active: true, cur: 'tracks', prog: 0 });
