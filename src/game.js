@@ -630,7 +630,7 @@ function updateBullets(dt) {
 }
 function damage(c, dmg, b) {
   if (S.chase && c === S.player) { heroShield(dmg, b); return; }
-  if (S.final && S.final.ride && c === S.player) dmg *= .4; // борта кузова
+  if (S.final && S.final.ride && c === S.player) dmg *= b.blast ? .15 : .3; // борта кузова: увернуться там нельзя
   if (S.train && S.train.gun && c === S.player) dmg *= .35; // за бронёй башни
   if (S.heli && S.heli.on && c === S.player && b.gun !== 'grenade') dmg *= HL.bags; // мешки вокруг «Утёса»
   if (c === S.friend) { friendHit(c, b); return; }
@@ -755,7 +755,7 @@ function updateEnemy(e, dt) {
           else e.cool = wd.rate * 2.5 + Math.random() * 0.5;
         } else { e.reload = wd.reload * modStat(e.weapon, 'rel') * 1.3; SFX.reloadGun(e.weapon, e.reload, 4, hear(e.x, e.y, 260), () => e.reload > 0 && !e.dead); if (!e.pmc && Math.random() < .4) bark(e, 'reload'); }
       }
-      if (e.nades > 0 && d > 60 && d < 150 && Math.random() < dt * 0.25) { e.nades--; lob(e, p.x + (Math.random() - .5) * 30, p.y + (Math.random() - .5) * 30); bark(e, 'nade'); log(e.bname + ' бросил гранату!', 'red'); }
+      if (e.nades > 0 && d > 60 && d < 150 && Math.random() < dt * 0.25 && !(S.final && !finNade())) { e.nades--; lob(e, p.x + (Math.random() - .5) * 30, p.y + (Math.random() - .5) * 30); bark(e, 'nade'); log(e.bname + ' бросил гранату!', 'red'); }
       e.strafe -= dt;
       if (e.strafe <= 0) { e.strafe = 0.5 + Math.random() * 1.2; e.sdir = [-1, 0, 1][Math.random() * 3 | 0]; }
       const ax = (p.x - e.x) / d, ay = (p.y - e.y) / d; let mx = -ay * e.sdir, my = ax * e.sdir;

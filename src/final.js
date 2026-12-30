@@ -100,10 +100,11 @@ function finalSetup(snap, cp) {
   const p = S.player, m = S.m; S.timer = S.timer0 = 20 * 60; S.final = { snap, stage: 0, far: 0, note: 0, waves: [], calm: 0, car: { x: (FIN.car) * T, y: 19 * T + 10, v: 0 } };
   p.aim = 0;
   for (const e of S.enemies) e.hold = e.home.x / T - 15; // на шум сбегаются, только когда герой подошёл: иначе вся карта соберётся в первом бою
-  if (cp) { S.kills = cp.kills; p.x = 71 * T; p.y = 18 * T; S.final.far = 68; S.final.stage = FIN_STAGES.findIndex(q => q.base); for (const e of S.enemies) if (e.x < 72 * T) e.dead = e.gone = true; }
+  if (cp) { S.kills = cp.kills; p.x = 71 * T; p.y = 18 * T; S.final.far = 68; S.final.stage = FIN_STAGES.findIndex(q => q.base); for (const e of S.enemies) if (e.x < 72 * T) e.dead = e.gone = true; if (cp.ride) { S.final.stage++; S.final.hold = 0; } }
   S.squad = SQUAD.map(A => mkAlly(A, p.x + A.at[0], p.y + A.at[1]));
   const O = { n: 'Второй отряд', spr: () => SPR.ours, w: 'ak74', mods: { sight: 'reddot' }, hp: 220, dmg: 0.45, spd: 1, say: ['Сюда! К нам!', 'Прикрываем мост!', 'Давай, давай, давай!'] };
   S.allies = [...S.squad, ...m.ours.map(([x, y]) => mkAlly(O, x * T + 8, y * T + 12, { post: true, aim: Math.PI }))];
+  if (cp && cp.ride) finBoard();
 }
 const squadLeft = () => S.squad.filter(a => a.down > 0 || dist(a, S.player) > 190);
 // кого атакует враг: ближайший из тех, кого видит, иначе ближайший; на отряд отвлекаются охотнее, чем на героя; пересмотр раз в 0.4 с
@@ -185,6 +186,8 @@ function updateFinal(dt) {
   const st = FIN_STAGES[F.stage]; if (!st || F.far < st.x || S.t < 1) return;
   F.stage++; st.say.forEach(s => log(s, 'radio')); if (st.go) st.go(); if (st.wave) chase(moreFoes(st.wave));
 }
+// гранаты врагов: в кузов не бросают (там не увернуться), пешком — не чаще одной за 7 секунд на всех
+function finNade() { const F = S.final; if (F.ride || S.t < (F.nadeT || 0)) return false; F.nadeT = S.t + 7; return true; }
 // погоня: наёмники выбегают на дорогу позади, за краем экрана
 // side 1 — впереди
 function chase(n, side = -1) {
@@ -204,7 +207,10 @@ const finalPrompt = o => o.act === 'mine' ? '[E] Снять заряд' : '[E] �
 function finalUse(o) {
   const F = S.final, drop = () => S.m.objs.splice(S.m.objs.indexOf(o), 1);
   if (o.act === 'mine') { S.search = { t: 0, dur: 2.5, label: 'Снимаю заряд…', done: () => { drop(); S.m.mines.splice(S.m.mines.indexOf(o), 1); SFX.pick(); const n = S.m.mines.length; if (n) log(`Заряд снят. Осталось: ${n}`, 'acc'); else { blocks(S.m, FIN.river, FIN.road, 1, 4, 0); S.reach = null; F.clear = true; radioCut(); log('Дед: «Чисто! Бегом через мост!»', 'radio'); } } }; return; }
-  drop(); F.ride = { stop: 0, wait: 0, t: 0 }; F.gun = { id: 'pkm', n: 1, mag: 100, mods: {} }; S.heal = S.search = null; S.player.reload = 0; syncHand(); blocks(S.m, FIN.car - 3, 18, 6, 1, 0);
+  drop(); finBoard();
+}
+function finBoard() {
+  const F = S.final; finalCp = { save: gromSave(), kills: S.kills, ride: true }; F.ride = { stop: 0, wait: 0, t: 0 }; F.gun = { id: 'pkm', n: 1, mag: 100, mods: {} }; S.heal = S.search = null; S.player.reload = 0; syncHand(); blocks(S.m, FIN.car - 3, 18, 6, 1, 0);
   S.squad.forEach((a, i) => { if (a.down > 0) allyUp(a, .6); a.fix = null; if (i === 1) a.hide = true; else a.ride = i ? -3 : -38; a.path = null; }); log('Шмель: «Держись крепче! Завалы буду таранить, но сперва уберите тех, кто за ними!»', 'radio');
 }
 // «Урал» идёт по трассе, у завала ждёт, пока герой расчистит обочины, потом таранит; в конце подрывается на мине
@@ -252,7 +258,7 @@ function finalStart(cp) {
   if (!specialOn('final')) return; if (!cp) finalCp = null;
   cpStart('final', cp);
 }
-const finalFail = reason => missionFail(S.final.snap, 'ПРОРЫВ СОРВАЛСЯ', reason, finalCp ? 'Живой? Дышит! До автобазы мы дорогу знаем. Отдышись, и начнём от неё.' : 'Живой? Дышит! Тащите назад, в бункер. Отлежится, и пойдём ещё раз.', 'finalgo');
+const finalFail = reason => missionFail(S.final.snap, 'ПРОРЫВ СОРВАЛСЯ', reason, finalCp && finalCp.ride ? 'Живой? Дышит! „Урал“ на ходу. Отдышись, и сразу в кузов.' : finalCp ? 'Живой? Дышит! До автобазы мы дорогу знаем. Отдышись, и начнём от неё.' : 'Живой? Дышит! Тащите назад, в бункер. Отлежится, и пойдём ещё раз.', 'finalgo');
 // провал особого задания: сохранение как до выхода, again — действие кнопки «Ещё раз»
 // выход на миссию с начала (cp пуст) или с её середины. Опыт и вещи в отчёте и журнале считаются от состояния до выхода, а не от середины: иначе провал пишет в журнал минус
 function cpStart(loc, cp) {
