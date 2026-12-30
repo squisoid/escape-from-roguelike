@@ -611,7 +611,7 @@ function updateBullets(dt) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
       const h = b.far ? 8 + b.lift * Math.min(1, (b.fly += Math.hypot(b.vx, b.vy) * dt / steps) / b.far) : 8; // высота пули над землёй
       if (b.shot && rangeHit(b, b.y - b.vy * dt / steps)) { dead = true; break; }
-      if (!b.air && bulletSolid(S.m, Math.floor(b.x / T), Math.floor((b.y + h) / T))) {
+      if (b.air ? S.sn && snStop(b, Math.floor(b.x / T), Math.floor((b.y + h) / T)) : bulletSolid(S.m, Math.floor(b.x / T), Math.floor((b.y + h) / T))) {
         bulletImpact(b, b.x, b.y + h, h, b.x - b.vx * dt / steps, b.y + h - b.vy * dt / steps); shotBarrel(Math.floor(b.x / T), Math.floor((b.y + h) / T), b);
         dead = true; break;
       }
