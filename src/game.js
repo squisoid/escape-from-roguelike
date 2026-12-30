@@ -2095,7 +2095,7 @@ function camera(dt, snap) {
   ty = H < VH ? (H - VH) / 2 : clamp(ty, -pad, H - VH + pad);
   if (S.chase) { const J = S.chase.J; tx = J.x - VW * S.chase.camK + (mouse.x - VW / 2) * look * 0.6; ty = CH_MID + (J.y - CH_MID) * 0.4 - 14 - VH / 2 + (mouse.y - VH / 2) * look * 0.6; } // джип правее середины: погоня идёт слева
   if (S.train && S.train.out) { const q = clamp((S.train.out.t - .8) / 1.2, 0, 1); tx += (TR_LOCO * T + S.train.away - VW * .4 - tx) * q; ty += ((TR_Y + 3) * T - VH * .5 - ty) * q; } // прыгнул: камера догоняет паровоз
-  if (S.sn) { const D = S.sn.D; tx = clamp(p.x + (D.x - p.x) * .45 + (mouse.x - VW / 2) * .55 - VW / 2, 0, Math.max(0, W - VW)); ty = clamp(p.y - VH * .72 + (mouse.y - VH / 2) * .35, 0, Math.max(0, H - VH)); } // с крыши: взгляд между героем и Дедом
+  if (S.sn) { const D = S.sn.D; tx = clamp(p.x + (D.x - p.x) * .45 + (mouse.x - VW / 2) * .55 - VW / 2, 0, Math.max(0, W - VW)); ty = clamp(p.y - VH * .72 + (D.y - p.y) * .22 + (mouse.y - VH / 2) * .35, 0, Math.max(0, H - VH)); } // с крыши: взгляд между героем и Дедом
   const k = snap ? 1 : Math.min(1, dt * 8);
   S.cam.x += (tx - S.cam.x) * k; S.cam.y += (ty - S.cam.y) * k;
   if (S.holdT > 0 && !snap) { // у края карты кадр упирается сразу, а сдвиг берёт на себя курсор
