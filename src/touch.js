@@ -140,7 +140,7 @@ function touchHUD(it) {
   show($('tL'), TC.L, 1.3); show($('tR'), TC.R, 0.8);
   $('tR').classList.toggle('hidden', !shootOk()); $('tRel').classList.toggle('hidden', !shootOk() || !w);
   $('tUse').classList.toggle('on', !!it && !p.dead);
-  const a = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) + '/' + (inRange() || WEAPONS[w.id].belt ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '', am = $('tAmmo'); if (am.textContent !== a) am.textContent = a;
+  const a = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) + '/' + (inRange() || S.sn || WEAPONS[w.id].belt ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '', am = $('tAmmo'); if (am.textContent !== a) am.textContent = a;
   $('tRel').classList.toggle('low', !!w && p.reload <= 0 && !inRange() && w.mag <= magOf(w) / 4);
   document.body.classList.toggle('atrange', inRange());
 }

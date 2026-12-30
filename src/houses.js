@@ -79,7 +79,7 @@ function houseArt(q, lock) {
     const rim = (x, y, w, h) => tile('wall_top', '#85877f', x % 90, y % 40, x, y, w, h);
     rim(1, 1, W - 2, 6); rim(1, 1, 6, RH - 2); rim(W - 7, 1, 6, RH - 2); P(g, 'rgba(255,255,255,.2)', 1, 1, W - 2, 1); P(g, 'rgba(255,255,255,.14)', 1, 1, 1, RH); P(g, LN, 7, 7, W - 14, 1); P(g, LN, 7, 7, 1, RH - 8); P(g, LN, W - 8, 7, 1, RH - 8);
     // будка выхода на крышу, вентиляция, антенна: низ картинки на линии yb
-    const S0 = [], yb = Math.min(RH - 8, 24 + (RH - 34) * .55) | 0;
+    const S0 = q.bare ? [[-1e4, 2e4]] : [], yb = Math.min(RH - 8, 24 + (RH - 34) * .55) | 0;
     const stand = (k, dy) => { const im = OBJ[k]; if (!im) return; const w = im.width; for (let t = 0; t < 30; t++) { const x = 16 + r() * (W - 32 - w) | 0; if (S0.every(p => x + w + 6 < p[0] || x > p[0] + p[1] + 6)) { S0.push([x, w]); if (k !== 'h_tv') P(g, 'rgba(0,0,0,.35)', x + w, yb + dy - im.height * .6, 7, im.height * .6); put(k, x, yb + dy - im.height); return; } } };
     stand('h_booth', 4); for (let i = 0, n = 1 + (W > 280); i < n; i++) stand(r() < .65 ? 'h_vent' : 'h_pipe', -r() * 8 | 0); if (r() < .75) stand('h_tv', 6);
   }
