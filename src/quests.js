@@ -1,7 +1,7 @@
 // Задания: список, проверка целей и задания-действия в рейде (поставить, запустить, вывести человека).
 
 // goal.type: fetch — принести на базу, kill, boss, extract, build,
-//   siege — оборона базы (siege.js), final — прорыв с отрядом (final.js),
+//   siege — оборона базы (siege.js), train — бронепоезд (train.js), captive — побег из плена (captive.js), final — прорыв с отрядом (final.js),
 //   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека (FRIENDS[who]) и вывести с собой, hunt — прийти на встречу, отбиться от засады и убить того, кто есть только в этом задании (HUNT[who]), crew — убить охрану босса, а его самого оставить живым и уйти, story — вынести предмет из сюжетного рейда STORY[k] и отдать
 // Шаг: spr/after — спрайт до и после, act — подсказка, work — подпись полосы, t — секунд работы, item — тратится из рюкзака,
 //   on — где стоит (rail — на рельсах, shore — на причале, wall — снаружи у стены дома, room — внутри у стены, без on — на открытом месте, но не на дороге; flat — в самой стене, пройти не мешает; w — ширина в клетках; spot — на местах самой карты, m.spots: { id, x, y, spr, after, act }; какие уже сделаны, помнит st.got), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
@@ -15,7 +15,7 @@ const QUESTS = {
       done: 'Гудит, родимый! Я уж забыл, как стены выглядят. Держи бинты, пригодятся.' },
     { id: 'scout', name: 'Разведка боем', text: 'Сходи на Окраину, глянь, что там творится, и вернись живым. Мне нужен глаз.', goal: { type: 'extract', loc: 'forest' }, reward: { money: 500, items: [['a9', 40]] },
       done: 'Вернулся на своих двоих, уже хорошо. Глаз у тебя есть, теперь и патроны будут.' },
-    { id: 'ambush', name: 'Место засады', text: 'Колонна, в которой ты ехал, шла не просто так. У командира был планшет, я слышал о нём по рации. Найди тайник у места засады на Окраине и принеси планшет мне.', goal: { type: 'story', k: 0 }, reward: { money: 2000, items: [['medkit', 1]] },
+    { id: 'ambush', name: 'Место засады', text: 'Колонна, в которой ты ехал, шла не просто так. У командира был планшет, я слышал о нём по рации. Найди на Окраине место засады, обыщи машину командира и принеси планшет мне.', goal: { type: 'story', k: 0 }, reward: { money: 2000, items: [['medkit', 1]] },
       done: 'Так… маршрут до военной базы и пометка: «Груз „Сокол“. Не допустить потери любой ценой». Твой позывной, сынок. В совпадения я не верю. И засаду вам готовили: кто-то знал маршрут.' },
     { id: 'bench', name: 'Верстак', text: 'Руки без инструмента — пустые. Собери верстак, будем мастерить.', goal: { type: 'build', m: 'workbench', l: 1 }, reward: { money: 400, items: [['tape', 2]] },
       done: 'Вот это дело. На изоленте, сынок, полстраны держится. Бери, не жалко.' },
@@ -28,13 +28,11 @@ const QUESTS = {
       done: 'Слышишь, капает? Нет, не крыша. Из крана! Сегодня чай пьём без экономии.' },
     { id: 'foreman', name: 'Голова Бригадира', text: 'Бригадир — главный у них. Пока он жив, покоя не будет.', goal: { type: 'boss', loc: 'zone', n: 1 }, reward: { money: 3000, items: [['pack2', 1]] },
       done: 'Без головы и руки притихнут. Рюкзак его людей, крепкий. Теперь твой.' },
-    { id: 'tracks', name: 'Конец ветки', text: 'Перехватил разговор: по железке бандитам гонят бронепоезд. Дойдёт сюда, и нам конец. Заложи две шашки на рельсы и отбегай, фитиль короткий.', give: 'Шашки в схроне. Не урони.',
-      goal: { type: 'do', loc: 'rail', n: 2, text: 'Взорвать пути', step: { spr: 'q_rail', after: 'q_charge', act: 'Заложить шашку', work: 'Закладываю шашку…', t: 4, item: 'qcharge', on: 'rail', boom: 7 } }, reward: { money: 3000, items: [['grenade', 4], ['a545', 60]] },
-      done: 'Аж кружка подпрыгнула! Теперь их бронепоезд ржаветь будет. А вот вагон связи на станции остался, туда мы ещё заглянем.' },
-    { id: 'cipher', name: 'Позывной «Сокол»', text: 'На станции застрял вагон связи. Если там остался шифроблокнот, прочтём, что было на планшете. Там Машинист шастает, осторожно. Блокнот неси мне.', goal: { type: 'story', k: 1 }, reward: { money: 4000, items: [['pso', 1]] },
+    { id: 'tracks', name: 'Конец ветки', text: 'Перехватил разговор: по железке бандитам гонят бронепоезд. Дойдёт сюда, и нам конец. Ведёт его Машинист. У водокачки поезд сбавляет ход, там и запрыгнешь на хвост. Пройди по вагонам до паровоза, сунь шашку под тендер и прыгай.', give: 'Шашка у тебя за пазухой. Не урони.',
+      goal: { type: 'train', loc: 'train' }, reward: { money: 5000, items: [['grenade', 4], ['a545', 60]] },
+      done: 'Аж кружка подпрыгнула! Был бронепоезд, стал металлолом. Конечная, дальше не идёт. А вот вагон связи на станции остался, туда мы ещё заглянем.' },
+    { id: 'cipher', name: 'Позывной «Сокол»', text: 'На станции застрял вагон связи. Если там остался шифроблокнот, прочтём, что было на планшете. Там ещё шастают путейцы Машиниста, осторожно. Блокнот неси мне.', goal: { type: 'story', k: 1 }, reward: { money: 4000, items: [['pso', 1]] },
       done: 'Расшифровал. «Сокол» — это кейс. И твой позывной, сынок: груз записали на тебя, а тебе не сказали. Колонну сдал свой: штаб ЧВК договорился с Полковником. Кейс сейчас на военной базе. Прицел возьми, пригодится.' },
-    { id: 'switchman', name: 'Стрелочник', text: 'На станции засел Машинист, швыряет гранаты во всё, что движется. Останови его.', goal: { type: 'boss', loc: 'rail', n: 1 }, reward: { money: 3500, items: [['grenade', 3]] },
-      done: 'Конечная, поезд дальше не идёт. Гранаты его, вернём по адресу.' },
     { id: 'kira', name: 'Свои не бросают', text: 'Поймал слабый сигнал из Города. Это Кира, связистка из твоей колонны. Живая! Прячется там с самой засады. Найди её и выведи, одна она не дойдёт. Брони на ней нет: одна пуля, и всё.',
       goal: { type: 'escort', loc: 'city', who: 'kira', text: 'Вывести Киру живой' }, reward: { money: 4000, items: [['reddot', 1], ['medkit', 2]] }, who: 'kira',
       done: 'Я думала, из колонны никого не осталось. Спасибо, что пришёл. Возьми прицел, я берегла его для своих. Рацией теперь займусь я.' },
@@ -46,7 +44,7 @@ const QUESTS = {
       done: 'Нам ответили! Слышишь? Там, снаружи, есть живые. Они спросили наш позывной, и я сказала: «Сокол».' },
     { id: 'colonel', name: 'Последний приказ', text: 'Полковник с военной базы — самый опасный из них. Справишься с ним — справишься с кем угодно.', goal: { type: 'boss', loc: 'military', n: 1 }, reward: { money: 6000, items: [['akm', 1], ['pso', 1]] },
       done: 'Значит, всё. Он ведь меня когда-то в сержанты произвёл… Забирай автомат, заслужил. Но кейс его ещё там.' },
-    { id: 'falcon', name: 'Последний рейс', text: 'Полковника больше нет, но кейс ещё на базе. Это наш билет отсюда. Забери кейс и уходи живым. И сразу ко мне.', goal: { type: 'story', k: 2 }, reward: { money: 10000, items: [['vest3', 1], ['svd', 1]] },
+    { id: 'falcon', name: 'Последний рейс', text: 'Полковника больше нет, но кейс ещё на базе: лежит в сейфе у него в кабинете. Это наш билет отсюда. Забери кейс и уходи живым. И сразу ко мне.', goal: { type: 'story', k: 2 }, reward: { money: 10000, items: [['vest3', 1], ['svd', 1]] },
       done: 'Вот он, твой тёзка. И наш билет. За эти документы штаб отдаст что угодно. Теперь торговаться будем мы! Броня и винтовка твои, лучшее, что у меня было.' },
     { id: 'signal', name: 'Условный знак', text: 'Штаб готов говорить о кейсе. Их катер подойдёт к Порту ночью и будет ждать знака: три огня на причалах. Зажги их. Только огонь увидят не одни они.', give: 'Факелы в схроне.',
       goal: { type: 'do', loc: 'port', n: 3, night: true, text: 'Зажечь сигнальные огни', step: { spr: 'q_fire', after: 'q_fire_on', act: 'Зажечь огонь', work: 'Разжигаю…', t: 4, item: 'qflare', on: 'shore', loud: 380, wave: 1, light: '255,120,60' } }, reward: { money: 12000, items: [['helm4', 1], ['a762bp', 60]] },
@@ -141,7 +139,7 @@ const SHOP_OPEN = {
   owner: ['m16', 'a556', 'vest3'],
   foreman: ['pack2'],
   cipher: ['pso'],
-  switchman: ['akm', 'extmag', 'comp'],
+  tracks: ['akm', 'extmag', 'comp'],
   colonel: ['svd', 'mag_r'],
   shmel: ['pkm'],
   quiet: ['val'],
@@ -153,7 +151,6 @@ function shopLocked(id) {
   if (ITEMS[id].type === 'key' && !locOpen(ITEMS[id].loc)) return `Появится, когда откроется локация «${LOCATIONS[ITEMS[id].loc].name}»`; // ключ от закрытой локации не нужен
   const L = SHOP_LOCK[id]; return L && !qState(L[0]).done[L[1].id] ? `Появится после задания ${GIVER[L[0]].gen} «${L[1].name}»` : '';
 }
-const opensText = q => SHOP_OPEN[q.id] ? `<p class="opn">Откроет в продаже: ${SHOP_OPEN[q.id].map(id => ITEMS[id].name).join(', ')}</p>` : '';
 
 // ---------- Состояние ----------
 // SAVE.q[кто] = { done: {id: 1}, cur: id взятого, active, prog }. Раньше хранился номер в списке (i): порядок с тех пор поменялся, номера переводятся в id
@@ -167,13 +164,49 @@ function qState(g) {
     st.done = {}; for (const id of OLD_ORDER[g].slice(0, st.i)) st.done[id] = 1;
     st.cur = st.active ? OLD_ORDER[g][st.i] || null : null; if (!st.cur) { st.active = false; st.prog = 0; } delete st.i;
   }
+  if (!st.line) { // один раз на сохранение: «Конец ветки» был на две шашки и отдельно от «Стрелочника», теперь это одна миссия, бронепоезд
+    st.line = 1; if (st.cur === 'tracks' && st.prog < 2) st.prog = 0;
+    if (g === 'ded' && st.cur === 'switchman' && st.active && st.done.tracks) { SAVE.money = (SAVE.money || 0) + 3500; giveHome('grenade', 3); st.done.switchman = 1; Object.assign(st, { cur: null, active: false, prog: 0 }); } // поезд сдан, взятый «Стрелочник» исчезает: награда за него сразу
+  }
+  if (g === 'kira' && st.done.grom) st.done.captive = 1; // «Плен» про поиски Грома: кто его уже убил, туда не идёт
   // сюжетные рейды раньше засчитывались сами: пройденные главы считаются сданными
   if (g === 'ded') STORY.forEach((s, k) => { if ((SAVE.story || 0) > k) st.done[s.id] = 1; });
   return st;
 }
-const questDoneN = g => Object.keys(qState(g).done).length;
+// ---------- Порядок: Дед и Кира дают задания по очереди ----------
+// Paul: после каждых двух обычных заданий идёт одно крутое, с новым опытом (последнее в строке). Барахольщик вне очереди: его задания открывают товары.
+// Нового задания Деда или Киры без строки здесь не увидят
+const LINE = [
+  'light', 'scout', 'ambush',
+  'bench', 'aid', 'purge',
+  'pump', 'foreman', 'tracks',
+  'cipher', 'kira', 'siege',
+  'ears', 'tags', 'captive',
+  'solder', 'wave', 'shmel',
+  'radio', 'colonel', 'falcon',
+  'signal', 'quiet', 'grom',
+  'final',
+];
+const lineGiver = id => QUESTS.ded.some(q => q.id === id) ? 'ded' : 'kira';
+const lineNext = () => LINE.find(id => !qState(lineGiver(id)).done[id]);
+// задание, после которого появится q: [кто даёт, задание]
+function questAfter(g, q) {
+  if (g === 'trader') { const i = QUESTS.trader.indexOf(q); return i > 0 ? [g, QUESTS.trader[i - 1]] : null; }
+  const id = LINE[LINE.indexOf(q.id) - 1]; return id ? [lineGiver(id), QUESTS[lineGiver(id)].find(x => x.id === id)] : null;
+}
+// у этого пока нет задания, потому что очередь другого: что сказать игроку; пусто — всё сделано
+function waitsFor(g) {
+  const id = g !== 'trader' && lineNext(); if (!id || !QUESTS[g].some(q => !qState(g).done[q.id])) return '';
+  const h = lineGiver(id); return `Сейчас задание у ${GIVER[h].gen}: «${QUESTS[h].find(q => q.id === id).name}».`;
+}
+const questDoneN = g => QUESTS[g].filter(q => qState(g).done[q.id]).length;
 // взятое задание, а если не взято — следующее доступное
-function curQuest(g) { if (!giverOpen(g)) return; const st = qState(g); return QUESTS[g].find(q => st.active ? q.id === st.cur : !st.done[q.id]); }
+function curQuest(g) {
+  if (!giverOpen(g)) return; const st = qState(g);
+  if (st.active) { const q = QUESTS[g].find(q => q.id === st.cur); if (q) return q; Object.assign(st, { active: false, cur: null, prog: 0 }); } // взятого задания больше нет в игре
+  if (g === 'trader') return QUESTS[g].find(q => !st.done[q.id]);
+  const id = lineNext(); return QUESTS[g].find(q => q.id === id);
+}
 const goalN = q => q.goal.n || (q.goal.steps ? q.goal.steps.length : 1);
 const stepOf = (q, st) => q.goal.steps ? q.goal.steps[st.prog] : q.goal.step;
 function questReady(g) {
@@ -188,6 +221,8 @@ function questMark(g) { const q = curQuest(g); return !!q && (!qState(g).active 
 function goalText(q, st) {
   const G = q.goal, p = st ? st.prog : 0, ok = done => done ? ': выполнено' : ''; // у целей без счёта пишем только «выполнено»
   if (G.type === 'siege') return 'Отстоять базу' + ok(p);
+  if (G.type === 'captive') return 'Сходить на встречу у трассы' + ok(p);
+  if (G.type === 'train') return 'Взорвать бронепоезд' + ok(p);
   if (G.type === 'final') return 'Прорваться с отрядом к нашим за мостом';
   if (G.type === 'kill') return `Убить бандитов (${placeOf(G.loc).name}): ${p}/${G.n}`;
   if (G.type === 'boss') return `Убить босса ${BOSSES[G.loc].name} (${placeOf(G.loc).name}): ${p}/${G.n}`;
@@ -205,7 +240,7 @@ function goalShort(q, st) { const t = goalText(q, st), i = t.lastIndexOf(': '); 
 function questLine(g) {
   const q = curQuest(g), st = qState(g), G = q.goal, n = goalN(q);
   if (G.type === 'story' && S.kind === 'raid') { const n = ITEMS[STORY[G.k].item].name; return `• ${q.name}: ` + (invCount(SAVE.backpack, STORY[G.k].item) ? `«${n}» у тебя, неси Деду` : `найди «${n}» (синяя стрелка)`); }
-  if (questReady(g)) return `• ${q.name}: готово, вернись к ${GIVER[g].to}`;
+  if (questReady(g)) return `• ${q.name}: выполнено, вернись к ${GIVER[g].to}`;
   if (S.kind === 'raid' && G.type === 'hunt' && S.trap) return `• ${q.name}: ` + ['иди на место встречи', `засада! Отбейся, осталось ${trapLeft()}`, G.text.toLowerCase().replace('убить', 'убей').replace(HUNT[G.who].name.toLowerCase(), HUNT[G.who].name)][S.trap.stage];
   if (S.kind === 'raid' && G.quiet && S.alarm > 0) return `• ${q.name}: ТРЕВОГА через ${Math.ceil(ALARM_T - S.alarm)} с! Убери того, кто видит, или спрячься`;
   if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? `удержи точку, ${Math.ceil(h.dur - h.t)} с` : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
@@ -214,7 +249,6 @@ function questLine(g) {
   if (G.hint) return `• ${q.name}: ${G.hint}`;
   return `• ${q.name}: ${goalShort(q, st)}`;
 }
-function rewardText(q) { return [q.reward.money ? q.reward.money + ' ₽' : '', ...(q.reward.items || []).map(([k, n]) => `${ITEMS[k].name}${n > 1 ? ' x' + n : ''}`)].filter(Boolean).join(', '); }
 // сюжетный рейд k открыт, пока его задание взято, а предмет ещё не принесён
 const storyDone = k => (SAVE.story || 0) > k;
 // «!» на метке сюжетного рейда: его задание сейчас у Деда, взятое или ещё нет, и предмет не вынесен
@@ -224,7 +258,7 @@ const storyOpen = k => { const q = curQuest('ded'); return !!q && qState('ded').
 function storyWhy(k) {
   const q = curQuest('ded'), s = STORY[k];
   if (q && q.id === s.id) return qState('ded').active ? `«${ITEMS[s.item].name}» уже у тебя. Отдай Деду.` : `Возьми у Деда задание «${s.name}».`;
-  return `Откроется после задания Деда «${QUESTS.ded[QUESTS.ded.findIndex(x => x.id === s.id) - 1].name}».`;
+  const [g, a] = questAfter('ded', QUESTS.ded.find(x => x.id === s.id)); return `Откроется после задания ${GIVER[g].gen} «${a.name}».`;
 }
 
 // ---------- Какие локации открыты ----------
@@ -250,18 +284,19 @@ function openLocs() {
 }
 // чем открыть закрытую: задание, после которого у кого-то появится первое задание на ней
 function locWhy(loc) {
-  const by = Object.keys(QUESTS).filter(giverOpen).map(g => { const i = QUESTS[g].findIndex(q => questLoc(q) === loc); return i > 0 ? `${GIVER[g].gen} «${QUESTS[g][i - 1].name}»` : ''; }).filter(Boolean);
+  const first = LINE.map(id => [lineGiver(id), QUESTS[lineGiver(id)].find(q => q.id === id)]).find(([, q]) => q && questLoc(q) === loc), own = QUESTS.trader.find(q => questLoc(q) === loc);
+  const by = [first, own && ['trader', own]].filter(Boolean).map(([g, q]) => questAfter(g, q)).filter(Boolean).map(([g, q]) => `${GIVER[g].gen} «${q.name}»`);
   return `Откроется после задания ${by.join(' или ')}.`;
 }
 
-function questHTML(g) {
-  const st = qState(g), q = curQuest(g), Q = QUESTS[g];
-  if (!q) return `<p class="ok">Все задания ${GIVER[g].gen} выполнены.</p>`;
-  let h = `<div class="quest"><b>${q.name}</b> <small class="dim">${questDoneN(g) + 1}/${Q.length}</small>${q.call ? radioCall(q.call[0], q.call[1]) : ''}<p class="radio">${q.text}</p><p>Цель: ${goalText(q, st.active ? st : null)}</p>${carryHTML(q, st)}${rewardText(q) ? `<p>Награда: ${rewardText(q)}</p>` : ''}${opensText(q)}`;
-  if (specialOn(q.goal.type)) return h + `<button data-a="gofinal:${q.goal.type}">Собраться и выйти</button></div>`;
-  h += !st.active ? `<button data-a="qtake:${g}">Взять задание</button>` : `<button data-a="qdone:${g}" ${questReady(g) ? '' : 'disabled'}>${['fetch', 'story'].includes(q.goal.type) ? 'Сдать' : 'Получить награду'}</button>`;
-  if (q.goal.type === 'story' && storyOpen(q.goal.k)) h += `<button data-a="gostory">Открыть карту</button><p class="dim">Рейд отмечен синей меткой на карте.</p>`;
-  return h + '</div>';
+// задание у того, кто его даёт: слова — в рамке с портретом, дело — в карточке под ней
+function questHTML(g, line) {
+  const st = qState(g), q = curQuest(g), live = { live: g !== 'trader' };
+  if (!q) return radioCall(g, line, live) + `<p class="${waitsFor(g) ? 'dim' : 'ok'}">${waitsFor(g) || `Все задания ${GIVER[g].gen} выполнены.`}</p>`;
+  const type = q.goal.type, ready = questReady(g);
+  const foot = specialOn(type) ? `<button data-a="gofinal:${type}">Собраться и выйти</button>` : !st.active ? `<button data-a="qtake:${g}">Взять задание</button>`
+    : ready ? `<button data-a="qdone:${g}">${['fetch', 'story'].includes(type) ? 'Сдать' : 'Получить награду'}</button>` : '';
+  return (q.call ? radioCall(q.call[0], q.call[1]) : '') + radioCall(g, q.text, live) + questCard(g, { lore: true, foot });
 }
 function questTake(g) {
   const q = curQuest(g), st = qState(g); if (!q || st.active) return;
@@ -282,7 +317,8 @@ function questDone(g) {
   if (S.kind === 'base') residents(S.m);
   writeSave();
   const nx = curQuest(g), locs = openLocs();
-  showReward({ name: q.name, who: q.who || g, live: g !== 'trader', text: q.done, reward: q.reward, opens: SHOP_OPEN[q.id], folk: folkCame(g, q.id), locs, next: nx ? `Следующее задание ${GIVER[g].gen}: «${nx.name}».` : '' });
+  showReward({ name: q.name, who: q.who || g, live: g !== 'trader', text: q.done, reward: q.reward, opens: SHOP_OPEN[q.id], locs, next: nx ? `Следующее задание ${GIVER[g].gen}: «${nx.name}».` : waitsFor(g).replace('Сейчас', 'Следующее') });
+  for (const who of folkCame(g, q.id)) showReward({ folk: who }); // новый сосед — своим окном, после награды
 }
 
 // ---------- Окно награды ----------
@@ -290,10 +326,11 @@ const rewardQ = []; let rewardW = null; // очередь окон и то, чт
 function showReward(w) { rewardQ.push(w); if (!rewardW) rewardNext(); }
 function rewardNext() {
   const w = rewardW = rewardQ.shift(); if (!w) { rewardW = null; hideScreen(); refreshPanel(); return; }
+  if (w.folk) { showScreen(folkCard(w.folk)); SFX.tone(440, 0.12, 0.08, 'triangle'); setTimeout(() => SFX.tone(660, 0.3, 0.08, 'triangle'), 120); return; }
   const r = w.reward; TYPED.delete(w.text); SFX.tone(520, 0.12, 0.08, 'triangle'); setTimeout(() => SFX.tone(780, 0.3, 0.08, 'triangle'), 120);
   showScreen(`<div class="box rwd"><h1 class="ok">КВЕСТ ВЫПОЛНЕН</h1><p class="rwn">«${w.name}»</p>${radioCall(w.who, w.text, { live: w.live })}
     <h3>Твоя награда</h3><div class="rwg">${r.money ? `<div class="rwm"><b>+${r.money} ₽</b><small>на счёт</small></div>` : ''}${(r.items || []).map(([id, n]) => itemCell(Object.assign({ id, n }, rewardExtra(id)))).join('')}</div>
-    ${(r.items || []).length ? '<p class="dim">Вещи лежат в схроне.</p>' : ''}${w.locs && w.locs.length ? `<h3>Открыта новая локация</h3>${w.locs.map(k => `<div class="rwl"><b>${LOCATIONS[k].name}</b>${dangerHTML(LOCATIONS[k].danger)}<p>${LOCATIONS[k].desc}</p></div>`).join('')}` : ''}${w.folk && w.folk.length ? `<h3>Новый сосед в убежище</h3>${w.folk.map(k => `<div class="rwl fkn"><img src="${PORTRAITS[k]}"><b>${FOLK[k].n}, ${FOLK[k].job}</b><p>${FOLK[k].came}</p></div>`).join('')}` : ''}${w.opens ? `<h3>Теперь в продаже у Барахольщика</h3><div class="rwg opn">${w.opens.map(id => itemCell(Object.assign({ id, n: 1 }, rewardExtra(id)))).join('')}</div>` : ''}${w.next ? `<p class="rwx">${w.next}</p>` : ''}<button data-a="rwok">Забрать [Пробел]</button></div>`);
+    ${(r.items || []).length ? '<p class="dim">Вещи лежат в схроне.</p>' : ''}${w.locs && w.locs.length ? `<h3>Открыта новая локация</h3>${w.locs.map(k => `<div class="rwl"><b>${LOCATIONS[k].name}</b>${dangerHTML(LOCATIONS[k].danger)}<p>${LOCATIONS[k].desc}</p></div>`).join('')}` : ''}${w.opens ? `<h3>Теперь в продаже у Барахольщика</h3><div class="rwg opn">${w.opens.map(id => itemCell(Object.assign({ id, n: 1 }, rewardExtra(id)))).join('')}</div>` : ''}${w.next ? `<p class="rwx">${w.next}</p>` : ''}<button data-a="rwok">Забрать [Пробел]</button></div>`);
 }
 function rewardOk() { const w = rewardW; if (!w) return; typeSkip(); $('tip').classList.add('hidden'); rewardNext(); }
 
@@ -325,7 +362,7 @@ function questPack(loc) {
   writeSave();
 }
 const packBtn = loc => `<button data-a="qpack:${loc}">Положить в рюкзак</button>`;
-const carryHTML = (q, st) => { const L = Object.entries(questNeeds(q, st.active ? st : { prog: 0 })); return L.length ? `<p>Взять с собой: ${L.map(([id, n]) => ITEMS[id].name + (n > 1 ? ' x' + n : '')).join(', ')}${st.active ? '' : ' (выдадут)'}</p>${st.active && S.kind === 'base' && L.some(([id]) => questMissing(q.goal.loc)[id]) ? `<p class="bad">Лежит в схроне</p>${packBtn(q.goal.loc)}` : ''}` : ''; };
+const carryHTML = (q, st) => { const L = Object.entries(questNeeds(q, st.active ? st : { prog: 0 })); return L.length ? `${L.map(([id, n]) => ITEMS[id].name + (n > 1 ? ' x' + n : '')).join(', ')}${st.active ? '' : ' <span>выдадут</span>'}${st.active && S.kind === 'base' && L.some(([id]) => questMissing(q.goal.loc)[id]) ? `<p class="bad">Лежит в схроне</p>${packBtn(q.goal.loc)}` : ''}` : ''; };
 // чего для заданий на loc нет в рюкзаке — предупреждение перед рейдом
 function questForgot(loc) {
   const out = Object.entries(questMissing(loc)).map(([id, k]) => ITEMS[id].name + (k > 1 ? ' x' + k : ''));
@@ -429,7 +466,7 @@ const pick = a => a[Math.random() * a.length | 0];
 function huntKill(e) {
   if (e !== S.prey) return;
   const g = Object.keys(QUESTS).find(g => { const q = curQuest(g); return q && qState(g).active && q.goal.type === 'hunt' && q.goal.who === e.bk; }); if (!g) return;
-  qState(g).prog = 1; log(`Готово: за наградой к ${GIVER[g].to}`, 'acc'); log(HUNT[e.bk].dead, 'radio');
+  qState(g).prog = 1; log(`Выполнено: за наградой к ${GIVER[g].to}`, 'acc'); log(HUNT[e.bk].dead, 'radio');
 }
 // тихое задание: кто-то видит героя ALARM_T секунд подряд — тревога и провал. ЧВК тревогу не поднимает
 const ALARM_T = 8;
@@ -514,7 +551,7 @@ function friendOrder() { const f = S.friend; f.stay = !f.stay; f.far = 0; f.path
 function friendHit(f, b) {
   f.dead = true; f.hp = 0; SFX.hit(); bloodDecal(S.ground, f.x, f.y - 3, true);
   S.m.objs = S.m.objs.filter(o => !(o.step && o.step.escort));
-  const F = FRIENDS[f.who]; failQuest(f.g, b.gun === 'grenade' ? F.dead.nade : b.team === 0 ? F.dead.own : F.dead.shot, F.radio);
+  const F = FRIENDS[f.who]; failQuest(f.g, b.blast ? F.dead.nade : b.team === 0 ? F.dead.own : F.dead.shot, F.radio);
 }
 // провал: задание снимается, его надо взять заново
 function failQuest(g, why, radio) { const q = curQuest(g); Object.assign(qState(g), { active: false, cur: null, prog: 0 }); questFail(q.name, why); log(radio, 'radio'); }

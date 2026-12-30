@@ -23,8 +23,12 @@ function floorTile(g, ch, x, y, r) {
 const D5 = 0.5, h01 = (a, b, k = 0) => (hash(a * 7 + k * 131, b * 13 + k * 17) & 1023) / 1023;
 function speck(g, x, y, w, h, n, seed, cols) { for (let i = 0; i < n; i++) P(g, cols[(h01(i, seed, 3) * cols.length) | 0], x + (h01(i, seed, 1) * w * 2 | 0) / 2, y + (h01(i, seed, 2) * h * 2 | 0) / 2, h01(i, seed, 4) < .3 ? 1 : D5, D5); }
 function baseFloor(g, m) {
-  for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) { const b = m.block[ty * m.w + tx], f = FLOORS[m.ground[ty * m.w + tx]]; if (f && (!b || b === 'o' || b === 'low')) f(g, tx, ty, tx * T, ty * T); }
+  for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) { const b = m.block[ty * m.w + tx], f = FLOORS[m.ground[ty * m.w + tx]]; if (f && (!b || b === 'o' || b === 'low')) floorPic(g, m.ground[ty * m.w + tx], tx, ty) || f(g, tx, ty, tx * T, ty * T); }
 }
+// полы с картинок img/base/f_* (tools/cut_code_art.py), 32 точки на клетку; пока не загрузились — пол из кода ниже
+const FLOOR_PIC = { D: 'f_wood', K: 'f_tile', M: 'f_steel', _: 'f_slab' }, FTEX = {};
+for (const k of [...Object.values(FLOOR_PIC), 'f_wall28', 'f_wall44']) { const i = new Image(); i.onload = () => { FTEX[k] = i; if (k.startsWith('f_wall')) for (const q in _blk) delete _blk[q]; else if (Object.values(FLOOR_PIC).every(k => FTEX[k])) redoGround(); }; i.src = 'img/base/' + k + '.png'; }
+function floorPic(g, ch, tx, ty) { const i = FTEX[FLOOR_PIC[ch]]; if (!i) return false; g.drawImage(i, tx * 32 % i.width, ty * 32 % i.height, 32, 32, tx * T, ty * T, T, T); return true; }
 const FLOORS = {
   D: (g, tx, ty, x, y) => { // доски: 4 ряда по 4 точки мира не читаются, поэтому 2 доски на клетку; стыки вразбежку, у каждой доски свой тон
     for (let k = 0; k < 2; k++) {
@@ -63,6 +67,8 @@ function wallTex(s, v) {
   P(g, s.top, 0, 0, 16, 16); speck(g, 0, 0, 16, 16, 60, v * 91 + h, [sh(s.top, .9), sh(s.top, .95), sh(s.top, 1.07), sh(s.top, .84), sh(s.top, 1.12)]);
   P(g, sh(s.top, 1.22), 0, 15, 16, D5); P(g, sh(s.top, 1.08), 0, 15.5, 16, D5);
   const y0 = 16 + (h >> 1) - 1, low = s.low; P(g, s.front, 0, 16, 16, y0 - 16); speck(g, 0, 16, 16, y0 - 16, 26, v * 17 + h, [sh(s.front, .92), sh(s.front, .96), sh(s.front, 1.06)]);
+  { const i = FTEX['f_wall' + h * 2], t = WTEX.wall_top; if (i) { // картинка стены на 4 клетки, v — какая из них
+    if (t) { g.drawImage(t, v * 32, 40, 32, 32, 0, 0, 16, 16); P(g, 'rgba(40,44,36,.35)', 0, 0, 16, 16); } g.drawImage(i, v * 32, 0, 32, h * 2, 0, 16, 16, h); P(g, 'rgba(0,0,0,.3)', 0, 16, 16, 1); P(g, 'rgba(0,0,0,.4)', 0, 15.5 + h, 16, D5); return c; } }
   P(g, sh(s.front, .72), 0, 16, 16, D5); P(g, sh(s.front, .86), 0, 16.5, 16, D5);
   for (let i = 0; i < 4; i++) { const x = (h01(i, v, 20) * 31 | 0) / 2, n = 1 + h01(i, v, 21) * (y0 - 19); P(g, sh(s.front, .84), x, 17, D5, n); P(g, sh(s.front, .9), x + D5, 17, D5, n * .6); } // потёки
   P(g, low, 0, y0, 16, 16 + h - y0); P(g, sh(low, .55), 0, y0, 16, D5); P(g, sh(low, 1.25), 0, y0 + D5, 16, D5); speck(g, 0, y0 + 1, 16, 14 + h - y0, 18, v * 29 + h, [sh(low, .9), sh(low, 1.08), sh(low, .84)]);
@@ -190,7 +196,9 @@ const TROPHY = { // трофей за каждого убитого босса
 const _thumb = {}; // картинки для кнопок станций
 const BASE_ART = [...[0, 1, 2, 3].flatMap(l => ['workbench' + l, 'medstation' + l, 'stash' + (l + 2)]), ...[0, 1, 2].flatMap(l => ['generator' + l, 'range' + l]),
   'b_lathe', 'b_kitchen', 'b_shelf', 'b_crates', 'b_safe', 'b_junk', 'b_tires', 'b_bags', 'b_bags2', 'b_comms', 'b_rack', 'b_mast', 'b_table', 'b_curtain', 'b_barrel0', 'b_barrel1',
-  'b_peg', 'b_guns', 'b_panel', 'b_pipes', 'b_map', 'b_poster', 'b_eyes', 'b_shelfwall', 'board', 'b_bunk', 'b_desk', 'b_tv', 'b_stove', 'b_fridge', 'b_gate', 'b_rug0', 'b_rug1', 'b_rug2'];
+  'b_peg', 'b_guns', 'b_panel', 'b_pipes', 'b_map', 'b_poster', 'b_eyes', 'b_shelfwall', 'board', 'b_bunk', 'b_desk', 'b_tv', 'b_stove', 'b_fridge', 'b_gate', 'b_rug0', 'b_rug1', 'b_rug2',
+  'b_tr_zone', 'b_tr_forest', 'b_tr_city', 'b_tr_port', 'b_tr_military', 'b_tr_rail', 'b_tr_mall',
+  'b_stool', 'b_sofa', 'b_chest', 'b_wardrobe', 'b_guitar', 'b_bag', 'b_cat0', 'b_cat1', 'b_target0', 'b_target1', 'b_lamp'];
 Object.assign(OBJ, { b_tires: OBJ.d_tires, b_barrel0: OBJ.barrel0, b_barrel1: OBJ.barrel1, b_bags2: OBJ.b_bags });
 for (const k of BASE_ART) { const i = new Image(); i.onload = () => { i.hd = 2; OBJ[k] = i; delete _thumb[k]; if (k.startsWith('b_rug')) redoGround(); }; i.src = 'img/base/' + k + '.png'; }
 // ковры лежат на земле базы: когда картинка пришла, землю надо перерисовать
@@ -203,7 +211,7 @@ function hdSprite(i, dn) {
   const o = cnv(w, h), q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(a, 0, 0, w, h); return c[dn] = o;
 }
 
-// ---------- Мелочи базы, нарисованные кодом в той же плотности (2 точки на пиксель мира) ----------
+// ---------- Мелочи базы: запасные рисунки кодом, пока не загрузились картинки из img/base (tools/cut_code_art.py) ----------
 // w и h в точках; объём задают тона палитры от светлого к тёмному, свет слева сверху
 function mkHD(name, w, h, fn) { const c = cnv(w, h); fn(c.getContext('2d')); const o = outline(c); o.hd = 2; OBJ[name] = o; }
 const ramp = c => [1.4, 1.18, 1, .8, .6].map(f => sh(c, f));
@@ -318,7 +326,7 @@ function buildBase(save) {
   mod('range', 32, 9, 3);
   if (L.range) {
     put('b_bags', 31, 9).x += 2; put('b_bags2', 35, 9, 2);
-    const tgt = (v, tx, ty, o) => { const t = put('b_target' + v, tx, ty, 1, Object.assign({ fx: 'target', cy: v ? 14 : 18, holes: [], solid: false }, o)); t.x0 = t.x; m.targets.push(t); }; // cy — высота яблочка над полом
+    const tgt = (v, tx, ty, o) => { const t = put('b_target' + v, tx, ty, 1, Object.assign({ fx: 'target', cy: v ? 17 : 20, holes: [], solid: false }, o)); t.x0 = t.x; m.targets.push(t); }; // cy — высота яблочка над полом
     m.targets = []; tgt(0, 32, 3); tgt(1, 34, 3); if (L.range > 1) { tgt(1, 36, 4); tgt(0, 33, 6, { move: 26 }); }
     for (let x = 31; x < 37; x++) m.block[9 * m.w + x] = 'low'; // через стойку стреляют
   }

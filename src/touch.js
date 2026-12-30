@@ -27,6 +27,23 @@ const TOUCH_CONTROLS = [
     ['Нажать', 'надеть, использовать, переложить'], ['Держать', 'описание и меню: осмотреть, взять часть, повернуть, выкинуть'], ['Держать и тянуть', 'переложить, надеть на слот или поменять вещи местами']]],
 ].map(([t, L]) => [t, L.map(([k, d]) => [k.replace(/ /g, '\u00a0'), d])]);
 
+// ---------- Размер окна ----------
+// Safari при повороте и при скрытии своих панелей присылает resize со старыми размерами, а потом молчит.
+// Поэтому размер берём у слоя, растянутого на всё видимое окно, и сверяем каждый кадр.
+const touchSize = () => { const f = document.getElementById('fx'); return [f.clientWidth || innerWidth, f.clientHeight || innerHeight]; };
+let fitKey = '';
+function touchFit() {
+  if (!TOUCH) return;
+  const k = touchSize().join() + ',' + devicePixelRatio; if (k === fitKey) return;
+  const first = !fitKey; fitKey = k; resize(); touchCell(); touchDrop(); scrollTo(0, 0);
+  if (S && !first) { S.scope = 0; camera(0, true); } // герой сразу в центре нового кадра
+}
+// размер ячейки: чтобы колонки окна встали рядом
+function touchCell() {
+  const cs = getComputedStyle(document.getElementById('turn')), W = touchSize()[0] - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), s = document.body.style;
+  const px = (v, a, b) => Math.floor(Math.max(a, Math.min(b, v))) + 'px'; s.setProperty('--c16', px((W - 262) / 16, 30, 44)); s.setProperty('--c12', px((W - 262) / 12, 34, 46));
+}
+
 // ---------- Стики ----------
 const STICK = 46; // радиус круга на экране, px
 const TC = { mx: 0, my: 0, L: null, R: null, N: null, ang: 0, ox: 40, oy: 0, tgt: null, lockT: 0, shotT: 0, hold: 0, done: false, lite: false, ft: 16, fn: 0, at: 0 }; // L — ходьба, R — прицел, N — граната; ox, oy — прицел относительно героя
@@ -45,6 +62,7 @@ function touchTarget(ang) {
   };
   if (inRange()) for (const o of S.m.targets || []) see(o, o.x, o.y - o.cy, 0.06, 1e9);
   else for (const e of S.enemies) if (!e.dead && seen(e)) see(e, e.x, e.y - 10, 0.26, 1e9);
+  if (S.heli && heliUp()) see(S.heli, S.heli.x, S.heli.y - S.heli.z, 0.3, 1e9);
   if (S.chase) for (const d of S.chase.fpv) see(d, d.x, d.y, 0.26, 1e9);
   return best;
 }
@@ -67,7 +85,8 @@ function touchTick(dt) {
     const t = touchTarget(TC.ang); if (t) TC.done = false; else if (TC.tgt && TC.tgt.dead) TC.done = true; // цель убита, а палец ещё у края: не жечь патроны впустую, пока его не вернут
     if (vr.d < STICK * 0.8) TC.done = false; if (t !== TC.tgt) { TC.tgt = t; TC.lockT = 0; } else if (t && p.raise > 0.9) TC.lockT += dt;
     fire = vr.d > STICK * 0.8 && TC.hold > 0.1 && !TC.done;
-    if (t && t.cy != null) { tx = t.x - p.x; ty = t.y - t.cy - p.y; }
+    if (t && t === S.heli) { const f = Math.hypot(t.x - p.x, t.y - t.z - p.y) / (p.weapon && p.weapon.id === 'rpg' ? HL.rpgV * 0.9 : 430); tx = t.x + t.vx * f - p.x; ty = t.y - t.z + t.vy * f - p.y; }
+    else if (t && t.cy != null) { tx = t.x - p.x; ty = t.y - t.cy - p.y; }
     else if (t) { tx = t.x - p.x; ty = t.y - p.y - 10 - 7 * clamp((TC.lockT - 0.5) * 4, 0, 1); } // подержал на цели — прицел поднимается на голову
     else { const far = Math.min(VW, VH * 1.3) * (0.24 + 0.16 * Math.min(1, vr.d / STICK)); tx = Math.cos(TC.ang) * far; ty = Math.sin(TC.ang) * far - GUN_Y; }
   } else {
@@ -92,7 +111,7 @@ function touchNade() {
   if (e) touchAimAt(e.x, e.y - 8); else touchAimAt(p.x + Math.cos(TC.ang) * 100, p.y + Math.sin(TC.ang) * 100 - 8);
   throwGrenade();
 }
-const touchPause = () => TOUCH && innerHeight > innerWidth; // телефон вертикально: игра ждёт, пока повернут
+const touchPause = () => { if (!TOUCH) return false; const [w, h] = touchSize(); return h > w; }; // телефон вертикально: игра ждёт, пока повернут
 const touchCross = () => !TOUCH || !!TC.R || !!(TC.N && stickVec(TC.N).d > 14); // показывать ли прицел
 
 // на телефоне листаются сами колонки окна: запомнить прокрутку до перерисовки и вернуть после
@@ -132,7 +151,8 @@ function touchFull() {
 
 if (TOUCH) {
   const by = id => document.getElementById(id), hud = by('hud'), cvs = by('c');
-  document.body.classList.add('touch');
+  document.documentElement.classList.add('touchpage'); document.body.classList.add('touch');
+  if (!document.documentElement.requestFullscreen && !navigator.standalone) document.body.classList.add('bars'); // iPhone: полного экрана у страниц нет, панели браузера остаются
   hud.insertAdjacentHTML('beforeend', `<div id="tL" class="tstick"><i></i></div><div id="tR" class="tstick"><i></i></div>
     <button id="tUse" class="tbtn" aria-label="Действие">${tic('hand')}</button><button id="tRel" class="tbtn" aria-label="Перезарядить">${tic('reload')}<b id="tAmmo"></b></button>
     <button id="tBag" aria-label="Рюкзак">${tic('bag')}</button>`);
@@ -144,7 +164,7 @@ if (TOUCH) {
   const S0 = e => ({ id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
   cvs.addEventListener('pointerdown', e => {
     e.preventDefault(); if (screenOn || !S || panel || S.player.dead) return;
-    if (e.clientX < innerWidth * 0.45) { if (!TC.L) TC.L = S0(e); } else if (!TC.R && shootOk()) { TC.R = S0(e); TC.hold = 0; }
+    if (e.clientX < touchSize()[0] * 0.45) { if (!TC.L) TC.L = S0(e); } else if (!TC.R && shootOk()) { TC.R = S0(e); TC.hold = 0; }
   });
   cvs.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); // iOS: без событий мыши вслед за пальцем
   addEventListener('pointermove', e => {
@@ -198,11 +218,6 @@ if (TOUCH) {
   addEventListener('contextmenu', e => { if (e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   addEventListener('dblclick', e => e.preventDefault()); addEventListener('gesturestart', e => e.preventDefault()); // iOS: без увеличения страницы
 
-  // размер ячейки: чтобы колонки окна встали рядом
-  const cell = () => { const cs = getComputedStyle(by('turn')), W = innerWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), s = document.body.style;
-    s.setProperty('--c16', clampC((W - 262) / 16, 30, 44)); s.setProperty('--c12', clampC((W - 262) / 12, 34, 46)); };
-  const clampC = (v, a, b) => Math.floor(Math.max(a, Math.min(b, v))) + 'px';
-  addEventListener('resize', cell); cell();
   // звонок или другое приложение: музыка молчит, пока игра не на экране; палец «отпускаем»
   document.addEventListener('visibilitychange', () => { touchDrop(); if (!MUSIC.ready) return; const c = MUSIC.deck[MUSIC.d]; if (document.hidden) MUSIC.deck.forEach(k => k.el.pause()); else if (MUSIC.on && c.name && c.to === 1) c.el.play().catch(() => {}); });
   addEventListener('pointerup', () => SFX.init()); // iOS глушит звук после звонка: будим касанием
