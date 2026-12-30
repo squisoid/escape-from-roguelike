@@ -164,7 +164,10 @@ function qState(g) {
     st.done = {}; for (const id of OLD_ORDER[g].slice(0, st.i)) st.done[id] = 1;
     st.cur = st.active ? OLD_ORDER[g][st.i] || null : null; if (!st.cur) { st.active = false; st.prog = 0; } delete st.i;
   }
-  if (!st.line) { st.line = 1; if (st.cur === 'tracks' && st.prog < 2) st.prog = 0; } // «Конец ветки» был на две шашки, теперь это бронепоезд: одна заложенная не считается
+  if (!st.line) { // один раз на сохранение: «Конец ветки» был на две шашки и отдельно от «Стрелочника», теперь это одна миссия, бронепоезд
+    st.line = 1; if (st.cur === 'tracks' && st.prog < 2) st.prog = 0;
+    if (g === 'ded' && st.cur === 'switchman' && st.active && st.done.tracks) { SAVE.money = (SAVE.money || 0) + 3500; giveHome('grenade', 3); st.done.switchman = 1; Object.assign(st, { cur: null, active: false, prog: 0 }); } // поезд сдан, взятый «Стрелочник» исчезает: награда за него сразу
+  }
   if (g === 'kira' && st.done.grom) st.done.captive = 1; // «Плен» про поиски Грома: кто его уже убил, туда не идёт
   // сюжетные рейды раньше засчитывались сами: пройденные главы считаются сданными
   if (g === 'ded') STORY.forEach((s, k) => { if ((SAVE.story || 0) > k) st.done[s.id] = 1; });
