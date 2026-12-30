@@ -227,14 +227,14 @@ function trainMarks(sx, sy) {
 // грузовик догоняет поезд по дороге и ровняется с клеткой at. gun — двое стрелков над кузовом, board — десант прыгает на платформу и грузовик отстаёт
 function trainCar(kind, at) {
   const Q = S.train, c = { kind, at: at * T, x: Math.min(S.cam.x, at * T - 300) - 130, y: TR_CAR.y, hp: TR_CAR.hp, t: 0, v: 0, wob: Math.random() * 6 }; Q.cars.push(c);
-  if (kind === 'gun') for (const k of [-32, -12]) { const e = mkEnemy({ tx: 1, ty: 1, w: k < -20 ? 'ak74' : 'kedr' }, 'raid'); Object.assign(e, { car: c, k, wg: -1, x: c.x + k, y: c.y - 27, still: true, state: 'combat', fireT: 1 + Math.random(), armor: null }); S.enemies.push(e); }
+  if (kind === 'gun') for (const k of [-32, -12]) { const e = mkEnemy({ tx: 1, ty: 1, w: k < -20 ? 'ak74' : 'kedr' }, 'raid'); Object.assign(e, { car: c, k, wg: -1, x: c.x + k, y: c.y - 35, still: true, state: 'combat', fireT: 1 + Math.random(), armor: null }); S.enemies.push(e); }
   SFX.noise(.8, 180, .14);
 }
 // ход врага на грузовике и в прыжке; true — обычный ИИ не нужен
 function trainFoe(e, dt) {
   const p = S.player;
   if (e.hop) { const h = e.hop; h.t += dt; const k = Math.min(1, h.t / .55); e.x = h.x0 + (h.x1 - h.x0) * k; e.y = h.y0 + (h.y1 - h.y0) * k - Math.sin(k * Math.PI) * 22; e.moving = true; e.anim += dt * 6; if (k >= 1) { e.hop = null; e.y = h.y1; e.home = { x: e.x, y: e.y }; SFX.noise(.06, 240, .2); } return true; }
-  if (!e.car) return false; const c = e.car; e.x = c.x + e.k; e.y = c.y - 27; e.cool -= dt; e.fireT -= dt; if (e.reload > 0) { e.reload = 0; e.weapon.mag = magOf(e.weapon); }
+  if (!e.car) return false; const c = e.car; e.x = c.x + e.k; e.y = c.y - 35; e.cool -= dt; e.fireT -= dt; if (e.reload > 0) { e.reload = 0; e.weapon.mag = magOf(e.weapon); }
   const on = !p.dead && !c.leave && c.x > S.cam.x - 10 && dist(e, p) < 330 && shotClear(S.m, e.x, e.y - 2, p.x, p.y - 2); raiseTo(e, on, dt); turnTo(e, Math.atan2(p.y - e.y, p.x - e.x), dt, 8);
   if (on && e.fireT <= 0 && e.cool <= 0 && e.raise > .8) { const wd = WEAPONS[e.weapon.id]; fire(e, e.aim, wd, wd.spread * 1.6 + .06 * TR_CAR.gun); e.weapon.mag = 20; e.cool = wd.rate * 1.4; if (++e.burst >= 5) { e.burst = 0; e.fireT = 1.1 + Math.random() * .9; } }
   return true;
@@ -325,7 +325,7 @@ function trainDraw(L, sx, sy) {
     if (w.open) L.push([y0 + 8, () => trainBoard(x - sx, y0 - sy - 2, w.w * T, 8)]);
     if (w.art) for (const [cx, cy, t] of w.art) L.push([cy * T + T, () => { const h = t.height / 2; ctx.drawImage(hdSprite(t, DN), half(cx * T + w.off - sx), cy * T + T - h - sy, T, h); }]);
   }
-  for (const c of Q.cars) L.push([c.y, () => { const i = OBJ.n_ural; if (!i) return; P(ctx, 'rgba(0,0,0,.4)', c.x - 44 - sx, c.y - 3 - sy, 88, 5); if (c.dead) ctx.filter = 'brightness(.3)'; else if (c.hit > S.t) ctx.filter = 'brightness(1.7)'; ctx.drawImage(i, half(c.x - i.width / 4 - sx), half(c.y - i.height / 2 - sy), i.width / 2, i.height / 2); ctx.filter = 'none'; if (c.dead) for (let k = 0; k < 16; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], c.x - sx - 36 + Math.random() * 66 | 0, c.y - sy - 30 - Math.random() ** 2 * 26 | 0, 2, 3); }]);
+  for (const c of Q.cars) L.push([c.y - 50, () => { const i = OBJ.n_ural; if (!i) return; P(ctx, 'rgba(0,0,0,.4)', c.x - 44 - sx, c.y - 3 - sy, 88, 5); if (c.dead) ctx.filter = 'brightness(.3)'; else if (c.hit > S.t) ctx.filter = 'brightness(1.7)'; ctx.drawImage(i, half(c.x - i.width / 4 - sx), half(c.y - i.height / 2 - sy), i.width / 2, i.height / 2); ctx.filter = 'none'; if (c.dead) for (let k = 0; k < 16; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], c.x - sx - 36 + Math.random() * 66 | 0, c.y - sy - 30 - Math.random() ** 2 * 26 | 0, 2, 3); }]);
   if (Q.manned) L.push([16 * T - 1, () => { const p = S.player, a = Q.gun ? Math.atan2(aimY() + S.cy - 14 * T, aimX() + S.cx - 108 * T) : Q.gunA || Math.PI; if (Q.gun) Q.gunA = a; ctx.save(); ctx.translate(108 * T - sx, 14 * T - sy); ctx.rotate(a); const q = 6 * (Q.kick || 0); P(ctx, '#12150f', 14 - q, -4, 34, 8); P(ctx, '#5c6549', 15 - q, -3, 32, 5); P(ctx, '#7b8561', 15 - q, -3, 32, 1); P(ctx, '#12150f', 44 - q, -5, 7, 10); P(ctx, '#4c543d', 45 - q, -4, 5, 8); ctx.restore(); }]);
   const lx = TR_LOCO * T + Q.away, i = OBJ.tr_loco; if (lx < sx + VW + 20) L.push([y0 + 6 * T + 2, () => { P(ctx, 'rgba(0,0,0,.5)', lx - sx + 14, 18 * T - sy, 322, 20); if (Q.boom) ctx.filter = 'brightness(.35) saturate(.5)'; img(i, lx, TR_RAIL * T + 14 - i.height / 2); ctx.filter = 'none'; if (Q.boom) for (let k = 0; k < 40; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], lx - sx + 20 + Math.random() * 300 | 0, 18 * T - sy - 52 - Math.random() ** 2 * 40 | 0, 2, 3); }]);
 }

@@ -210,7 +210,7 @@ function clearHud(next) {
 }
 function startScene(kind, opt = {}) {
   if (kind === 'base') { replayEnd(); capBack(); } // игру закрыли посреди побега из плена
-  const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : opt.loc === 'chase' ? buildChase() : opt.loc === 'heli' ? buildHeli() : opt.loc === 'train' ? buildTrain() : opt.loc === 'captive' ? buildCaptive() : opt.loc === 'sniper' ? buildSniper() : buildRaid(opt.loc, opt.seed, opt.story != null, SAVE.raids >= PMC_FROM);
+  const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : opt.loc === 'chase' ? buildChase() : opt.loc === 'heli' ? buildHeli() : opt.loc === 'train' ? buildTrain() : opt.loc === 'captive' ? buildCaptive() : opt.loc === 'sniper' ? buildSniper() : opt.loc === 'grom' ? buildGrom() : buildRaid(opt.loc, opt.seed, opt.story != null, SAVE.raids >= PMC_FROM);
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
   clearHud(kind); chaseHum(false); heliHum(0); heliBar(false);
   S = { kind, m, t: 0, bullets: [], nades: [], parts: [], enemies: [], conts: [], cam: { x: 0, y: 0 }, cx: 0, cy: 0, shake: 0, flash: 0, hitT: 0,
@@ -234,7 +234,7 @@ function startScene(kind, opt = {}) {
   S.rain = m.rain ? Array.from({ length: 260 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
   SFX.amb(m.rain);
   MUSIC.scene(kind);
-  if (opt.loc === 'final') finalSetup(opt.snap); else if (opt.loc === 'siege') siegeSetup(opt.snap); else if (opt.loc === 'chase') chaseSetup(); else if (opt.loc === 'heli') heliSetup(); else if (opt.loc === 'train') trainSetup(opt.snap, opt.cp); else if (opt.loc === 'captive') capSetup(opt.snap); else if (opt.loc === 'sniper') snSetup(opt.snap); else if (kind === 'raid') { raidEvent(); S.snap0 = JSON.stringify(SAVE); } // snap0 — каким герой вышел в рейд: для провала боя с вертолётом
+  if (opt.loc === 'final') finalSetup(opt.snap, opt.cp); else if (opt.loc === 'siege') siegeSetup(opt.snap); else if (opt.loc === 'chase') chaseSetup(); else if (opt.loc === 'heli') heliSetup(); else if (opt.loc === 'train') trainSetup(opt.snap, opt.cp); else if (opt.loc === 'captive') capSetup(opt.snap); else if (opt.loc === 'sniper') snSetup(opt.snap); else if (opt.loc === 'grom') gromSetup(opt.snap, opt.cp); else if (kind === 'raid') { raidEvent(); S.snap0 = JSON.stringify(SAVE); } // snap0 — каким герой вышел в рейд: для провала боя с вертолётом
   if (opt.story != null) { // сюжет: предмет в своём месте на карте (сейф вагона связи), а где такого нет — в самом дальнем от старта контейнере, до которого можно дойти без ключа
     const seen = reach(m, m.start.x / T | 0, m.start.y / T | 0), st = STORY[S.story = opt.story], own = S.conts.find(c => c.story), c = own || S.conts.filter(c => c.type !== 'body' && seen[c.ty * m.w + c.tx]).sort((a, b) => Math.hypot(b.x - m.start.x, b.y - m.start.y) - Math.hypot(a.x - m.start.x, a.y - m.start.y))[0];
     c.items = [{ id: st.item, n: 1 }]; c.name = own ? own.label || 'Сейф связиста' : 'Тайник'; S.storyCont = c; log(st.intro, 'radio');
@@ -290,7 +290,7 @@ function update(dt) {
   S.shake = Math.max(0, S.shake - dt * 18); { const k = Math.exp(-13 * dt); S.kx = (S.kx || 0) * k; S.ky = (S.ky || 0) * k; } S.flash = Math.max(0, S.flash - dt * 1.5); S.hitT -= dt;
   p.flash -= dt; for (const e of S.enemies) e.flash -= dt;
   if (S.kind === 'raid' && !p.dead) { S.timer -= dt; if (S.timer <= 0 && !S.siege) die('Время рейда вышло. Ты пропал без вести.'); else updateExtract(dt); updateQuest(dt); }
-  if (S.final) updateFinal(dt); if (S.siege) updateSiege(dt); if (S.chase) updateChase(dt); if (S.heli) updateHeli(dt); if (S.train) updateTrain(dt); if (S.cap) updateCaptive(dt); if (S.sn) updateSniper(dt);
+  if (S.final) updateFinal(dt); if (S.siege) updateSiege(dt); if (S.chase) updateChase(dt); if (S.heli) updateHeli(dt); if (S.train) updateTrain(dt); if (S.cap) updateCaptive(dt); if (S.sn) updateSniper(dt); if (S.grom) updateGrom(dt);
   if (S.kind === 'prologue') { updatePro(dt); updateObjectives(); updateTut(dt); }
   if (S.kind === 'base') updateBaseTut(dt);
   // медпункт: медленное восстановление на базе
@@ -316,7 +316,7 @@ function playerSpread(wd) {
 function updatePlayer(p, dt) {
   let dx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), dy = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
   if (TC.mx || TC.my) { dx = TC.mx; dy = TC.my; } // стик телефона
-  if (S.chase || S.train && (S.train.out || trainHold(!!(dx || dy))) || S.heli && utesHold(!!(dx || dy))) dx = dy = 0; // стоит у пулемёта; прыгнул с поезда
+  if (S.chase || S.final && S.final.ride || S.train && (S.train.out || trainHold(!!(dx || dy))) || S.heli && utesHold(!!(dx || dy))) dx = dy = 0; // стоит у пулемёта; прыгнул с поезда
   const mv = !!(dx || dy); if (mv) { const l = Math.hypot(dx, dy); dx /= l; dy /= l; }
   p.ads = mouse.aim && !S.ui && (S.kind !== 'base' || inRange()); // ПКМ: прицеливание
   // перегруз: до 150% лимита — медленнее и выносливость тратится быстрее, дальше бег недоступен
@@ -349,7 +349,7 @@ function updatePlayer(p, dt) {
   const wd = p.weapon && WEAPONS[p.weapon.id];
   if (S.kind === 'base') { updateRange(p, wd); updateBag(p, dt); }
   if (wd && mouse.down && !S.ui && !(S.train && S.train.out) && S.kind !== 'base' && p.cool <= 0 && p.reload <= 0 && !S.heal && (wd.auto || mouse.pressed)) {
-    if (p.weapon.id === 'rpg') S.sn ? snRocket() : S.train ? trainShot() : rpgFire(); else if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
+    if (p.weapon.id === 'rpg') S.sn ? snRocket() : S.train ? trainShot() : S.grom ? gromRocket() : rpgFire(); else if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
     else { SFX.dry(); p.cool = 0.3; startReload(p); }
   }
 }
@@ -439,12 +439,14 @@ const wearSlot = it => { const s = slotOf(it); return s === 'weapon' && SAVE.wea
 // пустой слот, в который вещь сама наденется, когда её подбирают или покупают
 const freeSlot = it => { const s = wearSlot(it); return EQUIP.includes(s) && !SAVE[s] ? s : null; };
 // длинные стволы, которые сейчас не в руках, — висят за спиной
-const slung = () => LONG_SLOTS.filter(s => (s !== SAVE.hand || S.chase || S.heli && S.heli.gun) && SAVE[s]).map(s => SAVE[s]);
+const slung = () => LONG_SLOTS.filter(s => (s !== SAVE.hand || S.chase || S.heli && S.heli.gun || S.grom && S.grom.gun || S.final && S.final.gun) && SAVE[s]).map(s => SAVE[s]);
 function swapSling() { [SAVE.weapon, SAVE.sling] = [SAVE.sling, SAVE.weapon]; syncHand(); SFX.pick(); }
 // в руках — выбранный слот, а если он пуст — другой
 function syncHand() {
   if (S && S.chase) { S.player.weapon = S.chase.gun; return; } // в погоне в руках всегда пулемёт
   if (S && S.train && S.train.gun) { S.player.weapon = S.train.gun; return; } // у пушки бронепоезда
+  if (S && S.final && S.final.gun) { S.player.weapon = S.final.gun; return; } // пулемёт в кузове
+  if (S && S.grom && S.grom.gun) { S.player.weapon = S.grom.gun; return; } // труба из ящика
   if (S && S.sn) { S.player.weapon = S.sn.gun; return; } // винтовка Деда
   if (S && S.heli && S.heli.gun) { S.player.weapon = S.heli.gun; return; } // стоит у «Утёса» на аэродроме
   if (!SAVE[SAVE.hand]) SAVE.hand = GUN_SLOTS.find(s => SAVE[s]) || 'pistol';
@@ -452,6 +454,8 @@ function syncHand() {
 }
 function setHand(h) {
   if (S.chase) { log('Ты за пулемётом: свой ствол не нужен'); return; }
+  if (S.final && S.final.gun) return;
+  if (S.grom && S.grom.gun) { S.grom.gun = null; syncHand(); if (SAVE.hand === h) return; }
   if (S.heli && S.heli.rpg) { rpgDrop(); if (!S.heli.on && SAVE.hand === h) return; } if (S.heli && S.heli.on) { utesLeave(); if (SAVE.hand === h) return; }
   if (!SAVE[h]) { log({ weapon: 'Нет основного оружия', sling: 'На ремне ничего нет', pistol: 'Нет пистолета' }[h]); return; }
   if (SAVE.hand === h) return;
@@ -589,7 +593,7 @@ function explode(x, y, own = S.player, by = { gun: 'grenade' }) {
   }
   for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 140; S.parts.push({ k: 'spark', x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 40 + Math.random() * 80, t: 0.4 }); }
   const g = S.ground.getContext('2d'); g.globalAlpha = 0.5; disc(g, x, y, 9, '#141412'); g.globalAlpha = 0.35; disc(g, x, y, 14, '#1c1c1a'); g.globalAlpha = 1;
-  alertEnemies(x, y, 360); if (S.sn && !own.team) snBlast(x, y); if (S.train) trainBlast(x, y, own); if (S.chase) chaseBlast(x, y, own);
+  alertEnemies(x, y, 360); if (S.sn && !own.team) snBlast(x, y); if (S.train) trainBlast(x, y, own); if (S.grom) gromBlast(x, y, own); if (S.chase) chaseBlast(x, y, own);
   for (const o of S.m.objs) if (isFuel(o)) { const d = Math.hypot(o.x - x, o.y - 6 - y); if (d <= R && blastReach(x, y, o)) lightBarrel(o, own, by.gun, 0.1 + d / R * 0.15); }
   for (const c of [S.player, ...S.enemies, ...(S.friend ? [S.friend] : []), ...(S.allies || [])]) {
     if (c.dead) continue;
@@ -617,7 +621,7 @@ function updateBullets(dt) {
         dead = true; break;
       }
       for (const c of targets) if (c.team !== b.team && !c.dead && !pal(c, b) && Math.abs(b.x - c.x) < 5 && b.y > c.y - (c === b.mark ? 22 : 17) && b.y < c.y - 1) { if (b.thru && b.thru.includes(c)) continue; damage(c, b.dmg, b); if (S.sn && b.gun === 'svd' && b.src === S.player) { (b.thru = b.thru || []).push(c); continue; } dead = true; break; }
-      if (!dead && (S.chase && chaseHit(b) || S.heli && heliHit(b) || S.train && trainHit(b))) dead = true;
+      if (!dead && (S.chase && chaseHit(b) || S.heli && heliHit(b) || S.train && trainHit(b) || S.grom && gromHit(b))) dead = true;
     }
     if (b.team !== 0 && !b.whiz && !S.player.dead && Math.hypot(b.x - S.player.x, b.y - S.player.y + 9) < 22) { b.whiz = 1; if (!dead) SFX.whiz(clamp((b.x - S.player.x) / 20, -1, 1)); }
     if (b.life <= 0 && !b.shot) groundHit(b);
@@ -626,6 +630,7 @@ function updateBullets(dt) {
 }
 function damage(c, dmg, b) {
   if (S.chase && c === S.player) { heroShield(dmg, b); return; }
+  if (S.final && S.final.ride && c === S.player) dmg *= .4; // борта кузова
   if (S.train && S.train.gun && c === S.player) dmg *= .35; // за бронёй башни
   if (S.heli && S.heli.on && c === S.player && b.gun !== 'grenade') dmg *= HL.bags; // мешки вокруг «Утёса»
   if (c === S.friend) { friendHit(c, b); return; }
@@ -858,7 +863,7 @@ function promptText(it) {
   if (it.kind === 'quest') return questPrompt(it.o);
   if (it.kind === 'jeep') return jeepPrompt();
   if (it.kind === 'utes') return utesPrompt(it.o);
-  if (it.kind === 'train') return trainPrompt(it.o);
+  if (it.kind === 'train') return trainPrompt(it.o); if (it.kind === 'final') return finalPrompt(it.o);
   if (it.kind === 'cap') return capPrompt(it.o);
   if (it.kind === 'stun') return '[E] Вырубить'; if (it.kind === 'snded') return S.sn.hold ? '[E] Деду: иди' : '[E] Деду: замри';
   if (it.kind === 'ally') return `[E] Поднять: ${it.a.ally.n}`;
@@ -907,7 +912,7 @@ function interact() {
   else if (it.kind === 'quest') questUse(it.o);
   else if (it.kind === 'jeep') jeepUse();
   else if (it.kind === 'utes') utesUse(it.o);
-  else if (it.kind === 'train') trainUse(it.o);
+  else if (it.kind === 'train') trainUse(it.o); else if (it.kind === 'final') finalUse(it.o);
   else if (it.kind === 'cap') capUse(it.o);
   else if (it.kind === 'stun') capHit(it.e); else if (it.kind === 'snded') snHold();
   else if (it.kind === 'friend') friendOrder();
@@ -956,7 +961,7 @@ function objectiveTarget() {
 function objectiveText() {
   if (tutGoal()) return tutGoal();
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
-  if (S.final) return finalText(); if (S.siege) return siegeText(); if (S.chase) return chaseText(); if (S.heli) return heliText(); if (S.train) return trainText(); if (S.cap) return capText(); if (S.sn) return snText();
+  if (S.final) return finalText(); if (S.siege) return siegeText(); if (S.chase) return chaseText(); if (S.heli) return heliText(); if (S.train) return trainText(); if (S.cap) return capText(); if (S.sn) return snText(); if (S.grom) return gromText();
   const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';
   if (S.kind === 'base') return SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') + q : ql; // до генератора на базе одно дело — первое задание Деда
   if (jeepOn()) return jeepText() + q;
@@ -1746,10 +1751,10 @@ function openRaid() {
         ${[...Object.entries(LOCATIONS), ...Object.entries(QUEST_PLACES).filter(([k]) => placeOpen(k))].map(([k, L]) => `<span class="mk d${L.danger} ${locOpen(k) ? '' : 'shut'} ${S.ui.story == null && !S.ui.final && S.ui.loc === k ? 'sel' : ''}" data-a="loc:${k}" style="left:${L.map.x / 1.92}%;top:${L.map.y / 1.08}%"><i>${locTasks(k).length ? '<u>!</u>' : ''}</i><b>${L.name}</b></span>`).join('')}
         ${finalMark()}${STORY.map((s, k) => `<span class="mk story ${storyOpen(k) ? '' : 'lock'} ${storyDone(k) ? 'done' : ''} ${S.ui.story === k ? 'sel' : ''}" data-a="story:${k}" style="left:${s.map.x / 1.92}%;top:${s.map.y / 1.08}%"><i>${storyWaits(k) ? '<u>!</u>' : ''}</i><b>${storyOpen(k) || storyDone(k) ? s.name : '???'}</b></span>`).join('')}
       </div>
-      ${S.ui.final ? ({ siege: siegeHTML, final: finalHTML, train: trainHTML, captive: captiveHTML, sniper: sniperHTML })[S.ui.final]() : S.ui.story != null ? storyHTML(S.ui.story) + (storyOpen(S.ui.story) ? locQuestsHTML(STORY[S.ui.story].loc) : '') : shut ? `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p><b class="bad">Пока закрыто.</b> ${locWhy(S.ui.loc)}</p></div>` : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies}${B ? ` · босс: <b>${B.name}</b> (${ITEMS[B.w].name}) — ${B.desc}` : ''}</p></div>` + locQuestsHTML(S.ui.loc)}`
+      ${S.ui.final ? ({ siege: siegeHTML, final: finalHTML, train: trainHTML, captive: captiveHTML, sniper: sniperHTML, grom: gromHTML })[S.ui.final]() : S.ui.story != null ? storyHTML(S.ui.story) + (storyOpen(S.ui.story) ? locQuestsHTML(STORY[S.ui.story].loc) : '') : shut ? `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p><b class="bad">Пока закрыто.</b> ${locWhy(S.ui.loc)}</p></div>` : `<div class="loc sel"><b>${Ls.name}</b>${dangerHTML(Ls.danger)}<p>${Ls.desc}</p><p class="dim">Бандитов: около ${Ls.enemies}${B ? ` · босс: <b>${B.name}</b> (${ITEMS[B.w].name}) — ${B.desc}` : ''}</p></div>` + locQuestsHTML(S.ui.loc)}`
       + questForgot(S.ui.story != null ? STORY[S.ui.story].loc : S.ui.loc) + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
       + (SAVE.hp < maxHP() ? `<p class="bad">Здоровье: ${Math.ceil(SAVE.hp)}/${maxHP()}</p>` : '') + mealHTML()
-      + `<p class="dim">${S.ui.final ? 'Если не выйдет, снаряжение вернётся таким, каким было.' + (S.ui.final === 'final' ? ' 12 минут до рассвета.' : '') : 'Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.'}</p>
+      + `<p class="dim">${S.ui.final ? 'Если не выйдет, снаряжение вернётся таким, каким было.' + (S.ui.final === 'final' ? ' 20 минут до рассвета.' : '') : 'Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.'}</p>
       <div class="row"><button data-a="raid" ${shut || S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button></div>`
       + `</div><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('tostash:')}</div>
       <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('tobag:')}</div></div>
@@ -1889,15 +1894,16 @@ function act(a, ev) {
     case 'gofinal': if (!S.ui || S.ui.kind !== 'raid') { closePanel(); openRaid(); } S.ui.story = null; S.ui.final = v; break;
     case 'albsel': S.ui.sel = v; SFX.click(); break;
     case 'albgo': if (v !== 'again') replayStart(v); else if (REPLAY) replayGo(); return;
-    case 'finalgo': finalStart(); return;
+    case 'finalgo': finalStart(finalCp); return;
     case 'siegego': siegeStart(); return;
     case 'traingo': trainStart(trainCp); return;
+    case 'gromgo': gromStart(gromCp); return;
     case 'capgo': capStart(); return;
     case 'sngo': snStart(); return;
     case 'chasego': chaseGo(); return;
     case 'heligo': heliGo(); return;
     case 'raid': {
-      if (S.ui.final) { ({ siege: siegeStart, final: finalStart, train: trainStart, captive: capStart, sniper: snStart })[S.ui.final](); return; }
+      if (S.ui.final) { ({ siege: siegeStart, final: finalStart, train: trainStart, captive: capStart, sniper: snStart, grom: gromStart })[S.ui.final](); return; }
       const sk = S.ui.story, st = sk != null && STORY[sk]; if (st ? !storyOpen(sk) : !locOpen(S.ui.loc)) break;
       const loc = st ? st.loc : S.ui.loc; SAVE.raids++; SAVE.sold = {}; /* завоз у Барахольщика */ SAVE.hp = Math.max(Math.round(SAVE.hp), 1); writeSave();
       startScene('raid', st ? { loc, seed: st.seed, story: sk } : { loc, seed: Date.now() % 1e9 | 0 });
@@ -2071,7 +2077,7 @@ function showDeath(reason) {
     showScreen(`<div class="box"><h1 class="bad">ПОГИБ</h1><p>${reason}</p><p class="dim">Пролог начнётся заново.</p><button data-a="retry">Ещё раз</button></div>`);
     return;
   }
-  if (S.final) { finalFail(reason); return; } if (S.siege) { siegeFail(reason); return; } if (S.chase) { chaseFail(reason); return; } if (S.heli) { heliFail(reason); return; } if (S.train) { trainFail(reason); return; } if (S.cap) { capFail(reason); return; } if (S.sn) { snFail(reason); return; }
+  if (S.final) { finalFail(reason); return; } if (S.siege) { siegeFail(reason); return; } if (S.chase) { chaseFail(reason); return; } if (S.heli) { heliFail(reason); return; } if (S.train) { trainFail(reason); return; } if (S.cap) { capFail(reason); return; } if (S.sn) { snFail(reason); return; } if (S.grom) { gromFail(reason); return; }
   if (REPLAY) { replayDeath(reason); return; }
   const report = raidReport(false, reason); logRun('dead');
   S.meal = null;
@@ -2147,12 +2153,13 @@ function render(dt) {
   if (m.wagon) commsWagon(m.wagon, L, hid, sx, sy, dt);
   if (m.houses) houseTops(L, hid, sx, sy, dt);
   const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
-  if (S.train) trainDraw(L, sx, sy); if (S.sn) snDraw(L, sx, sy);
+  if (S.train) trainDraw(L, sx, sy); if (S.sn) snDraw(L, sx, sy); if (S.grom) gromDraw(L, sx, sy);
   if (S.chase) chaseDraw(L, sx, sy, it); else {
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.type === 'uaz' ? c.y + 1 : c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.roof ? e.y + 90 : e.y, () => drawChar(e, sx, sy)]); // на крыше — поверх дома
   if (S.friend) L.push([S.friend.y, () => S.friend.dead ? ctx.drawImage(S.friend.spr.dead, S.friend.x - sx - 11, S.friend.y - sy - 14) : drawChar(S.friend, sx, sy)]);
-  for (const a of S.allies || []) if (inView(a.x, a.y)) L.push([a.y, () => a.dead ? ctx.drawImage(a.spr.dead, a.x - sx - 11, a.y - sy - 14) : drawChar(a, sx, sy)]);
+  if (S.final) finalDraw(L, sx, sy);
+  for (const a of S.allies || []) if (!a.hide && inView(a.x, a.y)) L.push([a.y, () => a.dead ? ctx.drawImage(a.spr.dead, a.x - sx - 11, a.y - sy - 14) : drawChar(a, sx, sy)]);
   }
   const p = S.player; if (!p.dead) p.spr = heroSpr();
   if (!S.chase) L.push([p.y, () => p.dead ? ctx.drawImage(p.spr.dead, p.x - sx - 11, p.y - sy - 14) : drawChar(p, sx, sy)]);
@@ -2496,7 +2503,7 @@ function drawMarkers(sx, sy) {
   if (screenOn || S.player.dead) return;
   const t = objectiveTarget(); if (t) arrowTo(t.x, t.y, sx, sy, '#e3b341');
   if (S.kind === 'base') { baseMarks(sx, sy); rangeMarks(sx, sy); }
-  if (S.final) finalMarks(sx, sy); if (S.siege) siegeMarks(sx, sy); if (S.chase) chaseMarks(sx, sy); if (S.heli) heliMarks(sx, sy); if (S.train) trainMarks(sx, sy); if (S.cap) capMarks(sx, sy); if (S.sn) snMarks(sx, sy);
+  if (S.final) finalMarks(sx, sy); if (S.siege) siegeMarks(sx, sy); if (S.chase) chaseMarks(sx, sy); if (S.heli) heliMarks(sx, sy); if (S.train) trainMarks(sx, sy); if (S.cap) capMarks(sx, sy); if (S.sn) snMarks(sx, sy); if (S.grom) gromMarks(sx, sy);
   if (jeepOn()) arrowTo(S.jeep.x, S.jeep.y - 12, sx, sy, '#6fd36f'); else if (S.kind === 'raid') for (const e of S.m.extracts) arrowTo(e.x, e.y, sx, sy, e.cost ? '#e3b341' : '#6fd36f');
   if (S.kind === 'raid') for (const o of S.m.objs) if (o.interact === 'quest') arrowTo(o.x, o.y, sx, sy, '#c89aff');
   if (S.trap && S.trap.stage < 2) arrowTo(S.trap.o.x, S.trap.o.y, sx, sy, '#c89aff');
@@ -2585,7 +2592,7 @@ function updateHUD(it) {
   const gun = S.train && S.train.gun; $('gunN').textContent = gun ? 'Орудие' : w ? nameOf(w) : 'Без оружия';
   const gi = w && !gun ? iconOf(w) : ''; $('gunI').style.visibility = gun ? 'hidden' : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
   $('mag').textContent = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) : '-';
-  $('res').textContent = w ? (inRange() || gun ? '∞' : w && w.id === 'rpg' ? '0' : w && (WEAPONS[w.id].belt || S.sn) ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
+  $('res').textContent = w ? (inRange() || gun ? '∞' : w && w.id === 'rpg' ? '0' : w && (WEAPONS[w.id].belt || S.sn || S.final && S.final.gun) ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
   stationBar();
   const vt = panel && $('panel').querySelector('.vit'); if (vt) { const h = vitHTML(); if (vt.dataset.h !== h) { vt.innerHTML = h; vt.dataset.h = h; } }
   $('gunS').textContent = (gun ? 'Снаряды · ОДИН' : w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
@@ -2699,5 +2706,5 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 
 // ---------- Старт ----------
 startScene(SAVE.prologue ? 'base' : 'prologue');
-if (/[?&]test=chase\b/.test(location.search)) chaseTest(); else if (/[?&]test=heli\b/.test(location.search)) heliTest(); else if (/[?&]test=train\b/.test(location.search)) trainTest(); else if (/[?&]test=captive\b/.test(location.search)) capTest(); else if (/[?&]test=sniper\b/.test(location.search)) snTest(); else showTitle();
+if (/[?&]test=chase\b/.test(location.search)) chaseTest(); else if (/[?&]test=heli\b/.test(location.search)) heliTest(); else if (/[?&]test=train\b/.test(location.search)) trainTest(); else if (/[?&]test=captive\b/.test(location.search)) capTest(); else if (/[?&]test=sniper\b/.test(location.search)) snTest(); else if (/[?&]test=grom\b/.test(location.search)) specialTest('kira', 'grom', gromStart); else if (/[?&]test=final\b/.test(location.search)) specialTest('kira', 'final', finalStart); else showTitle();
 requestAnimationFrame(frame);
