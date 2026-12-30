@@ -95,6 +95,7 @@ function foeOf(e) {
   e.foeT = S.t + 0.4; return e.foe = b;
 }
 function allyHit(a, dmg, b) {
+  if (S.sn) { snHit(a, dmg, b); return; }
   if (a.down > 0) return;
   a.hp -= dmg * 0.6; a.flash = 0.08; a.hurtT = S.t; SFX.hit(); bloodDecal(S.ground, a.x + b.vx * .02, a.y + b.vy * .02, false);
   if (a.hp > 0) return;
