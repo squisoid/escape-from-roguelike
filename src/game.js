@@ -2134,6 +2134,7 @@ function render(dt) {
   const tx0 = Math.max(0, (sx / T | 0) - 1), tx1 = Math.min(m.w - 1, ((sx + VW) / T | 0) + 1), ty0 = Math.max(0, (sy / T | 0) - 1), ty1 = Math.min(m.h - 1, ((sy + VH) / T | 0) + 3);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const b = m.block[ty * m.w + tx];
+    if (S.train && (b === 'trn' || b === 'trw')) { if (ty === TR_Y) L.push([ty * T + T, () => drawBlockHoles(tx, ty, tx * T - sx, ty * T + T - BLK[b].h - sy)]); continue; } // вагоны рисует trainDraw
     if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = wart ? blockHD(m, b, tx, ty) : blockTex(b, BLK[b].k === 'paint' ? tx % 4 : (tx * 7 + ty * 13) % 3), h = t.height / (t.hd || 1); ctx.drawImage(wart ? hdSprite(t, DN) : t, tx * T - sx, ty * T + T - h - sy, T, h); drawBlockHoles(tx, ty, tx * T - sx, ty * T + T - h - sy); }]);
   }
   const inView = (x, y) => x > sx - 60 && x < sx + VW + 60 && y > sy - 20 && y < sy + VH + 115; // запас — под высокие вышки, фонари и деревья
@@ -2346,7 +2347,7 @@ function lightPoly(l) {
   for (let i = 0; i < 72; i++) {
     const a = i / 72 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); let d = 2;
     for (; d < l.r; d += 3) { const tx = Math.floor((l.x + c * d) / T), ty = Math.floor((gy + sn * d) / T); if (tx + ',' + ty !== t0 && bulletSolid(S.m, tx, ty) && S.m.block[ty * S.m.w + tx] !== 'o') break; /* тень дают только стены и контейнеры, не мебель */ }
-    if (d < l.r) d += 5; // подсветить край стены
+    if (d < l.r && !S.train) d += 5; // подсветить край стены (в поезде стены светятся отдельно: trainWallFog)
     pts.push(c * d, sn * d);
   }
   return pts;
@@ -2374,7 +2375,7 @@ function renderFog(sx, sy) {
     D[i] += (d - D[i]) * (d < D[i] ? Math.max(k, 0.5) : k); // закрывается быстро, открывается плавно
     if (i) fctx.lineTo(px + c * D[i], py + sn * D[i]); else fctx.moveTo(px + c * D[i], py + sn * D[i]);
   }
-  fctx.closePath(); fctx.fill(); fctx.filter = 'none'; if (S.m.wagon) wagonFog(S.m.wagon, fctx, sx, sy); if (S.m.houses) houseFog(fctx, sx, sy, g); fctx.globalCompositeOperation = 'source-over';
+  fctx.closePath(); fctx.fill(); fctx.filter = 'none'; if (S.m.wagon) wagonFog(S.m.wagon, fctx, sx, sy); if (S.train) trainWallFog(fctx, sx, sy); if (S.m.houses) houseFog(fctx, sx, sy, g); fctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(fcv, 0, 0);
 }
 // фонарь на стволе: x, y — дуло на экране, gx, gy — точка на земле под ним (у стены дуло не выходит за неё)
@@ -2456,7 +2457,7 @@ function renderLights(sx, sy) {
       if (S.m.houses) houseLight(lctx, sx, sy, g, LEN, HALF);
     }
   } else if (S.m.houses) houseLight(lctx, sx, sy);
-  if (S.m.wagon) wagonFog(S.m.wagon, lctx, sx, sy);
+  if (S.m.wagon) wagonFog(S.m.wagon, lctx, sx, sy); if (S.train) trainWallFog(lctx, sx, sy, true);
   lctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(lcv, 0, 0); stormFlash(bolt);
   ctx.globalCompositeOperation = 'lighter';
