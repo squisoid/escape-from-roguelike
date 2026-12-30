@@ -190,7 +190,7 @@ function gromDraw(L, sx, sy) {
 // ---------- Старт и конец ----------
 function gromStart(cp) {
   if (!specialOn('grom')) return; if (!cp) gromCp = null;
-  const snap = JSON.stringify(SAVE); SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); if (cp) SAVE = JSON.parse(cp.save); hideScreen(); startScene('raid', { loc: 'grom', snap, cp });
+  cpStart('grom', cp);
 }
 const gromFail = reason => missionFail(S.grom.snap, 'ГРОМ УШЁЛ', reason, gromCp ? 'Живой? Коробку его ты уже спалил. Отдышись, и дожми гада.' : 'Кира тебя на себе дотащила. Отлежись. Он никуда не денется, такие сами возвращаются.', 'gromgo');
 function gromDone() {
