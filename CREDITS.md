@@ -33,3 +33,7 @@ Recordings are cut, level-matched and packed as MP3 into `src/sfx-data.js` by `t
 # Voice
 
 Ded's radio lines in the prologue (`voice/`) are AI-generated speech: Gemini 3.8 Flash TTS in Google AI Studio, voice "Milo". The radio effect is added by `tools/radio_voice.py`.
+
+# Font
+
+Handwritten captions in the photo album (`img/album/caveat.woff2`): Caveat, © 2014 The Caveat Project Authors, [SIL Open Font License 1.1](https://openfontlicense.org), https://github.com/googlefonts/caveat
