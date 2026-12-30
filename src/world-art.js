@@ -121,7 +121,7 @@ const texMod = (g, k, sx, sy, dx, dy, w, h) => { const t = WTEX[k]; g.drawImage(
 function blockHD(m, b0, tx, ty) {
   const same = (x, y) => { if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; const o = WIN_OF[m.block[y * m.w + x]] || m.block[y * m.w + x], b = WIN_OF[b0] || b0; return o === b || (b === 'door' || o === 'door') && !!BLK[o] && BLK[o].h === BLK[b].h; };
   const l = !same(tx - 1, ty), r = !same(tx + 1, ty), u = !same(tx, ty - 1), d = !same(tx, ty + 1);
-  const b = WIN_OF[b0] || b0, cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, key = [b0, ax, ay, +l, +r, +u, +d].join();
+  const b = WIN_OF[b0] || b0, cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % (b === 'trn' ? 32 : b === 'trw' ? 6 : 8), ay = cont ? 0 : ty % 3, key = [b0, ax, ay, +l, +r, +u, +d].join();
   if (_bhd[key]) return _bhd[key];
   const F = BLK[b].h * 2, c = cnv(32, 32 + F), g = c.getContext('2d'); c.hd = 2;
   if (b === 'fence') { // сетка на столбах. Участок вдоль экрана виден целиком, участок сверху вниз — с торца, тонкой полосой; углы сходятся на столбе в середине клетки
@@ -140,6 +140,8 @@ function blockHD(m, b0, tx, ty) {
     texMod(g, 'wall_top', ax * 32 % 224, ay * 32, 0, 0, 32, 32);
     if (b === 'brick') g.drawImage(WTEX.brick_side, (tx % 5) * 32, 6, 32, F, 0, 32, 32, F);
     else if (b === 'wood') { P(g, 'rgba(52,38,24,.45)', 0, 0, 32, 32); g.drawImage(WTEX.wood_side, (tx % 6) * 32, 12, 32, F, 0, 32, 32, F); }
+    else if (b === 'trw') { for (let y = 0; y < 32; y += 16) g.drawImage(WTEX.wood_side, (tx + y / 8) % 6 * 32, 12, 32, 16, 0, y, 32, 16); P(g, 'rgba(12,8,4,.35)', 0, 0, 32, 32); g.drawImage(WTEX.wood_side, tx % 6 * 32, 12, 32, F, 0, 32, 32, F); }
+    else if (b === 'trn' && WTEX.tr_side) { const w0 = (m.wag || []).find(w => tx >= w.x && tx < w.x + w.w), i = w0 ? tx - w0.x : tx; g.drawImage(WTEX.tr_side, i % 16 * 32, 0, 32, F, 0, 32, 32, F); for (let y = 0; y < 32; y += 14) g.drawImage(WTEX.tr_edge, tx % 2 * 32, 0, 32, 14, 0, y, 32, 14); }
     else { const s = WTEX.wall_side, n = F - 8; g.drawImage(s, ax * 32, 0, 32, n, 0, 32, 32, n); g.drawImage(s, ax * 32, s.height - 8, 32, 8, 0, 32 + n, 32, 8); }
     if (b === 'barrier') { P(g, 'rgba(255,255,245,.14)', 0, 0, 32, 32 + F); for (let y = 0; y < 7; y++) for (let x = 0; x < 32; x++) if (hash(x + tx * 32, y + 9) % 9) P(g, ((x + y) >> 3) & 1 ? '#9c3a2e' : '#b9b5a6', x, 35 + y, 1, 1); }
     if (b === 'door') {

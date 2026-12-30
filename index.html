@@ -413,6 +413,7 @@
 <div id="tip" class="hidden"></div>
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
+<script>/* ТОЛЬКО ТЕСТОВАЯ СБОРКА: копия сохранения до нового порядка заданий (PR 120) */ { const s = localStorage.getItem('efr-save'), k = 'efr-save-before-120'; if (s && !localStorage.getItem(k)) localStorage.setItem(k, s); }</script>
 <script>/* ТОЛЬКО ТЕСТОВАЯ СБОРКА: копия сохранения до пересчёта опыта (PR 75): если что-то пропадёт, её можно вернуть */ { const s = localStorage.getItem('efr-save'), k = 'efr-save-before-138'; if (s && !localStorage.getItem(k) && !JSON.parse(s).slow) localStorage.setItem(k, s); }</script>
 <script src="src/touch.js?v=275"></script>
 <script src="src/uiscale.js?v=275"></script>
@@ -434,6 +435,8 @@
 <script src="src/final.js?v=275"></script>
 <script src="src/chase.js?v=275"></script>
 <script src="src/heli.js?v=275"></script>
+<script src="src/train.js?v=275"></script>
+<script src="src/captive.js?v=275"></script>
 <script src="src/wardrobe.js?v=275"></script>
 <script src="src/station.js?v=275"></script>
 <script src="src/folk.js?v=275"></script>
