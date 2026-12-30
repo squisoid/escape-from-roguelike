@@ -349,7 +349,7 @@ function updatePlayer(p, dt) {
   const wd = p.weapon && WEAPONS[p.weapon.id];
   if (S.kind === 'base') { updateRange(p, wd); updateBag(p, dt); }
   if (wd && mouse.down && !S.ui && !(S.train && S.train.out) && S.kind !== 'base' && p.cool <= 0 && p.reload <= 0 && !S.heal && (wd.auto || mouse.pressed)) {
-    if (p.weapon.id === 'rpg') rpgFire(); else if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
+    if (p.weapon.id === 'rpg') S.sn ? snRocket() : rpgFire(); else if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
     else { SFX.dry(); p.cool = 0.3; startReload(p); }
   }
 }
@@ -505,7 +505,7 @@ function headshot(c, b) {
 }
 function fire(c, ang, wd, spread) {
   const ox = c.x + Math.cos(ang) * 11, oy = c.y - GUN_Y + Math.sin(ang) * 11;
-  const mul = c.team === 0 ? (SAVE.modules.workbench >= 3 ? 1.15 : 1) : c.dmgMul, rng = c.team === 0 ? modStat(c.weapon, 'range') : 1, quiet = gunQuiet(c.weapon);
+  const mul = (S.sn && c === S.player ? SN.gun : 1) * (c.team === 0 ? (SAVE.modules.workbench >= 3 ? 1.15 : 1) : c.dmgMul), rng = c.team === 0 ? modStat(c.weapon, 'range') : 1, quiet = gunQuiet(c.weapon);
   const ps = c.weapon ? gunPose(c.weapon, ang, c.raise) : { muz: 11, up: 0 }, gl = ps.muz; // вспышка — у дула нарисованного ствола
   // тип патронов: бронебойные режут броню, пуля 12к — один тяжёлый снаряд вместо дроби
   const A = ITEMS[c.weapon ? ammoOf(c.weapon) : wd.ammo], slug = A.slug && wd.pellets > 1, n = slug ? 1 : wd.pellets;
@@ -588,7 +588,7 @@ function explode(x, y, own = S.player, by = { gun: 'grenade' }) {
   }
   for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 140; S.parts.push({ k: 'spark', x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 40 + Math.random() * 80, t: 0.4 }); }
   const g = S.ground.getContext('2d'); g.globalAlpha = 0.5; disc(g, x, y, 9, '#141412'); g.globalAlpha = 0.35; disc(g, x, y, 14, '#1c1c1a'); g.globalAlpha = 1;
-  alertEnemies(x, y, 360); if (S.chase) chaseBlast(x, y, own);
+  alertEnemies(x, y, 360); if (S.sn && !own.team) snBlast(x, y); if (S.chase) chaseBlast(x, y, own);
   for (const o of S.m.objs) if (isFuel(o)) { const d = Math.hypot(o.x - x, o.y - 6 - y); if (d <= R && blastReach(x, y, o)) lightBarrel(o, own, by.gun, 0.1 + d / R * 0.15); }
   for (const c of [S.player, ...S.enemies, ...(S.friend ? [S.friend] : []), ...(S.allies || [])]) {
     if (c.dead) continue;
@@ -615,7 +615,7 @@ function updateBullets(dt) {
         bulletImpact(b, b.x, b.y + h, h, b.x - b.vx * dt / steps, b.y + h - b.vy * dt / steps); shotBarrel(Math.floor(b.x / T), Math.floor((b.y + h) / T), b);
         dead = true; break;
       }
-      for (const c of targets) if (c.team !== b.team && !c.dead && !pal(c, b) && Math.abs(b.x - c.x) < 5 && b.y > c.y - (c === b.mark ? 22 : 17) && b.y < c.y - 1) { damage(c, b.dmg, b); dead = true; break; }
+      for (const c of targets) if (c.team !== b.team && !c.dead && !pal(c, b) && Math.abs(b.x - c.x) < 5 && b.y > c.y - (c === b.mark ? 22 : 17) && b.y < c.y - 1) { if (b.thru && b.thru.includes(c)) continue; damage(c, b.dmg, b); if (S.sn && b.gun === 'svd' && b.src === S.player) { (b.thru = b.thru || []).push(c); continue; } dead = true; break; }
       if (!dead && (S.chase && chaseHit(b) || S.heli && heliHit(b))) dead = true;
     }
     if (b.team !== 0 && !b.whiz && !S.player.dead && Math.hypot(b.x - S.player.x, b.y - S.player.y + 9) < 22) { b.whiz = 1; if (!dead) SFX.whiz(clamp((b.x - S.player.x) / 20, -1, 1)); }
