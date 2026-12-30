@@ -631,6 +631,7 @@ function updateBullets(dt) {
 function damage(c, dmg, b) {
   if (S.chase && c === S.player) { heroShield(dmg, b); return; }
   if (S.final && S.final.ride && c === S.player) dmg *= b.blast ? .15 : .3; // борта кузова: увернуться там нельзя
+  if (S.grom && b.src === S.grom.V.shellBy && c === S.player) dmg *= .6; // снаряд БТР: больно, но не насмерть
   if (S.train && S.train.gun && c === S.player) dmg *= .35; // за бронёй башни
   if (S.heli && S.heli.on && c === S.player && b.gun !== 'grenade') dmg *= HL.bags; // мешки вокруг «Утёса»
   if (c === S.friend) { friendHit(c, b); return; }
@@ -2102,7 +2103,7 @@ function camera(dt, snap) {
   tx = W < VW ? (W - VW) / 2 : clamp(tx, 0, W - VW + pad); // на базе карта выезжает из-под панелей HUD
   ty = H < VH ? (H - VH) / 2 : clamp(ty, -pad, H - VH + pad);
   if (S.chase) { const J = S.chase.J; tx = J.x - VW * S.chase.camK + (mouse.x - VW / 2) * look * 0.6; ty = CH_MID + (J.y - CH_MID) * 0.4 - 14 - VH / 2 + (mouse.y - VH / 2) * look * 0.6; } // джип правее середины: погоня идёт слева
-  if (S.train && S.train.out) { const q = clamp((S.train.out.t - .8) / 1.2, 0, 1); tx += (TR_LOCO * T + S.train.away - VW * .4 - tx) * q; ty += ((TR_Y + 3) * T - VH * .5 - ty) * q; } // прыгнул: камера догоняет паровоз
+  if (S.train && S.train.out) { const q = clamp((S.train.out.t - TR_RIDE - .3) / 1.2, 0, 1); tx += (TR_LOCO * T + S.train.away - VW * .4 - tx) * q; ty += ((TR_Y + 3) * T - VH * .5 - ty) * q; } // прыгнул: камера догоняет паровоз
   if (S.sn) { const D = S.sn.D; tx = clamp(p.x + (D.x - p.x) * .45 + (mouse.x - VW / 2) * .55 - VW / 2, 0, Math.max(0, W - VW)); ty = clamp(p.y - VH * .72 + (D.y - p.y) * .22 + (mouse.y - VH / 2) * .35, 0, Math.max(0, H - VH)); } // с крыши: взгляд между героем и Дедом
   const k = snap ? 1 : Math.min(1, dt * 8);
   S.cam.x += (tx - S.cam.x) * k; S.cam.y += (ty - S.cam.y) * k;
@@ -2135,6 +2136,7 @@ function render(dt) {
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const b = m.block[ty * m.w + tx];
     if (S.train && (b === 'trn' || b === 'trw')) { if (ty === TR_Y) L.push([ty * T + T, () => drawBlockHoles(tx, ty, tx * T - sx, ty * T + T - BLK[b].h - sy)]); continue; } // вагоны рисует trainDraw
+    if (S.cap && b === 'fence' && ty === CAP_LOCK[1] && tx > 8 && tx < 26) { L.push([ty * T + T, () => capBars(tx * T - sx, ty * T + T - sy, tx === CAP_LOCK[0])]); continue; }
     if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = wart ? blockHD(m, b, tx, ty) : blockTex(b, BLK[b].k === 'paint' ? tx % 4 : (tx * 7 + ty * 13) % 3), h = t.height / (t.hd || 1); ctx.drawImage(wart ? hdSprite(t, DN) : t, tx * T - sx, ty * T + T - h - sy, T, h); drawBlockHoles(tx, ty, tx * T - sx, ty * T + T - h - sy); }]);
   }
   const inView = (x, y) => x > sx - 60 && x < sx + VW + 60 && y > sy - 20 && y < sy + VH + 115; // запас — под высокие вышки, фонари и деревья
@@ -2154,7 +2156,7 @@ function render(dt) {
   if (m.wagon) commsWagon(m.wagon, L, hid, sx, sy, dt);
   if (m.houses) houseTops(L, hid, sx, sy, dt);
   const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
-  if (S.train) trainDraw(L, sx, sy); if (S.sn) snDraw(L, sx, sy); if (S.grom) gromDraw(L, sx, sy);
+  if (S.train) trainDraw(L, sx, sy); if (S.cap) capDraw(L, sx, sy); if (S.sn) snDraw(L, sx, sy); if (S.grom) gromDraw(L, sx, sy);
   if (S.chase) chaseDraw(L, sx, sy, it); else {
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.type === 'uaz' ? c.y + 1 : c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.roof ? e.y + 90 : e.y, () => drawChar(e, sx, sy)]); // на крыше — поверх дома

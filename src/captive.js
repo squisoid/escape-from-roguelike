@@ -86,10 +86,11 @@ function capShout(x, y) { for (const e of S.enemies) if (!e.dead && e.state === 
 const CAP_SEE = 125, CAP_HALF = .62; // длина и половина угла луча
 // охранник в покое: ходит по маршруту и замечает героя не сразу. true — обычный ИИ не нужен
 function capFoe(e, dt) {
-  const C = S.cap, p = S.player, m = S.m; if (e.state !== 'idle' || C.gear && C.siren > 0 || !e.way) { e.seeT = 0; return false; }
+  const C = S.cap, p = S.player, m = S.m, shut = capHid(p); if (shut && !C.gear && e.way && e.state !== 'idle') { e.state = 'idle'; e.path = null; } // пленный за решёткой: шум и беготня никого не волнуют
+  if (e.state !== 'idle' || C.gear && C.siren > 0 || !e.way) { e.seeT = 0; return false; }
   const d = dist(e, p), toP = Math.atan2(p.y - e.y, p.x - e.x), a = Math.abs(Math.atan2(Math.sin(toP - e.aim), Math.cos(toP - e.aim)));
-  const sees = !p.dead && d < CAP_SEE && a < CAP_HALF && los(m, e.x, e.y - 2, p.x, p.y - 2) && !capHid(p);
-  if (p.sprint && p.moving && d < 80 && los(m, e.x, e.y - 2, p.x, p.y - 2)) { e.state = 'search'; e.last = { x: p.x, y: p.y }; e.path = null; e.wait = 0; bark(e, null, 'Кто там?'); return false; } // бег за спиной слышно
+  const sees = !p.dead && d < CAP_SEE && a < CAP_HALF && los(m, e.x, e.y - 2, p.x, p.y - 2) && !shut;
+  if (!shut && p.sprint && p.moving && d < 80 && los(m, e.x, e.y - 2, p.x, p.y - 2)) { e.state = 'search'; e.last = { x: p.x, y: p.y }; e.path = null; e.wait = 0; bark(e, null, 'Кто там?'); return false; } // бег за спиной слышно
   for (const c of S.conts) if (c.type === 'body' && !c.capSeen && dist(c, e) < 95 && Math.abs(Math.atan2(Math.sin(Math.atan2(c.y - e.y, c.x - e.x) - e.aim), Math.cos(Math.atan2(c.y - e.y, c.x - e.x) - e.aim))) < CAP_HALF && los(m, e.x, e.y - 2, c.x, c.y - 2)) { c.capSeen = true; bark(e, null, 'Эй, вставай… Тревога!'); capShout(c.x, c.y); return false; }
   e.seeT = clamp(e.seeT + (sees ? dt / (.55 + d / CAP_SEE * 1.1) : -dt * .5), 0, 1);
   if (e.seeT >= 1) { e.seeT = 0; e.state = 'combat'; e.react = FOE.react + .3; e.last = { x: p.x, y: p.y }; e.lost = 0; bark(e, null, 'Пленный сбежал!'); capShout(p.x, p.y); return false; }
@@ -156,6 +157,19 @@ function capText() {
   if (C.key) return 'Забери свои вещи со склада'; if (!C.bar) return 'Выберись из камеры\n• Найди, чем поддеть замок';
   if (S.m.block[CAP_LOCK[1] * CAP_W + CAP_LOCK[0]]) return 'Выберись из камеры\n• Сломай замок'; return 'Верни свои вещи\n• Ключ от склада у старшего, в кабинете\n• Вырубай охрану со спины, не бегай рядом';
 }
+// решётка камер: прутья от пола до потолка; door — дверь с замком. x, y — левый нижний угол клетки на экране
+function capBars(x, y, door) {
+  const H = 34, rod = (q, w = 2) => { P(ctx, '#0f1013', q - 1, y - H, w + 2, H); P(ctx, '#59616a', q, y - H, w, H); P(ctx, '#98a2ab', q, y - H, 1, H); P(ctx, '#6d4a34', q, y - 6, w, 3); };
+  const rail = (q, h = 2) => { P(ctx, '#0f1013', x, y - q - 1, 16, h + 2); P(ctx, '#4b535b', x, y - q, 16, h); P(ctx, '#848e97', x, y - q, 16, 1); };
+  P(ctx, 'rgba(0,0,0,.35)', x, y - 1, 16, 3); for (const q of door ? [4.5, 8, 11.5] : [1, 5, 9, 13]) rod(x + q, door ? 1.5 : 2);
+  rail(H, 3); rail(4, 2);
+  if (door) { rail(19, 3); rail(H - 5, 2); for (const q of [0, 13]) { P(ctx, '#0f1013', x + q - 1, y - H - 1, 5, H + 2); P(ctx, '#5f6871', x + q, y - H, 3, H); P(ctx, '#a3adb5', x + q, y - H, 1, H); } for (const q of [H - 8, 10]) { P(ctx, '#0f1013', x - 1, y - q, 5, 4); P(ctx, '#8b6a3a', x, y - q + 1, 3, 2); } P(ctx, '#0f1013', x + 7, y - 21, 8, 9); P(ctx, '#6d7680', x + 8, y - 20, 6, 7); P(ctx, '#aab3bb', x + 8, y - 20, 6, 1); P(ctx, '#d8b04a', x + 10, y - 18, 2, 2); P(ctx, '#0f1013', x + 10.5, y - 16, 1, 2); }
+}
+// распахнутая дверь камеры видна с ребра: створка повёрнута в коридор
+function capLeaf(x, y) {
+  P(ctx, 'rgba(0,0,0,.3)', x, y + 10, 5, 2); P(ctx, '#0f1013', x - 1, y - 35, 6, 46); P(ctx, '#59616a', x, y - 34, 4, 44); P(ctx, '#98a2ab', x, y - 34, 1, 44); for (const q of [-30, -17, 5]) { P(ctx, '#0f1013', x, y + q, 4, 1); P(ctx, '#848e97', x, y + q + 1, 4, 1); } P(ctx, '#0f1013', x + 1, y - 13, 4, 6); P(ctx, '#aab3bb', x + 2, y - 12, 2, 4);
+}
+function capDraw(L, sx, sy) { const y = CAP_LOCK[1] * T + T; for (const tx of [CAP_LOCK[0], 17, 23]) if (!S.m.block[CAP_LOCK[1] * CAP_W + tx]) L.push([y + 10, () => { ctx.save(); capLeaf(tx * T - sx, y - sy); ctx.restore(); }]); }
 function capMarks(sx, sy) {
   const C = S.cap, p = S.player; if (p.dead) return;
   for (const e of S.enemies) {
