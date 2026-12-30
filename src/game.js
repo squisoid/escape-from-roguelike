@@ -331,7 +331,7 @@ function updatePlayer(p, dt) {
   const wd = p.weapon && WEAPONS[p.weapon.id];
   if (S.kind === 'base') { updateRange(p, wd); updateBag(p, dt); }
   if (wd && mouse.down && !S.ui && S.kind !== 'base' && p.cool <= 0 && p.reload <= 0 && !S.heal && (wd.auto || mouse.pressed)) {
-    if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
+    if (p.weapon.id === 'rpg') rpgFire(); else if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
     else { SFX.dry(); p.cool = 0.3; startReload(p); }
   }
 }
@@ -421,7 +421,7 @@ const wearSlot = it => { const s = slotOf(it); return s === 'weapon' && SAVE.wea
 // пустой слот, в который вещь сама наденется, когда её подбирают или покупают
 const freeSlot = it => { const s = wearSlot(it); return EQUIP.includes(s) && !SAVE[s] ? s : null; };
 // длинные стволы, которые сейчас не в руках, — висят за спиной
-const slung = () => LONG_SLOTS.filter(s => (s !== SAVE.hand || S.chase || S.heli && S.heli.on) && SAVE[s]).map(s => SAVE[s]);
+const slung = () => LONG_SLOTS.filter(s => (s !== SAVE.hand || S.chase || S.heli && S.heli.gun) && SAVE[s]).map(s => SAVE[s]);
 function swapSling() { [SAVE.weapon, SAVE.sling] = [SAVE.sling, SAVE.weapon]; syncHand(); SFX.pick(); }
 // в руках — выбранный слот, а если он пуст — другой
 function syncHand() {
@@ -432,7 +432,7 @@ function syncHand() {
 }
 function setHand(h) {
   if (S.chase) { log('Ты за пулемётом: свой ствол не нужен'); return; }
-  if (S.heli && S.heli.on) { utesLeave(); if (SAVE.hand === h) return; }
+  if (S.heli && S.heli.rpg) { rpgDrop(); if (!S.heli.on && SAVE.hand === h) return; } if (S.heli && S.heli.on) { utesLeave(); if (SAVE.hand === h) return; }
   if (!SAVE[h]) { log({ weapon: 'Нет основного оружия', sling: 'На ремне ничего нет', pistol: 'Нет пистолета' }[h]); return; }
   if (SAVE.hand === h) return;
   SAVE.hand = h; syncHand(); SFX.click(); log('В руках: ' + ITEMS[SAVE[h].id].name); refreshPanel();
@@ -2508,7 +2508,7 @@ function updateHUD(it) {
   $('gunN').textContent = w ? nameOf(w) : 'Без оружия';
   const gi = w ? iconOf(w) : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
   $('mag').textContent = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) : '-';
-  $('res').textContent = w ? (inRange() ? '∞' : w && WEAPONS[w.id].belt ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
+  $('res').textContent = w ? (inRange() ? '∞' : w && w.id === 'rpg' ? '0' : w && WEAPONS[w.id].belt ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
   stationBar();
   const vt = panel && $('panel').querySelector('.vit'); if (vt) { const h = vitHTML(); if (vt.dataset.h !== h) { vt.innerHTML = h; vt.dataset.h = h; } }
   $('gunS').textContent = (w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';

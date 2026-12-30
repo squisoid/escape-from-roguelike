@@ -1,5 +1,5 @@
 # Вертолёт, гнёзда с «Утёсами» и аэродром (src/heli.js): img/world/h_*.png, 2 точки картинки на пиксель мира.
-# Запуск: python3 tools/cut_heli.py ПАПКА_С_ЛИСТАМИ   (листы Gemini: heli-1, heli-2, heli-3)
+# Запуск: python3 tools/cut_heli.py ПАПКА_С_ЛИСТАМИ   (листы Gemini: heli-1, heli-2, heli-3, heli-rpg-1, heli-rpg-2)
 # Целый и подбитый вертолёт режутся одной рамкой, чтобы не прыгал при смене. Печатает места винтов для HROT в heli.js.
 import sys, os
 import numpy as np
@@ -55,7 +55,7 @@ def nest(box, n, low):
         x0, x1, y0, y1 = 138, 246, 138, 262; t = Image.fromarray(m[y0:y1, x0:x1].copy()); m[y0:y1, x0:x1] = MG; h = round((y1 - y0) * .58)
         m[y1 - h:y1, x0:x1] = np.asarray(t.resize((x1 - x0, h), Image.NEAREST))
     m = tight(Image.fromarray(m)); save(crumbs(shrink(m, 92 / m.width, dim=.9)), n)
-nest((0, 0, 384, 432), 'h_nest', True); nest((384, 0, 768, 432), 'h_nestx', False)
+nest((0, 0, 384, 432), 'h_nest', True)
 # ---------- Винты и ракета ----------
 for i, n in (((768, 0, 1152, 432), 'h_rotor0'), ((0, 432, 384, 864), 'h_rotor1')):   # вид почти с ребра: приплюснуть
     m = tight(unpink(B.crop(i))); m = m.resize((m.width, round(m.height * .36)), Image.NEAREST); save(shrink(m, 330 / m.width, dim=.8), n)
@@ -63,3 +63,7 @@ piece(B, (384, 432, 768, 864), 58, 'h_tail', dim=.8); piece(B, (768, 432, 1152, 
 # ---------- Аэродром ----------
 piece(C, (0, 0, 440, 432), 384, 'h_hangar', dim=.8); piece(C, (460, 0, 700, 432), 112, 'h_tower', dim=.85); piece(C, (735, 0, 1152, 432), 264, 'h_plane', dim=.85)
 piece(C, (0, 432, 480, 864), 180, 'h_fuel', dim=.85); piece(C, (520, 432, 768, 864), 84, 'h_sock', dim=.9); piece(C, (768, 432, 1152, 864), 54, 'h_ammo', dim=.9)
+
+# ---------- Гранатомёт: ствол лежит с остальным оружием, ящик на землю ----------
+m = tight(unpink(opn('heli-rpg-1'))); g = shrink(m, 212 / m.width); g.save(os.path.join(OUT, '..', 'guns', 'rpg.png')); print('rpg', g.size)
+m = tight(unpink(opn('heli-rpg-2'))); save(crumbs(shrink(m, 72 / m.width, dim=.9)), 'h_rpg')
