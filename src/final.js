@@ -201,7 +201,7 @@ function finalDone() {
   SAVE.finished = 1; SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.quest); SAVE.hp = Math.max(1, Math.round(p.hp));
   const heads = S.st.heads, kills = S.kills, t = 12 * 60 - S.timer; logRun('win'); bankCash(); arriveBase(); MUSIC.scene('base');
   const list = FINALE.map(c => Object.assign({}, c)); if (qState('ded').done.falcon) list[2].text += ' Кейс уже у командира: за колонну ответят.';
-  playComic(list, () => finalScreen(kills, heads, t));
+  const again = REPLAY && replayReport().replace('ЭВАКУАЦИЯ', 'ПРОРЫВ УДАЛСЯ'); playComic(list, again ? () => showScreen(again) : () => finalScreen(kills, heads, t));
 }
 function finalScreen(kills, heads, t) {
   const row = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`, qn = Object.keys(QUESTS).reduce((s, g) => s + questDoneN(g), 0), qa = Object.values(QUESTS).reduce((s, L) => s + L.length, 0);

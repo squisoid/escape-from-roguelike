@@ -198,7 +198,7 @@ const BASE_ART = [...[0, 1, 2, 3].flatMap(l => ['workbench' + l, 'medstation' + 
   'b_lathe', 'b_kitchen', 'b_shelf', 'b_crates', 'b_safe', 'b_junk', 'b_tires', 'b_bags', 'b_bags2', 'b_comms', 'b_rack', 'b_mast', 'b_table', 'b_curtain', 'b_barrel0', 'b_barrel1',
   'b_peg', 'b_guns', 'b_panel', 'b_pipes', 'b_map', 'b_poster', 'b_eyes', 'b_shelfwall', 'board', 'b_bunk', 'b_desk', 'b_tv', 'b_stove', 'b_fridge', 'b_gate', 'b_rug0', 'b_rug1', 'b_rug2',
   'b_tr_zone', 'b_tr_forest', 'b_tr_city', 'b_tr_port', 'b_tr_military', 'b_tr_rail', 'b_tr_mall',
-  'b_stool', 'b_sofa', 'b_chest', 'b_wardrobe', 'b_guitar', 'b_bag', 'b_cat0', 'b_cat1', 'b_target0', 'b_target1', 'b_lamp'];
+  'b_stool', 'b_sofa', 'b_chest', 'b_wardrobe', 'b_album', 'b_guitar', 'b_bag', 'b_cat0', 'b_cat1', 'b_target0', 'b_target1', 'b_lamp'];
 Object.assign(OBJ, { b_tires: OBJ.d_tires, b_barrel0: OBJ.barrel0, b_barrel1: OBJ.barrel1, b_bags2: OBJ.b_bags });
 for (const k of BASE_ART) { const i = new Image(); i.onload = () => { i.hd = 2; OBJ[k] = i; delete _thumb[k]; if (k.startsWith('b_rug')) redoGround(); }; i.src = 'img/base/' + k + '.png'; }
 // ковры лежат на земле базы: когда картинка пришла, землю надо перерисовать
@@ -263,6 +263,7 @@ function cyl(g, x, y, w, h, pal) { for (let i = 0; i < w; i++) { const u = (i + 
     coat(32, 6, 26, '#8f7d58', x => { for (const [a, b] of [[1, 28], [3, 33], [0, 38], [2, 44]]) P(g, '#6b5f40', x + a, b, 3, 2); }); coat(38, 5, 24, '#33323a'); coat(43, 6, 21, '#dcdcd4', x => { for (let y = 27; y < 45; y += 4) P(g, '#25335c', x, y, 6, 2); }); coat(49, 4, 25, '#8a2420'); coat(53, 5, 27, '#56603f', (x, p) => P(g, p[4], x + 2, 28, 1, 22));
     for (const x of [33, 40, 48]) { P(g, '#3a2c20', x, 56, 4, 8); P(g, '#5e4a36', x, 56, 1, 8); P(g, '#2a1f16', x, 62, 6, 3); P(g, '#15100b', x, 64, 6, 1); }
   });
+  mkHD('b_album', 34, 30, g => { P(g, wood[1], 0, 8, 34, 5); P(g, wood[3], 0, 13, 34, 2); for (const x of [2, 28]) P(g, wood[3], x, 15, 4, 15); P(g, '#6e2a26', 6, 2, 22, 9); P(g, '#efe6c4', 8, 3, 8, 6); P(g, '#efe6c4', 18, 3, 8, 6); P(g, '#5b6840', 9, 4, 6, 4); P(g, '#7c848c', 19, 4, 6, 4); });
   mkHD('b_guitar', 24, 58, g => { const b = ramp('#b06a2c'); P(g, dark[2], 9, 0, 6, 7); P(g, dark[0], 9, 0, 6, 1); for (const y of [1, 3, 5]) { P(g, steel[0], 7, y, 2, 1); P(g, steel[1], 15, y, 2, 1); } P(g, wood[4], 10, 7, 4, 24); P(g, wood[3], 10, 7, 1, 24); for (let y = 10; y < 30; y += 3) P(g, brass[1], 10, y, 4, 1);
     ell(g, 12, 34, 8, 7.5, b); ell(g, 12, 46, 11.5, 11, b); P(g, b[1], 6, 38, 12, 4); P(g, b[3], 16, 37, 3, 5); ell(g, 12, 39.5, 3.4, 3.4, ['#2a1a0e', '#20130a', '#180e07', '#120a05', '#0c0603']); P(g, brass[2], 8, 39, 1, 2); P(g, brass[2], 15, 39, 1, 2);
     P(g, wood[4], 7, 50, 10, 2); P(g, wood[2], 7, 50, 10, 1); P(g, '#e8dcb8', 11, 7, 1, 43); P(g, '#cdbf98', 13, 7, 1, 43); });
@@ -335,7 +336,7 @@ function buildBase(save) {
   mod('stash', 1, 9, 3); if (L.stash) put('b_shelf', 5, 9, 2); else put('b_junk', 5, 9, 2);
   if (L.stash > 1) put('b_shelf', 7, 9, 2); if (L.stash > 2) put('b_safe', 1, 12); put('b_crates', 3, 12, 2);
   // спальня
-  put('b_bunk', 1, 15, 2); put('b_bunk', 3, 15, 2); put('b_desk', 5, 15, 2, { interact: 'journal' }); put('b_wardrobe', 7, 15, 2, { interact: 'wardrobe' }); put('b_chest', 2, 18, 1); put('b_guitar', 5, 18);
+  put('b_bunk', 1, 15, 2); put('b_bunk', 3, 15, 2); put('b_desk', 5, 15, 2, { interact: 'journal' }); put('b_wardrobe', 7, 15, 2, { interact: 'wardrobe' }); put('b_chest', 2, 18, 1); put('b_album', 7, 18, 1, { interact: 'album' }).y -= 5; put('b_guitar', 5, 18);
   // связь
   put('b_comms', 32, 14, 3, { interact: 'trader', fx: 'comms' }); put('b_rack', 36, 14, 1, { fx: 'rack' }); put('b_mast', 31, 14); put('b_crates', 35, 17, 2); wall('b_map', 35, 14, 1, 17);
   // общий зал: трофеи, розыск, кухня, стол Деда, телевизор
@@ -452,7 +453,7 @@ function baseMarks(sx, sy) {
   for (const o of S.m.objs) {
     const x = Math.round(o.x - sx), y = Math.round(o.y - sy) + b;
     const bp = o.interact === 'module' && SAVE.modules[o.id] && newBps(o.id).length;
-    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || (o.interact === 'kira' && questMark('kira')) || (o.interact === 'wanted' && bountyMark()) || (o.interact === 'wardrobe' && clothMark()) || (o.interact === 'folk' && folkNew(o.who)) || bp) { const im = bp && OBJ[o.id + SAVE.modules[o.id]], yy = y - (o.interact === 'ded' ? 46 : o.interact === 'trader' ? 50 : o.interact === 'wanted' ? 38 : o.interact === 'wardrobe' ? 50 : o.interact === 'folk' ? 34 : Math.max(42, im && im.hd ? im.height / im.hd + 10 : 0)); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
+    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || (o.interact === 'kira' && questMark('kira')) || (o.interact === 'wanted' && bountyMark()) || (o.interact === 'wardrobe' && clothMark()) || (o.interact === 'album' && albumNew()) || (o.interact === 'folk' && folkNew(o.who)) || bp) { const im = bp && OBJ[o.id + SAVE.modules[o.id]], yy = y - (o.interact === 'ded' ? 46 : o.interact === 'trader' ? 50 : o.interact === 'wanted' ? 38 : o.interact === 'wardrobe' ? 50 : o.interact === 'folk' ? 34 : Math.max(42, im && im.hd ? im.height / im.hd + 10 : 0)); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
     if (o.interact === 'module' && !bp && canBuild(o.id)) { const im = OBJ[o.id + SAVE.modules[o.id]], yy = y - Math.max(40, im && im.hd ? im.height / im.hd + 9 : 0); P(ctx, '#0e160c', x - 4, yy - 1, 9, 10); for (let i = 0; i < 4; i++) P(ctx, '#7ae06a', x - i, yy + i, i * 2 + 1, 1); P(ctx, '#7ae06a', x - 1, yy + 4, 3, 4); }
   }
 }
@@ -502,15 +503,15 @@ function rangeMarks(sx, sy) {
 const STATIONS = [
   ['exit', 'В рейд', () => 'b_gate', () => openRaid()],
   ...[['stash', 'Схрон'], ['workbench', 'Верстак'], ['medstation', 'Медпункт'], ['range', 'Тир'], ['generator', 'Генератор']].map(([id, n]) => [id, n, () => id + (id === 'stash' ? 2 + SAVE.modules[id] : SAVE.modules[id]), () => openModule(id)]),
-  ['ded', 'Дед', () => null, () => openDed()], ['trader', 'Рация', () => 'b_comms', () => openTrader()], ['kira', 'Кира', () => null, () => openKira()], ['folk', 'Соседи', () => folkIds()[0], () => openFolk()], ['wardrobe', 'Гардероб', () => 'b_wardrobe', () => openWardrobe()], ['journal', 'Журнал', () => 'b_desk', () => openSkills()], ['wanted', 'Розыск', () => 'board', () => openWanted()],
+  ['ded', 'Дед', () => null, () => openDed()], ['trader', 'Рация', () => 'b_comms', () => openTrader()], ['kira', 'Кира', () => null, () => openKira()], ['folk', 'Соседи', () => folkIds()[0], () => openFolk()], ['wardrobe', 'Гардероб', () => 'b_wardrobe', () => openWardrobe()], ['album', 'Альбом', () => 'b_album', () => openAlbum()], ['journal', 'Журнал', () => 'b_desk', () => openSkills()], ['wanted', 'Розыск', () => 'board', () => openWanted()],
 ];
 const stationOf = u => u && (u.kind === 'module' ? u.id : { raid: 'exit', skills: 'journal' }[u.kind] || u.kind);
 function thumb(k) { return _thumb[k] || (_thumb[k] = PORTRAITS[k] || (OBJ[k].src || OBJ[k].toDataURL())); }
 function stationBar() {
   const el = $('stations'); if (S.kind !== 'base') { if (el._h) el.innerHTML = el._h = ''; return; }
   const u = S.ui, cur = stationOf(u), hint = baseCard();
-  const h = STATIONS.filter(([id]) => id === 'kira' ? giverOpen(id) : id !== 'folk' || folkIds().length).map(([id, name, spr]) => {
-    const mark = QUESTS[id] && questMark(id) || id === 'journal' && perkMark() || id === 'wanted' && bountyMark() || id === 'wardrobe' && clothMark() || id === 'folk' && folkMark() || SAVE.modules[id] && newBps(id).length ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
+  const h = STATIONS.filter(([id]) => id === 'kira' ? giverOpen(id) : id === 'album' ? ALBUM.some(albumOpen) : id !== 'folk' || folkIds().length).map(([id, name, spr]) => {
+    const mark = QUESTS[id] && questMark(id) || id === 'journal' && perkMark() || id === 'wanted' && bountyMark() || id === 'wardrobe' && clothMark() || id === 'album' && albumNew() || id === 'folk' && folkMark() || SAVE.modules[id] && newBps(id).length ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
     return `<div class="st${id === 'exit' ? ' raid' : ''}${cur === id ? ' on' : hint && hint.st === id ? ' hint' : ''}" data-st="${id}"><img src="${thumb(spr() || id)}" alt=""><span>${name}</span>${mark}</div>`;
   }).join('');
   if (el._h !== h) { el._h = h; el.innerHTML = h; }

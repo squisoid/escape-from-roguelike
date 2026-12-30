@@ -378,7 +378,7 @@ function heliDone(e) {
 function heliFail(reason) {
   const Q = heliRun, left = Math.ceil(S.heli.hp / S.heli.max * 100); heliHum(0); heliBar(false); radioQ.length = 0; SAVE = JSON.parse(Q.snap0); logRun('fail'); writeSave(); /* snap0 снят уже в рейде: номер рейда в нём верный */
   showScreen(`<div class="box"><h1 class="bad">ВЕРТОЛЁТ УЛЕТЕЛ</h1><p>${reason} У вертолёта осталось: ${left}%.</p>${radioCall('ded', 'Живой! А вот кейс чуть не увезли. Давай ещё раз: хватай гранатомёты на бегу и не стой, где красное.', { live: true })}
-    <p class="dim">«Ещё раз»: снова на аэродром, вещи и патроны те же, что были в начале боя. «На базу»: всё станет как до выхода в рейд, за кейсом надо будет идти заново.</p><button data-a="heligo">Ещё раз</button><button data-a="tobase" class="alt">На базу</button></div>`);
+    <p class="dim">«Ещё раз»: снова на аэродром, вещи и патроны те же, что были в начале боя. «На базу»: ${REPLAY ? 'повтор закончится, всё останется как было.' : 'всё станет как до выхода в рейд, за кейсом надо будет идти заново.'}</p><button data-a="heligo">Ещё раз</button><button data-a="tobase" class="alt">На базу</button></div>`);
 }
 // проверка без прохождения: адрес игры с ?test=heli. Настоящее сохранение не меняется
 function heliTest() {

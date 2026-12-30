@@ -359,7 +359,7 @@ function chaseDone() {
 function chaseFail(reason) {
   const Q = chaseRun, k = S.kills - Q.kills; chaseHum(false); radioQ.length = 0; SAVE = JSON.parse(Q.snap0); SAVE.raids++; logRun('fail'); SAVE.raids--; writeSave();
   showScreen(`<div class="box"><h1 class="bad">НЕ УШЛИ</h1><p>${reason} Врагов убито в погоне: ${k}.</p>${radioCall('shmel', 'Живой? Я тоже. Давай ещё раз, я эту дорогу теперь наизусть знаю.', { live: true })}
-    <p class="dim">«Ещё раз»: снова садишься в джип, вещи и патроны те же, что были при посадке. «На базу»: всё станет как до выхода в рейд, Шмеля надо будет искать заново.</p><button data-a="chasego">Ещё раз</button><button data-a="tobase" class="alt">На базу</button></div>`);
+    <p class="dim">«Ещё раз»: снова садишься в джип, вещи и патроны те же, что были при посадке. «На базу»: ${REPLAY ? 'повтор закончится, всё останется как было.' : 'всё станет как до выхода в рейд, Шмеля надо будет искать заново.'}</p><button data-a="chasego">Ещё раз</button><button data-a="tobase" class="alt">На базу</button></div>`);
 }
 // проверка без прохождения: адрес игры с ?test=chase. Настоящее сохранение не меняется
 function chaseTest() {
