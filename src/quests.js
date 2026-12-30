@@ -1,7 +1,7 @@
 // Задания: список, проверка целей и задания-действия в рейде (поставить, запустить, вывести человека).
 
 // goal.type: fetch — принести на базу, kill, boss, extract, build,
-//   siege — оборона базы (siege.js), train — бронепоезд (train.js), final — прорыв с отрядом (final.js),
+//   siege — оборона базы (siege.js), train — бронепоезд (train.js), captive — побег из плена (captive.js), final — прорыв с отрядом (final.js),
 //   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека (FRIENDS[who]) и вывести с собой, hunt — прийти на встречу, отбиться от засады и убить того, кто есть только в этом задании (HUNT[who]), crew — убить охрану босса, а его самого оставить живым и уйти, story — вынести предмет из сюжетного рейда STORY[k] и отдать
 // Шаг: spr/after — спрайт до и после, act — подсказка, work — подпись полосы, t — секунд работы, item — тратится из рюкзака,
 //   on — где стоит (rail — на рельсах, shore — на причале, wall — снаружи у стены дома, room — внутри у стены, без on — на открытом месте, но не на дороге; flat — в самой стене, пройти не мешает; w — ширина в клетках; spot — на местах самой карты, m.spots: { id, x, y, spr, after, act }; какие уже сделаны, помнит st.got), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
@@ -166,6 +166,7 @@ function qState(g) {
     st.cur = st.active ? OLD_ORDER[g][st.i] || null : null; if (!st.cur) { st.active = false; st.prog = 0; } delete st.i;
   }
   if (!st.line) { st.line = 1; if (st.cur === 'tracks' && st.prog < 2) st.prog = 0; } // «Конец ветки» был на две шашки, теперь это бронепоезд: одна заложенная не считается
+  if (g === 'kira' && st.done.grom) st.done.captive = 1; // «Плен» про поиски Грома: кто его уже убил, туда не идёт
   // сюжетные рейды раньше засчитывались сами: пройденные главы считаются сданными
   if (g === 'ded') STORY.forEach((s, k) => { if ((SAVE.story || 0) > k) st.done[s.id] = 1; });
   return st;
@@ -178,7 +179,7 @@ const LINE = [
   'bench', 'aid', 'purge',
   'pump', 'foreman', 'tracks',
   'cipher', 'kira', 'siege',
-  'ears', 'tags',
+  'ears', 'tags', 'captive',
   'solder', 'wave', 'shmel',
   'radio', 'colonel', 'falcon',
   'signal', 'quiet', 'grom',
@@ -218,6 +219,7 @@ function questMark(g) { const q = curQuest(g); return !!q && (!qState(g).active 
 function goalText(q, st) {
   const G = q.goal, p = st ? st.prog : 0, ok = done => done ? ': выполнено' : ''; // у целей без счёта пишем только «выполнено»
   if (G.type === 'siege') return 'Отстоять базу' + ok(p);
+  if (G.type === 'captive') return 'Сходить на встречу у трассы' + ok(p);
   if (G.type === 'train') return 'Взорвать бронепоезд' + ok(p);
   if (G.type === 'final') return 'Прорваться с отрядом к нашим за мостом';
   if (G.type === 'kill') return `Убить бандитов (${placeOf(G.loc).name}): ${p}/${G.n}`;
