@@ -1,6 +1,6 @@
 // ---------- Нарисованный мир рейда ----------
 // Картинки из img/world (tools/cut_world.py): 2 точки картинки на пиксель мира. Пока они не загрузились, мир рисуется кодом из art.js.
-const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'firebarrel', 'crate', 'crateOpen', 'toolbox', 'medbag', 'lamp', 'd_tires', 'd_pipes', 'd_transformer', 'tree0', 'tree1', 'tree2', 'spruce0', 'spruce1', 'safe', 'pc', 'jacket0', 'jacket1',
+const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'barrel_x0', 'barrel_x1', 'barrel_x2', 'firebarrel', 'crate', 'crateOpen', 'toolbox', 'medbag', 'lamp', 'd_tires', 'd_pipes', 'd_transformer', 'tree0', 'tree1', 'tree2', 'spruce0', 'spruce1', 'safe', 'pc', 'jacket0', 'jacket1',
   'd_haystack', 'd_well', 'd_logs', 'd_dumpster', 'd_kiosk', 'd_sedan', 'd_bollard', 'd_pallets', 'd_sandbags', 'd_wreck', 'd_hedgehog', 'd_container', 'd_signal', 'd_sleepers', 'd_cistern', 'd_cart', 'd_billboard', 'd_vending', 'uaz', 'airdrop', 'fridge', 'dresser', 'cabinet',
   'ex_car', 'ex_gate', 'ex_fence', 'ex_boat', 'ex_tower', 'ex_metro', 'ex_trail', 'ex_sewer', 'ex_bus', 'ex_bridge', 'ex_door', 'ex_rail', 'ex_heli',
   'q_valve', 'q_valve_on', 'q_panel', 'q_panel_on', 'q_server', 'q_server_on',

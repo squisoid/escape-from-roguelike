@@ -551,7 +551,7 @@ function friendOrder() { const f = S.friend; f.stay = !f.stay; f.far = 0; f.path
 function friendHit(f, b) {
   f.dead = true; f.hp = 0; SFX.hit(); bloodDecal(S.ground, f.x, f.y - 3, true);
   S.m.objs = S.m.objs.filter(o => !(o.step && o.step.escort));
-  const F = FRIENDS[f.who]; failQuest(f.g, b.gun === 'grenade' ? F.dead.nade : b.team === 0 ? F.dead.own : F.dead.shot, F.radio);
+  const F = FRIENDS[f.who]; failQuest(f.g, b.blast ? F.dead.nade : b.team === 0 ? F.dead.own : F.dead.shot, F.radio);
 }
 // провал: задание снимается, его надо взять заново
 function failQuest(g, why, radio) { const q = curQuest(g); Object.assign(qState(g), { active: false, cur: null, prog: 0 }); questFail(q.name, why); log(radio, 'radio'); }

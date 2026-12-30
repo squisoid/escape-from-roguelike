@@ -9,7 +9,10 @@ const $ = id => document.getElementById(id);
 const keys = {}, mouse = { x: VW / 2, y: VH / 2, down: false, pressed: false };
 const SPR = { kira: makeCharSprites(LOOKS.kira, 3), shmel: makeCharSprites(LOOKS.shmel, 4), pmc: makeCharSprites({ helmet: '#2a2c30', skin: '#c4956c', top: '#6a6048', camo: '#4e4634', vest: '#24262a', vest2: '#3a3c40', pants: '#4e4634', boots: '#1a1a1a', goggles: '#8a2a20' }, 50), player: makeCharSprites(LOOKS.player, 1), bandits: LOOKS.bandits.map((l, i) => makeCharSprites(l, 10 + i)), boss: makeCharSprites(LOOKS.boss, 20), bosses: Object.fromEntries(Object.entries(LOOKS.bosses).map(([k, l], i) => [k, makeCharSprites(l, 40 + i)])), guards: Object.fromEntries(Object.entries(LOOKS.guards).map(([k, ls], i) => [k, ls.map((l, j) => makeCharSprites(l, 70 + i * 5 + j))])), ded: makeCharSprites({ hair: '#c8c8c0', ushanka: '#5a4a38', fur: '#8a7a60', beard: '#b4b4ac', skin: '#b88a64', top: '#5a4e38', camo: '#4a4030', pants: '#3a3a30', boots: '#24221e' }, 30) };
 const heroSpr = () => withHelm(heroIn(outfit()), SAVE.helmet && SAVE.helmet.id); // герой в своей одежде (wardrobe.js) и в надетом шлеме
-let SAVE = loadSave(), S = null, scale = 2, DN = 1, panel = null, screenOn = true;
+// три сейва; первый лежит под прежним именем, поэтому игра, начатая до появления сейвов, оказывается в нём
+const SLOTS = [0, 1, 2], slotKey = (name, i) => name + (i ? '-' + (i + 1) : '');
+let slot = lastSlot(); // сейв, в который пишет writeSave
+let SAVE = loadSave(slot), S = null, scale = 2, DN = 1, panel = null, screenOn = true;
 // вскидка оружия: raise плавно идёт к 1 (целится) или к 0
 const raiseTo = (c, on, dt, up = 7) => { c.raise += clamp((on ? 1 : 0) - c.raise, -dt * 5, dt * up); };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -35,19 +38,33 @@ function slowExp(s) {
   if (s.slow) return;
   s.slow = 1; s.exp *= EXP_LVL / 80; for (const k in SKILL_EXP) s.skills[k] *= SKILL_EXP[k] / 25;
 }
-function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem('efr-save')); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.sling = s.sling || null; s.exp = s.exp || 0; s.perks = s.perks || {}; s.skillPts = s.skillPts || 0; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; s.runs = s.runs || []; slowExp(s); fixMods(s); return s; } } catch (e) { }
+// сейв, в котором играли последним; если его нет — первый занятый
+function lastSlot() {
+  const i = +localStorage.getItem('efr_slot') || 0, busy = k => loadSave(k).prologue;
+  return SLOTS.includes(i) && busy(i) ? i : Math.max(0, SLOTS.findIndex(busy));
+}
+function loadSave(i) {
+  try { const s = JSON.parse(localStorage.getItem(slotKey('efr-save', i))); if (s && s.v === 1) { if (s.money == null) s.money = s.prologue ? 500 : 0; if (s.weapon && WEAPONS[s.weapon.id].pistol && !s.pistol) { s.pistol = s.weapon; s.weapon = null; } s.sling = s.sling || null; s.exp = s.exp || 0; s.perks = s.perks || {}; s.skillPts = s.skillPts || 0; s.bp = s.bp || {}; if (s.deaths == null) s.deaths = s.raids > s.extracts ? 1 : 0; s.runs = s.runs || []; slowExp(s); fixMods(s); return s; } } catch (e) { }
   return newSave();
 }
 // сложность хранится отдельно от сохранения: миссии с откатом возвращают SAVE целиком, а выбор игрока должен остаться
-let diffId = DIFF[localStorage.getItem('efr_diff')] ? localStorage.getItem('efr_diff') : 'mid';
+const loadDiff = i => { const d = localStorage.getItem(slotKey('efr_diff', i)); return DIFF[d] ? d : 'mid'; };
+let diffId = loadDiff(slot);
 const diff = () => DIFF[diffId];
-function setDiff(id) { diffId = id; localStorage.setItem('efr_diff', id); }
+function setDiff(id) { diffId = id; if (SAVE.prologue) localStorage.setItem(slotKey('efr_diff', slot), id); }
 // сколько врагов вместо n; дробная часть — шанс на ещё одного
 const moreFoes = n => { const x = n * diff().foes; return Math.floor(x) + (Math.random() < x % 1 ? 1 : 0); };
-function writeSave() { localStorage.setItem('efr-save', JSON.stringify(SAVE)); }
+// до конца пролога сейв не пишется: если бросить новую игру в прологе, прежняя игра в этом сейве останется цела
+function writeSave() {
+  if (REPLAY) return; // повтор из альбома (album.js) идёт на копии сохранения
+  if (!SAVE.prologue) return;
+  localStorage.setItem(slotKey('efr-save', slot), JSON.stringify(SAVE));
+  localStorage.setItem(slotKey('efr_diff', slot), diffId); localStorage.setItem('efr_slot', slot);
+}
+function openSlot(i) { slot = i; SAVE = loadSave(i); diffId = loadDiff(i); localStorage.setItem('efr_slot', i); }
 const lvl = s => Math.min(10, Math.floor(Math.sqrt(SAVE.skills[s] / SKILL_EXP[s])));
 function xp(s, n) {
+  if (REPLAY) return;
   if (s === 'shooting') n *= [1, 1.5, 2][SAVE.modules.range];
   const a = lvl(s); SAVE.skills[s] += n; const b = lvl(s);
   if (b > a) log(`Навык «${SKILLS[s].name}» повышен до ${b}`, 'acc');
@@ -66,7 +83,7 @@ const stamMax = () => (3 + 0.5 * lvl('endurance')) * clothB('stam') + mealFx('st
 // перки и уровень персонажа: сколько опыта на уровень — EXP_LVL в data.js
 const perk = k => !!SAVE.perks[k];
 const expFor = L => EXP_LVL / 2 * L * (L + 1);
-const charLvl = () => { let L = 0; while (SAVE.exp >= expFor(L + 1)) L++; return L; };
+const charLvl = (s = SAVE) => { let L = 0; while (s.exp >= expFor(L + 1)) L++; return L; };
 const perkPts = () => charLvl() - Object.keys(SAVE.perks).length - SAVE.skillPts; // skillPts — очки, вложенные в навыки
 const perkMark = () => perkPts() > 0 && (Object.keys(SAVE.perks).length < Object.keys(PERKS).length || Object.keys(SKILLS).some(k => lvl(k) < 10)); // есть очко и есть куда его деть
 // очко перка в навык: ровно +1 уровень, накопленная доля до следующего уровня сохраняется
@@ -78,7 +95,7 @@ function boostSkill(k) {
   if (S.st) S.st.skills[k] += add; // в отчёте о рейде — только опыт от действий
   return true;
 }
-function gainExp(n) { n = Math.floor(n * clothB('exp') + Math.random()); /* дробная часть — шанс на ещё одно очко */ const a = charLvl(); SAVE.exp += n; if (charLvl() > a) log(`Уровень ${charLvl()}! Очко — на перк или навык [K]`, 'acc'); }
+function gainExp(n) { if (REPLAY) return; n = Math.floor(n * clothB('exp') + Math.random()); /* дробная часть — шанс на ещё одно очко */ const a = charLvl(); SAVE.exp += n; if (charLvl() > a) log(`Уровень ${charLvl()}! Очко — на перк или навык [K]`, 'acc'); }
 // вес: стопка (патроны — за штуку) плюс модули на оружии
 const kgOf = it => (it.n || 1) * ITEMS[it.id].kg + Object.values(it.mods || {}).reduce((s, m) => s + ITEMS[m].kg, 0);
 const carryKg = () => SAVE.backpack.reduce((s, it) => s + kgOf(it), 0) + EQUIP.reduce((s, k) => s + (SAVE[k] ? kgOf(SAVE[k]) : 0), 0);
@@ -192,7 +209,7 @@ function clearHud(next) {
   if (S && (S.kind !== 'base' || next === 'prologue')) { radioCut(); $('rpop').classList.add('off'); $('qfail').classList.add('hidden'); } // с базы слова Деда о задании дозвучат и в рейде
 }
 function startScene(kind, opt = {}) {
-  if (kind === 'base') capBack(); // игру закрыли посреди побега из плена
+  if (kind === 'base') { replayEnd(); capBack(); } // игру закрыли посреди побега из плена
   const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : opt.loc === 'chase' ? buildChase() : opt.loc === 'heli' ? buildHeli() : opt.loc === 'train' ? buildTrain() : opt.loc === 'captive' ? buildCaptive() : buildRaid(opt.loc, opt.seed, opt.story != null, SAVE.raids >= PMC_FROM);
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
   clearHud(kind); chaseHum(false); heliHum(0); heliBar(false);
@@ -266,7 +283,7 @@ function update(dt) {
   const p = S.player;
   if (!p.dead) updatePlayer(p, dt);
   for (const e of S.enemies) if (!e.dead) updateEnemy(e, dt);
-  separate(); updateBullets(dt); updateNades(dt); updateParts(dt);
+  separate(); updateBullets(dt); updateNades(dt); updateBarrels(dt); updateParts(dt);
   for (let i = S.bubbles.length - 1; i >= 0; i--) { const b = S.bubbles[i]; b.t -= dt; if (b.t <= 0 || b.c.dead) { if (b.el) b.el.remove(); S.bubbles.splice(i, 1); } }
   if (S.dropT > 0 && (S.dropT -= dt) <= 0) spawnDrop();
   if (S.fight && S.fight.t > 0) { S.fight.t -= dt; if (Math.random() < dt * 4) { const h = hear(S.fight.x, S.fight.y, 1400); SFX.shot(['pm', 'ak74', 'mp133'][Math.random() * 3 | 0], { v: h.v * 0.55, pan: h.pan, muff: true }); } }
@@ -540,7 +557,27 @@ function updateNades(dt) {
     if (n.fuse <= 0) { S.nades.splice(i, 1); if (n.quest) n.quest.spr = 'q_crater'; explode(n.x, n.y, n.own); }
   }
 }
-function explode(x, y, own = S.player) {
+// ---------- Красные бочки ----------
+// красная бочка (v: 1) взрывается от пули и от любого взрыва рядом; остаётся рваная, пройти нельзя, но стрелять поверх можно
+const isFuel = o => o.type === 'barrel' && o.v === 1 && !o.burnt && !o.lit;
+// own — кто подорвал, gun — из чего; соседние рвутся по очереди, а не разом
+function lightBarrel(o, own, gun, t) { o.lit = true; (S.lit || (S.lit = [])).push({ o, own, gun, t }); }
+function shotBarrel(tx, ty, b) { const o = S.m.objs.find(q => q.tx === tx && q.ty === ty && isFuel(q)); if (o) lightBarrel(o, b.src, b.gun, 0.04); }
+function updateBarrels(dt) {
+  for (const q of (S.lit || []).slice()) {
+    if ((q.t -= dt) > 0) continue;
+    const o = q.o; S.lit.splice(S.lit.indexOf(q), 1);
+    o.burnt = true; o.bh = null; S.m.block[o.ty * S.m.w + o.tx] = 'low'; // сначала клетка открывается, иначе бочка заслонила бы всех от своего же взрыва
+    explode(o.x, o.y - 6, q.own, { gun: q.gun, barrel: true });
+  }
+}
+// долетит ли взрыв до предмета: его собственная клетка не мешает
+function blastReach(x, y, o) {
+  const ex = o.x, ey = o.ty * T + T / 2, n = Math.ceil(Math.hypot(ex - x, ey - y) / 4);
+  for (let i = 1; i < n; i++) { const tx = Math.floor((x + (ex - x) * i / n) / T), ty = Math.floor((y + (ey - y) * i / n) / T); if (tx === o.tx && ty === o.ty) return true; if (bulletSolid(S.m, tx, ty)) return false; }
+  return true;
+}
+function explode(x, y, own = S.player, by = { gun: 'grenade' }) {
   const R = 52;
   S.shake = Math.min(8, S.shake + 7); S.flash = Math.min(0.6, S.flash + 0.3); SFX.boom(hear(x, y, 900)); { const p = S.player, d = Math.max(20, Math.hypot(p.x - x, p.y - y)), k = Math.max(0, 1 - d / 320) * 6; kickCam((p.x - x) / d * k, (p.y - y) / d * k); }
   S.parts.push({ k: 'flash', cls: 'boom', lr: 130, x, y: y - 4, t: 0.12, a: 0, z: 0 }); boomFx(x, y);
@@ -551,11 +588,12 @@ function explode(x, y, own = S.player) {
   for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 140; S.parts.push({ k: 'spark', x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 40 + Math.random() * 80, t: 0.4 }); }
   const g = S.ground.getContext('2d'); g.globalAlpha = 0.5; disc(g, x, y, 9, '#141412'); g.globalAlpha = 0.35; disc(g, x, y, 14, '#1c1c1a'); g.globalAlpha = 1;
   alertEnemies(x, y, 360); if (S.chase) chaseBlast(x, y, own);
+  for (const o of S.m.objs) if (isFuel(o)) { const d = Math.hypot(o.x - x, o.y - 6 - y); if (d <= R && blastReach(x, y, o)) lightBarrel(o, own, by.gun, 0.1 + d / R * 0.15); }
   for (const c of [S.player, ...S.enemies, ...(S.friend ? [S.friend] : []), ...(S.allies || [])]) {
     if (c.dead) continue;
     const d = Math.hypot(c.x - x, c.y - y); if (d > R || !shotClear(S.m, x, y - 2, c.x, c.y - 2)) continue;
     const a = Math.atan2(c.y - y, c.x - x), dmg = 110 * (1 - d / R) + 10;
-    damage(c, dmg * (own.team ? FOE.nade : 1), { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, team: own.team, src: own, gun: 'grenade' });
+    damage(c, dmg * (own.team ? FOE.nade : 1), { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, team: own.team, src: own, gun: by.gun, blast: true, barrel: by.barrel });
   }
 }
 function alertEnemies(x, y, r) {
@@ -573,7 +611,7 @@ function updateBullets(dt) {
       const h = b.far ? 8 + b.lift * Math.min(1, (b.fly += Math.hypot(b.vx, b.vy) * dt / steps) / b.far) : 8; // высота пули над землёй
       if (b.shot && rangeHit(b, b.y - b.vy * dt / steps)) { dead = true; break; }
       if (!b.air && bulletSolid(S.m, Math.floor(b.x / T), Math.floor((b.y + h) / T))) {
-        bulletImpact(b, b.x, b.y + h, h, b.x - b.vx * dt / steps, b.y + h - b.vy * dt / steps);
+        bulletImpact(b, b.x, b.y + h, h, b.x - b.vx * dt / steps, b.y + h - b.vy * dt / steps); shotBarrel(Math.floor(b.x / T), Math.floor((b.y + h) / T), b);
         dead = true; break;
       }
       for (const c of targets) if (c.team !== b.team && !c.dead && !pal(c, b) && Math.abs(b.x - c.x) < 5 && b.y > c.y - (c === b.mark ? 22 : 17) && b.y < c.y - 1) { damage(c, b.dmg, b); dead = true; break; }
@@ -592,7 +630,7 @@ function damage(c, dmg, b) {
   { const v = Math.hypot(b.vx, b.vy); if (v > 480) b = Object.assign({}, b, { vx: b.vx / v * 430, vy: b.vy / v * 430 }); } // от быстрой пули кровь и искры летят не дальше обычного
   if (c.team === 0) dmg *= diff().dmg;
   // попадание в голову — только пулей; взрыв бьёт по корпусу
-  const head = b.gun !== 'grenade' && (c.team === 0 ? Math.random() < HEAD.foe : headshot(c, b)), part = head ? 'helmet' : 'armor';
+  const head = !b.blast && (c.team === 0 ? Math.random() < HEAD.foe : headshot(c, b)), part = head ? 'helmet' : 'armor';
   const arm = c.team === 0 ? SAVE[part] : c[part]; if (head) dmg *= c.team === 0 ? HEAD.foeDmg : HEAD.crit;
   if (arm && arm.dur > 0) {
     const full = dmg * ITEMS[arm.id].prot, ab = full * (1 - Math.min(1, b.pen || 0)); arm.dur = Math.max(0, arm.dur - full); dmg -= ab;
@@ -600,8 +638,8 @@ function damage(c, dmg, b) {
     if (head) { SFX.tone(1500, 0.12, 0.08, 'triangle', 700); for (let k = 0; k < 5; k++) S.parts.push({ k: 'spark', x: c.x, y: c.y, z: 17, vx: -b.vx * .1 + (Math.random() - .5) * 70, vy: (Math.random() - .5) * 50, vz: 30 + Math.random() * 40, t: 0.25 }); } // звон и искры
   }
   const real = Math.min(dmg, Math.max(0, c.hp));
-  if (c.team === 0) { S.st.taken += real; S.killer = b.src; } else if (b.team === 0) { S.st.hits++; S.st.dmg += real; const g = gunSt(b.gun); g.hits++; g.dmg += real; S.lastGun = b.gun; }
-  c.hp -= dmg; c.flash = 0.08; SFX.hit(); if (c.sure && c.hp <= 0) c.hp = 1; // засада пролога успевает выстрелить
+  if (c.team === 0) { S.st.taken += real; S.killer = b.src; } else if (b.team === 0) { const g = gunSt(b.gun); if (!b.barrel) { S.st.hits++; g.hits++; } S.st.dmg += real; g.dmg += real; S.lastGun = b.gun; }
+  c.hp -= dmg; c.byBarrel = b.barrel; c.flash = 0.08; SFX.hit(); if (c.sure && c.hp <= 0) c.hp = 1; // засада пролога успевает выстрелить
   for (let k = 0; k < 6; k++) S.parts.push({ k: 'blood', x: c.x, y: c.y, z: 8, vx: b.vx * .08 + (Math.random() - .5) * 50, vy: b.vy * .08 + (Math.random() - .5) * 30, vz: 20 + Math.random() * 40, t: 0.6 });
   puff(c.x + b.vx * .01, c.y, 9, '#7a1a1a', 2, 0.3, b.vx * .05, 0.5);
   bloodDecal(S.ground, c.x + b.vx * .02, c.y + b.vy * .02, false);
@@ -612,7 +650,7 @@ function damage(c, dmg, b) {
     if (!c.bleed && Math.random() < (arm && arm.dur > 0 ? 0.15 : 0.3) * tough * diff().bleed) { c.bleed = true; log('Кровотечение! [H] — бинт', 'red'); }
     if (dmg >= 12 && Math.random() < 0.1 * tough) { if (Math.random() < .5) { if (!c.leg) { c.leg = true; log('Перелом ноги! Хромаешь, бег недоступен. Нужна шина', 'red'); } } else if (!c.arm) { c.arm = true; log('Ранена рука! Разброс больше. Нужна шина', 'red'); } }
     if (c.hp <= 0 && S.kind === 'raid' && perk('second') && !S.second) { S.second = true; c.hp = 25; c.bleed = false; log('Второе дыхание! Последний шанс — уходи.', 'acc'); }
-    if (c.hp <= 0) die('Убит в перестрелке.');
+    if (c.hp <= 0) die(b.barrel ? 'Рядом взорвалась бочка с горючим.' : 'Убит в перестрелке.');
   } else {
     const mine = b.team === 0; if (mine) { S.hitT = head ? 0.3 : 0.15; S.hitHead = head; if (head) { S.st.heads++; S.parts.push({ k: 'crit', x: c.x, y: c.y, z: 30, t: 0.7 }); if (!arm) SFX.tone(1100, 0.1, 0.07, 'triangle', 1700); } xp('shooting', 1.5); }
     if (!c.pmc && c.hp > 0 && c.hp < c.max * 0.4 && !c.hurt) { c.hurt = 1; bark(c, 'hurt'); }
@@ -636,14 +674,14 @@ function killEnemy(e, mine = true, ally) { // ally — кто из отряда 
   if (e.crew) for (const [id, n, ch] of e.crew.loot) if (Math.random() < ch) items.push({ id, n });
   if (locBoss && S.kind === 'raid' && Math.random() < 0.5) items.push({ id: 'key_' + e.bk, n: 1 });
   if (e.boss && S.kind === 'raid' && Math.random() < 0.4) items.push({ id: BLUEPRINTS[Math.random() * BLUEPRINTS.length | 0], n: 1 });
-  if (locBoss && S.kind === 'raid' && mine) { SAVE.wanted = SAVE.wanted || {}; if (!SAVE.wanted[e.bk]) { SAVE.wanted[e.bk] = 1; log('Цель ликвидирована — награда ждёт на доске в базе', 'acc'); clothTrophy(e.bk); } }
+  if (locBoss && S.kind === 'raid' && mine) { SAVE.wanted = SAVE.wanted || {}; if (!SAVE.wanted[e.bk] && !REPLAY) { SAVE.wanted[e.bk] = 1; log('Цель ликвидирована — награда ждёт на доске в базе', 'acc'); clothTrophy(e.bk); } }
   if (e.armor) items.push({ id: e.armor.id, n: 1, dur: e.armor.dur }); if (e.pack) items.push({ id: e.pack, n: 1 });
   if (e.helmet) items.push({ id: e.helmet.id, n: 1, dur: e.helmet.dur });
   if (S.kind === 'raid' && (e.boss || e.pmc)) items.push({ id: 'cash', n: Math.round((e.boss ? 500 : 300) * S.m.danger * (0.7 + Math.random() * 0.6)) }); // у главарей и ЧВК деньги всегда при себе
   if (e.stash) items.push(...e.stash); // вещи при себе, не в руках
   if (e.pmc) items.push(...e.bag, { id: 'medkit', n: 1 }, { id: 'water', n: 1 });
   S.conts.push({ type: 'body', x: e.x, y: e.y, items, searched: false, name: e.bname || 'Бандит', body: e });
-  log(((e.bname || 'Бандит') + ' убит') + (mine ? '!' : ally ? ` (${ally.n})` : ' своей же гранатой'), e.boss ? 'acc' : '');
+  log(((e.bname || 'Бандит') + ' убит') + (e.byBarrel ? ' взрывом бочки' : '') + (mine ? '!' : ally ? ` (${ally.n})` : e.byBarrel ? '' : ' своей же гранатой'), e.boss ? 'acc' : '');
   if (S.kind === 'raid' && mine) { questEvent('kill', { loc: S.loc }); if (locBoss) questEvent('boss', { loc: S.loc }); const g = S.lastGun; if (g === 'grenade') dailyEvent('nkill', {}); else if (WEAPONS[g] && WEAPONS[g].pistol) dailyEvent('pkill', {}); }
 }
 function die(reason) {
@@ -826,6 +864,7 @@ function promptText(it) {
   if (it.kind === 'folk') return `[E] Поговорить ${FOLK[it.o.who].to}` + (folkNew(it.o.who) ? ' (!)' : '');
   if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkMark() ? ' (!)' : '');
   if (it.kind === 'wardrobe') return '[E] Гардероб' + (clothMark() ? ' (!)' : '');
+  if (it.kind === 'album') return '[E] Альбом: пройти миссию ещё раз' + (albumNew() ? ' (!)' : '');
   if (it.kind === 'cat') return '[E] Погладить кота';
   if (it.kind === 'bag') return '[E] / ЛКМ — стукнуть грушу';
   if (it.kind === 'trophy') return `Трофеи с боссов: ${Object.keys(TROPHY).filter(k => (SAVE.wanted || {})[k]).length}/${Object.keys(TROPHY).length}`; // просто полка, без окна
@@ -875,6 +914,7 @@ function interact() {
   else if (it.kind === 'module') openModule(it.o.id);
   else if (it.kind === 'journal') openSkills();
   else if (it.kind === 'wardrobe') openWardrobe();
+  else if (it.kind === 'album') openAlbum();
   else if (it.kind === 'cat') petCat();
   else if (it.kind === 'bag') punchBag(it.o);
   else if (it.kind === 'wanted') openWanted();
@@ -961,7 +1001,7 @@ function payExit() {
   extractDone({ name: `${e.name}, заплачено ${e.cost} ₽` });
 }
 // вернулся на базу — вынесенные деньги ложатся на счёт
-function bankCash() { const n = invTake(SAVE.backpack, 'cash', cashOn()); if (n) { SAVE.money = (SAVE.money || 0) + n; log(`Вынесено денег: ${n} ₽, теперь они на счету`, 'acc'); } }
+function bankCash() { if (REPLAY) return; const n = invTake(SAVE.backpack, 'cash', cashOn()); if (n) { SAVE.money = (SAVE.money || 0) + n; log(`Вынесено денег: ${n} ₽, теперь они на счету`, 'acc'); } }
 function updateExtract(dt) {
   const p = S.player; let near = null;
   for (const e of freeExits()) if (Math.hypot(e.x - p.x, e.y - p.y) < 26) near = e;
@@ -992,6 +1032,7 @@ function gunSt(id) { return S.st.gun[id] = S.st.gun[id] || { shots: 0, hits: 0, 
 // стоимость всего, что на тебе и в рюкзаке
 function gearValue() { return [...SAVE.backpack, ...EQUIP.map(s => SAVE[s] && Object.assign({ n: 1 }, SAVE[s]))].filter(Boolean).reduce((v, it) => v + worth(it) * it.n, 0); }
 function raidReport(ok, sub) {
+  if (REPLAY && ok) return replayReport();
   const st = S.st, val = gearValue(), t = (S.timer0 || 12 * 60) - S.timer;
   const acc = st.pellets ? Math.round(st.hits / st.pellets * 100) : 0;
   const fav = Object.entries(st.gun).sort((a, b) => b[1].dmg - a[1].dmg || b[1].shots - a[1].shots)[0];
@@ -1021,6 +1062,7 @@ function raidReport(ok, sub) {
 }
 // возвращение: добыча остаётся в рюкзаке, раскладывает игрок сам
 function arriveBase() {
+  if (REPLAY) return;
   S.meal = null; SAVE.hp = Math.min(SAVE.hp, maxHP()); // прибавка от еды кончается вместе с рейдом
   for (const id of BLUEPRINTS) if (!SAVE.bp[id] && invCount(SAVE.backpack, id)) log(`${ITEMS[id].name} — изучи: ${MODULES[ITEMS[id].m].name}`, 'acc');
   SAVE.hp = Math.max(SAVE.hp, Math.round(maxHP() * 0.6)); // дальше медпункт лечит постепенно
@@ -1841,6 +1883,8 @@ function act(a, ev) {
     case 'story': S.ui.story = i; S.ui.final = false; break;
     case 'qpack': questPack(v); break;
     case 'gofinal': if (!S.ui || S.ui.kind !== 'raid') { closePanel(); openRaid(); } S.ui.story = null; S.ui.final = v; break;
+    case 'albsel': S.ui.sel = v; SFX.click(); break;
+    case 'albgo': if (v !== 'again') replayStart(v); else if (REPLAY) replayGo(); return;
     case 'finalgo': finalStart(); return;
     case 'siegego': siegeStart(); return;
     case 'traingo': trainStart(); return;
@@ -1855,12 +1899,14 @@ function act(a, ev) {
       return;
     }
     // экраны
-    case 'new': showTitle(SAVE.prologue ? 'wipe' : 'diff'); return;
-    case 'newok': showTitle('diff'); return;
-    case 'newdiff': setDiff(v); newGame(); return;
+    case 'new': showTitle('new'); return;
+    case 'newslot': showTitle(loadSave(+v).prologue ? 'wipe' : 'diff', +v); return;
+    case 'newok': showTitle('diff', +v); return;
+    case 'newdiff': newGame(+a.split(':')[2], v); return;
     case 'setdiff': setDiff(v); drawDiff(); return;
     case 'title': showTitle(); return;
-    case 'cont': questComic(() => { hideScreen(); startScene('base'); }); return;
+    case 'load': showTitle('load'); return;
+    case 'cont': openSlot(+v); questComic(() => { hideScreen(); startScene('base'); }); return;
     case 'settings': showSettings(showTitle, 'Назад'); return;
     case 'credits': showScreen(MUSIC.creditsHTML()); return;
     case 'comic': if (!comicEarly()) showComic(comicI + 1); return;
@@ -1869,7 +1915,7 @@ function act(a, ev) {
     case 'ctrlok': closeControls(); return;
     case 'start': hideScreen(); tutBegin(true); return;
     case 'retry': SAVE = newSave(); startScene('prologue'); hideScreen(); tutBegin(false); return;
-    case 'tobase': questComic(() => { hideScreen(); startScene('base'); if (!SAVE.modules.generator) log('Дед: «Генераторная слева, через мастерскую. Канистра и провода у тебя в рюкзаке.»', 'radio'); }); return;
+    case 'tobase': { ctrlNext = null; const home = () => { hideScreen(); startScene('base'); if (!SAVE.modules.generator) log('Дед: «Генераторная слева, через мастерскую. Канистра и провода у тебя в рюкзаке.»', 'radio'); }; if (REPLAY) home(); else questComic(home); return; }
   }
   refreshPanel();
 }
@@ -1969,26 +2015,32 @@ function showControls(next, btn = 'Дальше', title = 'УПРАВЛЕНИЕ'
     <button data-a="ctrlok">${btn}</button></div>`);
 }
 // настройки: сложность и клавиши; из меню, в игре по F1, Esc или кнопке ⚙
-function showSettings(next, btn) { showControls(next, btn, 'НАСТРОЙКИ', '<div id="diff"></div>'); drawDiff(); }
+function showSettings(next, btn) { showControls(next, btn, 'НАСТРОЙКИ', '<div id="diff"></div>' + (REPLAY ? '<button data-a="tobase" class="alt">Бросить повтор и вернуться на базу</button>' : '')); drawDiff(); }
 function drawDiff() {
-  $('diff').innerHTML = `<h3>Сложность</h3><div class="dgrid">${Object.entries(DIFF).map(([id, D]) => `<button data-a="setdiff:${id}" class="${id === diffId ? 'on' : 'alt'}" aria-pressed="${id === diffId}">${D.name}<small>${D.desc}</small></button>`).join('')}</div>
+  $('diff').innerHTML = `<h3>Сложность${SLOTS.filter(k => loadSave(k).prologue).length > 1 ? ` · сейв ${slot + 1}` : ''}</h3><div class="dgrid">${Object.entries(DIFF).map(([id, D]) => `<button data-a="setdiff:${id}" class="${id === diffId ? 'on' : 'alt'}" aria-pressed="${id === diffId}">${D.name}<small>${D.desc}</small></button>`).join('')}</div>
     <p class="dim">Урон меняется сразу${S.kind === 'base' ? '' : ', число врагов — со следующего выхода'}.</p>`;
 }
 function openSettings() { if (screenOn || !S || S.player.dead) return; closePanel(); showSettings(hideScreen, 'Вернуться в игру'); }
 function closeControls() { const f = ctrlNext; ctrlNext = null; if (f) f(); }
-// стартовый экран; ask: 'wipe' — переспросить, прежде чем новая игра затрёт сохранение, 'diff' — выбор сложности новой игры
-function showTitle(ask) {
-  const has = SAVE.prologue, menu = ask === 'diff'
-    ? `<p class="tnote">Выбери сложность. Её можно поменять в настройках в любой момент.</p>${Object.entries(DIFF).map(([id, D]) => `<button data-a="newdiff:${id}"${id === 'mid' ? '' : ' class="alt"'}>${D.name}<small>${D.desc}</small></button>`).join('')}<button data-a="title" class="alt">Назад</button>`
+const slotInfo = s => `уровень ${charLvl(s)} · ${s.money} ₽ · рейдов: ${s.raids}${s.finished ? ' · игра пройдена' : ''}`;
+// стартовый экран; ask: 'load' — какой сейв продолжить, 'new' — в какой сейв начать новую игру,
+// 'wipe' — переспросить, прежде чем новая игра займёт сейв i с другой игрой, 'diff' — выбор сложности новой игры в сейве i
+function showTitle(ask, i) {
+  replayEnd();
+  const L = SLOTS.map(loadSave), busy = SLOTS.filter(k => L[k].prologue), back = to => `<button data-a="${to}" class="alt">Назад</button>`;
+  const row = (a, k) => `<button data-a="${a}:${k}"${(a === 'cont' ? k === slot : k === SLOTS.find(j => !busy.includes(j))) ? ' data-first' : ' class="alt"'}>Сейв ${k + 1}<small>${busy.includes(k) ? slotInfo(L[k]) : 'пусто'}</small></button>`;
+  const menu = ask === 'diff'
+    ? `<p class="tnote">Сейв ${i + 1}. Выбери сложность, её можно поменять в настройках в любой момент.</p>${Object.entries(DIFF).map(([id, D]) => `<button data-a="newdiff:${id}:${i}"${id === 'mid' ? ' data-first' : ' class="alt"'}>${D.name}<small>${D.desc}</small></button>`).join('')}${back('new')}`
     : ask === 'wipe'
-    ? `<p class="tnote">Начать заново? База, схрон, деньги и навыки пропадут.</p><button data-a="title">Назад</button><button data-a="newok" class="dngr">Стереть и начать</button>`
-    : `${has ? `<button data-a="cont">Продолжить<small>уровень ${charLvl()} · ${SAVE.money} ₽ · рейдов: ${SAVE.raids}${SAVE.finished ? ' · игра пройдена' : ''}</small></button>` : ''}
-      <button data-a="new"${has ? ' class="alt"' : ''}>Новая игра</button>
-      ${has ? '' : '<button disabled>Продолжить<small>сохранения пока нет</small></button>'}
+    ? `<p class="tnote">В сейве ${i + 1} уже есть игра: ${slotInfo(L[i])}. Начать в нём заново? Прежняя игра пропадёт, когда пройдёшь пролог.</p><button data-a="new">Назад</button><button data-a="newok:${i}" class="dngr">Начать заново</button>`
+    : ask === 'load' ? `<p class="tnote">Какую игру продолжить?</p>${busy.map(k => row('cont', k)).join('')}${back('title')}`
+    : ask === 'new' ? `<p class="tnote">Выбери сейв для новой игры.</p>${SLOTS.map(k => row('newslot', k)).join('')}${back('title')}`
+    : `${busy.length ? `<button data-a="${busy.length > 1 ? 'load' : 'cont:' + busy[0]}">Продолжить игру<small>${busy.length > 1 ? 'сохранённых игр: ' + busy.length : slotInfo(L[busy[0]])}</small></button>` : ''}
+      <button data-a="new"${busy.length ? ' class="alt"' : ''}>Новая игра</button>
       <button data-a="settings" class="alt">Настройки</button>
       <button data-a="credits" class="alt">Музыка и звуки</button>`;
   showScreen(`<div class="tbg"></div><div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p><nav class="tmenu">${menu}</nav></div>`);
-  ($('screen').querySelector('[data-a="newdiff:mid"]') || $('screen').querySelector('.tmenu button:not(:disabled)')).focus({ preventScroll: true });
+  ($('screen').querySelector('[data-first]') || $('screen').querySelector('.tmenu button:not(:disabled)')).focus({ preventScroll: true });
 }
 // завязка пролога: три картинки с подписями, листаются кликом, Enter или пробелом, Esc пропускает
 const COMIC = [
@@ -1998,7 +2050,7 @@ const COMIC = [
 ];
 let comicSet = COMIC, comicEnd = null; // какие картинки показываем и что после них
 let comicI = -1; // номер картинки на экране, −1 — комикс закрыт
-function newGame() { SAVE = newSave(); VOICE.preload(); COMIC.forEach((c, i) => { new Image().src = comicSrc(i); }); playComic(COMIC, () => { startScene('prologue'); showControls(() => act('start'), 'Начать'); }); }
+function newGame(i, d) { slot = i; SAVE = newSave(); setDiff(d); VOICE.preload(); COMIC.forEach((c, i) => { new Image().src = comicSrc(i); }); playComic(COMIC, () => { startScene('prologue'); showControls(() => act('start'), 'Начать'); }); }
 function playComic(list, end) { comicSet = list; comicEnd = end; comicAt = performance.now(); for (const c of list) TYPED.delete(c.say); showComic(0); }
 const comicSrc = i => `img/story/${i + 1}.webp`;
 function showComic(i) {
@@ -2015,6 +2067,7 @@ function showDeath(reason) {
     return;
   }
   if (S.final) { finalFail(reason); return; } if (S.siege) { siegeFail(reason); return; } if (S.chase) { chaseFail(reason); return; } if (S.heli) { heliFail(reason); return; } if (S.train) { trainFail(reason); return; } if (S.cap) { capFail(reason); return; }
+  if (REPLAY) { replayDeath(reason); return; }
   const report = raidReport(false, reason); logRun('dead');
   S.meal = null;
   SAVE.backpack = []; SAVE.weapon = SAVE.sling = SAVE.pistol = SAVE.armor = SAVE.helmet = SAVE.pack = null; SAVE.hp = Math.round(maxHP() * 0.6);
@@ -2148,7 +2201,7 @@ function grade() {
 // картинка предмета карты (сидящий Дед и мишени рисуются отдельно)
 function objImg(o) {
   if (o.type === 'tree') return o.v < 3 ? OBJ['tree' + o.v] : OBJ['spruce' + (o.v - 3)];
-  if (o.type === 'barrel') return OBJ['barrel' + (o.v || 0)];
+  if (o.type === 'barrel') return OBJ[o.burnt ? 'barrel_x' + (o.tx + o.ty) % 3 : 'barrel' + (o.v || 0)];
   if (o.type === 'firebarrel') return o.hidden ? null : OBJ.firebarrel;
   if (o.type === 'module') { const l = SAVE.modules[o.id]; return OBJ[o.id + (o.id === 'stash' ? 2 + l : l)]; }
   if (o.type === 'decor') return OBJ[o.fx === 'cat' ? 'b_cat' + ((S.t * 1.5 | 0) % 2) : o.spr];
