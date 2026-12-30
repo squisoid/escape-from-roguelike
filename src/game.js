@@ -985,7 +985,7 @@ function gunSt(id) { return S.st.gun[id] = S.st.gun[id] || { shots: 0, hits: 0, 
 // стоимость всего, что на тебе и в рюкзаке
 function gearValue() { return [...SAVE.backpack, ...EQUIP.map(s => SAVE[s] && Object.assign({ n: 1 }, SAVE[s]))].filter(Boolean).reduce((v, it) => v + worth(it) * it.n, 0); }
 function raidReport(ok, sub) {
-  const st = S.st, val = gearValue(), t = 12 * 60 - S.timer;
+  const st = S.st, val = gearValue(), t = (S.timer0 || 12 * 60) - S.timer;
   const acc = st.pellets ? Math.round(st.hits / st.pellets * 100) : 0;
   const fav = Object.entries(st.gun).sort((a, b) => b[1].dmg - a[1].dmg || b[1].shots - a[1].shots)[0];
   const k = S.killer && S.killer !== S.player ? (S.killer.bname || 'бандит') + (S.killer.weapon ? ' из ' + ITEMS[S.killer.weapon.id].name : '') : '';

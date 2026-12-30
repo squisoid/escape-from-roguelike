@@ -75,7 +75,7 @@ function capBack() {
 // ---------- Начало ----------
 const CAP_DIR = { u: -Math.PI / 2, d: Math.PI / 2, l: Math.PI, r: 0 };
 function capSetup(snap) {
-  S.cap = { snap, bar: false, key: false, gear: false, siren: 0 }; S.timer = 15 * 60; syncHand();
+  S.cap = { snap, bar: false, key: false, gear: false, siren: 0 }; S.timer = S.timer0 = 15 * 60; syncHand();
   S.enemies.forEach((e, i) => { const f = CAP_FOES[i]; if (!f) return; Object.assign(e, { way: f.way, wi: 0, wait: 1 + Math.random() * 2, seeT: 0, aim: CAP_DIR[f.way[0][2]], armor: null, helmet: null, key: f.key, bname: f.key ? 'Старший' : e.bname }); });
   log('Мешок на голову, удар, темнота. Ты в камере, и у тебя забрали всё.', 'red');
   S.cap.say = 4;
