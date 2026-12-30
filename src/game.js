@@ -51,12 +51,12 @@ function loadSave(i) {
 const loadDiff = i => { const d = localStorage.getItem(slotKey('efr_diff', i)); return DIFF[d] ? d : 'mid'; };
 let diffId = loadDiff(slot);
 const diff = () => DIFF[diffId];
-function setDiff(id) { diffId = id; if (SAVE.prologue) localStorage.setItem(slotKey('efr_diff', slot), id); }
+function setDiff(id) { diffId = id; if (SAVE.prologue && !TEST) localStorage.setItem(slotKey('efr_diff', slot), id); }
 // сколько врагов вместо n; дробная часть — шанс на ещё одного
 const moreFoes = n => { const x = n * diff().foes; return Math.floor(x) + (Math.random() < x % 1 ? 1 : 0); };
 // до конца пролога сейв не пишется: если бросить новую игру в прологе, прежняя игра в этом сейве останется цела
 function writeSave() {
-  if (REPLAY) return; // повтор из альбома (album.js) идёт на копии сохранения
+  if (REPLAY || TEST) return; // повтор из альбома (album.js) идёт на копии сохранения, тестовая игра (testsave.js) не пишется вовсе
   if (!SAVE.prologue) return;
   localStorage.setItem(slotKey('efr-save', slot), JSON.stringify(SAVE));
   localStorage.setItem(slotKey('efr_diff', slot), diffId); localStorage.setItem('efr_slot', slot);
@@ -1927,7 +1927,7 @@ function takeOne(e) {
   movePart(src, it, 1, partTo(src)[0]); if (S.kind === 'base') writeSave(); refreshPanel(); return true;
 }
 $('panel').addEventListener('click', e => { if (dragged || takeOne(e)) return; const a = e.target.closest('[data-a]'); if (a && !a.disabled) act(a.dataset.a, e); });
-$('screen').addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (a) act(a.dataset.a, e); });
+$('screen').addEventListener('click', e => { if (bootHit(e)) { testStart(); return; } const a = e.target.closest('[data-a]'); if (a) act(a.dataset.a, e); });
 // всплывающее описание предмета
 const ptr = { x: 0, y: 0 };
 addEventListener('mousemove', e => {
@@ -2017,7 +2017,7 @@ function showControls(next, btn = 'Дальше', title = 'УПРАВЛЕНИЕ'
 // настройки: сложность и клавиши; из меню, в игре по F1, Esc или кнопке ⚙
 function showSettings(next, btn) { showControls(next, btn, 'НАСТРОЙКИ', '<div id="diff"></div>' + (REPLAY ? '<button data-a="tobase" class="alt">Бросить повтор и вернуться на базу</button>' : '')); drawDiff(); }
 function drawDiff() {
-  $('diff').innerHTML = `<h3>Сложность${SLOTS.filter(k => loadSave(k).prologue).length > 1 ? ` · сейв ${slot + 1}` : ''}</h3><div class="dgrid">${Object.entries(DIFF).map(([id, D]) => `<button data-a="setdiff:${id}" class="${id === diffId ? 'on' : 'alt'}" aria-pressed="${id === diffId}">${D.name}<small>${D.desc}</small></button>`).join('')}</div>
+  $('diff').innerHTML = `<h3>Сложность${TEST ? ' · тестовая игра' : SLOTS.filter(k => loadSave(k).prologue).length > 1 ? ` · сейв ${slot + 1}` : ''}</h3><div class="dgrid">${Object.entries(DIFF).map(([id, D]) => `<button data-a="setdiff:${id}" class="${id === diffId ? 'on' : 'alt'}" aria-pressed="${id === diffId}">${D.name}<small>${D.desc}</small></button>`).join('')}</div>
     <p class="dim">Урон меняется сразу${S.kind === 'base' ? '' : ', число врагов — со следующего выхода'}.</p>`;
 }
 function openSettings() { if (screenOn || !S || S.player.dead) return; closePanel(); showSettings(hideScreen, 'Вернуться в игру'); }
@@ -2026,7 +2026,7 @@ const slotInfo = s => `уровень ${charLvl(s)} · ${s.money} ₽ · рей�
 // стартовый экран; ask: 'load' — какой сейв продолжить, 'new' — в какой сейв начать новую игру,
 // 'wipe' — переспросить, прежде чем новая игра займёт сейв i с другой игрой, 'diff' — выбор сложности новой игры в сейве i
 function showTitle(ask, i) {
-  replayEnd();
+  replayEnd(); testEnd();
   const L = SLOTS.map(loadSave), busy = SLOTS.filter(k => L[k].prologue), back = to => `<button data-a="${to}" class="alt">Назад</button>`;
   const row = (a, k) => `<button data-a="${a}:${k}"${(a === 'cont' ? k === slot : k === SLOTS.find(j => !busy.includes(j))) ? ' data-first' : ' class="alt"'}>Сейв ${k + 1}<small>${busy.includes(k) ? slotInfo(L[k]) : 'пусто'}</small></button>`;
   const menu = ask === 'diff'
@@ -2039,7 +2039,7 @@ function showTitle(ask, i) {
       <button data-a="new"${busy.length ? ' class="alt"' : ''}>Новая игра</button>
       <button data-a="settings" class="alt">Настройки</button>
       <button data-a="credits" class="alt">Музыка и звуки</button>`;
-  showScreen(`<div class="tbg"></div><div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p><nav class="tmenu">${menu}</nav></div>`);
+  showScreen(`<div class="tbg"${ask === 'new' ? ' data-boot' : ''}></div><div class="title"><h1>ESCAPE FROM<br>ROGUELIKE</h1><p class="sub">Рейды · лут · бандиты · своя база</p><nav class="tmenu">${menu}</nav></div>`);
   ($('screen').querySelector('[data-first]') || $('screen').querySelector('.tmenu button:not(:disabled)')).focus({ preventScroll: true });
 }
 // завязка пролога: три картинки с подписями, листаются кликом, Enter или пробелом, Esc пропускает
