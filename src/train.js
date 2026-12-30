@@ -8,10 +8,9 @@
 
 SPECIAL.train = { g: 'ded', name: 'Бронепоезд', at: 'left:76%;top:78%' };
 MUSIC.TRACKS.train = 'rail';
-BLK.trn = { h: 18, top: '#5a6148', front: '#454c36', k: 'cont' }; // броня: лицо стены — tr_side, верх — tr_edge
+BLK.trn = { h: 18, top: '#5a6148', front: '#454c36', k: 'cont' }; // броня. Стены вагонов рисует trainDraw, а не общий рисовальщик блоков
 BLK.trw = { h: 18, top: '#5a452f', front: '#5a432c', k: 'wood' }; // дощатая стена грузового вагона
-for (const k of ['tr_side', 'tr_edge']) loadWorld(k, i => WTEX[k] = i);
-for (const k of ['tr_loco', 'tr_turret', 'tr_under', 'tr_boxunder']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
+for (const k of ['tr_loco', 'tr_turret', 'tr_in16', 'tr_in14', 'tr_front16', 'tr_front14', 'tr_roof16', 'tr_roof14', 'tr_floor', 'tr_deck', 'tr_boxin', 'tr_boxfront', 'tr_boxroof', 'tr_flat16', 'tr_flat14', 'tr_flat12', 'tr_board']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 OBJ.tr_dot = cnv(1, 1); // невидимая точка: к ней привязана подсказка [E]
 
 // ---------- Вагоны ----------
@@ -85,6 +84,22 @@ function buildTrain() {
   return m;
 }
 
+// палуба поезда на холсте земли; если картинки ещё не загрузились, trainGround позовёт ещё раз
+function trainDeck(deck, m) {
+  const g = deck.getContext('2d'); g.globalCompositeOperation = 'source-over'; deck.raw = OBJ.tr_deck.width < 9 || OBJ.tr_floor.width < 9;
+  for (const w of m.wag) {
+    const x = w.x * T, y = TR_Y * T, iron = w.wall === 'trn'; // доски или стальной настил
+    const top = w.open ? 14 : 0, F = OBJ.tr_floor, D = OBJ.tr_deck, n = w.w * T; // у платформы настил начинается от заднего борта
+    if (D.width < 9) P(g, iron ? '#4a4d50' : '#4e4030', x, y + top, n, 6 * T - top);
+    else { g.save(); g.beginPath(); g.rect(x, y + top, n, 6 * T - top); g.clip();
+      if (iron) for (let j = 0; j < 4; j++) { g.save(); g.translate(j % 2 ? x + 256 : x, y + 12 + j * 28); g.scale(j % 2 ? -1 : 1, 1); g.drawImage(F, 0, 0, 256, 28); g.restore(); }
+      else for (let i = 0; i < 2; i++) { g.save(); g.translate(i ? x + 256 : x, y); g.scale(i ? -1 : 1, 1); g.drawImage(D, 0, 0, 128, 96); g.restore(); }
+      g.restore(); }
+    const lx = x + w.w * T, ly = (TR_Y + 2) * T; P(g, '#1b1d1f', lx, ly + 1, w.link * T, 30); P(g, '#3f4346', lx, ly + 2, w.link * T, 28); for (let i = 0; i < w.link * T; i += 4) for (let j = 0; j < 28; j += 4) P(g, (i + j) / 4 % 2 ? '#565b5f' : '#34383b', lx + i + 1, ly + 3 + j, 2, 1);
+  }
+  g.globalCompositeOperation = 'source-atop'; if (worldReady()) blockShade(g, m);
+}
+
 // ---------- Начало ----------
 // зовётся из startScene: земля карты уходит на петлю, а S.ground становится палубой поезда — кровь и гильзы ложатся только на неё
 function trainSetup(snap, cp) {
@@ -92,21 +107,12 @@ function trainSetup(snap, cp) {
   const wild = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < TR_LAND; x++) wild.push(m.wild[y * m.w + x]);
   const back = Object.assign({}, m, { w: TR_LAND, ground: wild, block: new Array(TR_LAND * m.h).fill(0), objs: [] });
   S.train = { snap, t: 0, land: chaseLoop(renderGround(back, m.seed)), V: TR_V, away: 0, far: 0, scroll: 0, cut: null, fuse: null, tun: null, dark: 0, clack: 0, out: null, say: 0, wag: m.wag, cars: [], shells: [], waves: [], col: 0 };
-  const hd = WTEX.wood_side && WTEX.g_floor;
-  for (const w of m.wag) {
-    const x = w.x * T, y = TR_Y * T, iron = w.wall === 'trn'; // доски или стальной настил
-    if (!hd) P(g, iron ? '#4a4d50' : '#4e4030', x, y, w.w * T, 6 * T);
-    else for (let i = 0; i < w.w; i += 6) { const n = Math.min(6, w.w - i); if (iron) for (let j = 0; j < 6; j += 6) g.drawImage(WTEX.g_floor, 0, 0, n * 32, 192, x + i * T, y, n * T, 96); else for (let j = 0; j < 6; j += 3) g.drawImage(WTEX.wood_side, 0, 0, n * 32, 96, x + i * T, y + j * T, n * T, 48); }
-    P(g, iron ? 'rgba(30,38,26,.3)' : 'rgba(20,14,8,.08)', x, y, w.w * T, 6 * T);
-    if (iron) for (let i = 0; i < w.w * 2; i++) for (const q of [y + 2.4 * T, y + 4.3 * T]) P(g, 'rgba(0,0,0,.35)', x + i * 8 + 3, q, 1, 1);
-    const lx = x + w.w * T, ly = (TR_Y + 2) * T; P(g, '#1b1d1f', lx, ly + 1, w.link * T, 30); P(g, '#3f4346', lx, ly + 2, w.link * T, 28); for (let i = 0; i < w.link * T; i += 4) for (let j = 0; j < 28; j += 4) P(g, (i + j) / 4 % 2 ? '#565b5f' : '#34383b', lx + i + 1, ly + 3 + j, 2, 1);
-  }
-  g.globalCompositeOperation = 'source-atop'; S.ground = deck; if (hd) blockShade(g, m);
+  S.ground = deck; trainDeck(deck, m);
   const inTrain = o => m.wag.findIndex(w => o.x >= (w.x - .5) * T && o.x < (w.x + w.w + w.link) * T);
   for (const o of m.objs) { if (o.by) o.bx = o.x; else o.wg = inTrain(o); }
   for (const c of S.conts) c.wg = inTrain(c);
   for (const e of S.enemies) e.wg = inTrain(e);
-  for (const l of S.lights) { const y = l.gy ?? l.y; if (y > 11 * T && y < 19 * T) l.wg = inTrain(l); else { l.bx = l.x; l.poly = ring(l.r); } }
+  for (const l of S.lights) { const y = l.gy ?? l.y; if (y > 11 * T && y < 19 * T) { l.wg = inTrain(l); l.poly = lightPoly(l); } else { l.bx = l.x; l.poly = ring(l.r); } }
   S.timer = S.timer0 = 20 * 60; S.player.aim = 0; trainScenery();
   { const b = trainBoss(); if (b) b.max = b.hp = Math.round(b.hp * 1.2); }
   if (cp) { trainResume(cp); return; }
@@ -128,12 +134,11 @@ function moveWagon(i, dx) {
   const w = S.train.wag[i]; w.off += dx;
   for (const L of [S.m.objs, S.conts, S.enemies, S.lights]) for (const o of L) if (o.wg === i) o.x += dx;
 }
-// вагон отцеплен: пройти к нему нельзя, стены рисуются со сдвигом
+// вагон отцеплен: всё, что в нём, едет вместе с ним
 function freeWagon(i) {
   const m = S.m, w = S.train.wag[i]; if (w.cells) return; w.cells = [];
   for (let y = TR_Y; y < TR_Y + 6; y++) for (let x = w.x; x < w.x + w.w + w.link; x++) { const n = y * m.w + x, b = m.block[n]; if (BLK[b]) w.cells.push([x, y, b]); }
   for (const e of S.enemies) e.wg = wagOf(e.x); for (const c of S.conts) c.wg = wagOf(c.x);
-  w.art = w.cells.map(([x, y, b]) => [x, y, blockHD(m, b, x, y)]);
 }
 function sealWagon(i) { const w = S.train.wag[i]; blocks(S.m, w.x, TR_Y, w.w + w.link, 6, 'low'); if (S.reach) S.reach = null; for (const e of S.enemies) if (e.wg === i) e.away = true; }
 function updateTrain(dt) {
@@ -227,14 +232,14 @@ function trainMarks(sx, sy) {
 // грузовик догоняет поезд по дороге и ровняется с клеткой at. gun — двое стрелков над кузовом, board — десант прыгает на платформу и грузовик отстаёт
 function trainCar(kind, at) {
   const Q = S.train, c = { kind, at: at * T, x: Math.min(S.cam.x, at * T - 300) - 130, y: TR_CAR.y, hp: TR_CAR.hp, t: 0, v: 0, wob: Math.random() * 6 }; Q.cars.push(c);
-  if (kind === 'gun') for (const k of [-32, -12]) { const e = mkEnemy({ tx: 1, ty: 1, w: k < -20 ? 'ak74' : 'kedr' }, 'raid'); Object.assign(e, { car: c, k, wg: -1, x: c.x + k, y: c.y - 27, still: true, state: 'combat', fireT: 1 + Math.random(), armor: null }); S.enemies.push(e); }
+  if (kind === 'gun') for (const k of [-32, -12]) { const e = mkEnemy({ tx: 1, ty: 1, w: k < -20 ? 'ak74' : 'kedr' }, 'raid'); Object.assign(e, { car: c, k, wg: -1, x: c.x + k, y: c.y - 35, still: true, state: 'combat', fireT: 1 + Math.random(), armor: null }); S.enemies.push(e); }
   SFX.noise(.8, 180, .14);
 }
 // ход врага на грузовике и в прыжке; true — обычный ИИ не нужен
 function trainFoe(e, dt) {
   const p = S.player;
   if (e.hop) { const h = e.hop; h.t += dt; const k = Math.min(1, h.t / .55); e.x = h.x0 + (h.x1 - h.x0) * k; e.y = h.y0 + (h.y1 - h.y0) * k - Math.sin(k * Math.PI) * 22; e.moving = true; e.anim += dt * 6; if (k >= 1) { e.hop = null; e.y = h.y1; e.home = { x: e.x, y: e.y }; SFX.noise(.06, 240, .2); } return true; }
-  if (!e.car) return false; const c = e.car; e.x = c.x + e.k; e.y = c.y - 27; e.cool -= dt; e.fireT -= dt; if (e.reload > 0) { e.reload = 0; e.weapon.mag = magOf(e.weapon); }
+  if (!e.car) return false; const c = e.car; e.x = c.x + e.k; e.y = c.y - 35; e.cool -= dt; e.fireT -= dt; if (e.reload > 0) { e.reload = 0; e.weapon.mag = magOf(e.weapon); }
   const on = !p.dead && !c.leave && c.x > S.cam.x - 10 && dist(e, p) < 330 && shotClear(S.m, e.x, e.y - 2, p.x, p.y - 2); raiseTo(e, on, dt); turnTo(e, Math.atan2(p.y - e.y, p.x - e.x), dt, 8);
   if (on && e.fireT <= 0 && e.cool <= 0 && e.raise > .8) { const wd = WEAPONS[e.weapon.id]; fire(e, e.aim, wd, wd.spread * 1.6 + .06 * TR_CAR.gun); e.weapon.mag = 20; e.cool = wd.rate * 1.4; if (++e.burst >= 5) { e.burst = 0; e.fireT = 1.1 + Math.random() * .9; } }
   return true;
@@ -307,32 +312,53 @@ function trainGround(sx, sy) {
       for (const x of [Q.tun.a - sx, Q.tun.b - sx - 14]) if (x > -14 && x < VW) { P(ctx, '#7d8083', x, y1 - 14, 14, 62); P(ctx, '#4a4d50', x + 11, y1 - 14, 3, 62); P(ctx, '#7d8083', x, y2 - 4, 14, 16); }
     }
   }
+  if (S.ground.raw && OBJ.tr_deck.width > 9 && OBJ.tr_floor.width > 9) trainDeck(S.ground, S.m);
   for (const w of Q.wag) { // под вагоном темно, сверху палуба
     const x = w.x * T + w.off - sx, y = TR_Y * T, n = (w.w + w.link) * T; if (x + n < 0 || x > VW) continue;
-    P(ctx, 'rgba(0,0,0,.6)', x, y + 5 * T - sy, w.w * T, 33); ctx.drawImage(S.ground, w.x * T * 2, y * 2, n * 2, 6 * T * 2, x, y - sy, n, 6 * T);
+    P(ctx, 'rgba(0,0,0,.6)', x + 4, y + 5 * T - sy, w.w * T - 8, 33); ctx.drawImage(S.ground, w.x * T * 2, y * 2, n * 2, 6 * T * 2, x, y - sy, n, 6 * T);
   }
 }
 function trainDraw(L, sx, sy) {
   const Q = S.train, y0 = TR_Y * T, img = (i, x, y, w = i.width / 2) => ctx.drawImage(hdSprite(i, DN), half(x - sx), half(y - sy), half(w), half(i.height / 2));
   for (let i = 0; i < Q.wag.length; i++) {
     const w = Q.wag[i], x = w.x * T + w.off, n = (w.w + w.link) * T; if (x + n < sx - 20 || x > sx + VW + 20) continue;
-    L.push([y0 + 6 * T + 1, () => {
-      const y = y0 + 6 * T;
-      if (w.wall === 'trn') { img(OBJ.tr_under, x - 10, y - 1); return; }
-      const u = w.open ? OBJ.w_flat : OBJ.tr_boxunder; if (u) for (const k of [0, 7]) img(u, x + k * T, y + 23 - u.height / 2);
-      if (w.open) trainBoard(x - sx, y - sy - 4, w.w * T, 11); else trainBoard(x - sx, y - sy, w.w * T, 11);
-    }]);
-    if (w.open) L.push([y0 + 8, () => trainBoard(x - sx, y0 - sy - 2, w.w * T, 8)]);
-    if (w.art) for (const [cx, cy, t] of w.art) L.push([cy * T + T, () => { const h = t.height / 2; ctx.drawImage(hdSprite(t, DN), half(cx * T + w.off - sx), cy * T + T - h - sy, T, h); }]);
+    trainWagon(L, w, x, sx, sy, img);
   }
-  for (const c of Q.cars) L.push([c.y, () => { const i = OBJ.n_ural; if (!i) return; P(ctx, 'rgba(0,0,0,.4)', c.x - 44 - sx, c.y - 3 - sy, 88, 5); if (c.dead) ctx.filter = 'brightness(.3)'; else if (c.hit > S.t) ctx.filter = 'brightness(1.7)'; ctx.drawImage(i, half(c.x - i.width / 4 - sx), half(c.y - i.height / 2 - sy), i.width / 2, i.height / 2); ctx.filter = 'none'; if (c.dead) for (let k = 0; k < 16; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], c.x - sx - 36 + Math.random() * 66 | 0, c.y - sy - 30 - Math.random() ** 2 * 26 | 0, 2, 3); }]);
+  for (const c of Q.cars) L.push([c.y - 50, () => { const i = OBJ.n_ural; if (!i) return; P(ctx, 'rgba(0,0,0,.4)', c.x - 44 - sx, c.y - 3 - sy, 88, 5); if (c.dead) ctx.filter = 'brightness(.3)'; else if (c.hit > S.t) ctx.filter = 'brightness(1.7)'; ctx.drawImage(i, half(c.x - i.width / 4 - sx), half(c.y - i.height / 2 - sy), i.width / 2, i.height / 2); ctx.filter = 'none'; if (c.dead) for (let k = 0; k < 16; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], c.x - sx - 36 + Math.random() * 66 | 0, c.y - sy - 30 - Math.random() ** 2 * 26 | 0, 2, 3); }]);
   if (Q.manned) L.push([16 * T - 1, () => { const p = S.player, a = Q.gun ? Math.atan2(aimY() + S.cy - 14 * T, aimX() + S.cx - 108 * T) : Q.gunA || Math.PI; if (Q.gun) Q.gunA = a; ctx.save(); ctx.translate(108 * T - sx, 14 * T - sy); ctx.rotate(a); const q = 6 * (Q.kick || 0); P(ctx, '#12150f', 14 - q, -4, 34, 8); P(ctx, '#5c6549', 15 - q, -3, 32, 5); P(ctx, '#7b8561', 15 - q, -3, 32, 1); P(ctx, '#12150f', 44 - q, -5, 7, 10); P(ctx, '#4c543d', 45 - q, -4, 5, 8); ctx.restore(); }]);
   const lx = TR_LOCO * T + Q.away, i = OBJ.tr_loco; if (lx < sx + VW + 20) L.push([y0 + 6 * T + 2, () => { P(ctx, 'rgba(0,0,0,.5)', lx - sx + 14, 18 * T - sy, 322, 20); if (Q.boom) ctx.filter = 'brightness(.35) saturate(.5)'; img(i, lx, TR_RAIL * T + 14 - i.height / 2); ctx.filter = 'none'; if (Q.boom) for (let k = 0; k < 40; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], lx - sx + 20 + Math.random() * 300 | 0, 18 * T - sy - 52 - Math.random() ** 2 * 40 | 0, 2, 3); }]);
 }
-// низкий борт платформы
-function trainBoard(x, y, w, h) {
-  const t = WTEX.wood_side; if (t) for (let i = 0; i < w; i += 96) ctx.drawImage(t, 0, 20, Math.min(96, w - i) * 2, h * 2, x + i, y, Math.min(96, w - i), h); else P(ctx, '#4a3a28', x, y, w, h);
-  P(ctx, 'rgba(255,235,200,.16)', x, y, w, 1); P(ctx, '#0f1013', x, y - 1, w, 1); P(ctx, '#0f1013', x, y + h - 1, w, 1); for (let i = 0; i <= w; i += 32) { P(ctx, '#3b3f42', Math.min(x + i, x + w - 3), y - 1, 3, h); }
+// вагон в разрезе: высокая задняя стена, торцы с проёмами, низкий передний борт с тележками. Крытый вагон снаружи накрыт крышей,
+// она тает, когда герой у двери или внутри либо внутри видно врага
+const TR_H = 32; // высота стен вагона
+function trainWagon(L, w, x, sx, sy, img) {
+  const y = TR_Y * T, bot = y + 6 * T + 24, n = w.w, iron = w.wall === 'trn', O = k => OBJ['tr_' + k], N = n * T;
+  const front = w.open ? O('flat' + n) : iron ? O('front' + n) : O('boxfront'); L.push([y + 6 * T + 1, () => img(front, x, bot - front.height / 2)]);
+  if (w.open) { const b = O('board'), h = b.height / 2; L.push([y + T, () => { ctx.drawImage(b, 0, 0, n * 32, b.height, half(x - sx), half(y + 15 - h - sy), N, h); for (const q of [0, N - 4]) { P(ctx, '#0f1013', x + q - sx, y + 14 - h - sy, 4, 5 * T); P(ctx, '#575b41', x + q + 1 - sx, y + 15 - h - sy, 2, 5 * T - 2); } }]); return; }
+  const wall = iron ? O('in' + n) : O('boxin'), roof = iron ? O('roof' + n) : O('boxroof'), c = iron ? ['#6b7157', '#4d5340', '#343a2c'] : ['#7a5a40', '#5a402c', '#3a291c'];
+  L.push([y + T, () => img(wall, x, y - TR_H)]);
+  // торец: верх стены уходит вглубь, лицом к нам — её край у проёма
+  const end = (ex, a, b, h, face) => { const X = ex - sx, A = a - h - sy, B = b - h - sy; P(ctx, '#0f1013', X, A, 10, B - A + face); P(ctx, c[0], X + 1, A + 1, 8, B - A - 1); P(ctx, c[1], X + 6, A + 1, 3, B - A - 1); for (let i = A + 5; i < B - 2; i += 7) P(ctx, c[2], X + 3, i, 1, 1); if (face) { P(ctx, c[1], X + 1, B, 8, face - 1); P(ctx, c[2], X + 6, B, 3, face - 1); P(ctx, c[0], X + 1, B, 8, 1); } };
+  for (const [ex, tx] of [[x, w.x], [x + N - 10, w.x + n - 1]]) {
+    const shut = !w.cells && S.m.block[(TR_Y + 2) * S.m.w + tx] === 'trn';
+    L.push([y + 2 * T, () => end(ex, y, y + 2 * T, TR_H, TR_H)], [y + 6 * T, () => end(ex, y + 4 * T, y + 6 * T, 13, 0)]);
+    if (shut) L.push([y + 4 * T, () => { end(ex, y + 2 * T, y + 4 * T, TR_H, TR_H); P(ctx, '#c9a23a', ex + 2 - sx, y + 4 * T - TR_H + 5 - sy, 6, 2); P(ctx, '#c9a23a', ex + 2 - sx, y + 4 * T - 7 - sy, 6, 2); }]);
+  }
+  const p = S.player, open = !w.cells && p.x > x - 2.6 * T && p.x < x + N + 2.6 * T || S.enemies.some(e => !e.dead && e.x > x && e.x < x + N && seen(e));
+  w.lid = clamp((w.lid ?? (open ? 0 : 1)) + (open ? -.07 : .05), 0, 1);
+  if (w.lid > 0) L.push([y + 6 * T + 2, () => { ctx.globalAlpha = w.lid; img(roof, x, y - TR_H); ctx.globalAlpha = 1; }]);
+}
+
+// задняя стена выше, чем достают лучи: внутри вагона туман с неё снимается, а лампы на картинке светят. В спальном вагоне они не горят
+const TR_LAMPS = { 16: [32, 131, 227], 14: [32, 102, 196], trw: [31, 112, 192] };
+function trainWallFog(g, sx, sy, light) {
+  const p = S.player; S.train.wag.forEach((w, i) => {
+    if (w.open || w.cells || !(w.lid < 1)) return; const x = w.x * T + w.off, n = w.w * T, X = x - sx, Y = TR_Y * T - TR_H - sy, k = 1 - w.lid; if (X > VW || X + n < 0) return;
+    if (!light) { if (p.x > x && p.x < x + n) { g.fillStyle = `rgba(0,0,0,${k})`; g.fillRect(X, Y, n, TR_H + T); } return; }
+    if (i === 6) return; g.save(); g.beginPath(); g.rect(X, Y, n, TR_H + T); g.clip(); g.fillStyle = `rgba(0,0,0,${k * .35})`; g.fillRect(X, Y, n, TR_H + T);
+    for (const q of TR_LAMPS[w.wall === 'trw' ? 'trw' : w.w]) { const c = g.createRadialGradient(X + q, Y + 14, 0, X + q, Y + 14, 52); c.addColorStop(0, `rgba(0,0,0,${k})`); c.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = c; g.fillRect(X, Y, n, TR_H + T); }
+    g.restore();
+  });
 }
 
 // ---------- Старт и конец ----------

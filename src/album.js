@@ -11,8 +11,8 @@ const ALBUM = [
   { id: 'captive', n: 3, name: 'Плен', where: 'Старое отделение', danger: 2, text: 'Камера, ни одной вещи, охрана с фонарями. Выберись тихо.', go: () => capStart() },
   { id: 'shmel', n: 4, name: 'Погоня', where: 'Дорога к бункеру', danger: 3, text: 'Шмель за рулём, ты за пулемётом. Не дай догнать УАЗ.', go: () => replayChase() },
   { id: 'falcon', n: 5, name: 'Вертолёт', where: 'Аэродром', danger: 4, text: 'Кейс у тебя, но с неба спускается боевой вертолёт.', go: () => replayHeli() },
-  { id: 'grom', n: 6, name: 'Гром', where: 'Город, ночь', danger: 4, text: 'Встреча с предателем. Засада, наёмники и сам Гром.', go: () => { SAVE.raids++; hideScreen(); startScene('raid', { loc: 'city', seed: Date.now() % 1e9 | 0 }); } },
-  { id: 'final', n: 7, name: 'Прорыв', where: 'Мост', danger: 5, text: 'Всем отрядом к своим: посёлок, промзона, заслон у моста.', go: () => finalStart() },
+  { id: 'grom', n: 6, name: 'Гром', where: 'Проспект, ночь', danger: 4, text: 'Встреча с предателем. Гром приехал на БТР.', go: () => gromStart() },
+  { id: 'final', n: 7, name: 'Прорыв', where: 'Мост', danger: 5, text: 'Всем отрядом к своим: посёлок, промзона, автобаза, трасса, мост.', go: () => finalStart() },
 ];
 const albumOpen = A => !!qState(lineGiver(A.id)).done[A.id];
 const albumNew = () => ALBUM.some(A => albumOpen(A) && !(SAVE.album || {})[A.id]); // «!» на кнопке: есть фото, которого ещё не видели

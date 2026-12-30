@@ -15,10 +15,29 @@ save(dim(cut(S.crop((0, 0, 1155, 425)), 700)), 'tr_loco')
 t = S.crop((280, 500, 740, 625)); m = Image.new('L', t.size, 0); d = ImageDraw.Draw(m)
 d.polygon([(0, 55), (165, 55), (165, 97), (195, 97), (212, 118), (385, 118), (404, 88), (445, 78), (445, 0), (0, 0)], fill=255)
 q = Image.new('RGB', t.size, MG); q.paste(t, (0, 0), m); save(dim(cut(q, 200)), 'tr_turret')
-# борт: полоса с бойницами (высота стены 18 точек мира) и низ с тележками
-x0 = 53; y0 = 432 + 236
-f = S.crop((x0, y0, x0 + 1056, y0 + round(36 / K))).resize((512, 36), Image.BOX); a = np.asarray(f).astype(int); bg = (a[..., 0] - a[..., 1] > 30) & (a[..., 2] - a[..., 1] > 30)
-a = a * .8; a[bg] = (60, 66, 46); save(Image.fromarray(a.astype('uint8')), 'tr_side')
-f = S.crop((x0 + 30, 432 + 204, x0 + 30 + 132, 432 + 232)).resize((64, 14), Image.BOX); a = np.asarray(f).astype(float) * .72; save(Image.fromarray(a.astype('uint8')), 'tr_edge')
-save(dim(cut(S.crop((8, 432 + 330, 1150, 857)), 552)), 'tr_under')
-b = Image.open(os.path.join(OUT, 'w_box0.png')); save(b.crop((0, 95, b.width, b.height)), 'tr_boxunder')
+# вагоны: листы train-wagon.png (броневой: снаружи и в разрезе), train-box.png (товарный в разрезе и платформа), train-roof.png (оба с крышей, вид сверху-сбоку).
+# Лишняя длина вырезается из середины по швам: spans — какие куски листа по x остаются. На выходе ширина ровно в клетки вагона, 32 точки на клетку
+D = sys.argv[1]
+def sheet(n): return np.asarray(unpink(Image.open(os.path.join(D, n)).convert('RGB')))
+def part(a, spans, y0, y1, w, h, v=.85, fill=None):
+    q = np.concatenate([a[y0:y1, l:r] for l, r in spans], 1).astype(float); bg = (q[..., 0] - q[..., 1] > 45) & (q[..., 2] - q[..., 1] > 45)
+    if fill: q[bg] = fill; bg[:] = False
+    q[bg] = 0; al = Image.fromarray((~bg * 255).astype('uint8')).resize((w, h), Image.BOX); al = np.asarray(al).astype(float)
+    rgb = np.dstack([np.asarray(Image.fromarray(q[..., c].astype('uint8')).resize((w, h), Image.BOX)).astype(float) for c in range(3)]) / np.maximum(al, 1)[..., None] * 255
+    pad = np.pad(rgb, ((1, 1), (1, 1), (0, 0)), 'edge'); blur = (pad[:-2, 1:-1] + pad[2:, 1:-1] + pad[1:-1, :-2] + pad[1:-1, 2:]) / 4
+    rgb = np.clip(rgb + (rgb - blur) * .45, 0, 255) * v; on = al > 110; return Image.fromarray(np.dstack([rgb * on[..., None], on * 255]).astype('uint8'), 'RGBA')
+def stack(*r): o = Image.new('RGBA', (r[0].width, sum(i.height for i in r))); y = 0; [(o.paste(i, (0, sum(j.height for j in r[:k])))) for k, i in enumerate(r)]; return o
+A, B, C = sheet('train-wagon.png').copy(), sheet('train-box.png').copy(), sheet('train-roof.png').copy()
+def norail(y0, y1, under):   # рельсы на листе не нужны: в игре свои
+    for l, r in ((0, 148), (362, 788), (1003, 1152)): B[y0 if (l, r) == (362, 788) else under:y1, l:r] = MG
+norail(386, 437, 380); norail(765, 804, 748)
+NIGHT = (22, 27, 34)
+for n, wall, front, roof, side in ((16, [(135, 990)], [(120, 1090)], [(150, 430), (724, 1001)], [(150, 490), (746, 1001)]), (14, [(135, 310), (400, 990)], [(120, 487), (610, 1090)], [(150, 430), (796, 1001)], [(150, 405), (746, 1001)])):
+    w = n * 32; save(part(A, wall, 470, 647, w, 96, fill=NIGHT), f'tr_in{n}'); save(part(A, front, 262, 420, w, 83), f'tr_front{n}')
+    save(stack(part(C, roof, 74, 226, w, 134), part(C, side, 226, 372, w, 130)), f'tr_roof{n}')
+save(part(A, [(140, 1000)], 652, 748, 512, 56), 'tr_floor'); save(part(B, [(350, 800)], 268, 348, 256, 192), 'tr_deck')
+BX = [(150, 332), (505, 658), (819, 1001)]
+save(part(B, [(180, 972)], 74, 266, 448, 96), 'tr_boxin'); save(part(C, BX, 432 + 43, 432 + 345, 448, 264), 'tr_boxroof')
+save(stack(part(C, [(150, 1001)], 432 + 270, 432 + 343, 448, 36), part(B, [(97, 1055)], 356, 437, 448, 42)), 'tr_boxfront')
+for n, sp in ((16, [(95, 1057)]), (14, [(95, 470), (590, 1057)]), (12, [(95, 455), (695, 1057)])): save(part(B, sp, 670, 803, n * 32, 71), f'tr_flat{n}')
+save(part(B, [(163, 990)], 573, 613, 512, 26), 'tr_board')
