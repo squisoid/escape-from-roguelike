@@ -85,7 +85,7 @@ function touchTick(dt) {
     const t = touchTarget(TC.ang); if (t) TC.done = false; else if (TC.tgt && TC.tgt.dead) TC.done = true; // цель убита, а палец ещё у края: не жечь патроны впустую, пока его не вернут
     if (vr.d < STICK * 0.8) TC.done = false; if (t !== TC.tgt) { TC.tgt = t; TC.lockT = 0; } else if (t && p.raise > 0.9) TC.lockT += dt;
     fire = vr.d > STICK * 0.8 && TC.hold > 0.1 && !TC.done;
-    if (t && t === S.heli) { const f = Math.hypot(t.x - p.x, t.y - t.z - p.y) / 430; tx = t.x + t.vx * f - p.x; ty = t.y - t.z + t.vy * f - p.y; }
+    if (t && t === S.heli) { const f = Math.hypot(t.x - p.x, t.y - t.z - p.y) / (p.weapon && p.weapon.id === 'rpg' ? HL.rpgV * 0.9 : 430); tx = t.x + t.vx * f - p.x; ty = t.y - t.z + t.vy * f - p.y; }
     else if (t && t.cy != null) { tx = t.x - p.x; ty = t.y - t.cy - p.y; }
     else if (t) { tx = t.x - p.x; ty = t.y - p.y - 10 - 7 * clamp((TC.lockT - 0.5) * 4, 0, 1); } // подержал на цели — прицел поднимается на голову
     else { const far = Math.min(VW, VH * 1.3) * (0.24 + 0.16 * Math.min(1, vr.d / STICK)); tx = Math.cos(TC.ang) * far; ty = Math.sin(TC.ang) * far - GUN_Y; }

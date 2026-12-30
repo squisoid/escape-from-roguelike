@@ -4,9 +4,11 @@
 
 let heliRun = null; // { snap, snap0, st, kills, timer, t, loc, story, name, body }
 const HL = {
-  hp: 6500, own: 0.45, // здоровье вертолёта; доля урона обычных пуль: броню берёт только 12,7 (бронебойные добавляют свою долю)
+  hp: 6000, own: 0.45, // здоровье вертолёта; доля урона обычных пуль: броню берёт только 12,7 (бронебойные добавляют свою долю)
   z: 58, z2: 40,      // высота полёта и высадки
-  gun: 4, runDmg: 8, // урон пули носового пулемёта и урон прохода с пушкой
+  gun: 5, runDmg: 9, // урон пули носового пулемёта и урон прохода с пушкой
+  dodge: [0.3, 0.45, 0.6], flare: [0.3, 0.4, 0.5], flareT: 1.8, flareCd: 9, // по фазам: шанс увернуться от ракеты и ответить ловушками; сколько горят и как часто
+  rpgV: 390, rpgFar: 430, // скорость и дальность ракеты
   rpg: 1000, rpgT: 14, // урон попадания из гранатомёта; через сколько секунд ящик снова полон
   bags: 0.5,          // доля урона пуль, пока герой за мешками у пулемёта
 };
@@ -14,11 +16,11 @@ const HL = {
 const HELI_AFTER = 'falcon';
 MUSIC.TRACKS.heli = 'military';
 LOOKS.guards.heli = LOOKS.guards.grom;
-HUNT.heli = { name: 'Вертолёт', crew: { name: 'Десантник', w: ['ak74', 'aks74u', 'm16'], hp: 50, acc: 2.2, armor: 'vest1', helm: 'helm2', nades: 0, mods: { grip: 'grip' }, say: ['Кейс у него!', 'Прижать огнём!', 'Вертушка, прикрой!'], loot: [['a545', 30, 0.6], ['bandage', 2, 0.5]] }, loot: [] };
+HUNT.heli = { name: 'Вертолёт', crew: { name: 'Десантник', w: ['ak74', 'aks74u', 'm16'], hp: 50, acc: 2.6, armor: 'vest1', helm: 'helm2', nades: 0, mods: { grip: 'grip' }, say: ['Кейс у него!', 'Прижать огнём!', 'Вертушка, прикрой!'], loot: [['a545', 30, 0.6], ['bandage', 2, 0.5]] }, loot: [] };
 for (const k of ['h_side', 'h_side2', 'h_front', 'h_wreck', 'h_nest', 'h_rpg', 'h_rotor0', 'h_rotor1', 'h_tail', 'h_rocket', 'h_plane', 'h_tower', 'h_sock', 'h_hangar', 'h_fuel', 'h_ammo']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 SEE_PAST.add('h_nest'); SEE_PAST.add('h_rpg'); SEE_PAST.add('h_sock'); SEE_PAST.add('h_ammo');
 
-// гранатомёт: один выстрел, бьёт в вертолёт сам, если прицел рядом с ним
+// гранатомёт: один выстрел, летит прямо, по вертолёту надо бить с упреждением
 Object.assign(ITEMS, { rpg: { name: 'РПГ-7', type: 'weapon', stack: 1, size: [5, 2], kg: 0 }, pg7: { name: 'Выстрел ПГ-7', type: 'ammo', stack: 1, size: [1, 1], kg: 0 } });
 WEAPONS.rpg = { cls: 'mg', kick: 3, ammo: 'pg7', mag: 1, dmg: 0, rate: 0.5, spread: 0.02, pellets: 1, auto: false, reload: 1, life: 1, snd: 1, slots: [], belt: true };
 GANCH.rpg = { muzzle: [211, 24], sight: [90, 8], light: [140, 30], grip: [100, 34] }; GHOLD.rpg = { k: 7, g: [116, 40], f: [94, 36], out: 5, up: 5 };
@@ -65,16 +67,17 @@ function buildHeli() {
 // ---------- Начало ----------
 function heliSetup() {
   const Q = heliRun, p = S.player, H = S.heli = { x: S.m.w * T + 260, y: 20 * T, z: HL.z, vx: 0, vy: 0, hp: HL.hp, max: HL.hp, bname: 'Вертолёт «Крокодил»', team: 1, dir: -1, turn: -1, tilt: 0, ph: 1,
-    mode: 'wait', t: 7, orb: 0, spin: 1, list: [], fires: [], rockets: [], trc: [], ropes: [], shots: [], rpg: false, nav: 0, on: null, gun: null, flash: 0, note: -99, wreck: null, said: {} };
+    mode: 'wait', t: 7, orb: 0, spin: 1, list: [], fires: [], rockets: [], trc: [], ropes: [], shots: [], flares: [], flT: 0, flCd: 5, flGo: 0, flN: 0, flE: 0, mvT: 2, zt: HL.z, jk: 0, jw: 0, rpg: null, nav: 0, on: null, gun: null, flash: 0, note: -99, wreck: null, said: {} };
   S.st = JSON.parse(Q.st); S.kills = Q.kills; S.timer = 1e6; S.meal = null; Object.assign(p, Q.body); p.aim = 0;
   // патроны к оружию героя: против десанта
   for (const c of S.conts) if (c.type === 'crate') { for (const g of new Set(GUN_SLOTS.map(s => SAVE[s]).filter(Boolean).map(w => WEAPONS[w.id].ammo))) c.items.push({ id: g, n: Math.min(ITEMS[g].stack, 60) }); c.items.push({ id: 'grenade', n: 1 }); }
-  H.lamp = { x: H.x, y: H.y, r: 62, c: '215,230,255', gy: H.y, poly: ring(62, 0.62) }; S.lights.push(H.lamp);
+  H.lamp = { x: H.x, y: H.y, r: 62, c: '215,230,255', gy: H.y, poly: ring(62, 0.62) }; H.flLamp = { x: H.x, y: H.y, r: 0.01, c: '255,205,120', gy: H.y, poly: ring(130, 0.7) }; S.lights.push(H.lamp, H.flLamp);
   heliBar(true);
   log('Дед: «Сокол, слышу винты! За кейсом прислали вертушку. На аэродроме полно ящиков с гранатомётами: хватай на бегу и лупи!»', 'radio');
 }
 const HSAY = {
   run: ['Дед: «Заходит на тебя! Уйди с красной полосы!»'], rocket: ['Дед: «Ракеты! Где красные круги, там не стой!»'], gun: ['Дед: «Пулемёт в носу! Прячься за стену или беги, пока догоняет!»'],
+  flare: ['Дед: «Ловушки! Пока горят, ракета уйдёт на них. Подожди!»'],
   drop: ['Дед: «Высаживает десант! Пока висит, бей по нему!»'],
 };
 function heliSay(k) { const H = S.heli; if (H.said[k]) return; H.said[k] = 1; radioCut(); log(HSAY[k][0], 'radio'); }
@@ -89,23 +92,43 @@ function utesUse(o) {
 function utesLeave() { const H = S.heli; if (!H || !H.on) return; H.on = null; H.gun = H.rpg; S.player.reload = 0; syncHand(); }
 // ---------- Гранатомёт ----------
 function rpgTake(dt) {
-  const H = S.heli, p = S.player; for (const o of S.m.rpgs) { o.full -= dt; o.spr = o.full > 0 ? 'h_ammo' : 'h_rpg'; if (o.full > 0 || H.rpg || H.on || p.dead || Math.hypot(o.x - p.x, o.y - 4 - p.y) > 20) continue; o.full = HL.rpgT; S.heal = null; p.reload = 0; p.cool = 0.25; H.gun = H.rpg = { id: 'rpg', n: 1, mag: 1, mods: {} }; syncHand(); SFX.reload(); if (!H.told2) { H.told2 = 1; log('РПГ-7: наведи на вертолёт и стреляй. Ракета доведётся сама', 'acc'); } }
+  const H = S.heli, p = S.player; for (const o of S.m.rpgs) { o.full -= dt; o.spr = o.full > 0 ? 'h_ammo' : 'h_rpg'; if (o.full > 0 || H.rpg || H.on || p.dead || Math.hypot(o.x - p.x, o.y - 4 - p.y) > 20) continue; o.full = HL.rpgT; S.heal = null; p.reload = 0; p.cool = 0.25; H.gun = H.rpg = { id: 'rpg', n: 1, mag: 1, mods: {} }; syncHand(); SFX.reload(); if (!H.told2) { H.told2 = 1; log('РПГ-7: ракета летит прямо, бери упреждение', 'acc'); } }
 }
 function rpgDrop() { const H = S.heli; H.rpg = null; if (!H.on) H.gun = null; syncHand(); }
 function rpgFire() {
-  const H = S.heli, p = S.player, x = aimX() + S.cx, y = aimY() + S.cy, a = p.aim, d = Math.max(70, Math.hypot(x - p.x, y - p.y)), on = heliBox(x, y, 26);
-  H.shots.push({ x: p.x + Math.cos(a) * 20, y: p.y - 14 + Math.sin(a) * 20, a, on, tx: p.x + Math.cos(a) * d, ty: p.y + Math.sin(a) * d, t: 0 });
+  // рядом с прицелом десант — рвётся там, на земле; иначе летит по вертолёту: поверх стен, пока не кончится дальность
+  const H = S.heli, p = S.player, x = aimX() + S.cx, y = aimY() + S.cy, a = p.aim, x0 = p.x + Math.cos(a) * 20, y0 = p.y - GUN_Y + Math.sin(a) * 20;
+  const low = !heliBox(x, y, 20) && S.enemies.some(e => !e.dead && Math.hypot(e.x - x, e.y - 8 - y) < 36), d = low ? Math.max(50, Math.hypot(x - x0, y - y0)) : HL.rpgFar;
+  H.shots.push({ x: x0, y: y0, a, low, left: d, t: 0 });
+  if (!low && heliUp() && H.mode !== 'drop') { const k = H.ph - 1, l = Math.hypot(H.x - p.x, H.y - H.z - p.y); if (l < 330) { if (H.flCd <= 0 && Math.random() < HL.flare[k]) H.flGo = 0.2; else if (Math.random() < HL.dodge[k]) heliJink(0.18, a); } }
   S.st.shots++; S.st.pellets++; gunSt('rpg').shots++; SFX.shot('toz'); SFX.noise(0.5, 1400, 0.35); S.shake = Math.min(6, S.shake + 3); kickCam(-Math.cos(a) * 4, -Math.sin(a) * 4);
   puff(p.x - Math.cos(a) * 14, p.y - 12 - Math.sin(a) * 14, 12, '#a9a69c', 3, 0.5, -Math.cos(a) * 60, 0.7); rpgDrop(); p.cool = 0.35;
 }
 function rpgFly(dt) {
   const H = S.heli;
   for (let i = H.shots.length - 1; i >= 0; i--) {
-    const q = H.shots[i]; q.t += dt; if (q.on && heliUp()) { q.tx = H.x; q.ty = H.y - H.z; }
-    const v = 330 * Math.min(1, 0.45 + q.t * 2), dx = q.tx - q.x, dy = q.ty - q.y, l = Math.hypot(dx, dy); q.a = Math.atan2(dy, dx); q.x += Math.cos(q.a) * Math.min(l, v * dt); q.y += Math.sin(q.a) * Math.min(l, v * dt);
+    const q = H.shots[i]; q.t += dt; const v = Math.min(q.left, HL.rpgV * Math.min(1, 0.55 + q.t * 2.5) * dt); let lure = null;
+    // горят ловушки: ракету рядом с вертолётом уводит к ближайшей
+    if (!q.low && H.flT > 0 && Math.hypot(q.x - H.x, q.y - H.y + H.z) < 115) { lure = H.flares.reduce((b, f) => !b || Math.hypot(f.x - q.x, f.y - q.y) < Math.hypot(b.x - q.x, b.y - q.y) ? f : b, null); if (lure) q.a = Math.atan2(lure.y - q.y, lure.x - q.x); }
+    q.left -= v; q.x += Math.cos(q.a) * v; q.y += Math.sin(q.a) * v;
     S.parts.push({ k: 'puff', c: '#c9c4b8', a: 0.5, x: q.x, y: q.y, z: 0, dx: 0, dy: 0, up: 4, t: 0.6, T: 0.6, r: 2 });
-    if (heliBox(q.x, q.y, -4)) { H.shots.splice(i, 1); rpgHit(q); } else if (l < 6 || q.t > 3) { H.shots.splice(i, 1); if (q.on) heliBang(q.x, q.y); else explode(q.x, q.y); }
+    if (lure && Math.hypot(lure.x - q.x, lure.y - q.y) < 9) { H.shots.splice(i, 1); heliBang(q.x, q.y); } else if (!q.low && !lure && heliBox(q.x, q.y, -5)) { H.shots.splice(i, 1); rpgHit(q); } else if (q.left <= 0) { H.shots.splice(i, 1); if (q.low) explode(q.x, q.y + 8); else heliBang(q.x, q.y); }
   }
+}
+// ---------- Манёвры и ловушки ----------
+// рывок поперёк полёта ракеты (или куда попало), через wait секунд
+function heliJink(wait, a = Math.random() * 6.28) { const H = S.heli, s = Math.random() < .5 ? 1 : -1; H.jw = wait; H.jk = 0.55; H.jx = -Math.sin(a) * s * 620; H.jy = Math.cos(a) * s * 420; if (Math.abs(H.jx) < 260) H.jx = 260 * (Math.random() < .5 ? 1 : -1); }
+function heliMoves(dt) {
+  const H = S.heli, p = S.player; H.flCd -= dt; H.flT -= dt;
+  // сам по себе: меняет сторону, рыскает, то выше, то ниже
+  if (H.mode === 'orbit' && (H.mvT -= dt) <= 0) { H.mvT = 0.9 + Math.random() * 1.3; const k = Math.random(); if (k < 0.35) H.spin *= -1; else if (k < 0.75) heliJink(0); H.zt = HL.z + (Math.random() - .5) * 44; }
+  if (H.jk > 0 && ['orbit', 'gun', 'rocket'].includes(H.mode)) { if (H.jw > 0) H.jw -= dt; else { H.jk -= dt; H.vx += H.jx * dt; H.vy += H.jy * dt; } } else H.jk = 0;
+  H.x = clamp(H.x, 30, S.m.w * T - 30); H.y = clamp(H.y, 60, S.m.h * T + 30);
+  if (H.rpg && H.mode === 'orbit' && H.flCd <= 0 && !(H.flGo > 0) && Math.random() < dt * 0.12) H.flGo = 0.01; // увидел трубу — отстрелил заранее
+  if (H.flGo > 0 && (H.flGo -= dt) <= 0) { H.flCd = HL.flareCd; H.flT = HL.flareT; H.flN = 14; H.flE = 0; heliSay('flare'); }
+  if (H.flN > 0 && (H.flE -= dt) <= 0) { H.flE = 0.05; H.flN--; const s = H.flN % 2 ? 1 : -1; H.flares.push({ x: H.x - H.turn * 10, y: H.y - H.z + 6, vx: s * (60 + Math.random() * 90) + H.vx * 0.4, vy: -35 - Math.random() * 30, t: HL.flareT }); SFX.noise(0.12, 2600, 0.1 * hear(H.x, H.y, 900).v); }
+  for (let i = H.flares.length - 1; i >= 0; i--) { const f = H.flares[i]; if ((f.t -= dt) <= 0 || H.flT <= 0) { H.flares.splice(i, 1); continue; } f.vx *= 1 - dt * 1.3; f.vy += 70 * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (Math.random() < dt * 14) S.parts.push({ k: 'puff', c: '#d8d2c6', a: 0.35, x: f.x, y: f.y, z: 0, dx: 0, dy: 0, up: 8, t: 0.9, T: 0.9, r: 2 }); }
+  const l = H.flLamp; l.x = H.x; l.y = l.gy = H.y; l.r = H.flT > 0 ? 130 * Math.min(1, H.flT * 2) : 0.01;
 }
 // попадание сбивает вертолёт с атаки: его ведёт в сторону, заход срывается
 function rpgHit(q) {
@@ -140,7 +163,7 @@ function updateHeli(dt) {
   const fast = [1, 1.12, 1.25][H.ph - 1];
   if (H.mode === 'orbit') {
     // кружит вокруг героя, оставаясь в кадре
-    H.orb += dt * 0.55 * H.spin * fast; const a = H.orb; heliFly(H, clamp(p.x + Math.cos(a) * VW * 0.31, 40, m.w * T - 40), clamp(p.y + HL.z - 38 + Math.sin(a) * VH * 0.2, 70, m.h * T + 20), 125 * fast, dt);
+    H.orb += dt * 0.7 * H.spin * fast; const a = H.orb; heliFly(H, clamp(p.x + Math.cos(a) * VW * 0.31, 40, m.w * T - 40), clamp(p.y + HL.z - 38 + Math.sin(a) * VH * 0.2, 70, m.h * T + 20), 165 * fast, dt);
     if (H.t <= 0) heliNext();
   } else if (H.mode === 'gun') { // очередь идёт за героем: шагом не уйти, бегом можно; за стеной не достаёт
     heliFly(H, H.gx, H.gy, 60, dt);
@@ -163,8 +186,8 @@ function updateHeli(dt) {
     if (H.down) { H.ropeT -= dt; if (H.left > 0 && H.ropeT <= 0) { H.ropeT = 0.75; H.left--; H.ropes.push({ s: H.left % 2 ? -1 : 1, k: 0, say: !H.left }); } if (H.t <= 0) { H.down = false; heliCalm(); } }
     else if (H.t < -6) heliCalm();
   }
-  if (H.mode !== 'drop') H.z += (HL.z - H.z) * Math.min(1, dt * 1.5);
-  heliPose(H, dt); heliLamp(); heliSmoke(dt);
+  if (H.mode !== 'drop') H.z += ((H.zt || HL.z) - H.z) * Math.min(1, dt * 1.8);
+  heliMoves(dt); heliPose(H, dt); heliLamp(); heliSmoke(dt);
 }
 // куда смотрит: на героя, на проходе — вперёд. turn плавно идёт от −1 к 1, посередине виден нос
 function heliPose(H, dt) {
@@ -244,7 +267,7 @@ function heliHit(b) {
 }
 // подбит: крутится, теряет высоту и падает подальше от героя
 function heliDown() {
-  const H = S.heli, p = S.player; Object.assign(H, { mode: 'fall', t: 3.2, T: 3.2, zone: null, rockets: [], fires: [], z0: H.z, vz: 0 }); S.kills++; SAVE.kills++; gainExp(EXP.boss * 2); S.st.boss = H.bname;
+  const H = S.heli, p = S.player; H.flLamp.r = 0.01; Object.assign(H, { flares: [], flT: 0, mode: 'fall', t: 3.2, T: 3.2, zone: null, rockets: [], fires: [], z0: H.z, vz: 0 }); S.kills++; SAVE.kills++; gainExp(EXP.boss * 2); S.st.boss = H.bname;
   let b = null, bd = -1; for (let i = 0; i < 25; i++) { const c = standNear(p, 120, 210); if (!c) break; const d = -Math.hypot(c.x - H.x, c.y - H.y); if (!b || d > bd) { b = c; bd = d; } } H.gx = b ? b.x : H.x; H.gy = b ? b.y : H.y;
   heliBang(H.x, H.y - H.z); radioCut(); log('Дед: «Падает! Падает, зараза! В сторону, Сокол!»', 'radio');
 }
@@ -296,6 +319,7 @@ function drawHeli(sx, sy) { // поверх всего: он в воздухе
     if ((S.t * 1.6 | 0) % 2) P(ctx, '#ff4a3a', Math.round(x - H.turn * 60), Math.round(y - 14), 2, 2); P(ctx, '#58e070', Math.round(x + H.turn * 12), Math.round(y + 6), 1, 1);
   }
   ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,214,120,.8)'; ctx.beginPath(); for (const q of H.trc) { const k = Math.random() * 0.5; ctx.moveTo(q.x0 + (q.x - q.x0) * k - sx, q.y0 + (q.y - q.y0) * k - sy); ctx.lineTo(q.x - sx, q.y - sy); } ctx.stroke();
+  for (const f of H.flares) { const x = f.x - sx, y = f.y - sy, k = 0.8 + Math.random() * 0.4; ctx.globalAlpha = 0.22; disc(ctx, x, y, 9 * k, '#ffb45a'); ctx.globalAlpha = 0.55; disc(ctx, x, y, 4.5 * k, '#ffd27a'); ctx.globalAlpha = 1; disc(ctx, x, y, 2, '#fffbe6'); }
   for (const q of H.shots) { ctx.save(); ctx.translate(q.x - sx, q.y - sy); ctx.rotate(q.a); heliSprite('h_rocket', 0, 0); disc(ctx, -12, 0, 3, '#ffb04a'); disc(ctx, -11, 0, 1.5, '#fff3c0'); ctx.restore(); }
   for (const q of H.rockets) if (q.x0 != null && q.t > 0) { const k = 1 - q.t / q.fly; ctx.save(); ctx.translate(q.x0 + (q.x - q.x0) * k - sx, q.y0 + (q.y - q.y0) * k - sy); ctx.rotate(Math.atan2(q.y - q.y0, q.x - q.x0)); heliSprite('h_rocket', 0, 0); P(ctx, '#ffd27a', -11, -1, 4, 2); ctx.restore(); }
 }
@@ -307,7 +331,7 @@ function heliMarks(sx, sy) {
 function heliText() {
   const H = S.heli; if (H.mode === 'dead') return 'Вертолёт сбит\n• Забери трофеи и уходи по дороге на восток';
   const foes = S.enemies.filter(e => !e.dead).length, q = 'Сбей вертолёт';
-  return q + (H.mode === 'fall' ? '\n• Падает! В сторону!' : H.on ? '\n• Веди ствол за ним. Красные круги: отойди' : H.rpg ? '\n• Наведи гранатомёт на вертолёт и стреляй' : '\n• Хватай гранатомёт: жёлтая стрелка') + (foes ? `\n• Десант: ${foes}` : '');
+  return q + (H.mode === 'fall' ? '\n• Падает! В сторону!' : H.on ? '\n• Веди ствол за ним. Красные круги: отойди' : H.rpg ? (H.flT > 0 ? '\n• Ловушки горят: подожди' : '\n• Стреляй с упреждением: ракета летит прямо') : '\n• Хватай гранатомёт: жёлтая стрелка') + (foes ? `\n• Десант: ${foes}` : '');
 }
 // полоса босса вверху экрана
 function heliBar(on) {
