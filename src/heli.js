@@ -4,9 +4,9 @@
 
 let heliRun = null; // { snap, snap0, st, kills, timer, t, loc, story, name, body }
 const HL = {
-  hp: 7500, own: 0.45, // здоровье вертолёта; доля урона обычных пуль: броню берёт только 12,7 (бронебойные добавляют свою долю)
+  hp: 6500, own: 0.45, // здоровье вертолёта; доля урона обычных пуль: броню берёт только 12,7 (бронебойные добавляют свою долю)
   z: 58, z2: 40,      // высота полёта и высадки
-  gun: 5, runDmg: 9, // урон пули носового пулемёта и урон прохода с пушкой
+  gun: 4, runDmg: 8, // урон пули носового пулемёта и урон прохода с пушкой
   rpg: 1000, rpgT: 14, // урон попадания из гранатомёта; через сколько секунд ящик снова полон
   bags: 0.5,          // доля урона пуль, пока герой за мешками у пулемёта
 };
@@ -14,7 +14,7 @@ const HL = {
 const HELI_AFTER = 'falcon';
 MUSIC.TRACKS.heli = 'military';
 LOOKS.guards.heli = LOOKS.guards.grom;
-HUNT.heli = { name: 'Вертолёт', crew: { name: 'Десантник', w: ['ak74', 'aks74u', 'm16'], hp: 50, acc: 1.9, armor: 'vest1', helm: 'helm2', nades: 0, mods: { grip: 'grip' }, say: ['Кейс у него!', 'Прижать огнём!', 'Вертушка, прикрой!'], loot: [['a545', 30, 0.6], ['bandage', 2, 0.5]] }, loot: [] };
+HUNT.heli = { name: 'Вертолёт', crew: { name: 'Десантник', w: ['ak74', 'aks74u', 'm16'], hp: 50, acc: 2.2, armor: 'vest1', helm: 'helm2', nades: 0, mods: { grip: 'grip' }, say: ['Кейс у него!', 'Прижать огнём!', 'Вертушка, прикрой!'], loot: [['a545', 30, 0.6], ['bandage', 2, 0.5]] }, loot: [] };
 for (const k of ['h_side', 'h_side2', 'h_front', 'h_wreck', 'h_nest', 'h_rpg', 'h_rotor0', 'h_rotor1', 'h_tail', 'h_rocket', 'h_plane', 'h_tower', 'h_sock', 'h_hangar', 'h_fuel', 'h_ammo']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 SEE_PAST.add('h_nest'); SEE_PAST.add('h_rpg'); SEE_PAST.add('h_sock'); SEE_PAST.add('h_ammo');
 
