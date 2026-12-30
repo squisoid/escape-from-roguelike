@@ -1034,7 +1034,7 @@ const spent = id => { S.st.ammo[id] = (S.st.ammo[id] || 0) + 1; };
 const RUNS_MAX = 60;
 function logRun(end) {
   const st = S.st, r = Math.round, val = gearValue();
-  SAVE.runs = [...(SAVE.runs || []), { n: SAVE.raids, loc: S.loc, end, diff: diffId, t: r(S.t), lvl: charLvl(), exp: SAVE.exp - st.exp0, skills: Object.fromEntries(Object.keys(SKILLS).map(k => [k, r(SAVE.skills[k] - st.skills[k])])),
+  SAVE.runs = [...(SAVE.runs || []), { n: SAVE.raids, loc: S.loc, end, cp: S.fromCp, diff: diffId, t: r(S.t), lvl: charLvl(), exp: SAVE.exp - st.exp0, skills: Object.fromEntries(Object.keys(SKILLS).map(k => [k, r(SAVE.skills[k] - st.skills[k])])),
     kills: S.kills, boss: st.boss, dmg: r(st.dmg), taken: r(st.taken), absorbed: r(st.absorbed), heals: st.heals, searched: st.searched, ammo: st.ammo, waves: st.waves, val, gain: val - st.value0, money: SAVE.money || 0 }].slice(-RUNS_MAX);
 }
 function gunSt(id) { return S.st.gun[id] = S.st.gun[id] || { shots: 0, hits: 0, dmg: 0, kills: 0 }; }

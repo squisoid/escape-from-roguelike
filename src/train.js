@@ -364,7 +364,7 @@ function trainWallFog(g, sx, sy, light) {
 // ---------- Старт и конец ----------
 function trainStart(cp) {
   if (!specialOn('train')) return; if (!cp) trainCp = null;
-  const snap = JSON.stringify(SAVE); SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); if (cp) SAVE = JSON.parse(cp.save); hideScreen(); startScene('raid', { loc: 'train', snap, cp });
+  cpStart('train', cp);
 }
 const trainFail = reason => missionFail(S.train.snap, 'ПОЕЗД УШЁЛ', reason, 'Живой… Я уж думал, увезли. У водокачки он опять сбавит ход. ' + (trainCp ? 'Отдышись, начнёшь от орудия.' : 'Отдышись, и попробуем ещё раз.'), 'traingo');
 function trainDone() {

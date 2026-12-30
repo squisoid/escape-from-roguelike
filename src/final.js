@@ -250,10 +250,16 @@ function finalMarks(sx, sy) {
 // ---------- Старт, провал, победа ----------
 function finalStart(cp) {
   if (!specialOn('final')) return; if (!cp) finalCp = null;
-  const snap = JSON.stringify(SAVE); SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); if (cp) SAVE = JSON.parse(cp.save); hideScreen(); startScene('raid', { loc: 'final', snap, cp });
+  cpStart('final', cp);
 }
 const finalFail = reason => missionFail(S.final.snap, 'ПРОРЫВ СОРВАЛСЯ', reason, finalCp ? 'Живой? Дышит! До автобазы мы дорогу знаем. Отдышись, и начнём от неё.' : 'Живой? Дышит! Тащите назад, в бункер. Отлежится, и пойдём ещё раз.', 'finalgo');
 // провал особого задания: сохранение как до выхода, again — действие кнопки «Ещё раз»
+// выход на миссию с начала (cp пуст) или с её середины. Опыт и вещи в отчёте и журнале считаются от состояния до выхода, а не от середины: иначе провал пишет в журнал минус
+function cpStart(loc, cp) {
+  const snap = JSON.stringify(SAVE), runs = SAVE.runs, st0 = { exp0: SAVE.exp, skills: Object.assign({}, SAVE.skills), value0: gearValue() };
+  SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); if (cp) { SAVE = JSON.parse(cp.save); SAVE.runs = runs; }
+  hideScreen(); startScene('raid', { loc, snap, cp }); if (cp) { Object.assign(S.st, st0); S.fromCp = 1; }
+}
 function missionFail(snap, title, reason, ded, again) {
   const k = S.kills; radioQ.length = 0; SAVE = JSON.parse(snap); SAVE.raids++; logRun('fail'); SAVE.raids--; writeSave();
   showScreen(`<div class="box"><h1 class="bad">${title}</h1><p>${reason} Врагов убито: ${k}.</p>${radioCall('ded', ded, { live: true })}
