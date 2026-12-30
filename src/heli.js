@@ -9,6 +9,7 @@ const HL = {
   gun: 5, runDmg: 9, // урон пули носового пулемёта и урон прохода с пушкой
   dodge: [0.3, 0.45, 0.6], flare: [0.3, 0.4, 0.5], flareT: 1.8, flareCd: 9, // по фазам: шанс увернуться от ракеты и ответить ловушками; сколько горят и как часто
   rpgV: 390, rpgFar: 430, // скорость и дальность ракеты
+  men: 2, menT: 22, menMax: 4, menHp: 30, menAcc: 2.5, menDmg: 0.45, menSee: 150, dropDmg: 0.6, // солдаты с края карты: сколько в группе на средней, раз в сколько секунд, больше стольких живых не бывает; слабее десанта: без брони, мажут, урон меньше (dropDmg — урон десанта); menSee — видят недалеко, чтобы не стреляли из-за кадра
   rpg: 1000, rpgT: 14, // урон попадания из гранатомёта; через сколько секунд ящик снова полон
   bags: 0.5,          // доля урона пуль, пока герой за мешками у пулемёта
 };
@@ -67,7 +68,7 @@ function buildHeli() {
 // ---------- Начало ----------
 function heliSetup() {
   const Q = heliRun, p = S.player, H = S.heli = { x: S.m.w * T + 260, y: 20 * T, z: HL.z, vx: 0, vy: 0, hp: HL.hp, max: HL.hp, bname: 'Вертолёт «Крокодил»', team: 1, dir: -1, turn: -1, tilt: 0, ph: 1,
-    mode: 'wait', t: 7, orb: 0, spin: 1, list: [], fires: [], rockets: [], trc: [], ropes: [], shots: [], flares: [], flT: 0, flCd: 5, flGo: 0, flN: 0, flE: 0, mvT: 2, zt: HL.z, jk: 0, jw: 0, rpg: null, nav: 0, on: null, gun: null, flash: 0, note: -99, wreck: null, said: {} };
+    mode: 'wait', t: 7, orb: 0, spin: 1, list: [], fires: [], rockets: [], trc: [], ropes: [], shots: [], flares: [], flT: 0, flCd: 5, flGo: 0, flN: 0, flE: 0, mvT: 2, menT: 14, zt: HL.z, jk: 0, jw: 0, rpg: null, nav: 0, on: null, gun: null, flash: 0, note: -99, wreck: null, said: {} };
   S.st = JSON.parse(Q.st); S.kills = Q.kills; S.timer = 1e6; S.meal = null; Object.assign(p, Q.body); p.aim = 0;
   // патроны к оружию героя: против десанта
   for (const c of S.conts) if (c.type === 'crate') { for (const g of new Set(GUN_SLOTS.map(s => SAVE[s]).filter(Boolean).map(w => WEAPONS[w.id].ammo))) c.items.push({ id: g, n: Math.min(ITEMS[g].stack, 60) }); c.items.push({ id: 'grenade', n: 1 }); }
@@ -187,7 +188,7 @@ function updateHeli(dt) {
     else if (H.t < -6) heliCalm();
   }
   if (H.mode !== 'drop') H.z += ((H.zt || HL.z) - H.z) * Math.min(1, dt * 1.8);
-  heliMoves(dt); heliPose(H, dt); heliLamp(); heliSmoke(dt);
+  heliMen(dt); heliMoves(dt); heliPose(H, dt); heliLamp(); heliSmoke(dt);
 }
 // куда смотрит: на героя, на проходе — вперёд. turn плавно идёт от −1 к 1, посередине виден нос
 function heliPose(H, dt) {
@@ -205,7 +206,7 @@ function heliSmoke(dt) {
 }
 
 // ---------- Атаки ----------
-function heliCalm() { const H = S.heli; H.mode = 'orbit'; H.t = [3, 2.6, 2.2][H.ph - 1] + Math.random() * 0.8; H.spin = Math.random() < .5 ? 1 : -1; H.orb = Math.atan2((H.y - S.player.y - HL.z) / 65, (H.x - S.player.x) / 150); }
+function heliCalm() { const H = S.heli; H.mode = 'orbit'; H.t = [3, 2.6, 2.2][H.ph - 1] + Math.random() * 0.8 + (S.enemies.filter(e => !e.dead).length > 1 ? 1 : 0); /* рядом пехота — вертолёт бьёт реже */ H.spin = Math.random() < .5 ? 1 : -1; H.orb = Math.atan2((H.y - S.player.y - HL.z) / 65, (H.x - S.player.x) / 150); }
 function heliNext() {
   const H = S.heli, p = S.player; if (!H.list.length) H.list = [['gun', 'rocket', 'run'], ['run', 'rocket', 'gun', 'rocket'], ['rocket', 'run', 'run', 'gun', 'rocket']][H.ph - 1].slice();
   const a = H.list.shift(), side = H.x >= p.x ? 1 : -1; H.mode = a; if (a !== 'drop') heliSay(a);
@@ -250,9 +251,23 @@ function heliRopes(dt) {
   for (let i = H.ropes.length - 1; i >= 0; i--) {
     const q = H.ropes[i]; if (!heliUp()) { H.ropes.splice(i, 1); continue; } q.k += dt / 0.9; if (q.k < 1) continue; H.ropes.splice(i, 1);
     let x = H.x + q.s * 16, y = H.y; if (solidPx(S.m, x, y - 2)) x = H.x; if (solidPx(S.m, x, y - 2)) { const c = standNear(H, 0, 40); if (!c) continue; x = c.x; y = c.y; }
-    const e = mkEnemy({ tx: 1, ty: 1, w: pick(HUNT.heli.crew.w), guard: 'heli' }, 'raid'); Object.assign(e, { x, y, home: { x, y }, state: 'search', last: { x: S.player.x, y: S.player.y }, wait: 0, sight: 260 }); S.enemies.push(e);
+    const e = mkEnemy({ tx: 1, ty: 1, w: pick(HUNT.heli.crew.w), guard: 'heli' }, 'raid'); Object.assign(e, { x, y, home: { x, y }, state: 'search', last: { x: S.player.x, y: S.player.y }, wait: 0, sight: 190, dmgMul: e.dmgMul * HL.dropDmg }); S.enemies.push(e);
     if (q.say) bark(e, null, pick(HUNT.heli.crew.say));
   }
+}
+
+// ---------- Солдаты с края карты ----------
+// группа выходит с дороги или из леса, за кадром, и идёт на героя
+function heliMen(dt) {
+  const H = S.heli, p = S.player, m = S.m, live = S.enemies.filter(e => !e.dead);
+  for (const e of live) if (e.edge && e.state !== 'combat' && (e.edge -= dt) <= 0) { e.edge = 4; e.last = { x: p.x, y: p.y }; e.state = 'search'; } // не теряют героя надолго
+  if ((H.menT -= dt) > 0) return; H.menT = HL.menT; const n = Math.min(moreFoes(HL.men), HL.menMax - live.length); if (n <= 0) { H.menT = 4; return; }
+  const ok = S.reach = S.reach || reach(m, m.start.x / T | 0, m.start.y / T | 0), C = [];
+  for (let y = 5; y < m.h - 4; y++) for (let x = 1; x < m.w - 1; x++) { if (x > 4 && x < m.w - 5 && y > 8 && y < m.h - 8 || !ok[y * m.w + x]) continue; const q = { x: x * T + 8, y: y * T + 12 }, dx = Math.abs(q.x - p.x), dy = Math.abs(q.y - p.y); if ((dx > VW / 2 + 20 || dy > VH / 2 + 20) && Math.hypot(dx, dy) < 560) C.push(q); }
+  if (!C.length) { H.menT = 4; return; } const a = pick(C), L = C.sort((u, v) => dist(u, a) - dist(v, a)).filter((q, i) => i % 2 === 0).slice(0, n);
+  for (const q of L) { const e = mkEnemy({ tx: 1, ty: 1, w: pick(['ak74', 'aks74u', 'kedr']), guard: 'heli' }, 'raid'); Object.assign(e, { armor: null, helmet: null, hp: HL.menHp, max: HL.menHp, acc: HL.menAcc, dmgMul: e.dmgMul * HL.menDmg, x: q.x, y: q.y, home: q, bname: 'Солдат', edge: 4, state: 'search', last: { x: p.x, y: p.y }, wait: 0, sight: HL.menSee }); S.enemies.push(e); }
+  const dx = a.x - p.x, dy = a.y - p.y, side = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'с востока' : 'с запада' : dy > 0 ? 'с юга' : 'с севера';
+  if (!H.said.men) { H.said.men = 1; radioCut(); log(`Дед: «Пехота ${side}! Не дай зажать себя между ними и вертушкой!»`, 'radio'); } log(`Солдаты ${side}!`, 'red');
 }
 
 // ---------- Попадания ----------
@@ -325,13 +340,14 @@ function drawHeli(sx, sy) { // поверх всего: он в воздухе
 }
 function heliMarks(sx, sy) {
   const H = S.heli; if (H.mode === 'dead') { return; }
+  { const e = S.enemies.filter(e => !e.dead && (e.x < sx || e.x > sx + VW || e.y < sy || e.y - 16 > sy + VH)).sort((a, b) => dist(a, S.player) - dist(b, S.player))[0]; if (e) arrowTo(e.x, e.y - 4, sx, sy, '#ff9a4a'); }
   if (H.mode !== 'wait' && (H.x < sx - 10 || H.x > sx + VW + 10)) arrowTo(H.x, H.y - H.z + 14, sx, sy, '#ff5a4a');
   if (!H.on && !H.rpg && H.mode !== 'fall') { const p = S.player, q = S.m.rpgs.filter(o => o.full <= 0).reduce((b, o) => !b || dist(o, p) < dist(b, p) ? o : b, null); if (q) arrowTo(q.x, q.y - 10, sx, sy, '#e3b341'); }
 }
 function heliText() {
   const H = S.heli; if (H.mode === 'dead') return 'Вертолёт сбит\n• Забери трофеи и уходи по дороге на восток';
   const foes = S.enemies.filter(e => !e.dead).length, q = 'Сбей вертолёт';
-  return q + (H.mode === 'fall' ? '\n• Падает! В сторону!' : H.on ? '\n• Веди ствол за ним. Красные круги: отойди' : H.rpg ? (H.flT > 0 ? '\n• Ловушки горят: подожди' : '\n• Стреляй с упреждением: ракета летит прямо') : '\n• Хватай гранатомёт: жёлтая стрелка') + (foes ? `\n• Десант: ${foes}` : '');
+  return q + (H.mode === 'fall' ? '\n• Падает! В сторону!' : H.on ? '\n• Веди ствол за ним. Красные круги: отойди' : H.rpg ? (H.flT > 0 ? '\n• Ловушки горят: подожди' : '\n• Стреляй с упреждением: ракета летит прямо') : '\n• Хватай гранатомёт: жёлтая стрелка') + (foes ? `\n• Солдат рядом: ${foes}` : '');
 }
 // полоса босса вверху экрана
 function heliBar(on) {
