@@ -159,9 +159,10 @@ function capText() {
 function capMarks(sx, sy) {
   const C = S.cap, p = S.player; if (p.dead) return;
   for (const e of S.enemies) {
-    if (e.dead || e.state !== 'idle' || !e.way || dist(e, p) > 240) continue; const q = e.seeT, x = e.x - sx, y = e.y - 4 - sy;
+    if (e.dead || e.state !== 'idle' || !e.way || dist(e, p) > 240) continue; e.cone = clamp((e.cone || 0) + (seen(e) ? .12 : -.2), 0, 1); if (!e.cone) continue; // зона обзора видна только вместе с самим охранником
+    const q = e.seeT, x = e.x - sx, y = e.y - 4 - sy;
     ctx.beginPath(); ctx.moveTo(x, y); for (let i = 0; i <= 40; i++) { const a = e.aim + (i / 20 - 1) * CAP_HALF, c = Math.cos(a), s = Math.sin(a), d = sightDist(S.m, e.x, e.y - 2, c, s, CAP_SEE); ctx.lineTo(x + c * d, y + s * d); }
-    ctx.closePath(); const g = ctx.createRadialGradient(x, y, 4, x, y, CAP_SEE), col = q > .05 ? '255,90,60' : '255,225,130'; g.addColorStop(0, `rgba(${col},${.3 + q * .25})`); g.addColorStop(1, `rgba(${col},.05)`); ctx.fillStyle = g; ctx.fill();
+    ctx.closePath(); const g = ctx.createRadialGradient(x, y, 4, x, y, CAP_SEE), col = q > .05 ? '255,90,60' : '255,225,130'; g.addColorStop(0, `rgba(${col},${.3 + q * .25})`); g.addColorStop(1, `rgba(${col},.05)`); ctx.fillStyle = g; ctx.globalAlpha = e.cone; ctx.fill(); ctx.globalAlpha = 1;
     if (q > .05) { P(ctx, '#0f1013', x - 9, y - 26, 18, 4); P(ctx, q > .6 ? '#ff5a4a' : '#e3b341', x - 8, y - 25, 16 * q, 2); }
   }
   const at = C.gear ? C.out : C.key ? { x: CAP_STORE[0] * T + 8, y: 12 * T } : C.bar && !S.m.block[CAP_LOCK[1] * CAP_W + CAP_LOCK[0]] ? (S.enemies.find(e => e.key && !e.dead) || null) : C.bar ? null : C.say > 0 ? null : { x: 10 * T + 8, y: 7 * T };
