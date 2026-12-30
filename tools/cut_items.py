@@ -8,7 +8,7 @@ from PIL import Image
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'img', 'items')
 LINE = (15, 16, 19)
 
-def cut(cell, size, tag=None):
+def cut(cell, size, tag=None, thin=110):                      # thin — сколько точки должно быть закрыто рисунком: меньше — целее тонкие прутья
     a = np.asarray(cell.convert('RGB')).astype(int)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     solid = ~((r - g > 45) & (b - g > 45))                    # всё пурпурное, включая кайму, — фон
@@ -27,7 +27,7 @@ def cut(cell, size, tag=None):
     k = size / max(a.shape[:2]); w, h = max(1, round(a.shape[1] * k)), max(1, round(a.shape[0] * k))
     pm = Image.fromarray(np.dstack([a * solid[..., None], solid * 255]).astype('uint8'), 'RGBA')
     ch = [np.asarray(c.resize((w, h), Image.BOX)).astype(float) for c in pm.split()]
-    al = ch[3]; on = al >= 110
+    al = ch[3]; on = al >= thin
     rgb = np.dstack(ch[:3]) / np.maximum(al, 1)[..., None] * 255
     # после уменьшения вернуть резкость, как у стволов
     pad = np.pad(rgb, ((1, 1), (1, 1), (0, 0)), 'edge'); blur = (pad[:-2, 1:-1] + pad[2:, 1:-1] + pad[1:-1, :-2] + pad[1:-1, 2:]) / 4

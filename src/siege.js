@@ -52,14 +52,19 @@ const SG_ACC = 1.8; // герой один против всех, поэтому
 const SG_WARN = 9, SG_REST = 12, SG_GAP = 2, SG_LAG = 5, SG_MAX = 60; // сколько горят стрелки, передышка между волнами, промежуток между бойцами, на сколько второе направление позже первого, самое долгое ожидание следующей волны
 const sgMore = n => typeof moreFoes === 'function' ? moreFoes(n) : n; // число врагов по выбранной сложности
 function siegeSetup(snap) {
-  S.siege = { snap, wave: -1, t: 9, warn: null, door: 100, foes: [], end: false, hitT: 0 }; S.player.aim = Math.PI / 2; siegeAmmo();
+  S.siege = { snap, wave: -1, t: 9, warn: null, door: 100, foes: [], end: false, hitT: 0 }; S.player.aim = Math.PI / 2; siegeAmmo(0);
   log('Дед: «Вижу тебя на камере. Стой у двери, скажу, откуда полезут. Север у нас за спиной, за бункером.»', 'radio');
 }
 const siegeLeft = () => S.siege.foes.filter(e => !e.dead).length;
 // патроны к оружию героя в ящик у двери
-function siegeAmmo(armor) {
+// SG_SPENT — сколько патронов 5.45 уходит до следующего пополнения: [на волны 1–2, на 3-ю, 4-ю, 5-ю, 6-ю]. Замер настоящей игры на средней сложности: 21, 54, 46, 36, 81, 96 по волнам
+const SG_SPENT = [75, 46, 36, 81, 96], SG_SPARE = 1.2; // запас сверх расхода
+function siegeAmmo(k, armor) { // k — после какой по счёту волны, 0 — перед началом
   const c = S.conts.find(c => c.type === 'crate' && dist(c, S.m.door) < 60); if (!c) return;
-  for (const g of new Set(GUN_SLOTS.map(s => SAVE[s]).filter(Boolean).map(w => WEAPONS[w.id].ammo))) c.items.push({ id: g, n: Math.min(ITEMS[g].stack, 60) }, { id: g, n: Math.min(ITEMS[g].stack, 60) });
+  for (const g of new Set(GUN_SLOTS.map(s => SAVE[s]).filter(Boolean).map(w => WEAPONS[w.id].ammo))) {
+    const st = ITEMS[g].stack; // редкие калибры лежат пачками меньше, их и кладут меньше
+    for (let n = Math.round(SG_SPENT[k] * SG_SPARE * diff().foes * Math.min(st, 60) / 60); n > 0; n -= st) c.items.push({ id: g, n: Math.min(st, n) });
+  }
   c.items.push({ id: 'grenade', n: 1 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }); if (armor) c.items.push({ id: 'vest2', n: 1, dur: ITEMS.vest2.dur }, { id: 'helm1', n: 1, dur: ITEMS.helm1.dur });
   c.searched = false;
 }
@@ -111,7 +116,7 @@ function updateSiege(dt) {
     G.rest = true; G.t = SG_REST;
     if (G.wave === WAVES.length - 1) { G.end = true; S.m.objs.push({ type: 'door', x: D.x, y: D.y, interact: 'bunker' }); log('Все волны отбиты! Вернись в бункер', 'acc'); radioCut(); log('Дед: «Всё… Никого больше. Отбился! Один! Заходи, открываю.»', 'radio'); return; }
   }
-  if (G.wave >= 0 && WAVES[G.wave].gift && G.gift !== G.wave && (G.rest || G.t <= 0)) { G.gift = G.wave; const a = G.wave === 3; siegeAmmo(a); log(`В ящик у двери положили патроны${a ? ', аптечку, целый жилет и шлем' : ' и аптечку'}`, 'acc'); }
+  if (G.wave >= 0 && WAVES[G.wave].gift && G.gift !== G.wave && (G.rest || G.t <= 0)) { G.gift = G.wave; const a = G.wave === 3; siegeAmmo(G.wave, a); log(`В ящик у двери положили патроны${a ? ', аптечку, целый жилет и шлем' : ' и аптечку'}`, 'acc'); }
   if (G.t <= 0 && G.wave < WAVES.length - 1) {
     (S.st.waves = S.st.waves || []).push(Object.assign({}, S.st.ammo));
     const B = WAVES[++G.wave], from = {}; for (const k in B.from) from[k] = sgMore(B.from[k]); // число — до реплики, чтобы Дед назвал настоящее

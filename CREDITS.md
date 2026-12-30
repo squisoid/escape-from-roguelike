@@ -27,3 +27,9 @@ Recordings are cut, level-matched and packed as MP3 into `src/sfx-data.js` by `t
 | Explosion layer | 25 CC0 bang / firework SFX | rubberduck | CC0 | https://opengameart.org/content/25-cc0-bang-firework-sfx |
 | Shell casings, shotgun pump | Real Foley SFX: "Sound effects by DailySounds (dailysounds.org)" | DailySounds | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://opengameart.org/content/real-foley-sfx-20-recorded-sounds |
 | Explosion | 2 High Quality Explosions | Michel Baradari | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://opengameart.org/content/2-high-quality-explosions |
+| Close thunder | Thunder, Very Close, Rain, 01.wav | InspectorJ (www.jshaw.co.uk) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://opengameart.org/content/thunder-very-close-rain-01 |
+| Distant thunder | Rain, long thunder | opengameart.org | CC0 | https://opengameart.org/content/rain-long-thunder |
+
+# Voice
+
+Ded's radio lines in the prologue (`voice/`) are AI-generated speech: Gemini 3.8 Flash TTS in Google AI Studio, voice "Milo". The radio effect is added by `tools/radio_voice.py`.
