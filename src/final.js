@@ -74,8 +74,8 @@ function buildFinal() {
   for (let y = 0; y < H; y++) for (let x = river; x < bank; x++) { const on = y >= ry && y < ry + 4; m.ground[y * W + x] = on ? '_' : 'w'; m.block[y * W + x] = on ? 0 : 'water'; }
   for (let x = river; x < bank; x += 2) for (const y of [ry - 1, ry + 4]) m.block[y * W + x] = 'barrier'; // перила
   const B = river, car = (spr, x, y, n) => { const o = obj(m, 'decor', x, y, { spr, solid: false }); o.x = x * T + n * T / 2; blocks(m, x, y, n, 1, 'o'); };
-  for (const [x, y] of [[4, 16], [8, 19], [13, 17], [24, 16], [32, 17], [41, 16], [46, 19], [55, 16], [63, 19], [69, 17], [76, 16]]) blocks(m, B + x, y, 1, 1, 'barrier');
-  car('d_sedan', B + 21, 17, 3); car('d_sedan', B + 36, 19, 3); car('d_sedan', B + 51, 18, 3); car('d_sedan', B + 65, 16, 3); for (const [x, y] of [[29, 19], [44, 17], [60, 18], [73, 19]]) bags(B + x, y); for (const [x, y] of [[23, 18], [38, 16], [53, 19], [67, 18]]) obj(m, 'barrel', B + x, y, { v: 1 });
+  for (const [x, y] of [[4, 16], [8, 19], [13, 17], [27, 16], [32, 17], [41, 16], [46, 19], [55, 16], [63, 19], [69, 17], [76, 16]]) blocks(m, B + x, y, 1, 1, 'barrier');
+  car('d_sedan', B + 21, 17, 3); car('d_sedan', B + 36, 19, 3); car('d_sedan', B + 51, 18, 3); car('d_sedan', B + 65, 16, 3); for (const [x, y] of [[29, 19], [44, 17], [60, 18], [73, 19]]) bags(B + x, y); for (const [x, y] of [[23, 19], [38, 16], [55, 19], [67, 18]]) obj(m, 'barrel', B + x, y, { v: 1 });
   for (const x of [6, 26, 48, 70]) { m.lights.push({ x: (B + x) * T, y: 18 * T, r: 84, c: '255,220,150', gy: 18 * T }); } fire(B + 30, 16); fire(B + 58, 19);
   cont(m, 'medbag', B - 6, 21, [{ id: 'medkit', n: 2 }, { id: 'bandage', n: 2 }]);
   cont(m, 'medbag', B + 40, 19, [{ id: 'medkit', n: 2 }, { id: 'bandage', n: 2 }]); cont(m, 'crate', B + 42, 19, [{ id: 'a545', n: 60 }, { id: 'a762', n: 60 }, { id: 'a9', n: 60 }, { id: 'a12', n: 20 }]);
