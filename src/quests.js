@@ -246,8 +246,8 @@ function questLine(g) {
   if (G.type === 'story' && S.kind === 'raid') { const n = ITEMS[STORY[G.k].item].name; return `• ${q.name}: ` + (invCount(SAVE.backpack, STORY[G.k].item) ? `«${n}» у тебя, неси Деду` : `найди «${n}» (синяя стрелка)`); }
   if (questReady(g)) return `• ${q.name}: выполнено, вернись к ${GIVER[g].to}`;
   if (S.kind === 'raid' && G.type === 'hunt' && S.trap) return `• ${q.name}: ` + ['иди на место встречи', `засада! Отбейся, осталось ${trapLeft()}`, G.text.toLowerCase().replace('убить', 'убей').replace(HUNT[G.who].name.toLowerCase(), HUNT[G.who].name)][S.trap.stage];
-  if (S.kind === 'raid' && G.quiet && S.alarm > 0) return `• ${q.name}: ТРЕВОГА через ${Math.ceil(ALARM_T - S.alarm)} с! Убери того, кто видит, или спрячься`;
-  if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? `удержи точку, ${Math.ceil(h.dur - h.t)} с` : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
+  if (S.kind === 'raid' && G.quiet && S.alarm > 0) return `• ${q.name}: ТРЕВОГА! Убери того, кто видит, или спрячься`;
+  if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? 'удержи точку' : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
   if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? FRIENDS[G.who].wait : `веди к ${S.jeep ? 'джипу' : 'выходу'} и береги` : 'найди и поговори');
   if (S.kind === 'raid' && G.type === 'crew') { const n = crewLeft().length; return `• ${q.name}: ` + (n ? `охраны осталось ${n}, ${BOSSES[S.loc].name} нужен живым` : `охраны нет. Уходи, ${BOSSES[S.loc].name} нужен живым`); }
   if (G.hint) return `• ${q.name}: ${G.hint}`;
@@ -527,7 +527,17 @@ function questWave(o, n, make = at => ({ ...at, w: raidGun() })) {
   return out;
 }
 const holdNear = () => dist(S.player, S.hold.o) < 110;
-const holdJob = () => S.hold && holdNear() ? { t: S.hold.t, dur: S.hold.dur, label: `${S.hold.s.holdT}: ${Math.ceil(S.hold.dur - S.hold.t)} с` } : null;
+// крупный отсчёт по центру экрана, как при эвакуации: [заголовок, секунды, доля полосы, подпись]. Все таймеры миссий и заданий — сюда
+function bigClock() {
+  if (S.player.dead) return null; const F = S.final, G = S.siege, N = S.sn, h = S.hold; if (S.train) return trainClock();
+  if (F && F.hold > 0) return ['ШМЕЛЬ ЗАВОДИТ «УРАЛ»', F.hold, 1 - F.hold / FIN.hold, 'Держи двор'];
+  if (F && F.ride && F.ride.stuck) { const t = FIN_STUCK - F.ride.stuck.t; return ['«УРАЛ» ЗАСТРЯЛ', t, 1 - t / FIN_STUCK, 'Отбивайся, пока Шмель его раскачивает']; }
+  if (G && G.rest && !G.end && G.t > 0 && G.wave < WAVES.length - 1) return ['СЛЕДУЮЩАЯ ВОЛНА', G.t, 1 - G.t / SG_REST, 'Перезарядись и займи место'];
+  if (N && N.state === 'work' && N.leg < 3) { const t = Math.max(0, SN.work - N.work); return ['ДЕД ПОДЖИГАЕТ СХРОН', t, 1 - t / SN.work, 'Прикрывай его']; }
+  if (S.alarm > 0) return ['ТРЕВОГА ЧЕРЕЗ', ALARM_T - S.alarm, 1 - S.alarm / ALARM_T, 'Убери того, кто видит, или спрячься'];
+  if (h) return [h.s.holdT.toUpperCase(), h.dur - h.t, h.t / h.dur, holdNear() ? 'Не отходи от точки' : 'Вернись к точке, отсчёт стоит'];
+  return null;
+}
 function updateQuest(dt) {
   const h = S.hold; quietTick(dt); trapTick(dt);
   if (h && !S.player.dead && holdNear()) {

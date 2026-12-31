@@ -1,5 +1,5 @@
 # Бронепоезд (src/train.js): img/world/tr_*.png, 2 точки картинки на пиксель мира.
-# Запуск: python3 tools/cut_train.py ПАПКА_С_ЛИСТАМИ   (лист Gemini train.png: сверху паровоз, снизу бронеплощадка с башней)
+# Запуск: python3 tools/cut_train.py ПАПКА_С_ЛИСТАМИ   (листы Gemini train-*.png)
 import sys, os
 import numpy as np
 from PIL import Image, ImageDraw
@@ -7,14 +7,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cut_world import unpink, OUT
 from cut_items import cut
 MG = (255, 0, 255)
-S = unpink(Image.open(os.path.join(sys.argv[1], 'train.png')).convert('RGB')); K = 512 / 1056   # бронеплощадка — 16 клеток
 def save(im, n): im.save(os.path.join(OUT, n + '.png')); print(n, im.size)
 def dim(im, v=.8): a = np.asarray(im).copy(); a[..., :3] = a[..., :3] * v; return Image.fromarray(a)
-save(dim(cut(S.crop((0, 0, 1155, 425)), 700)), 'tr_loco')
-# башня: крыша вагона под ней срезана
-t = S.crop((280, 500, 740, 625)); m = Image.new('L', t.size, 0); d = ImageDraw.Draw(m)
-d.polygon([(0, 55), (165, 55), (165, 97), (195, 97), (212, 118), (385, 118), (404, 88), (445, 78), (445, 0), (0, 0)], fill=255)
-q = Image.new('RGB', t.size, MG); q.paste(t, (0, 0), m); save(dim(cut(q, 200)), 'tr_turret')
 # вагоны: листы train-wagon.png (броневой: снаружи и в разрезе), train-box.png (товарный в разрезе и платформа), train-roof.png (оба с крышей, вид сверху-сбоку).
 # Лишняя длина вырезается из середины по швам: spans — какие куски листа по x остаются. На выходе ширина ровно в клетки вагона, 32 точки на клетку
 D = sys.argv[1]
@@ -41,3 +35,16 @@ save(part(B, [(180, 972)], 74, 266, 448, 96), 'tr_boxin'); save(part(C, BX, 432 
 save(stack(part(C, [(150, 1001)], 432 + 270, 432 + 343, 448, 36), part(B, [(97, 1055)], 356, 437, 448, 42)), 'tr_boxfront')
 for n, sp in ((16, [(95, 1057)]), (14, [(95, 470), (590, 1057)]), (12, [(95, 455), (695, 1057)])): save(part(B, sp, 670, 803, n * 32, 71), f'tr_flat{n}')
 save(part(B, [(163, 990)], 573, 613, 512, 26), 'tr_board')
+
+# паровоз: той же высоты, что вагоны (верх крыши и колёса на одном уровне)
+save(part(sheet('train-loco.png'), [(50, 1486)], 126, 526, 1088, 304), 'tr_loco')
+# орудие в пяти направлениях: 0 — вправо, 1 — вправо-вниз, 2 — вниз, 3 — вправо-вверх, 4 — вверх; влево — зеркало. Низ тумбы у всех в одной точке: середина нижнего края
+G = sheet('train-gun.png')
+for k, (cx, l, r, y) in enumerate([(185, 0, 435, 0), (624, 435, 866, 0), (1040, 866, 1248, 0), (208, 0, 435, 416), (624, 435, 866, 416)]):
+    q = np.zeros((384, 480, 3), 'uint8'); q[:] = MG; a, b = max(l, cx - 240), min(r, cx + 240); q[:, a - cx + 240:b - cx + 240] = G[y:y + 384, a:b]; save(part(q, [(0, 480)], 0, 384, 218, 174), f'tr_gun{k}')
+
+# «Урал» без тента: n_uralo — весь, n_uralf — только ближний борт, он рисуется поверх людей в кузове
+U = part(sheet('ural-open.png'), [(50, 995)], 94, 528, 208, 96); save(U, 'n_uralo')
+F = np.zeros_like(np.asarray(U)); y0 = round((301 - 94) / 434 * 96); y1 = round((384 - 94) / 434 * 96); x1 = round((565 - 50) / 945 * 208); F[y0:y1, :x1] = np.asarray(U)[y0:y1, :x1]; save(Image.fromarray(F, 'RGBA'), 'n_uralf')
+# склад горючего для «Грома»: целый и сгоревший
+for k, (l, r, y0, y1) in enumerate([(28, 384, 68, 406), (438, 794, 68, 406)]): save(part(sheet('fuel-dump.png'), [(l, r)], y0, y1, 104, 98, v=.9 - k * .3), f'gr_fuel{k}')

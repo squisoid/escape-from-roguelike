@@ -584,7 +584,7 @@ function blastReach(x, y, o) {
   return true;
 }
 function explode(x, y, own = S.player, by = { gun: 'grenade' }) {
-  const R = 52;
+  const R = own.r || 52;
   S.shake = Math.min(8, S.shake + 7); S.flash = Math.min(0.6, S.flash + 0.3); SFX.boom(hear(x, y, 900)); { const p = S.player, d = Math.max(20, Math.hypot(p.x - x, p.y - y)), k = Math.max(0, 1 - d / 320) * 6; kickCam((p.x - x) / d * k, (p.y - y) / d * k); }
   S.parts.push({ k: 'flash', cls: 'boom', lr: 130, x, y: y - 4, t: 0.12, a: 0, z: 0 }); boomFx(x, y);
   const cut = {}; for (let i = 0; i < 26; i++) { // осколки оставляют отметины на том, что рядом
@@ -593,7 +593,7 @@ function explode(x, y, own = S.player, by = { gun: 'grenade' }) {
   }
   for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 140; S.parts.push({ k: 'spark', x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 40 + Math.random() * 80, t: 0.4 }); }
   const g = S.ground.getContext('2d'); g.globalAlpha = 0.5; disc(g, x, y, 9, '#141412'); g.globalAlpha = 0.35; disc(g, x, y, 14, '#1c1c1a'); g.globalAlpha = 1;
-  alertEnemies(x, y, 360); if (S.sn && !own.team) snBlast(x, y); if (S.train) trainBlast(x, y, own); if (S.grom) gromBlast(x, y, own); if (S.chase) chaseBlast(x, y, own);
+  if (own !== FIN_MORT) alertEnemies(x, y, 360); if (S.sn && !own.team) snBlast(x, y); if (S.train) trainBlast(x, y, own); if (S.grom) gromBlast(x, y, own); if (S.chase) chaseBlast(x, y, own);
   for (const o of S.m.objs) if (isFuel(o)) { const d = Math.hypot(o.x - x, o.y - 6 - y); if (d <= R && blastReach(x, y, o)) lightBarrel(o, own, by.gun, 0.1 + d / R * 0.15); }
   for (const c of [S.player, ...S.enemies, ...(S.friend ? [S.friend] : []), ...(S.allies || [])]) {
     if (c.dead) continue;
@@ -631,6 +631,7 @@ function updateBullets(dt) {
 function damage(c, dmg, b) {
   if (S.chase && c === S.player) { heroShield(dmg, b); return; }
   if (S.final && S.final.ride && c === S.player) dmg *= b.blast ? .15 : .3; // борта кузова: увернуться там нельзя
+  if (b.src === FIN_MORT) { if (c.ally) return; if (c === S.player) dmg *= .3; c.byMort = S.t; } // мина на мосту; своих не валит, иначе герой только и бегает их поднимать
   if (S.grom && b.src === S.grom.V.shellBy && c === S.player) dmg *= .6; // снаряд БТР: больно, но не насмерть
   if (S.train && S.train.gun && c === S.player) dmg *= .35; // за бронёй башни
   if (S.heli && S.heli.on && c === S.player && b.gun !== 'grenade') dmg *= HL.bags; // мешки вокруг «Утёса»
@@ -690,7 +691,7 @@ function killEnemy(e, mine = true, ally) { // ally — кто из отряда 
   if (e.stash) items.push(...e.stash); // вещи при себе, не в руках
   if (e.pmc) items.push(...e.bag, { id: 'medkit', n: 1 }, { id: 'water', n: 1 });
   S.conts.push({ type: 'body', x: e.x, y: e.y, items, searched: false, name: e.bname || 'Бандит', body: e });
-  log(((e.bname || 'Бандит') + ' убит') + (e.byBarrel ? ' взрывом бочки' : '') + (mine ? '!' : ally ? ` (${ally.n})` : e.byBarrel ? '' : ' своей же гранатой'), e.boss ? 'acc' : '');
+  log(((e.bname || 'Бандит') + ' убит') + (e.byBarrel ? ' взрывом бочки' : '') + (mine ? '!' : ally ? ` (${ally.n})` : e.byBarrel ? '' : e.byMort === S.t ? ' своей же миной' : ' своей же гранатой'), e.boss ? 'acc' : '');
   if (S.kind === 'raid' && mine) { questEvent('kill', { loc: S.loc }); if (locBoss) questEvent('boss', { loc: S.loc }); const g = S.lastGun; if (g === 'grenade') dailyEvent('nkill', {}); else if (WEAPONS[g] && WEAPONS[g].pistol) dailyEvent('pkill', {}); }
 }
 function die(reason) {
@@ -2165,10 +2166,10 @@ function render(dt) {
   for (const a of S.allies || []) if (!a.hide && inView(a.x, a.y)) L.push([a.y, () => a.dead ? ctx.drawImage(a.spr.dead, a.x - sx - 11, a.y - sy - 14) : drawChar(a, sx, sy)]);
   }
   const p = S.player; if (!p.dead) p.spr = heroSpr();
-  if (!S.chase) L.push([p.y, () => p.dead ? ctx.drawImage(p.spr.dead, p.x - sx - 11, p.y - sy - 14) : drawChar(p, sx, sy)]);
+  if (!S.chase && !(S.train && S.train.gun && !p.dead)) L.push([p.y, () => p.dead ? ctx.drawImage(p.spr.dead, p.x - sx - 11, p.y - sy - 14) : drawChar(p, sx, sy)]);
   L.sort((a, b) => a[0] - b[0]);
   for (const [, f] of L) f();
-  if (!p.dead && !S.chase) ghost(p, sx, sy);
+  if (!p.dead && !S.chase && !(S.train && S.train.gun) && !(S.final && S.final.ride)) ghost(p, sx, sy);
   if (it && it.kind !== 'cont') bracket(it.x - sx, it.y - sy - 10 - (it.o && it.o.z || 0));
   // пули и частицы
   // пуля вылетает из нарисованного дула и за 0.15 с сходится с настоящей траекторией (b.up — только для вида)
@@ -2602,7 +2603,7 @@ function updateHUD(it) {
   $('loc').textContent = S.kind === 'raid' ? `${S.m.name} · ${S.m.tod}` : S.kind === 'base' ? `База · ${SAVE.money || 0} ₽` : S.m.name;
   $('tmr').textContent = S.kind === 'raid' && !S.siege && !S.chase && !S.heli && !S.sn ? `${Math.floor(S.timer / 60)}:${String(Math.floor(S.timer % 60)).padStart(2, '0')}` : '';
   heliBarTick(); updateBrief(); drawTut(); radioDodge(); touchHUD(it);
-  const ex = S.extractT > 0 && !p.dead, tc = trainClock(); $('ext').classList.toggle('hidden', !ex && !tc); $('ext').firstElementChild.textContent = tc ? tc[0] : 'ЭВАКУАЦИЯ';
+  const ex = S.extractT > 0 && !p.dead, tc = ex ? null : bigClock(); $('ext').classList.toggle('hidden', !ex && !tc); $('ext').firstElementChild.textContent = tc ? tc[0] : 'ЭВАКУАЦИЯ';
   if (tc) { $('extT').textContent = Math.max(0, tc[1]).toFixed(1); $('extB').style.width = clamp(tc[2] * 100, 0, 100) + '%'; $('extN').textContent = tc[3]; }
   if (ex) {
     $('extT').textContent = Math.max(0, EXTRACT_T - S.extractT).toFixed(1); $('extB').style.width = clamp(S.extractT / EXTRACT_T * 100, 0, 100) + '%';
@@ -2611,7 +2612,7 @@ function updateHUD(it) {
   const pr = $('prompt'), pg = $('prog');
   if (it && !panel && !S.search && !p.dead && (it.kind !== 'snded' || TOUCH || S.sn.tip < 14) && (TOUCH || S.chase || S.heli || !radioHeld())) { const c = toCss(p.x, p.y - 30); pr.textContent = forTouch(promptText(it)); pr.style.left = c.x + 'px'; pr.style.top = c.y + 'px'; pr.classList.remove('hidden'); }
   else pr.classList.add('hidden');
-  const job = S.search || S.heal || (p.reload > 0 && w ? { t: p.reloadDur - p.reload, dur: p.reloadDur, label: 'Перезарядка' } : holdJob());
+  const job = S.search || S.heal || (p.reload > 0 && w ? { t: p.reloadDur - p.reload, dur: p.reloadDur, label: 'Перезарядка' } : null);
   if (job) {
     const c = toCss(p.x, p.y - 30);
     pg.style.left = c.x + 'px'; pg.style.top = c.y + 'px'; pg.classList.remove('hidden');

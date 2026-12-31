@@ -1,5 +1,5 @@
 // Финал: последнее задание Киры, карта прорыва к мосту, отряд (Кира, Шмель, Дед) в бою и заставка «игра пройдена».
-// Путь: посёлок, промзона, автобаза (держать двор, пока Шмель заводит «Урал»), трасса (герой в кузове за пулемётом, finRide), заслон, мост (снять три заряда), наши.
+// Путь: посёлок, промзона, автобаза (держать двор, пока Шмель заводит «Урал»), трасса (герой в кузове за пулемётом, finRide), заслон, длинный мост под миномётами (finMortar), наши.
 // Задание появляется после «Грома». Погиб — всё возвращается, как было до выхода (S.final.snap); дошёл до автобазы — «Ещё раз» начинает от неё (finalCp).
 
 QUESTS.kira.push({ id: 'final', name: 'Прорыв', reward: {}, goal: { type: 'final', loc: 'final' },
@@ -26,10 +26,10 @@ const SQUAD = [
 // ---------- Карта ----------
 // слева направо: выход из бункера, посёлок, промзона, заслон у моста, река с мостом, наши
 const FK0 = 90; // на сколько клеток заслон и мост дальше от промзоны: между ними автобаза и трасса
-const FIN = { W: 134 + FK0, H: 36, road: 16, river: 98 + FK0, bank: 118 + FK0, base: 73, car: 83, end: 158, stops: [112, 136], hold: 45, v: 64, fall: 36 }; // дорога в 4 клетки, вода от river до bank; автобаза, где стоит «Урал», где его подорвут, завалы на трассе, сколько секунд держать двор, скорость «Урала»; с какой скоростью рушится мост
+const FIN = { W: 194 + FK0, H: 36, road: 16, river: 98 + FK0, bank: 178 + FK0, base: 73, car: 83, end: 158, stops: [112, 136], hold: 45, v: 64, mort: 1.5 }; // дорога в 4 клетки, вода от river до bank; автобаза, где стоит «Урал», где его подорвут, завалы на трассе, сколько секунд держать двор, скорость «Урала»; сколько секунд виден круг от мины
 function buildFinal() {
   const { W, H, road: ry, river, bank } = FIN, m = newMap(W, H, '"'), r = R(5150);
-  Object.assign(m, { name: 'Прорыв к мосту', tod: 'перед рассветом', ambient: 0.6, rain: true, seed: 5150, danger: 3 });
+  Object.assign(m, { breaks: true, name: 'Прорыв к мосту', tod: 'перед рассветом', ambient: 0.6, rain: true, seed: 5150, danger: 3 });
   for (let i = 0; i < 90; i++) fill(m, r() * W | 0, r() * H | 0, 2 + r() * 6 | 0, 2 + r() * 4 | 0, ',');
   fill(m, 43, 5, 25, 26, ','); fill(m, 72 + FK0, 7, 24, 22, '.'); fill(m, bank, 6, W - bank, 24, ',');
   road(m, 0, ry, W, 4, 'h');
@@ -73,14 +73,20 @@ function buildFinal() {
   // река и мост
   for (let y = 0; y < H; y++) for (let x = river; x < bank; x++) { const on = y >= ry && y < ry + 4; m.ground[y * W + x] = on ? '_' : 'w'; m.block[y * W + x] = on ? 0 : 'water'; }
   for (let x = river; x < bank; x += 2) for (const y of [ry - 1, ry + 4]) m.block[y * W + x] = 'barrier'; // перила
-  for (const [x, y] of [[192, 16], [196, 19], [201, 17], [204, 18]]) blocks(m, x, y, 1, 1, 'barrier');
+  const B = river, car = (spr, x, y, n) => { const o = obj(m, 'decor', x, y, { spr, solid: false }); o.x = x * T + n * T / 2; blocks(m, x, y, n, 1, 'o'); };
+  for (const [x, y] of [[4, 16], [8, 19], [13, 17], [24, 16], [32, 17], [41, 16], [46, 19], [55, 16], [63, 19], [69, 17], [76, 16]]) blocks(m, B + x, y, 1, 1, 'barrier');
+  car('d_sedan', B + 21, 17, 3); car('d_sedan', B + 36, 19, 3); car('d_sedan', B + 51, 18, 3); car('d_sedan', B + 65, 16, 3); for (const [x, y] of [[29, 19], [44, 17], [60, 18], [73, 19]]) bags(B + x, y); for (const [x, y] of [[23, 18], [38, 16], [53, 19], [67, 18]]) obj(m, 'barrel', B + x, y, { v: 1 });
+  for (const x of [6, 26, 48, 70]) { m.lights.push({ x: (B + x) * T, y: 18 * T, r: 84, c: '255,220,150', gy: 18 * T }); } fire(B + 30, 16); fire(B + 58, 19);
+  cont(m, 'medbag', B - 6, 21, [{ id: 'medkit', n: 2 }, { id: 'bandage', n: 2 }]);
+  cont(m, 'medbag', B + 40, 19, [{ id: 'medkit', n: 2 }, { id: 'bandage', n: 2 }]); cont(m, 'crate', B + 42, 19, [{ id: 'a545', n: 60 }, { id: 'a762', n: 60 }, { id: 'a9', n: 60 }, { id: 'a12', n: 20 }]);
+  for (const [x, y] of [[19, 17], [32, 19], [34, 16], [48, 17], [50, 19], [59, 18], [68, 19], [73, 17]]) merc(B + x, y);
   obj(m, 'decor', 198, 16, { spr: 'd_wreck' }); blocks(m, 195, 16, 6, 1, 'o'); m.objs[m.objs.length - 1].x -= T / 2; obj(m, 'firebarrel', 199, 16, { hidden: true, light: { r: 80, c: '255,120,40' } });
   // наши
-  for (const [x, y] of [[210, 14], [212, 14], [210, 21], [212, 21]]) bags(x, y);
-  for (const [x, y] of [[219, 12], [219, 24]]) { obj(m, 'uaz', x, y, {}); blocks(m, x - 1, y, 3, 1, 'o'); }
-  lamp(214, 13); lamp(214, 22); fire(217, 14); fire(217, 21);
-  m.ours = [[211, 13], [213, 15], [211, 22], [213, 20], [218, 16]];
-  m.extracts.push({ x: 216 * T, y: 18 * T, name: 'Наши', kind: 'none' });
+  for (const [x, y] of [[270, 14], [272, 14], [270, 21], [272, 21]]) bags(x, y);
+  for (const [x, y] of [[279, 12], [279, 24]]) { obj(m, 'uaz', x, y, {}); blocks(m, x - 1, y, 3, 1, 'o'); }
+  lamp(274, 13); lamp(274, 22); fire(277, 14); fire(277, 21);
+  m.ours = [[271, 13], [273, 15], [271, 22], [273, 20], [278, 16]];
+  m.extracts.push({ x: 276 * T, y: 18 * T, name: 'Наши', kind: 'none' });
   scatterTrees(m, r, 240, (x, y) => (x < 43 || x > FIN.bank + 1 || x > 96 && x < 164) && Math.abs(y - ry - 1.5) > 4 && !(x > FIN.bank + 5 && y > 9 && y < 26));
   m.start = { x: 5 * T + 8, y: 18 * T };
   return m;
@@ -99,7 +105,7 @@ function finalSetup(snap, cp) {
   p.aim = 0;
   for (const e of S.enemies) e.hold = e.home.x / T - 15; // на шум сбегаются, только когда герой подошёл: иначе вся карта соберётся в первом бою
   if (cp) { S.kills = cp.kills; p.x = 71 * T; p.y = 18 * T; S.final.far = 68; S.final.stage = FIN_STAGES.findIndex(q => q.base); for (const e of S.enemies) if (e.x < 72 * T) e.dead = e.gone = true; if (cp.ride) { S.final.stage++; S.final.hold = 0; }
-    if (cp.bridge) { const F = S.final, b = FIN.river - 9; F.stage = FIN_STAGES.findIndex(q => q.bridge) + 1; F.hold = 0; F.rode = true; F.far = b; p.x = b * T; Object.assign(F.car, { x: FIN.end * T, dead: true }); for (const e of S.enemies) if (e.x < (b + 14) * T) e.dead = e.gone = true; } }
+    if (cp.bridge) { const F = S.final, b = cp.bridge; F.stage = FIN_STAGES.findIndex(q => q.x === b) + 1; F.hold = 0; F.rode = true; F.far = b; p.x = b * T; Object.assign(F.car, { x: FIN.end * T, dead: true }); for (const e of S.enemies) if (e.x < (b + 6) * T) e.dead = e.gone = true; } }
   S.squad = SQUAD.map(A => mkAlly(A, p.x + A.at[0], p.y + A.at[1]));
   const O = { n: 'Второй отряд', spr: () => SPR.ours, w: 'ak74', mods: { sight: 'reddot' }, hp: 220, dmg: 0.45, spd: 1, say: ['Сюда! К нам!', 'Прикрываем мост!', 'Давай, давай, давай!'] };
   S.allies = [...S.squad, ...m.ours.map(([x, y]) => mkAlly(O, x * T + 8, y * T + 12, { post: true, aim: Math.PI }))];
@@ -150,7 +156,7 @@ function updateAlly(a, dt) {
     }
   }
   if (a.post) { if (!e) turnTo(a, Math.PI, dt, 3); return; }
-  if (a.ride) { const c = S.final.car; a.x = c.x + a.ride; a.y = c.y - 36; if (!e) turnTo(a, 0, dt, 3); return; }
+  if (a.ride) { const c = S.final.car; a.x = c.x + a.ride; a.y = c.y - URAL_BED; if (!e) turnTo(a, 0, dt, 3); return; }
   // место в строю — Кира и Шмель по бокам, Дед сзади; в бою отряд держится свободнее
   let gx = p.x + A.at[0], gy = p.y + A.at[1]; if (a.fix) { gx = a.fix.x; gy = a.fix.y; } else if (solidPx(m, gx, gy - 2)) { gx = p.x; gy = p.y; }
   const gd = Math.hypot(gx - a.x, gy - a.y);
@@ -172,11 +178,13 @@ const FIN_STAGES = [
   { x: 42, say: ['Шмель: «Промзона. Я тут колонну вёл. Теперь обратно, пешком и с пулемётом.»'] },
   { x: 71, base: true, say: ['Шмель: «Автобаза! Вон мой „Урал“, целёхонький! Дайте сорок секунд, заведу. Только прикройте!»'], go: () => finHold() },
   { x: 160, say: ['Кира: «Заслон! За ним мост. Почти дошли, Сокол!»'] },
-  { x: FIN.river - 9, bridge: true, say: ['Дед: «Под мостом заряды! Возиться некогда: ступим, и начнут рвать. Соберись, сынок, и бегом, не оглядывайся!»'], go: () => { finalCp = { save: gromSave(), kills: S.kills, bridge: true }; log('Погибнешь дальше, начнёшь отсюда', 'acc'); } },
-  { x: FIN.river + 1, say: ['Рация: «Вижу вас на мосту! Второй отряд, прикрыть! Бегите к нам!»', 'Дед: «Рвут! Бегом, сынок, бегом!»'], wave: 6, go: () => { S.final.fall = { x: (FIN.river - 1) * T, t: 0, n: FIN.river }; finGuard(); } },
+  { x: FIN.river - 9, say: ['Дед: «Мост пристрелян миномётами! Соберись, сынок: встанешь, накроет. Красный круг увидел, и в сторону!»'], go: () => finSave(FIN.river - 9) },
+  { x: FIN.river + 1, say: ['Рация: «Вижу вас на мосту! Держим тот берег, пробивайтесь к нам!»'], wave: 2 },
+  { x: FIN.river + 40, say: ['Шмель: «Половина моста! Не сбавляй, Сокол, они пристрелялись!»'], go: () => finSave(FIN.river + 40) },
 ];
+const finSave = x => { finalCp = { save: gromSave(), kills: S.kills, bridge: x }; log('Погибнешь дальше, начнёшь отсюда', 'acc'); };
 function updateFinal(dt) {
-  const F = S.final, p = S.player; if (F.ride) finRide(dt); if (F.fall) finFall(dt); for (const a of S.allies) updateAlly(a, dt);
+  const F = S.final, p = S.player; if (F.ride) finRide(dt); finMortar(dt); for (const a of S.allies) updateAlly(a, dt);
   if (p.dead) return;
   if (p.hp < (F.hp ?? p.hp) - .5) F.calm = 0; else F.calm += dt; if (F.calm > 3.5 && !p.bleed && p.hp < p.max * .8) p.hp += 9 * dt; F.hp = p.hp; // дорога длинная: в затишье герой приходит в себя
   for (const w of F.waves) if ((w.t -= dt) <= 0) chase(moreFoes(w.n), w.side); F.waves = F.waves.filter(w => w.t > 0);
@@ -209,36 +217,29 @@ function finalUse(o) {
 }
 function finBoard() {
   const F = S.final; finalCp = { save: gromSave(), kills: S.kills, ride: true }; F.ride = { stop: 0, wait: 0, t: 0 }; F.gun = { id: 'pkm', n: 1, mag: 100, mods: {} }; S.heal = S.search = null; S.player.reload = 0; syncHand(); blocks(S.m, FIN.car - 3, 18, 6, 1, 0);
-  S.squad.forEach((a, i) => { if (a.down > 0) allyUp(a, .6); a.fix = null; if (i === 1) a.hide = true; else a.ride = i ? -3 : -38; a.path = null; }); log('Шмель: «Держись крепче! Завалы буду таранить, но сперва уберите тех, кто за ними!»', 'radio');
+  S.squad.forEach((a, i) => { if (a.down > 0) allyUp(a, .6); a.fix = null; if (i === 1) a.hide = true; else a.ride = i ? -7 : -38; a.path = null; }); log('Шмель: «Держись крепче! Завалы буду таранить, но сперва уберите тех, кто за ними!»', 'radio');
 }
 // «Урал» сел на обломки завала: Шмель раскачивает его вперёд-назад, размах растёт. Выезжает через 14 секунд или раньше, если обочины уже чистые
+const FIN_STUCK = 14;
 function finStuck(dt) {
   const F = S.final, c = F.car, R = F.ride, Q = R.stuck, k = Math.min(1, Q.t * 3), was = Math.sin(Q.a); Q.t += dt; Q.a += dt * 4.2;
   const amp = 2 + Math.min(9, Q.t * .7), now = Math.sin(Q.a); c.x = Q.x0 + (Q.x1 - Q.x0) * k + now * amp * k; c.v = 0;
   if (was < 0 !== now < 0) { SFX.tone(now > 0 ? 74 : 58, .5, .13, 'sawtooth', now > 0 ? 96 : 50); SFX.noise(.35, 300, .16); S.shake = Math.max(S.shake, 1.5); }
   if (Math.random() < dt * 26) puff(c.x + (Math.random() < .5 ? -34 : 30), c.y, 2, '#8a8478', 3, .6, now > 0 ? -46 : 30, .55);
   const n = R.left = S.enemies.filter(e => !e.dead && Math.abs(e.x - c.x) < 13 * T).length;
-  if (Q.t > 14 || Q.t > 7 && n < 2) { R.stuck = null; R.left = 0; c.v = 60; radioCut(); log('Шмель: «Пошла, родимая! Держись!»', 'radio'); }
+  if (Q.t > FIN_STUCK || Q.t > 7 && n < 2) { R.stuck = null; R.left = 0; c.v = 60; radioCut(); log('Шмель: «Пошла, родимая! Держись!»', 'radio'); }
 }
-// заслон на дальней половине моста: пробиваться надо на бегу
-function finGuard() { [[203, 17], [206, 18.6], [202, 19]].slice(0, moreFoes(3)).forEach(([x, y]) => { const e = mkEnemy({ tx: x | 0, ty: y | 0, w: pick(HUNT.block.crew.w), guard: 'block' }, 'raid'); Object.assign(e, { x: x * T, y: y * T, nades: 0, armor: null, hp: 80, max: 80, state: 'search', last: { x: S.player.x, y: S.player.y }, wait: 0 }); S.enemies.push(e); }); }
-// мост рвут: взрывы идут за героем с нашего берега, пролёт за пролётом уходит в воду
-function finFall(dt) {
-  const F = S.final, Q = F.fall, p = S.player, m = S.m, ry = FIN.road; Q.t += dt; if (Q.t < 2) return; if (Q.n >= FIN.bank) { F.fall = null; F.fell = true; return; }
-  Q.x += (p.x - Q.n * T < 70 ? FIN.fall * .5 : FIN.fall) * dt; /* вплотную к герою рушится медленнее: гибнет тот, кто встал */ S.shake = Math.max(S.shake, 1.5);
-  while (Q.n < FIN.bank && Q.x > (Q.n + 1) * T) { // рушится пролёт в две клетки
-    const x = Q.n, w = Math.min(2, FIN.bank - x), g = S.ground.getContext('2d'), k = S.ground.width / (m.w * T); Q.n += 2;
-    chaseBang((x + 1) * T, (ry + .6) * T); chaseBang((x + .6) * T, (ry + 3.4) * T);
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(S.ground, x * T * k, (ry + 7) * T * k, w * T * k, 6 * T * k, x * T * k, (ry - 1) * T * k, w * T * k, 6 * T * k); g.restore();
-    for (let i = x; i < x + w; i++) for (let y = ry - 1; y <= ry + 4; y++) { m.ground[y * m.w + i] = 'w'; m.block[y * m.w + i] = 'water'; }
-    const gone = o => o.x < (x + w) * T && o.x > (FIN.river - 1) * T && o.y > (ry - 2) * T && o.y < (ry + 6) * T; m.objs = m.objs.filter(o => !gone(o)); S.conts = S.conts.filter(c => !gone(c)); S.lights = S.lights.filter(l => !gone(l)); for (const e of S.enemies) if (!e.dead && gone(e)) e.dead = e.gone = true;
-    for (let i = 0; i < 10; i++) S.parts.push({ k: 'chip', c: ['#8a8d90', '#5c6064', '#3f4448'][i % 3], x: (x + Math.random() * 2) * T, y: (ry + Math.random() * 4) * T, z: 6, vx: (Math.random() - .5) * 120, vy: (Math.random() - .5) * 70, vz: 60 + Math.random() * 70, t: .9 });
-    S.reach = null;
-  }
-  const edge = Q.n * T; for (const a of S.squad) if (a.x > (FIN.river - 12) * T && a.x < edge + 14) { if (a.down > 0) allyUp(a, .4); a.x = edge + 22; a.y = (ry + 2) * T; a.path = null; } // свои успевают
-  if (!p.dead && p.x < edge + 3 && p.x > (FIN.river - 1) * T) {
-    if (Q.hit) { die('Мост рухнул под тобой.'); return; } Q.hit = true; damage(p, 30, { vx: 200, vy: 0, team: 1, src: { team: 1, bname: 'взрыв моста' }, gun: 'grenade', blast: true }); p.x = edge + 30; for (let i = 0; i < 6 && solidPx(m, p.x, p.y - 2); i++) p.x += 8; log('Мост уходит из-под ног, беги!', 'red');
-  }
+// миномёты бьют по мосту: круг на земле, свист, взрыв. Каждый второй залп — в героя: кто бежит, уходит из круга сам, кто встал, того накроет. Остальные падают вокруг и впереди; ближе к концу чаще. Своих и чужих не разбирают
+const FIN_MORT = { team: 1, bname: 'миномёт', x: 0, y: 0, r: 36 };
+function finMortar(dt) {
+  const F = S.final, p = S.player, x = p.x / T, k = clamp((x - FIN.river) / (FIN.bank - FIN.river), 0, 1), M = F.marks || (F.marks = []);
+  for (const q of M.slice()) if ((q.t -= dt) <= 0) { M.splice(M.indexOf(q), 1); explode(q.x, q.y, FIN_MORT); }
+  { const o = F.pp || p, v = F.pv || (F.pv = { x: 0, y: 0 }), w = Math.min(1, dt * 5); if (dt > 0) { v.x += ((p.x - o.x) / dt - v.x) * w; v.y += ((p.y - o.y) / dt - v.y) * w; } F.pp = { x: p.x, y: p.y }; }
+  if (p.dead || x < FIN.river + 2 || x > FIN.bank - 3) { F.mt = 2; return; }
+  if ((F.mt -= dt) > 0) return; F.mt = 2.2 - .5 * k; F.mn = (F.mn || 0) + 1; SFX.tone(1500, 1.1, .05, 'sine', 420);
+  const y0 = FIN.road * T + 6, y1 = (FIN.road + 4) * T - 4, put = (X, Y) => M.push({ x: clamp(X, (FIN.river + 1) * T, (FIN.bank - 1) * T), y: clamp(Y, y0, y1), t: FIN.mort, T: FIN.mort, r: FIN_MORT.r });
+  if (F.mn % 2) put(p.x + F.pv.x * .4 + (Math.random() - .5) * 20, p.y + F.pv.y * .4 + (Math.random() - .5) * 16);
+  for (let i = 0; i < 2; i++) put(p.x + (Math.random() < .25 ? -1 : 1) * (80 + Math.random() * 130), y0 + Math.random() * (y1 - y0));
 }
 // «Урал» идёт по трассе и с ходу таранит завалы; в конце подрывается на мине
 function finRide(dt) {
@@ -248,17 +249,18 @@ function finRide(dt) {
   if (R.stuck) finStuck(dt); else { c.v += clamp(go - c.v, -170 * dt, (R.ram ? 210 : 70) * dt); c.x += c.v * dt; }
   if (R.ram && c.x > sx - 44) { // снёс завал и сел на обломки
     for (const o of m.stops[R.stop]) { m.objs.splice(m.objs.indexOf(o), 1); chaseBang(o.x, o.y - 6); } for (const y of [17, 19.4]) m.objs.push({ type: 'decor', spr: 'c_debris', x: sx + 8, y: y * T, tx: 0, ty: 0 });
-    blocks(m, FIN.stops[R.stop], FIN.road, 1, 4, 0); S.reach = null; S.shake = 8; R.stop++; R.ram = false; R.stuck = { t: 0, x0: c.x, x1: sx + 2, a: 0 }; radioCut(); log('Шмель: «Сели на обломки! Сейчас раскачаю, прикройте!»', 'radio'); chase(moreFoes(2)); chase(moreFoes(1), 1);
+    blocks(m, FIN.stops[R.stop], FIN.road, 1, 4, 0); reshade(S.ground.getContext('2d'), m, FIN.stops[R.stop], FIN.road, FIN.stops[R.stop], FIN.road + 3); S.reach = null; S.shake = 8; R.stop++; R.ram = false; R.stuck = { t: 0, x0: c.x, x1: sx + 2, a: 0 }; radioCut(); log('Шмель: «Сели на обломки! Сейчас раскачаю, прикройте!»', 'radio'); chase(moreFoes(2)); chase(moreFoes(1), 1);
   }
   for (const e of S.enemies) if (!e.dead && c.v > 30 && Math.abs(e.x - c.x - 20) < 34 && e.y > c.y - 14 && e.y < c.y + 8) damage(e, 200, { vx: c.v * 2, vy: 0, team: 0, src: p, gun: 'pkm', blast: true });
   if (Math.random() < dt * 14 && c.v > 20) puff(c.x - 48, c.y, 2, '#8a8478', 3, .6, -20, .5);
-  p.x = c.x - 20; p.y = c.y - 36; p.moving = false;
+  p.x = c.x - 22; p.y = c.y - URAL_BED; p.moving = false;
   if (c.x < FIN.end * T || p.dead) return;
   c.dead = true; c.v = 0; F.ride = null; F.gun = null; F.rode = true; syncHand(); S.slow = .6; chaseBang(c.x + 30, c.y - 6); chaseBang(c.x + 10, c.y - 14); m.objs.push({ type: 'firebarrel', x: c.x + 34, y: c.y - 4, hidden: true });
   p.y = c.y + 16; for (const a of S.squad) { a.x = c.x - 40 + S.squad.indexOf(a) * 22; a.y = c.y + 18; a.ride = 0; a.hide = false; a.path = null; } blocks(m, (c.x / T | 0) - 3, c.y / T | 0, 6, 1, 'o'); S.reach = null; radioCut(); log('Шмель: «Мина! Все целы? Эх, „Урал“… Дальше ногами, немного осталось.»', 'radio');
 }
 function finalDraw(L, sx, sy) {
-  const c = S.final.car; L.push([S.final.ride ? c.y - 50 : c.y, () => { const i = OBJ.n_ural; if (!i) return; const q = c.v > 5 && !c.dead ? Math.sin(S.t * 26) * .5 : 0; P(ctx, 'rgba(0,0,0,.4)', c.x - 44 - sx, c.y - 3 - sy, 88, 5); if (c.dead) ctx.filter = 'brightness(.35)'; ctx.drawImage(i, Math.round(c.x - i.width / 4 - sx), c.y - i.height / 2 - sy + q, i.width / 2, i.height / 2); ctx.filter = 'none'; }]);
+  if (S.final.marks && S.final.marks.length) L.push([-1, () => { for (const q of S.final.marks) blastRing(q, sx, sy); }]);
+  const c = S.final.car; drawUral(L, c.x, c.y, sx, sy, { ride: !!S.final.ride, dead: c.dead, q: c.v > 5 && !c.dead ? Math.sin(S.t * 26) * .5 : 0 });
 }
 // у наших ждут, пока подойдут все: своих не бросаем
 function finalReady() {
@@ -269,9 +271,9 @@ function finalReady() {
 function finalText() {
   const F = S.final, L = S.squad.filter(a => a.down > 0).map(a => a.ally.n), x = S.player.x / T;
   if (F.ride) return 'Прорвись по трассе\n• ' + (F.ride.stuck ? `Отбивайся, пока Шмель раскачивает «Урал»: врагов ${F.ride.left}` : 'Бей по обочинам и по бочкам');
-  if (F.hold > 0) return `Держи двор, пока Шмель заводит «Урал»\n• Осталось ${Math.ceil(F.hold)} с` + (L.length ? `\n• Подними: ${L.join(', ')}` : '');
+  if (F.hold > 0) return `Держи двор, пока Шмель заводит «Урал»` + (L.length ? `\n• Подними: ${L.join(', ')}` : '');
   if (F.hold === 0 && !F.rode) return 'Уезжайте с автобазы\n• Забирайся в кузов «Урала»';
-  if (F.fall && x < FIN.bank) return 'Мост рвут!\n• Беги на тот берег';
+  if (x > FIN.river + 1 && x < FIN.bank - 2) return 'Прорвись через мост\n• Красный круг: сейчас рванёт, уходи' + (L.length ? `\n• Подними: ${L.join(', ')}` : '');
   return 'Прорвись с отрядом к нашим за мостом' + (L.length ? `\n• Подними: ${L.join(', ')}` : x > FIN.bank ? '\n• Встань у машин и дождись всех' : x > FIN.river - 28 ? '\n• Пробей заслон и беги через мост' : '\n• Иди по дороге на восток');
 }
 // полоски здоровья над отрядом и стрелки к раненым
@@ -289,7 +291,7 @@ function finalStart(cp) {
   if (!specialOn('final')) return; if (!cp) finalCp = null;
   cpStart('final', cp);
 }
-const finalFail = reason => missionFail(S.final.snap, 'ПРОРЫВ СОРВАЛСЯ', reason, finalCp && finalCp.bridge ? 'Живой? Дышит! Мост ещё стоит. Отдышись, и бегом.' : finalCp && finalCp.ride ? 'Живой? Дышит! „Урал“ на ходу. Отдышись, и сразу в кузов.' : finalCp ? 'Живой? Дышит! До автобазы мы дорогу знаем. Отдышись, и начнём от неё.' : 'Живой? Дышит! Тащите назад, в бункер. Отлежится, и пойдём ещё раз.', 'finalgo');
+const finalFail = reason => missionFail(S.final.snap, 'ПРОРЫВ СОРВАЛСЯ', reason, finalCp && finalCp.bridge ? 'Живой? Дышит! До наших рукой подать. Отдышись, и обратно на мост.' : finalCp && finalCp.ride ? 'Живой? Дышит! „Урал“ на ходу. Отдышись, и сразу в кузов.' : finalCp ? 'Живой? Дышит! До автобазы мы дорогу знаем. Отдышись, и начнём от неё.' : 'Живой? Дышит! Тащите назад, в бункер. Отлежится, и пойдём ещё раз.', 'finalgo');
 // провал особого задания: сохранение как до выхода, again — действие кнопки «Ещё раз»
 // выход на миссию с начала (cp пуст) или с её середины. Опыт и вещи в отчёте и журнале считаются от состояния до выхода, а не от середины: иначе провал пишет в журнал минус
 function cpStart(loc, cp) {

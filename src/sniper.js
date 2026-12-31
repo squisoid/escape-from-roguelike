@@ -82,7 +82,7 @@ const snPic = (k, x, y) => { const i = OBJ[k]; if (i && i.width > 2) ctx.drawIma
 function snSetup(snap) {
   const p = S.player; S.timer = S.timer0 = 30 * 60; p.aim = -Math.PI / 2;
   const D = mkAlly(Object.assign({}, SQUAD[2], { hp: SN.hp, dmg: .3 }), SN_GATE.left[0] * T + 8, 21 * T + 12, { aim: 0 });
-  S.allies = [D]; S.sn = { snap, D, leg: -1, hold: false, work: 0, state: 'go', calm: 9, wait: 7, burn: [], extra: 2, trucks: [], wrecks: [], shots: [], rpgT: 0, kills: 0, combo: 0, comboT: 0, hurtT: 0, hp: p.hp, guns: { svd: { id: 'svd', mag: 10, mods: { sight: 'pso' } }, pkm: { id: 'pkm', mag: 100, mods: {} }, rpg: { id: 'rpg', mag: 1, mods: {} } }, gun: null, tip: 0 }; S.sn.gun = S.sn.guns.svd; syncHand();
+  S.allies = [D]; S.sn = { snap, D, leg: -1, hold: false, work: 0, state: 'go', calm: 9, wait: 7, burn: [], extra: 2, trucks: [], wrecks: [], shots: [], rpgT: 0, kills: 0, hurtT: 0, hp: p.hp, guns: { svd: { id: 'svd', mag: 10, mods: { sight: 'pso' } }, pkm: { id: 'pkm', mag: 100, mods: {} }, rpg: { id: 'rpg', mag: 1, mods: {} } }, gun: null, tip: 0 }; S.sn.gun = S.sn.guns.svd; syncHand();
   for (const L of SN_LEGS) for (const [x, y, w] of L.idle) snAdd(x, y, w, { sight: 130 });
   log('Дед: «Я у ворот. Бей по бочкам, их тут полно! На левой крыше у меня ящик с ракетами, на правой пулемёт. Гуляй!»', 'radio');
 }
@@ -176,10 +176,9 @@ function snTrucks(dt) {
     const to = clamp(D.x - t.dir * 150, 110, SN.W * T - 110), left = (to - t.x) * t.dir; if (left < 4) { t.stop = .01; continue; } t.x += t.dir * Math.min(t.v, 30 + left * 1.5) * dt; if (Math.random() < dt * 14) puff(t.x - t.dir * 46, t.y, 3, '#8a8478', 3, .5, -t.dir * 20, .5);
   }
 }
-// серии: несколько убитых подряд. Ради них и бочки, и толпы
-function snCombo(dt) {
-  const C = S.sn, p = S.player, n = S.kills - C.kills; C.kills = S.kills; if (C.comboT > 0 && (C.comboT -= dt) <= 0) { C.best = Math.max(C.best || 0, C.combo); C.combo = 0; }
-  if (n > 0) { C.combo += n; C.comboT = 2.2; if (C.combo > 1) { C.show = S.t + 1.6; SFX.tone(420 + Math.min(12, C.combo) * 70, .12, .07, 'triangle', 900); } if (n >= 2) S.slow = Math.max(S.slow || 0, .22); if (n >= 3) bark(C.D, null, ['Ух! Разом!', 'Во даёт!', 'Так их!', 'Снайпер от бога!'][Math.random() * 4 | 0]); }
+// несколько убитых одним разом: замедление и возглас Деда. Счётчика серий нет: он был лишним
+function snMulti(dt) {
+  const C = S.sn, p = S.player, n = S.kills - C.kills; C.kills = S.kills; if (n >= 2) S.slow = Math.max(S.slow || 0, .22); if (n >= 3) bark(C.D, null, ['Ух! Разом!', 'Во даёт!', 'Так их!', 'Снайпер от бога!'][Math.random() * 4 | 0]);
   if (p.hp < C.hp) C.hurtT = S.t; if (S.t - C.hurtT > 5 && !p.bleed) p.hp = Math.min(p.max, p.hp + 7 * dt); C.hp = p.hp;
 }
 
@@ -223,7 +222,7 @@ function snHold() { const C = S.sn; C.hold = !C.hold; C.tip = 99; SFX.pick(); lo
 
 function updateSniper(dt) {
   const C = S.sn, p = S.player; if (C.over || C.done || p.dead) return; C.tip += dt;
-  snCombo(dt); snArms(dt); snTrucks(dt);
+  snMulti(dt); snArms(dt); snTrucks(dt);
   if (C.leg > 0 && C.extra > 0 && !C.done && !S.enemies.some(e => e.roof && !e.dead)) { if ((C.gapT = (C.gapT || 0) + dt) > 18) { C.gapT = 0; C.extra--; const R = [0, 1, 2]; snRoof(R[Math.random() * 3 | 0]); log('Дед: «На крыше новый стрелок, гляди!»', 'radio'); } }
   if (C.wait > 0) { if ((C.wait -= dt) <= 0) snNext(); }
   snDed(dt); if (C.done) return;
@@ -243,7 +242,6 @@ function snMarks(sx, sy) {
   for (const q of C.shots) { ctx.save(); ctx.translate(q.x - sx, q.y - sy); ctx.rotate(q.a || 0); const i = OBJ.h_rocket; if (i) ctx.drawImage(i, -i.width / 4, -i.height / 4, i.width / 2, i.height / 2); disc(ctx, -12, 0, 3, '#ffb04a'); disc(ctx, -11, 0, 1.5, '#fff3c0'); ctx.restore(); }
   if (C.rpgT <= 0 && C.gun !== C.guns.rpg) arrowTo(S.m.rpg.x, S.m.rpg.y - 10, sx, sy, '#e3b341'); if (C.gun !== C.guns.pkm) arrowTo(S.m.nest.x, S.m.nest.y - 14, sx, sy, '#e3b341');
   for (const t of C.trucks) if (!(t.wait > 0)) { arrowTo(t.x, t.y - 44, sx, sy, '#ff9a4a'); const w = 40, x = Math.round(t.x - sx) - w / 2, y = Math.round(t.y - sy) - 56; P(ctx, '#0f1013', x, y, w, 4); P(ctx, '#ff9a4a', x + 1, y + 1, Math.round((w - 2) * Math.max(0, t.hp) / SN.truck), 2); }
-  if (C.show > S.t && C.combo > 1) { const k = Math.min(1, (C.show - S.t) * 2), z = 16 + Math.min(14, C.combo * 2); ctx.save(); ctx.globalAlpha = k; ctx.font = `bold ${z}px "Press Start 2P", monospace`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#15110d'; ctx.fillStyle = C.combo > 4 ? '#ff6a3a' : '#ffd23a'; const x = VW / 2, y = VH * .24; ctx.strokeText('×' + C.combo, x, y); ctx.fillText('×' + C.combo, x, y); ctx.restore(); }
   if (D.dead) return; const x = Math.round(D.x - sx), y = Math.round(D.y - sy) - 31, h = D.hp / D.max, w = 26;
   if (D.x < sx || D.x > sx + VW || D.y < sy || D.y > sy + VH) arrowTo(D.x, D.y - 10, sx, sy, '#8fd08a', 'Дед');
   P(ctx, '#0f1013', x - w / 2, y, w, 5); P(ctx, h > .5 ? '#7fc77a' : h > .25 ? '#e3b341' : '#ff5a4a', x - w / 2 + 1, y + 1, Math.round((w - 2) * h), 3);

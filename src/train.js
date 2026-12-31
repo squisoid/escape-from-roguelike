@@ -10,7 +10,7 @@ SPECIAL.train = { g: 'ded', name: 'Бронепоезд', at: 'left:76%;top:78%'
 MUSIC.TRACKS.train = 'rail';
 BLK.trn = { h: 18, top: '#5a6148', front: '#454c36', k: 'cont' }; // броня. Стены вагонов рисует trainDraw, а не общий рисовальщик блоков
 BLK.trw = { h: 18, top: '#5a452f', front: '#5a432c', k: 'wood' }; // дощатая стена грузового вагона
-for (const k of ['tr_loco', 'tr_turret', 'tr_in16', 'tr_in14', 'tr_front16', 'tr_front14', 'tr_roof16', 'tr_roof14', 'tr_floor', 'tr_deck', 'tr_boxin', 'tr_boxfront', 'tr_boxroof', 'tr_flat16', 'tr_flat14', 'tr_flat12', 'tr_board']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
+for (const k of ['tr_loco', 'tr_gun0', 'tr_gun1', 'tr_gun2', 'tr_gun3', 'tr_gun4', 'tr_in16', 'tr_in14', 'tr_front16', 'tr_front14', 'tr_roof16', 'tr_roof14', 'tr_floor', 'tr_deck', 'tr_boxin', 'tr_boxfront', 'tr_boxroof', 'tr_flat16', 'tr_flat14', 'tr_flat12', 'tr_board']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 OBJ.tr_dot = cnv(1, 1); // невидимая точка: к ней привязана подсказка [E]
 
 // ---------- Вагоны ----------
@@ -28,8 +28,8 @@ const WAG = [
   { n: 'Платформа с лесом', x: 136, w: 12, link: 2, open: true },
   { n: 'Вагон Машиниста', x: 150, w: 16, link: 3, wall: 'trn' },
 ];
-const TR_LAST = WAG.length - 1, TR_GUN = 5, TR_JUMP = 7, TR_ARS = 4, TR_W = 200, TR_LAND = CH_L / T + 4; // последний вагон, орудие, откуда прыгать, арсенал; ширина карты и петли земли
-const TR_LOCO = 168.4, TR_V = 300; // клетка, где начинается тендер; скорость, пикселей мира в секунду
+const TR_LAST = WAG.length - 1, TR_GUN = 5, TR_JUMP = 7, TR_ARS = 4, TR_W = 210, TR_LAND = CH_L / T + 4; // последний вагон, орудие, откуда прыгать, арсенал; ширина карты и петли земли
+const TR_LOCO = 168.5, TR_V = 300; // клетка, где начинается тендер; скорость, пикселей мира в секунду
 const TR_CAR = { y: 22.4 * T, hp: 230, gun: 2.4, near: 46 }; // грузовики погони: дорога, прочность, разброс стрелков, как близко ровняются
 const TR_CUT = 20, TR_FUSE = 24, TR_TUN = 4300; // секунд до отцепки хвоста, до взрыва; длина тоннеля в пикселях
 const wagOf = x => { const tx = x / T; for (let i = WAG.length - 1; i >= 0; i--) if (tx >= WAG[i].x - 1) return i; return 0; };
@@ -72,8 +72,8 @@ function buildTrain() {
   blocks(m, 118, 14, 1, 2, 'trn');
   // лес
   put('d_logs', 138, 13, 2); put('d_logs', 141, 16, 2); put('d_sandbags', 144, 13, 2); box('crate', 146, 16, [{ id: 'medkit', n: 1 }, { id: 'a545', n: 60 }, { id: 'a762', n: 40 }]); lamp(142, 13.5, 50);
-  // орудие: башня посередине, проходы по краям
-  const t = obj(m, 'decor', 106, 15, { spr: 'tr_turret', solid: false }); t.x = 108 * T; t.y = 16 * T - 2; t.cells = 4; blocks(m, 106, 14, 4, 2, 'o'); m.turret = t;
+  // орудие на тумбе посередине (рисует trainGun), проходы по краям
+  blocks(m, 106, 14, 4, 2, 'o');
   put('d_sandbags', 102, 13, 2); put('d_sandbags', 112, 16, 2); box('crate', 113, 13, [{ id: 'medkit', n: 2 }, { id: 'a545', n: 60 }, { id: 'a762', n: 60 }, { id: 'grenade', n: 2 }]); lamp(114, 13.5, 50); lamp(101, 13.5, 50);
   // Машинист
   box('safe', 163, 13); box('pc', 158, 13); box('cabinet', 154, 13); put('d_sandbags', 153, 15, 2); put('d_sandbags', 157, 16, 2); put('d_pallets', 161, 15); box('crate', 152, 16, [{ id: 'a545', n: 40 }, { id: 'a762', n: 30 }, { id: 'medkit', n: 1 }]); lamp(154, 13.5); lamp(162, 13.5, 62, '255,190,120');
@@ -149,7 +149,7 @@ function updateTrain(dt) {
   for (const n of S.nades) if (trainAir(n.x, n.y) === 2) n.x -= dx;
   // стук колёс и дым из трубы
   Q.clack -= dt * Q.V / TR_V; if (Q.clack <= 0) { Q.clack = Q.beat ? 0.42 : 0.13; Q.beat = !Q.beat; SFX.noise(0.05, 170, 0.16); S.ky = (S.ky || 0) + 0.7; }
-  const lx = TR_LOCO * T + Q.away; if (!Q.boom && Math.random() < dt * 16) S.parts.push({ k: 'puff', c: Math.random() < .5 ? '#4a4d50' : '#2c2e30', a: 0.32, x: lx + 299, y: TR_RAIL * T - 24, z: 72, dx: 0, dy: 0, up: 22, t: 1.6, T: 1.6, r: 4 });
+  const lx = TR_LOCO * T + Q.away; if (!Q.boom && Math.random() < dt * 16) S.parts.push({ k: 'puff', c: Math.random() < .5 ? '#4a4d50' : '#2c2e30', a: 0.32, x: lx + 474, y: 18 * T, z: 122, dx: 0, dy: 0, up: 22, t: 1.6, T: 1.6, r: 4 });
   const mid = p.x + VW * .1; Q.dark += ((Q.tun && Q.tun.a < mid && Q.tun.b > mid ? 1 : 0) - Q.dark) * Math.min(1, dt * 7); S.ambient = m.ambient + (0.9 - m.ambient) * Q.dark;
   if (Q.gone) for (const i of [0, 1]) { Q.gone += dt; const v = Math.min(TR_V, Q.gone * 22); if (Q.wag[i].off > -1500) moveWagon(i, -v * dt); if (p.dead && Q.lost) p.x -= i ? v * dt : 0; }
   if (Q.gone) for (const e of S.enemies) if (e.away && e.x < S.cam.x - 60) e.dead = e.gone = true;
@@ -206,9 +206,9 @@ function trainJump(dt) {
   Q.V = TR_V * clamp(1 - t1 / .9, 0, 1); let v = TR_V - Q.V; if (Q.boom) v *= Math.max(0, 1 - (t1 - Q.boom) / 1.6);
   for (let i = 0; i < Q.wag.length; i++) if (!(Q.gone && i < 2)) moveWagon(i, v * dt); Q.away += v * dt;
   const lx = TR_LOCO * T + Q.away, bang = [2.4, 2.6, 2.8, 3, 3.3, 3.5, 3.8, 4.1, 4.6, 5.1];
-  bang.forEach((t, i) => { if (was < t && t1 >= t) { Q.boom = Q.boom || t1; chaseBang(lx + [30, 150, 260, -40, 200, 90, 300, 20, 170, 240][i], 18 * T - [6, 44, 10, 4, 60, 30, 50, 40, 8, 40][i]); S.flash = 0; if (!i) for (const k of [30, 150, 270]) S.lights.push({ x: lx + k, y: 17 * T, r: 170, c: '255,150,60', poly: ring(170), fire: true }); } });
+  bang.forEach((t, i) => { if (was < t && t1 >= t) { Q.boom = Q.boom || t1; chaseBang(lx + [40, 230, 410, -30, 320, 140, 490, 30, 270, 380][i], 18 * T - [6, 44, 10, 4, 60, 30, 50, 40, 8, 40][i]); S.flash = 0; if (!i) for (const k of [50, 240, 440]) S.lights.push({ x: lx + k, y: 17 * T, r: 170, c: '255,150,60', poly: ring(170), fire: true }); } });
   for (const l of S.lights) if (l.fire) { l.x += v * dt; l.r = 150 + Math.random() * 25; }
-  if (Q.boom && Math.random() < dt * 60) S.parts.push({ k: 'puff', c: Math.random() < .5 ? '#1c1d1f' : '#3a3835', a: 0.5, x: lx + Math.random() * 300, y: 18 * T, z: 20 + Math.random() * 30, dx: 0, dy: 0, up: 34, t: 1.3, T: 1.3, r: 4 });
+  if (Q.boom && Math.random() < dt * 60) S.parts.push({ k: 'puff', c: Math.random() < .5 ? '#1c1d1f' : '#3a3835', a: 0.5, x: lx + Math.random() * 520, y: 18 * T, z: 20 + Math.random() * 30, dx: 0, dy: 0, up: 34, t: 1.3, T: 1.3, r: 4 });
   if (t1 > 8 && !O.done) { O.done = true; trainDone(); }
 }
 // враг в ещё не открытом вагоне не бежит на шум через весь поезд
@@ -220,7 +220,7 @@ function trainClock() {
   const Q = S.train; if (!Q || S.player.dead) return null;
   if (Q.fuse != null) return ['ВЗРЫВ ЧЕРЕЗ', Q.fuse, Q.fuse / TR_FUSE, 'Беги на платформу с лесом и прыгай в УАЗ'];
   if (Q.weld > 0) return ['ДВЕРЬ РВАНЁТ', Q.weld, Q.weld / Q.weldT, 'Держись, лезут с хвоста'];
-  if (Q.cut > 0 && S.player.x < 48 * T) return ['ХВОСТ ОТЦЕПЛЯЮТ', Q.cut, Q.cut / TR_CUT, 'Беги вперёд, в следующий вагон'];
+  if (Q.cut > 0) return ['ХВОСТ ОТЦЕПЛЯЮТ', Q.cut, Q.cut / TR_CUT, S.player.x < 47.7 * T ? 'Беги вперёд, в следующий вагон' : 'Ты успел, назад не ходи']; // идёт сам, где бы ни был герой
   return null;
 }
 function trainText() {
@@ -243,14 +243,14 @@ function trainMarks(sx, sy) {
 // грузовик догоняет поезд по дороге и ровняется с клеткой at. gun — двое стрелков над кузовом, board — десант прыгает на платформу и грузовик отстаёт
 function trainCar(kind, at) {
   const Q = S.train, c = { kind, at: at * T, x: Math.min(S.cam.x, at * T - 300) - 130, y: TR_CAR.y, hp: TR_CAR.hp, t: 0, v: 0, wob: Math.random() * 6 }; Q.cars.push(c);
-  if (kind === 'gun') for (const k of [-32, -12]) { const e = mkEnemy({ tx: 1, ty: 1, w: k < -20 ? 'ak74' : 'kedr' }, 'raid'); Object.assign(e, { car: c, k, wg: -1, x: c.x + k, y: c.y - 35, still: true, state: 'combat', fireT: 1 + Math.random(), armor: null }); S.enemies.push(e); }
+  if (kind === 'gun') for (const k of [-34, -10]) { const e = mkEnemy({ tx: 1, ty: 1, w: k < -20 ? 'ak74' : 'kedr' }, 'raid'); Object.assign(e, { car: c, k, wg: -1, x: c.x + k, y: c.y - URAL_BED, still: true, state: 'combat', fireT: 1 + Math.random(), armor: null }); S.enemies.push(e); }
   SFX.noise(.8, 180, .14);
 }
 // ход врага на грузовике и в прыжке; true — обычный ИИ не нужен
 function trainFoe(e, dt) {
   const p = S.player;
   if (e.hop) { const h = e.hop; h.t += dt; const k = Math.min(1, h.t / .55); e.x = h.x0 + (h.x1 - h.x0) * k; e.y = h.y0 + (h.y1 - h.y0) * k - Math.sin(k * Math.PI) * 22; e.moving = true; e.anim += dt * 6; if (k >= 1) { e.hop = null; e.y = h.y1; e.home = { x: e.x, y: e.y }; SFX.noise(.06, 240, .2); } return true; }
-  if (!e.car) return false; const c = e.car; e.x = c.x + e.k; e.y = c.y - 35; e.cool -= dt; e.fireT -= dt; if (e.reload > 0) { e.reload = 0; e.weapon.mag = magOf(e.weapon); }
+  if (!e.car) return false; const c = e.car; e.x = c.x + e.k; e.y = c.y - URAL_BED; e.cool -= dt; e.fireT -= dt; if (e.reload > 0) { e.reload = 0; e.weapon.mag = magOf(e.weapon); }
   const on = !p.dead && !c.leave && c.x > S.cam.x - 10 && dist(e, p) < 330 && shotClear(S.m, e.x, e.y - 2, p.x, p.y - 2); raiseTo(e, on, dt); turnTo(e, Math.atan2(p.y - e.y, p.x - e.x), dt, 8);
   if (on && e.fireT <= 0 && e.cool <= 0 && e.raise > .8) { const wd = WEAPONS[e.weapon.id]; fire(e, e.aim, wd, wd.spread * 1.6 + .06 * TR_CAR.gun); e.weapon.mag = 20; e.cool = wd.rate * 1.4; if (++e.burst >= 5) { e.burst = 0; e.fireT = 1.1 + Math.random() * .9; } }
   return true;
@@ -268,8 +268,8 @@ function trainOpen(x) { blocks(S.m, x, 14, 1, 2, 0); S.reach = null; for (const 
 function trainMan(on) { const Q = S.train; Q.gun = on ? { id: 'rpg', mag: 1, mods: {} } : null; Q.held = true; if (on) { S.player.x = 108 * T; S.player.y = 16 * T + 13; } S.heal = S.search = null; S.player.reload = 0; syncHand(); SFX.pick(); if (on && !Q.manned) { Q.manned = true; log('Дед: «Вот это калибр! Целься по грузовикам, а потом дверь вышиби.»', 'radio'); } }
 function trainHold(mv) { const Q = S.train; if (!Q.gun) return false; if (!mv) Q.held = false; if (mv && !Q.held) { trainMan(false); return false; } return true; }
 function trainShot() {
-  const Q = S.train, p = S.player, a = p.aim, x = 108 * T, y = 14 * T, tx = aimX() + S.cx, ty = aimY() + S.cy + 6, b = Math.atan2(ty - y, tx - x); Q.shells.push({ x: x + Math.cos(b) * 34, y: y + Math.sin(b) * 34, tx, ty, a: b });
-  S.st.shots++; S.st.pellets++; p.cool = .95; Q.kick = 1; SFX.boom({ v: .6, pan: 0, muff: false }); S.shake = 6; kickCam(-Math.cos(b) * 5, -Math.sin(b) * 5); S.parts.push({ k: 'flash', cls: 'boom', lr: 90, x: x + Math.cos(b) * 40, y: y + Math.sin(b) * 40, t: .09, a: 0, z: 0 }); puff(x + Math.cos(b) * 44, y + Math.sin(b) * 44, 6, '#b9b4a8', 4, .5, 0, .7);
+  const Q = S.train, p = S.player, tx = aimX() + S.cx, ty = aimY() + S.cy + 6, o = gunPose8(gunLook()), x = o.mx, y = o.my, b = Math.atan2(ty - y, tx - x); Q.shells.push({ x, y, tx, ty, a: b });
+  S.st.shots++; S.st.pellets++; p.cool = .95; Q.kick = 1; SFX.boom({ v: .6, pan: 0, muff: false }); S.shake = 6; kickCam(-Math.cos(b) * 5, -Math.sin(b) * 5); S.parts.push({ k: 'flash', cls: 'boom', lr: 90, x, y, t: .09, a: 0, z: 0 }); puff(x, y, 6, '#b9b4a8', 4, .5, 0, .7);
 }
 function trainEvents(dt) {
   const Q = S.train, p = S.player, at = wagOf(p.x); Q.kick = Math.max(0, (Q.kick || 0) - dt * 4);
@@ -329,16 +329,31 @@ function trainGround(sx, sy) {
     P(ctx, 'rgba(0,0,0,.6)', x + 4, y + 5 * T - sy, w.w * T - 8, 33); ctx.drawImage(S.ground, w.x * T * 2, y * 2, n * 2, 6 * T * 2, x, y - sy, n, 6 * T);
   }
 }
+// орудие на тумбе: пять картинок и зеркало дают восемь сторон, герой сидит на площадке за щитом и поворачивается вместе с ним
+// m — где дуло, s — где ноги героя, от середины нижнего края тумбы; back — герой между камерой и щитом
+const TR_GX = 108 * T, TR_GY = 16 * T + 3, TR_AIM = [{ m: [47, -46], s: [-26, -21], back: 1 }, { m: [36, -28], s: [-27, -27] }, { m: [0, -20], s: [0, -30] }, { m: [36, -68], s: [-19, -17], back: 1 }, { m: [0, -77], s: [0, -13], back: 1 }];
+function gunPose8(a) { const n = (Math.round(a / (Math.PI / 4)) + 8) % 8, k = [0, 1, 2, 1, 0, 3, 4, 3][n], f = n > 2 && n < 6 ? -1 : 1, q = TR_AIM[k]; return { k, f, back: q.back, mx: TR_GX + q.m[0] * f, my: TR_GY + q.m[1], hx: TR_GX + q.s[0] * f, hy: TR_GY + q.s[1] }; }
+const gunLook = () => Math.atan2(aimY() + S.cy - TR_GY + 40, aimX() + S.cx - TR_GX);
+function trainGun(L, sx, sy) {
+  const Q = S.train, p = S.player; if (TR_GX < sx - 80 || TR_GX > sx + VW + 80) return; if (Q.gun && !p.dead) Q.gunA = gunLook();
+  const a = Q.gunA ?? 0, o = gunPose8(a), i = OBJ['tr_gun' + o.k], w = i.width / 2, h = i.height / 2, kx = Q.gun ? -Math.cos(a) * 3 * (Q.kick || 0) : 0;
+  const hero = () => { const keep = [p.x, p.y, p.aim, p.weapon, p.moving]; p.x = o.hx; p.y = o.hy; p.aim = a; p.weapon = null; p.moving = false; drawChar(p, sx, sy); [p.x, p.y, p.aim, p.weapon, p.moving] = keep; };
+  L.push([16 * T, () => { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(TR_GX - sx + 3, TR_GY - 9 - sy, 27, 11, 0, 0, 7); ctx.fill(); const on = Q.gun && !p.dead; if (on && !o.back) hero();
+    ctx.save(); ctx.translate(half(TR_GX - sx + kx), half(TR_GY - sy)); if (o.f < 0) ctx.scale(-1, 1); ctx.drawImage(hdSprite(i, DN), half(-w / 2), -h, w, h); ctx.restore(); if (on && o.back) hero(); }]);
+}
 function trainDraw(L, sx, sy) {
   const Q = S.train, y0 = TR_Y * T, img = (i, x, y, w = i.width / 2) => ctx.drawImage(hdSprite(i, DN), half(x - sx), half(y - sy), half(w), half(i.height / 2));
   for (let i = 0; i < Q.wag.length; i++) {
     const w = Q.wag[i], x = w.x * T + w.off, n = (w.w + w.link) * T; if (x + n < sx - 20 || x > sx + VW + 20) continue;
     trainWagon(L, w, x, sx, sy, img);
   }
-  for (const c of Q.cars) L.push([c.y - 50, () => { const i = OBJ.n_ural; if (!i) return; P(ctx, 'rgba(0,0,0,.4)', c.x - 44 - sx, c.y - 3 - sy, 88, 5); if (c.dead) ctx.filter = 'brightness(.3)'; else if (c.hit > S.t) ctx.filter = 'brightness(1.7)'; ctx.drawImage(i, half(c.x - i.width / 4 - sx), half(c.y - i.height / 2 - sy), i.width / 2, i.height / 2); ctx.filter = 'none'; if (c.dead) for (let k = 0; k < 16; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], c.x - sx - 36 + Math.random() * 66 | 0, c.y - sy - 30 - Math.random() ** 2 * 26 | 0, 2, 3); }]);
+  for (const c of Q.cars) { drawUral(L, c.x, c.y, sx, sy, { dead: c.dead, hit: c.hit > S.t }); if (c.dead) L.push([c.y + 2, () => { for (let k = 0; k < 16; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], c.x - sx - 44 + Math.random() * 80 | 0, c.y - sy - 26 - Math.random() ** 2 * 26 | 0, 2, 3); }]); }
   if (Q.jeep) { const J = Q.jeep, i = OBJ.v_parked, x = J.x - sx, y = J.y - sy + (Q.V > 40 ? Math.sin(S.t * 32) * .5 : 0); L.push([J.y, () => { P(ctx, 'rgba(0,0,0,.4)', x - 28, J.y - 2 - sy, 56, 4); ctx.drawImage(SPR.shmel.front[0], 0, 0, 18, 13, half(x - 1), half(y - 32), 18, 13); img(i, x + sx - i.width / 4, y + sy - i.height / 2 + 1); }]); }
-  if (Q.manned) L.push([16 * T - 1, () => { const p = S.player, a = Q.gun ? Math.atan2(aimY() + S.cy - 14 * T, aimX() + S.cx - 108 * T) : Q.gunA || Math.PI; if (Q.gun) Q.gunA = a; ctx.save(); ctx.translate(108 * T - sx, 14 * T - sy); ctx.rotate(a); const q = 6 * (Q.kick || 0); P(ctx, '#12150f', 14 - q, -4, 34, 8); P(ctx, '#5c6549', 15 - q, -3, 32, 5); P(ctx, '#7b8561', 15 - q, -3, 32, 1); P(ctx, '#12150f', 44 - q, -5, 7, 10); P(ctx, '#4c543d', 45 - q, -4, 5, 8); ctx.restore(); }]);
-  const lx = TR_LOCO * T + Q.away, i = OBJ.tr_loco; if (lx < sx + VW + 20) L.push([y0 + 6 * T + 2, () => { P(ctx, 'rgba(0,0,0,.5)', lx - sx + 14, 18 * T - sy, 322, 20); if (Q.boom) ctx.filter = 'brightness(.35) saturate(.5)'; img(i, lx, TR_RAIL * T + 14 - i.height / 2); ctx.filter = 'none'; if (Q.boom) for (let k = 0; k < 40; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], lx - sx + 20 + Math.random() * 300 | 0, 18 * T - sy - 52 - Math.random() ** 2 * 40 | 0, 2, 3); }]);
+  trainGun(L, sx, sy);
+  const lx = TR_LOCO * T + Q.away, i = OBJ.tr_loco, bot = y0 + 6 * T + 24; if (lx < sx + VW + 20) L.push([y0 + 6 * T + 2, () => {
+    P(ctx, 'rgba(0,0,0,.55)', lx - sx + 8, 18 * T - sy, 520, 22); 
+    { const x = 166 * T + Q.away - sx - 2, y = 18 * T - sy; P(ctx, '#0f1013', x, y - 1, lx - 166 * T - Q.away + 8, 7); P(ctx, '#575b41', x, y, lx - 166 * T - Q.away + 8, 2); P(ctx, '#3a3e30', x, y + 2, lx - 166 * T - Q.away + 8, 3); P(ctx, '#0f1013', x + 16, y - 3, 9, 11); P(ctx, '#6b7157', x + 17, y - 2, 7, 3); P(ctx, '#454935', x + 17, y + 1, 7, 6); } // сцепка с вагоном Машиниста
+    img(Q.boom ? toned(i, 'dark') : i, lx, bot - i.height / 2); if (Q.boom) for (let k = 0; k < 60; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], lx - sx + 20 + Math.random() * 500 | 0, 18 * T - sy - 80 - Math.random() ** 2 * 50 | 0, 2, 3); }]);
 }
 // вагон в разрезе: высокая задняя стена, торцы с проёмами, низкий передний борт с тележками. Крытый вагон снаружи накрыт крышей,
 // она тает, когда герой у двери или внутри либо внутри видно врага
