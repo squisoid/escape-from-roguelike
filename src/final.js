@@ -173,7 +173,7 @@ const FIN_STAGES = [
   { x: 71, base: true, say: ['Шмель: «Автобаза! Вон мой „Урал“, целёхонький! Дайте сорок секунд, заведу. Только прикройте!»'], go: () => finHold() },
   { x: 160, say: ['Кира: «Заслон! За ним мост. Почти дошли, Сокол!»'] },
   { x: FIN.river - 9, bridge: true, say: ['Дед: «Под мостом заряды! Возиться некогда: ступим, и начнут рвать. Соберись, сынок, и бегом, не оглядывайся!»'], go: () => { finalCp = { save: gromSave(), kills: S.kills, bridge: true }; log('Погибнешь дальше, начнёшь отсюда', 'acc'); } },
-  { x: FIN.river + 1, say: ['Рация: «Вижу вас на мосту! Второй отряд, прикрыть! Бегите к нам!»', 'Дед: «Рвут! Бегом, сынок, бегом!»'], wave: 6, go: () => { S.final.fall = { x: (FIN.river - 1) * T, t: 0, n: FIN.river }; } },
+  { x: FIN.river + 1, say: ['Рация: «Вижу вас на мосту! Второй отряд, прикрыть! Бегите к нам!»', 'Дед: «Рвут! Бегом, сынок, бегом!»'], wave: 6, go: () => { S.final.fall = { x: (FIN.river - 1) * T, t: 0, n: FIN.river }; finGuard(); } },
 ];
 function updateFinal(dt) {
   const F = S.final, p = S.player; if (F.ride) finRide(dt); if (F.fall) finFall(dt); for (const a of S.allies) updateAlly(a, dt);
@@ -220,10 +220,12 @@ function finStuck(dt) {
   const n = R.left = S.enemies.filter(e => !e.dead && Math.abs(e.x - c.x) < 13 * T).length;
   if (Q.t > 14 || Q.t > 7 && n < 2) { R.stuck = null; R.left = 0; c.v = 60; radioCut(); log('Шмель: «Пошла, родимая! Держись!»', 'radio'); }
 }
+// заслон на дальней половине моста: пробиваться надо на бегу
+function finGuard() { [[203, 17], [206, 18.6], [202, 19]].slice(0, moreFoes(3)).forEach(([x, y]) => { const e = mkEnemy({ tx: x | 0, ty: y | 0, w: pick(HUNT.block.crew.w), guard: 'block' }, 'raid'); Object.assign(e, { x: x * T, y: y * T, nades: 0, armor: null, hp: 80, max: 80, state: 'search', last: { x: S.player.x, y: S.player.y }, wait: 0 }); S.enemies.push(e); }); }
 // мост рвут: взрывы идут за героем с нашего берега, пролёт за пролётом уходит в воду
 function finFall(dt) {
-  const F = S.final, Q = F.fall, p = S.player, m = S.m, ry = FIN.road; Q.t += dt; if (Q.t < 1.5) return; if (Q.n >= FIN.bank) { F.fall = null; F.fell = true; return; }
-  Q.x += FIN.fall * dt; S.shake = Math.max(S.shake, 1.5);
+  const F = S.final, Q = F.fall, p = S.player, m = S.m, ry = FIN.road; Q.t += dt; if (Q.t < 2) return; if (Q.n >= FIN.bank) { F.fall = null; F.fell = true; return; }
+  Q.x += (p.x - Q.n * T < 70 ? FIN.fall * .5 : FIN.fall) * dt; /* вплотную к герою рушится медленнее: гибнет тот, кто встал */ S.shake = Math.max(S.shake, 1.5);
   while (Q.n < FIN.bank && Q.x > (Q.n + 1) * T) { // рушится пролёт в две клетки
     const x = Q.n, w = Math.min(2, FIN.bank - x), g = S.ground.getContext('2d'), k = S.ground.width / (m.w * T); Q.n += 2;
     chaseBang((x + 1) * T, (ry + .6) * T); chaseBang((x + .6) * T, (ry + 3.4) * T);
