@@ -19,7 +19,7 @@ def part(a, spans, y0, y1, w, h, v=.85, fill=None):
     q[bg] = 0; al = Image.fromarray((~bg * 255).astype('uint8')).resize((w, h), Image.BOX); al = np.asarray(al).astype(float)
     rgb = np.dstack([np.asarray(Image.fromarray(q[..., c].astype('uint8')).resize((w, h), Image.BOX)).astype(float) for c in range(3)]) / np.maximum(al, 1)[..., None] * 255
     pad = np.pad(rgb, ((1, 1), (1, 1), (0, 0)), 'edge'); blur = (pad[:-2, 1:-1] + pad[2:, 1:-1] + pad[1:-1, :-2] + pad[1:-1, 2:]) / 4
-    rgb = np.clip(rgb + (rgb - blur) * .45, 0, 255) * v; on = al > 110; return Image.fromarray(np.dstack([rgb * on[..., None], on * 255]).astype('uint8'), 'RGBA')
+    rgb = np.clip(np.clip(rgb + (rgb - blur) * .45, 0, 255) * v, 0, 255); on = al > 110; return Image.fromarray(np.dstack([rgb * on[..., None], on * 255]).astype('uint8'), 'RGBA')
 def stack(*r): o = Image.new('RGBA', (r[0].width, sum(i.height for i in r))); y = 0; [(o.paste(i, (0, sum(j.height for j in r[:k])))) for k, i in enumerate(r)]; return o
 A, B, C = sheet('train-wagon.png').copy(), sheet('train-box.png').copy(), sheet('train-roof.png').copy()
 def norail(y0, y1, under):   # рельсы на листе не нужны: в игре свои
@@ -48,3 +48,8 @@ U = part(sheet('ural-open.png'), [(50, 995)], 94, 528, 208, 96); save(U, 'n_ural
 F = np.zeros_like(np.asarray(U)); y0 = round((301 - 94) / 434 * 96); y1 = round((384 - 94) / 434 * 96); x1 = round((565 - 50) / 945 * 208); F[y0:y1, :x1] = np.asarray(U)[y0:y1, :x1]; save(Image.fromarray(F, 'RGBA'), 'n_uralf')
 # склад горючего для «Грома»: целый и сгоревший
 for k, (l, r, y0, y1) in enumerate([(28, 384, 68, 406), (438, 794, 68, 406)]): save(part(sheet('fuel-dump.png'), [(l, r)], y0, y1, 104, 98, v=.9 - k * .3), f'gr_fuel{k}')
+
+# решётка камер в «Плене»: секция на 4 клетки (16 прутьев), закрытая дверь, распахнутая (створка поджата, чтобы в проём было видно)
+J = sheet('cell-bars.png')
+save(part(J, [(33, 517)], 117, 474, 128, 70, v=1.35), 'cap_bars'); save(part(J, [(570, 770)], 115, 474, 36, 71, v=1.35), 'cap_door')
+a, b = part(J, [(818, 944)], 103, 502, 16, 78, v=1.35), part(J, [(944, 1019)], 103, 502, 20, 78, v=1.35); o = Image.new('RGBA', (36, 78)); o.paste(a, (0, 0)); o.paste(b, (16, 0)); save(o, 'cap_open')

@@ -534,6 +534,7 @@ function bigClock() {
   if (F && F.ride && F.ride.stuck) { const t = FIN_STUCK - F.ride.stuck.t; return ['«УРАЛ» ЗАСТРЯЛ', t, 1 - t / FIN_STUCK, 'Отбивайся, пока Шмель его раскачивает']; }
   if (G && G.rest && !G.end && G.t > 0 && G.wave < WAVES.length - 1) return ['СЛЕДУЮЩАЯ ВОЛНА', G.t, 1 - G.t / SG_REST, 'Перезарядись и займи место'];
   if (N && N.state === 'work' && N.leg < 3) { const t = Math.max(0, SN.work - N.work); return ['ДЕД ПОДЖИГАЕТ СХРОН', t, 1 - t / SN.work, 'Прикрывай его']; }
+  if (S.cap && S.cap.call > 0) return ['ПОДМОГА ЧЕРЕЗ', S.cap.call, 1 - S.cap.call / CAP_CALL, 'Связист в казарме, останови его'];
   if (S.alarm > 0) return ['ТРЕВОГА ЧЕРЕЗ', ALARM_T - S.alarm, 1 - S.alarm / ALARM_T, 'Убери того, кто видит, или спрячься'];
   if (h) return [h.s.holdT.toUpperCase(), h.dur - h.t, h.t / h.dur, holdNear() ? 'Не отходи от точки' : 'Вернись к точке, отсчёт стоит'];
   return null;

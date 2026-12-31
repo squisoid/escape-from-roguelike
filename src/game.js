@@ -532,6 +532,7 @@ function fire(c, ang, wd, spread) {
 }
 // ---------- Гранаты ----------
 function throwGrenade() {
+  if (S && S.cap && !S.cap.gear) { capStone(); return; }
   const p = S.player;
   if (p.dead || (p.throwCd || 0) > S.t) return;
   if (S.kind === 'base') { log('На базе гранаты не бросают'); return; }
@@ -2137,7 +2138,7 @@ function render(dt) {
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const b = m.block[ty * m.w + tx];
     if (S.train && (b === 'trn' || b === 'trw')) { if (ty === TR_Y) L.push([ty * T + T, () => drawBlockHoles(tx, ty, tx * T - sx, ty * T + T - BLK[b].h - sy)]); continue; } // вагоны рисует trainDraw
-    if (S.cap && b === 'fence' && ty === CAP_LOCK[1] && tx > 8 && tx < 26) { L.push([ty * T + T, () => capBars(tx * T - sx, ty * T + T - sy, tx === CAP_LOCK[0])]); continue; }
+    if (S.cap && b === 'fence' && ty === CAP_LOCK[1] && tx > 8 && tx < 26) { L.push([ty * T + T, () => capBars(tx * T - sx, ty * T + T - sy, tx === CAP_LOCK[0], tx)]); continue; }
     if (b && b !== 'o' && b !== 'low' && b !== 'water') L.push([ty * T + T, () => { const t = wart ? blockHD(m, b, tx, ty) : blockTex(b, BLK[b].k === 'paint' ? tx % 4 : (tx * 7 + ty * 13) % 3), h = t.height / (t.hd || 1); ctx.drawImage(wart ? hdSprite(t, DN) : t, tx * T - sx, ty * T + T - h - sy, T, h); drawBlockHoles(tx, ty, tx * T - sx, ty * T + T - h - sy); }]);
   }
   const inView = (x, y) => x > sx - 60 && x < sx + VW + 60 && y > sy - 20 && y < sy + VH + 115; // запас — под высокие вышки, фонари и деревья
