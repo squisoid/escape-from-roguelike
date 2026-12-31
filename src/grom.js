@@ -10,9 +10,18 @@ MUSIC.TRACKS.grom = 'military';
 const GR = { W: 88, H: 42, y0: 18, y1: 24, hp: 6, side: .5, ram: 28, shell: 1.25, rpgT: 9, duel: 460, dmg: 6 };
 // y0–y1 — проспект; hp — сколько ракет держит БТР, side — доля от бочки или гранаты; ram — урон тарана; shell — сколько секунд виден круг; rpgT — когда в ящике новая ракета; duel — здоровье Грома
 const GR_RPG = [[24, 9], [42, 13], [62, 9], [28, 32], [48, 29], [68, 33]];
-const GR_FUEL = [[4, 9], [20, 10], [42, 11], [61, 7], [82, 9], [4, 31], [22, 32], [46, 36], [66, 32], [83, 33], [20, 18], [44, 24], [67, 24]]; // где могут стоять склады горючего
-const GR_DUMPS = 4, GR_FAR = 22; // сколько складов ставится за бой и сколько клеток между ними: каждый раз в новых местах
-function gromSpots() { let out; for (let k = 0; k < 400; k++) { out = []; for (const q of GR_FUEL.slice().sort(() => Math.random() - .5)) if (out.length < GR_DUMPS && out.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) >= GR_FAR)) out.push(q); if (out.length === GR_DUMPS) break; } return out; }
+const GR_DUMPS = 4, GR_FAR = 18, GR_EDGE = 13; // складов горючего за бой, клеток между ними и от левого и правого края
+const GR_HOUSE = [[8, 5, 10, 8], [30, 5, 9, 8], [48, 5, 10, 8], [70, 5, 10, 8], [10, 29, 10, 8], [34, 29, 9, 8], [54, 29, 10, 8], [73, 29, 9, 8]]; // дома: x, y, ширина, высота
+// места складов каждый бой случайные: любой свободный пятачок во дворе или на проспекте, но не в доме и не у края карты
+function gromSpots(m) {
+  const busy = [...m.objs.map(o => [o.tx, o.ty]), ...m.conts.map(o => [o.tx, o.ty])], can = [];
+  for (let y = 8; y <= m.h - 9; y++) for (let x = GR_EDGE; x <= m.w - GR_EDGE - 3; x++) {
+    let ok = !GR_HOUSE.some(([a, b, w, h]) => x > a - 3 && x < a + w && y >= b && y < b + h) && !busy.some(([a, b]) => a > x - 4 && a < x + 4 && Math.abs(b - y) < 2);
+    for (let j = -1; j <= 1 && ok; j++) for (let i = -1; i <= 3 && ok; i++) if (solidAt(m, x + i, y + j)) ok = false; if (ok) can.push([x, y]);
+  }
+  let out = []; for (let k = 0; k < 300 && out.length < GR_DUMPS; k++) { out = []; for (let n = 0; n < 60 && out.length < GR_DUMPS; n++) { const q = can[Math.random() * can.length | 0]; if (out.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) >= GR_FAR)) out.push(q); } }
+  return out;
+}
 for (const k of ['btr_body', 'btr_turret', 'btr_gun']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 for (const k of ['gr_fuel0', 'gr_fuel1']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 const GR_WALL = new Set(['wall', 'brick', 'wood', 'cr', 'cg', 'cu', 'barrier']); // что рушит пушка
@@ -38,10 +47,10 @@ function buildGrom() {
   for (const [x, y] of [[14, 17], [30, 25], [47, 17], [62, 25], [78, 17], [24, 11], [44, 31], [66, 11], [68, 36]]) obj(m, 'lamp', x, y, { light: { r: 90, c: '255,220,150' } });
   for (const [x, y] of [[40, 14], [50, 25]]) obj(m, 'firebarrel', x, y, { light: { r: 70, c: '255,140,50' } });
   m.rpgs = GR_RPG.map(([x, y]) => Object.assign(put('h_rpg', x, y, 1, 0), { full: 0 }));
-  // склады горючего: на второй половине боя БТР надо заманить в них тараном
-  m.fuel = gromSpots().map(([x, y]) => { const o = put('gr_fuel0', x, y, 3); m.lights.push({ x: o.x, y: o.y - 14, r: 46, c: '255,120,80', gy: o.y + 2 }); return o; });
   const med = () => [{ id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }]; for (const [x, y] of [[10, 7], [55, 7], [39, 35], [78, 34]]) cont(m, 'medbag', x, y, med());
   for (const [x, y] of [[36, 7], [16, 34], [72, 7], [60, 34]]) cont(m, 'crate', x, y, [{ id: 'grenade', n: 2 }]);
+  // склады горючего: на второй половине боя БТР надо заманить в них тараном
+  m.fuel = gromSpots(m).map(([x, y]) => { const o = put('gr_fuel0', x, y, 3); m.lights.push({ x: o.x, y: o.y - 14, r: 46, c: '255,120,80', gy: o.y + 2 }); return o; });
   m.start = { x: 8 * T, y: 22 * T };
   return m;
 }
@@ -148,7 +157,7 @@ function gromHurt(n, fuel) {
   if (S.grom.lure ? !fuel : fuel && S.grom.V.hp <= 3) return; // на второй половине берёт только горючее
   const G = S.grom, V = G.V, was = Math.ceil(V.hp - .01); if (!gromUp()) return; V.hp = Math.max(0, V.hp - n); V.hit = S.t + .12; S.hitT = .25; S.hitHead = false; S.shake = 8; if (n >= 1 && ['aim', 'fire', 'shell', 'horn', 'ram'].includes(V.mode)) { V.mode = 'cruise'; V.t = 1.1; }
   for (let k = 0; k < 14; k++) S.parts.push({ k: 'spark', x: V.x + (Math.random() - .5) * 50, y: V.y, z: 22, vx: (Math.random() - .5) * 200, vy: (Math.random() - .5) * 80, vz: 40 + Math.random() * 90, t: .8 });
-  if (V.hp < .05) { V.hp = 0; V.mode = 'dead'; V.lamp.r = .01; S.slow = .9; for (const [dx, dy] of [[0, -12], [-28, -6], [26, -8]]) explode(V.x + dx, V.y + dy, p0(), { gun: 'rpg' }); gromCar(V); G.marks = []; gromDuel(false); return; }
+  if (V.hp < .05) { V.hp = 0; V.mode = 'dead'; V.lamp.r = .01; S.slow = .9; G.boom = true; for (const [dx, dy] of [[0, -12], [-28, -6], [26, -8]]) explode(V.x + dx, V.y + dy, p0(), { gun: 'rpg' }); G.boom = false; gromCar(V); G.marks = []; gromDuel(false); return; }
   const now = Math.ceil(V.hp - .01); if (now < was) { log(G.lure ? `БТР горит! Осталось взрывов: ${now}` : `Броня пробита! Осталось попаданий: ${now}`, 'acc'); if (now === 4) { gromSay('breach', 'Гром: «Думаешь, за стенкой отсидишься? Я эти дома вместе с тобой сложу!»'); log('Кира: «Он через дома прёт! Не стой во дворе!»', 'radio'); } if (now === 3 && !gromCp) { gromCp = { save: gromSave(), kills: S.kills, mid: true }; log('Половина пути: погибнешь дальше, начнёшь отсюда', 'acc'); } if (now === 3) gromLure(); if (now === 4) gromMen(moreFoes(2), V); if (now === 2) { gromSay('men', 'Гром: «Десант, наружу! Достаньте его из этой норы!»'); gromMen(moreFoes(2), V); } if (now === 1) gromSay('low', 'Кира: «Весь в огне! Ещё раз в бочки, Сокол, и ему конец!»'); }
 }
 const p0 = () => S.player;
