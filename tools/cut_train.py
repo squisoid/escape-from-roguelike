@@ -47,7 +47,16 @@ for k, (cx, l, r, y) in enumerate([(185, 0, 435, 0), (624, 435, 866, 0), (1040, 
 U = part(sheet('ural-open.png'), [(50, 995)], 94, 528, 208, 96); save(U, 'n_uralo')
 F = np.zeros_like(np.asarray(U)); y0 = round((301 - 94) / 434 * 96); y1 = round((384 - 94) / 434 * 96); x1 = round((565 - 50) / 945 * 208); F[y0:y1, :x1] = np.asarray(U)[y0:y1, :x1]; save(Image.fromarray(F, 'RGBA'), 'n_uralf')
 # склад горючего для «Грома»: целый и сгоревший
-for k, (l, r, y0, y1) in enumerate([(28, 384, 68, 406), (438, 794, 68, 406)]): save(part(sheet('fuel-dump.png'), [(l, r)], y0, y1, 104, 98, v=.9 - k * .3), f'gr_fuel{k}')
+def red(im): # жёлтая краска становится красной, чёрные полосы остаются
+    a = np.asarray(im).astype(float).copy(); r, g, b = a[..., 0], a[..., 1], a[..., 2]; k = np.clip((np.minimum(r, g) - b) / 60, 0, 1); a[..., 0] = r * (1 - .14 * k); a[..., 1] = g * (1 - .7 * k); a[..., 2] = b * (1 - k) + (r * .2) * k; return Image.fromarray(a.clip(0, 255).astype('uint8'))
+for k, (l, r, y0, y1) in enumerate([(28, 384, 68, 406), (438, 794, 68, 406)]): save(red(part(sheet('fuel-dump.png'), [(l, r)], y0, y1, 104, 98, v=.9 - k * .3)), f'gr_fuel{k}')
+
+# БТР Грома из d_wreck.png: корпус, башня и её пулемёт отдельно, чтобы ствол поворачивался. Нос смотрит влево, ствол в отдельной картинке — вправо
+B = Image.open(os.path.join(OUT, 'd_wreck.png')).convert('RGBA'); a = np.asarray(B).copy(); yy, xx = np.mgrid[:a.shape[0], :a.shape[1]]
+gun = (xx >= 28) & (xx < 55) & (yy <= 10) & (yy < 1 + (xx - 28) * .48 + 2.6); tur = ~gun & (yy <= 18) & (xx >= 49) & (xx <= 88) & (yy < 19 - np.abs(xx - 68) * .08) & (yy >= np.maximum(0, 57 - xx) * 1.3) & (yy >= np.maximum(0, xx - 78) * 1.05) & ((yy < 15) | (((xx - 68) / 19.5) ** 2 + ((yy - 14) / 4.5) ** 2 < 1))
+q = a.copy(); q[~gun] = 0; g = Image.fromarray(q[0:12, 27:56]); g = g.resize((29 * 16, 12 * 16), 0).rotate(15, Image.BICUBIC, expand=True).transpose(Image.FLIP_LEFT_RIGHT); g = g.crop(g.getbbox()); save(g.resize((round(g.width / 16), round(g.height / 16)), Image.BOX), 'btr_gun')
+q = a.copy(); q[~tur] = 0; save(Image.fromarray(q[0:19, 48:89]), 'btr_turret')
+q = a.copy(); q[gun | (tur & (yy < 11))] = 0; m = tur & (yy >= 11); q[m] = a[14, 45]; q[m & (yy == 11)] = a[11, 45]; save(Image.fromarray(q), 'btr_body')
 
 # решётка камер в «Плене»: секция на 4 клетки (16 прутьев), закрытая дверь, распахнутая (створка поджата, чтобы в проём было видно)
 J = sheet('cell-bars.png')

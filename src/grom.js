@@ -1,7 +1,7 @@
 // Гром: последняя встреча с предателем. Ночной проспект, Гром приехал на БТР и гоняет по нему героя.
 // Пули броню не берут: нужны гранатомёты из ящиков во дворах и бочки с горючим. БТР стреляет очередями (сначала видна линия), бьёт из пушки
 // (красный круг, стены в нём рушатся), таранит по проспекту и высаживает наёмников. После второй ракеты прёт за героем прямо через дома.
-// После третьей ракеты трубы кончаются (gromLure): БТР надо заманить тараном в три склада горючего (gromFuel).
+// После третьей ракеты трубы кончаются (gromLure): БТР надо заманить тараном в красные бочки с горючим (gromFuel).
 // На половине прочности БТР миссия запоминается в первый раз, на поединке во второй. Подбит — Гром вылезает сам, дальше бой лицом к лицу.
 // Возврат — gromCp (mid — середина боя с БТР). Провал — погиб; сохранение возвращается (S.grom.snap).
 
@@ -10,7 +10,10 @@ MUSIC.TRACKS.grom = 'military';
 const GR = { W: 88, H: 42, y0: 18, y1: 24, hp: 6, side: .5, ram: 28, shell: 1.25, rpgT: 9, duel: 460, dmg: 6 };
 // y0–y1 — проспект; hp — сколько ракет держит БТР, side — доля от бочки или гранаты; ram — урон тарана; shell — сколько секунд виден круг; rpgT — когда в ящике новая ракета; duel — здоровье Грома
 const GR_RPG = [[24, 9], [42, 13], [62, 9], [28, 32], [48, 29], [68, 33]];
-const GR_FUEL = [[16, 16], [32, 16], [52, 16], [72, 16], [17, 27], [40, 27], [56, 27], [74, 27]]; // клетки складов горючего
+const GR_FUEL = [[4, 9], [20, 10], [42, 11], [61, 7], [82, 9], [4, 31], [22, 32], [46, 36], [66, 32], [83, 33], [20, 18], [44, 24], [67, 24]]; // где могут стоять склады горючего
+const GR_DUMPS = 4, GR_FAR = 22; // сколько складов ставится за бой и сколько клеток между ними: каждый раз в новых местах
+function gromSpots() { let out; for (let k = 0; k < 400; k++) { out = []; for (const q of GR_FUEL.slice().sort(() => Math.random() - .5)) if (out.length < GR_DUMPS && out.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) >= GR_FAR)) out.push(q); if (out.length === GR_DUMPS) break; } return out; }
+for (const k of ['btr_body', 'btr_turret', 'btr_gun']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 for (const k of ['gr_fuel0', 'gr_fuel1']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 const GR_WALL = new Set(['wall', 'brick', 'wood', 'cr', 'cg', 'cu', 'barrier']); // что рушит пушка
 
@@ -30,13 +33,13 @@ function buildGrom() {
   for (const [x, y, w, h, b] of [[21, 5, 5, 2, 'cg'], [41, 7, 5, 2, 'cr'], [60, 12, 5, 2, 'cu'], [23, 35, 5, 2, 'cr'], [46, 34, 5, 2, 'cg'], [66, 29, 5, 2, 'cu']]) blocks(m, x, y, w, h, b);
   // брошенные машины: БТР их давит
   m.cars = [['d_sedan', 18, 19, 3], ['d_sedan', 37, 23, 3], ['d_sedan', 55, 19, 3], ['d_sedan', 70, 22, 3]].map(([s, x, y, n]) => Object.assign(put(s, x, y, n), { c0: x, cy: y }));
-  for (const [x, y] of [[26, 20], [26, 23], [46, 20], [46, 23], [64, 18], [64, 24], [33, 15], [54, 26], [12, 25], [77, 16]]) obj(m, 'barrel', x, y, { v: 1 });
+  for (const [x, y] of [[26, 20], [26, 23], [46, 20], [46, 23], [64, 18], [64, 24], [33, 15], [54, 26], [12, 25], [77, 16]]) obj(m, 'barrel', x, y, { v: (x + y) % 2 * 2 }); // красные здесь только те, что для тарана
   for (const [s, x, y, n] of [['d_dumpster', 28, 14, 2], ['d_kiosk', 66, 14, 2], ['d_dumpster', 51, 27, 2], ['d_tires', 32, 27, 1], ['d_pallets', 43, 10, 1], ['d_pallets', 26, 30, 1], ['d_sandbags', 36, 15, 2], ['d_sandbags', 60, 27, 2]]) put(s, x, y, n);
   for (const [x, y] of [[14, 17], [30, 25], [47, 17], [62, 25], [78, 17], [24, 11], [44, 31], [66, 11], [68, 36]]) obj(m, 'lamp', x, y, { light: { r: 90, c: '255,220,150' } });
   for (const [x, y] of [[40, 14], [50, 25]]) obj(m, 'firebarrel', x, y, { light: { r: 70, c: '255,140,50' } });
   m.rpgs = GR_RPG.map(([x, y]) => Object.assign(put('h_rpg', x, y, 1, 0), { full: 0 }));
   // склады горючего: на второй половине боя БТР надо заманить в них тараном
-  m.fuel = GR_FUEL.map(([x, y]) => { const o = put('gr_fuel0', x, y, 3); m.lights.push({ x: o.x, y: o.y - 14, r: 46, c: '255,205,90', gy: o.y + 2 }); return o; });
+  m.fuel = gromSpots().map(([x, y]) => { const o = put('gr_fuel0', x, y, 3); m.lights.push({ x: o.x, y: o.y - 14, r: 46, c: '255,120,80', gy: o.y + 2 }); return o; });
   const med = () => [{ id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }]; for (const [x, y] of [[10, 7], [55, 7], [39, 35], [78, 34]]) cont(m, 'medbag', x, y, med());
   for (const [x, y] of [[36, 7], [16, 34], [72, 7], [60, 34]]) cont(m, 'crate', x, y, [{ id: 'grenade', n: 2 }]);
   m.start = { x: 8 * T, y: 22 * T };
@@ -89,14 +92,14 @@ function updateGrom(dt) {
 function gromLamp() { const V = S.grom.V, p = S.player, l = V.lamp; l.x += (p.x - l.x) * .06; l.y += (p.y - l.y) * .06; l.gy = l.y; }
 function gromDrive(dt) {
   const G = S.grom, V = G.V, p = S.player, rage = 1 + (GR.hp - V.hp) * .05; V.t -= dt; G.turn = V.mode === 'fire' ? .55 : 1.9; /* во время очереди ствол ведёт медленно: от неё можно убежать вбок */ gromLamp(); G.next = (G.next || 0);
-  V.gunA += clamp(Math.atan2(Math.sin(Math.atan2(p.y - V.y + 14, p.x - V.x) - V.gunA), Math.cos(Math.atan2(p.y - V.y + 14, p.x - V.x) - V.gunA)), -G.turn * dt, G.turn * dt);
+  { const g = gromGun(), d = Math.atan2(p.y - 9 - g.y, p.x - g.x) - V.gunA; V.gunA += clamp(Math.atan2(Math.sin(d), Math.cos(d)), -G.turn * dt, G.turn * dt); }
   const lane = clamp(p.y, 19.6 * T, 24.6 * T), to = (x, v) => { V.vx += (clamp((x - V.x) * 1.4, -v, v) - V.vx) * Math.min(1, dt * 2.5); };
   if (V.mode === 'cruise') {
     V.side ??= V.x > p.x ? 1 : -1; to(clamp(p.x + V.side * 150, 6 * T, 82 * T), 95 * rage); { const v = (Math.abs(lane - V.y) > 30 ? 80 : 22) * dt; V.y += clamp(lane - V.y, -v, v); } if (Math.abs(V.vx) > 12) V.dir = V.vx > 0 ? 1 : -1;
     if (V.t <= 0) {
-      const onRoad = p.y > 18 * T && p.y < 25.4 * T; V.k = (V.k || 0) + 1; V.mode = (G.lure ? V.k % 3 : V.k % 2 && (onRoad || V.hp <= 4)) ? 'horn' : V.k % 3 === 2 ? 'shell' : 'aim';
+      const onRoad = p.y > 18 * T && p.y < 25.4 * T; V.k = (V.k || 0) + 1; V.mode = (G.lure ? V.k % 2 : V.k % 2 && (onRoad || V.hp <= 4)) ? 'horn' : V.k % 3 === 2 ? 'shell' : 'aim';
       if (V.mode === 'horn') { V.t = G.lure ? 1.15 : onRoad ? .85 : 1.05; V.wild = !onRoad || !!G.lure; V.dir = p.x > V.x ? 1 : -1; V.a = V.dir > 0 ? 0 : Math.PI; SFX.tone(210, .7, .16, 'sawtooth', 200); gromSay('ram', 'Кира: «Сейчас попрёт! Уходи с дороги!»'); }
-      if (V.mode === 'shell') { V.t = 3.2; V.n = 3; V.shT = 0; gromSay('shell', 'Кира: «Пушка! Где красный круг, там не стой. Стены его не держат!»'); }
+      if (V.mode === 'shell') { V.t = 3.2; V.n = 3; V.shT = 0; gromSay('shell', 'Кира: «Бьёт разрывными! Где красный круг, там не стой. Стены его не держат!»'); }
       if (V.mode === 'aim') { V.t = .95; SFX.tone(900, .1, .06, 'square'); }
     }
   } else if (V.mode === 'horn') { V.vx *= 1 - dt * 4; if (!V.wild) V.y += clamp(lane - V.y, -60 * dt, 60 * dt); else if (V.t > .6) { V.a = Math.atan2(p.y - V.y, p.x - V.x); V.dir = p.x > V.x ? 1 : -1; } if (V.t <= 0) { V.mode = 'ram'; V.t = 2.6; V.far = Math.hypot(p.x - V.x, V.wild ? p.y - V.y : 0) + (V.wild ? 80 : 130); V.sp = 0; V.hitP = false; SFX.noise(1.6, 320, .3); } }
@@ -105,7 +108,7 @@ function gromDrive(dt) {
     if (V.t <= 0 || V.far <= 0 || V.x < 6 * T && V.dir < 0 || V.x > 82 * T && V.dir > 0) { V.mode = 'cruise'; V.t = 1.5 / rage; V.side = -V.dir; S.shake = Math.max(S.shake, 3); } }
   else if (V.mode === 'aim') { to(V.x, 20); if (V.t <= 0) { V.mode = 'fire'; V.n = 9 + Math.round((GR.hp - V.hp)); V.t = 9; V.shT = 0; } }
   else if (V.mode === 'fire') { to(V.x, 20); if ((V.shT -= dt) <= 0) { V.shT = .1; V.n--; gromBullet(); if (V.n <= 0) { V.mode = 'cruise'; V.t = 1.8 / rage; V.side = Math.random() < .5 ? 1 : -1; } } }
-  else if (V.mode === 'shell') { to(clamp(p.x + (V.side || 1) * 160, 6 * T, 82 * T), 50); if ((V.shT -= dt) <= 0 && V.n > 0) { V.shT = .55; V.n--; const L = V.n % 2 && G.pv ? .6 : 0; G.marks.push({ x: p.x + L * (G.pv ? G.pv.x : 0) + (Math.random() - .5) * 26, y: p.y + L * (G.pv ? G.pv.y : 0) + (Math.random() - .5) * 18, t: GR.shell, T: GR.shell, go: true }); } if (V.t <= 0) { V.mode = 'cruise'; V.t = 1.3 / rage; } }
+  else if (V.mode === 'shell') { to(clamp(p.x + (V.side || 1) * 160, 6 * T, 82 * T), 50); if ((V.shT -= dt) <= 0 && V.n > 0) { V.shT = .55; V.n--; const L = V.n % 2 && G.pv ? .6 : 0; G.marks.push({ x: p.x + L * (G.pv ? G.pv.x : 0) + (Math.random() - .5) * 26, y: p.y + L * (G.pv ? G.pv.y : 0) + (Math.random() - .5) * 18, t: GR.shell, T: GR.shell, go: true }); { const g = gromGun(); S.parts.push({ k: 'flash', cls: 'mg', lr: 80, x: g.mx, y: g.my, t: .08, a: V.gunA, z: 0 }); puff(g.mx, g.my, 3, '#a9a69c', 3, .4, 0, .6); SFX.noise(.25, 500, .3); } } if (V.t <= 0) { V.mode = 'cruise'; V.t = 1.3 / rage; } }
   { const q = G.pp || p, k = Math.min(1, dt * 6), v = G.pv || (G.pv = { x: 0, y: 0 }); if (dt > 0) { v.x += ((p.x - q.x) / dt - v.x) * k; v.y += ((p.y - q.y) / dt - v.y) * k; } G.pp = { x: p.x, y: p.y }; } // куда бежит герой: каждый второй снаряд ложится туда
   V.x = clamp(V.x + V.vx * dt, 5.5 * T, 82.5 * T); if (Math.abs(V.vx) > 20 && Math.random() < dt * 20) puff(V.x - V.dir * 40, V.y, 2, '#6a665e', 2, .5, -V.dir * 20, .5);
   if (V.hp <= 3 && Math.random() < dt * (V.hp <= 1.5 ? 26 : 12)) S.parts.push({ k: 'puff', c: V.hp <= 1.5 && Math.random() < .25 ? '#c8602a' : '#2a2b2e', a: .5, x: V.x - V.dir * 20 + (Math.random() - .5) * 20, y: V.y, z: 34, dx: 0, dy: 0, up: 24, t: 1, T: 1, r: 4 });
@@ -117,9 +120,11 @@ function gromDrive(dt) {
     if (c === p && V.mode === 'ram' && !V.hitP) { V.hitP = true; damage(p, GR.ram, { vx: V.dir * 400, vy: 0, team: 1, src: V, gun: 'btr', blast: true }); S.shake = 8; }
     const d = c.y > V.y ? 1 : -1; moveChar(c, 0, d * 190 * dt); }
 }
+// пулемёт в башне: x, y — ось башни на экране, mx, my — дуло, z — высота дула над землёй
+function gromGun() { const V = S.grom.V, c = Math.cos(V.gunA), s = Math.sin(V.gunA), x = V.x + V.dir * 8.5, y = V.y - 28; return { x, y, bx: x + c * 6, by: y + s * 3, mx: x + c * 22, my: y + s * 19, z: 26 + s * 14 }; }
 function gromBullet() {
-  const V = S.grom.V, a = V.gunA + (Math.random() - .5) * .26, x = V.x + V.dir * 8 + Math.cos(a) * 30, y = V.y - 22 + Math.sin(a) * 24, h = hear(V.x, V.y, 900);
-  S.bullets.push({ x, y, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, dmg: GR.dmg, team: 1, life: 1, gun: 'btr', src: V, pen: .2 }); SFX.shot('pkm', { v: h.v * .8, pan: h.pan, muff: false }); S.parts.push({ k: 'flash', cls: 'mg', lr: 60, x, y, t: .05, a, z: 0 }); S.shake = Math.max(S.shake, 1.5);
+  const V = S.grom.V, a = V.gunA + (Math.random() - .5) * .26, g = gromGun(), x = g.mx, y = g.my, p = S.player, h = hear(V.x, V.y, 900);
+  S.bullets.push({ x, y, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, dmg: GR.dmg, team: 1, life: 1, gun: 'btr', src: V, pen: .2, hi: g.z, far: Math.max(40, Math.hypot(p.x - x, p.y - 9 - y)), fly: 0 }); SFX.shot('pkm', { v: h.v * .8, pan: h.pan, muff: false }); S.parts.push({ k: 'flash', cls: 'mg', lr: 60, x, y, t: .05, a, z: 0 }); S.shake = Math.max(S.shake, 1.5);
 }
 // стена рушится: клетка пустеет, летит крошка
 function gromBreak(i, j) { S.m.block[j * S.m.w + i] = 0; const D = S.grom.dirt ||= [i, j, i, j]; D[0] = Math.min(D[0], i); D[1] = Math.min(D[1], j); D[2] = Math.max(D[2], i); D[3] = Math.max(D[3], j); if (S.parts.length < 160) for (let k = 0; k < 3; k++) S.parts.push({ k: 'chip', c: ['#8a8478', '#6a5a4c', '#a89a86'][k % 3], x: i * T + 8, y: j * T + 12, z: 8, vx: (Math.random() - .5) * 130, vy: (Math.random() - .5) * 80, vz: 60 + Math.random() * 60, t: .8 }); }
@@ -144,13 +149,13 @@ function gromHurt(n, fuel) {
   const G = S.grom, V = G.V, was = Math.ceil(V.hp - .01); if (!gromUp()) return; V.hp = Math.max(0, V.hp - n); V.hit = S.t + .12; S.hitT = .25; S.hitHead = false; S.shake = 8; if (n >= 1 && ['aim', 'fire', 'shell', 'horn', 'ram'].includes(V.mode)) { V.mode = 'cruise'; V.t = 1.1; }
   for (let k = 0; k < 14; k++) S.parts.push({ k: 'spark', x: V.x + (Math.random() - .5) * 50, y: V.y, z: 22, vx: (Math.random() - .5) * 200, vy: (Math.random() - .5) * 80, vz: 40 + Math.random() * 90, t: .8 });
   if (V.hp < .05) { V.hp = 0; V.mode = 'dead'; V.lamp.r = .01; S.slow = .9; for (const [dx, dy] of [[0, -12], [-28, -6], [26, -8]]) explode(V.x + dx, V.y + dy, p0(), { gun: 'rpg' }); gromCar(V); G.marks = []; gromDuel(false); return; }
-  const now = Math.ceil(V.hp - .01); if (now < was) { log(G.lure ? `БТР горит! Осталось складов: ${now}` : `Броня пробита! Осталось попаданий: ${now}`, 'acc'); if (now === 4) { gromSay('breach', 'Гром: «Думаешь, за стенкой отсидишься? Я эти дома вместе с тобой сложу!»'); log('Кира: «Он через дома прёт! Не стой во дворе!»', 'radio'); } if (now === 3 && !gromCp) { gromCp = { save: gromSave(), kills: S.kills, mid: true }; log('Половина пути: погибнешь дальше, начнёшь отсюда', 'acc'); } if (now === 3) gromLure(); if (now === 4) gromMen(moreFoes(2), V); if (now === 2) { gromSay('men', 'Гром: «Десант, наружу! Достаньте его из этой норы!»'); gromMen(moreFoes(2), V); } if (now === 1) gromSay('low', 'Кира: «Весь в огне! Ещё раз в бочки, Сокол, и ему конец!»'); }
+  const now = Math.ceil(V.hp - .01); if (now < was) { log(G.lure ? `БТР горит! Осталось взрывов: ${now}` : `Броня пробита! Осталось попаданий: ${now}`, 'acc'); if (now === 4) { gromSay('breach', 'Гром: «Думаешь, за стенкой отсидишься? Я эти дома вместе с тобой сложу!»'); log('Кира: «Он через дома прёт! Не стой во дворе!»', 'radio'); } if (now === 3 && !gromCp) { gromCp = { save: gromSave(), kills: S.kills, mid: true }; log('Половина пути: погибнешь дальше, начнёшь отсюда', 'acc'); } if (now === 3) gromLure(); if (now === 4) gromMen(moreFoes(2), V); if (now === 2) { gromSay('men', 'Гром: «Десант, наружу! Достаньте его из этой норы!»'); gromMen(moreFoes(2), V); } if (now === 1) gromSay('low', 'Кира: «Весь в огне! Ещё раз в бочки, Сокол, и ему конец!»'); }
 }
 const p0 = () => S.player;
 // вторая половина: ракеты кончились, БТР прёт за героем напролом, и его надо подставить под склады горючего
 function gromLure(again) {
   const G = S.grom, V = G.V, left = S.m.fuel.filter(o => !o.burnt).length; G.lure = true; if (G.gun) { G.gun = null; syncHand(); } V.mode = 'cruise'; V.t = 2.5; V.k = 0;
-  log('Гром: «Всё, Сокол, кончились твои трубы! Раздавлю!»', 'radio'); log('Кира: «Ракет больше нет! Видишь жёлтые бочки у дороги? Встань за ними, дождись, пока он попрёт, и в сторону!»', 'radio'); if (!again) log('Замани БТР в бочки с топливом', 'red');
+  log('Гром: «Всё, Сокол, кончились твои трубы! Раздавлю!»', 'radio'); log('Кира: «Ракет больше нет! Ищи красные бочки с топливом, они раскиданы по дворам. Встань за ними, дождись, пока он попрёт, и в сторону!»', 'radio'); if (!again) log('Замани БТР в красные бочки', 'red');
 }
 // таран пришёлся в склад: взрыв, БТР теряет ход
 function gromFuel() {
@@ -199,14 +204,14 @@ function gromBlast(x, y, own) { const G = S.grom, V = G.V; if (!own.team && !G.s
 // ---------- Экран ----------
 function gromText() {
   const G = S.grom, V = G.V; if (G.stage < 2) return 'Встреться с Громом\n• Иди к фонарю в середине проспекта';
-  if (G.stage === 2 && G.lure) return `Замани БТР в бочки с топливом\n• Осталось: ${Math.ceil(V.hp - .01)}\n• Встань за жёлтыми бочками и уйди, когда он попрёт`;
+  if (G.stage === 2 && G.lure) return `Замани БТР в красные бочки\n• Осталось взрывов: ${Math.ceil(V.hp - .01)}\n• Встань за бочками и уйди, когда он попрёт`;
   if (G.stage === 2) return `Подбей БТР Грома\n• Осталось попаданий: ${Math.ceil(V.hp - .01)}\n• ${G.gun ? 'Ракета в стволе, стреляй' : 'Возьми гранатомёт из ящика'}`;
   return G.win ? 'Гром мёртв' : 'Убей Грома';
 }
 function gromMarks(sx, sy) {
   const G = S.grom, V = G.V, p = S.player;
   if (G.stage === 0) arrowTo(47.5 * T, 21 * T, sx, sy, '#c89aff');
-  if (G.lure && G.stage === 2) { const L = S.m.fuel.filter(o => !o.burnt).sort((a, b) => dist(a, p) - dist(b, p)); for (const o of L.slice(0, 2)) arrowTo(o.x, o.y - 40, sx, sy, '#ffd23f'); }
+  if (G.lure && G.stage === 2) { const L = S.m.fuel.filter(o => !o.burnt).sort((a, b) => dist(a, p) - dist(b, p)); for (const o of L.slice(0, 2)) arrowTo(o.x, o.y - 40, sx, sy, '#ff7a3a'); }
   if (G.stage === 2) { if (!G.gun && !G.lure) { let b = null, d = 1e9; for (const o of S.m.rpgs) if (o.full <= 0) { const q = Math.hypot(o.x - p.x, o.y - p.y); if (q < d) { d = q; b = o; } } if (b) arrowTo(b.x, b.y - 12, sx, sy, '#e3b341'); } arrowTo(V.x, V.y - 44, sx, sy, '#ff5a4a');
     const x = Math.round(V.x - sx) - 26, y = Math.round(V.y - sy) - 48; P(ctx, 'rgba(0,0,0,.7)', x - 1, y - 1, 54, 5); P(ctx, V.hp <= 1.5 ? '#ff5a4a' : '#e3b341', x, y, Math.ceil(52 * V.hp / GR.hp), 3); }
   if (G.stage === 3 && gromBoss() && !gromBoss().dead) arrowTo(gromBoss().x, gromBoss().y - 20, sx, sy, '#ff5a4a');
@@ -220,11 +225,16 @@ function gromDraw(L, sx, sy) {
     if (V.mode === 'horn') { ctx.fillStyle = `rgba(255,60,40,${.14 + .1 * Math.sin(S.t * 26)})`; ctx.save(); ctx.translate(V.x - sx, V.y - 3 - sy); ctx.rotate(V.a); ctx.fillRect(0, -13, V.wild ? Math.hypot(S.player.x - V.x, S.player.y - V.y) + 80 : 420, 26); ctx.restore(); }
   }]);
   L.push([V.y, () => {
-    const i = OBJ.d_wreck, k = i.hd || 1, w = i.width / k, h = i.height / k, x = Math.round(V.x - sx), y = Math.round(V.y - sy + (Math.abs(V.vx) > 15 && gromUp() ? Math.sin(S.t * 34) * .5 : 0)); P(ctx, 'rgba(0,0,0,.45)', x - 40, y - 3, 80, 5);
-    const im = V.mode === 'dead' ? toned(i, 'dark') : V.hit > S.t ? toned(i, 'lit') : i;
-    ctx.save(); ctx.translate(x, y); if (V.dir < 0) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, -h + 2, w, h); ctx.restore();
-    if (V.mode !== 'dead') { ctx.save(); ctx.translate(x + V.dir * 2, y - 27); ctx.rotate(V.gunA); P(ctx, '#12150f', 4, -2, 26, 4); P(ctx, '#5c6549', 5, -1, 24, 2); P(ctx, '#12150f', 28, -3, 4, 6); ctx.restore(); if (V.mode === 'aim') { ctx.strokeStyle = `rgba(255,70,50,${.35 + .35 * Math.sin(S.t * 30)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + Math.cos(V.gunA) * 30, y - 22 + Math.sin(V.gunA) * 24); ctx.lineTo(x + Math.cos(V.gunA) * 420, y - 22 + Math.sin(V.gunA) * 420); ctx.stroke(); } }
-    else for (let q = 0; q < 16; q++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 26 + Math.random() * 52 | 0, y - 20 - Math.random() ** 2 * 26 | 0, 2, 3);
+    const x = Math.round(V.x - sx), y = Math.round(V.y - sy + (Math.abs(V.vx) > 15 && gromUp() ? Math.sin(S.t * 34) * .5 : 0)); P(ctx, 'rgba(0,0,0,.45)', x - 40, y - 3, 80, 5);
+    // корпус носом туда, куда едет; башня поворачивается к герою, ствол ходит по кругу: вверх — за башней, вниз — перед ней
+    const im = k => V.mode === 'dead' ? toned(OBJ[k], 'dark') : V.hit > S.t ? toned(OBJ[k], 'lit') : OBJ[k], g = gromGun(), left = Math.cos(V.gunA) < 0, oy = y - V.y;
+    const gun = () => { const i = im('btr_gun'); ctx.save(); ctx.translate(g.bx - sx, g.by + oy); ctx.rotate(V.gunA); if (left) ctx.scale(1, -1); ctx.drawImage(i, 0, -i.height / 3.2, i.width / 1.6, i.height / 1.6); ctx.restore(); };
+    { const i = im('btr_body'); ctx.save(); ctx.translate(x, y); if (V.dir > 0) ctx.scale(-1, 1); ctx.drawImage(i, -i.width / 4, -i.height / 2 + 2, i.width / 2, i.height / 2); ctx.restore(); }
+    if (Math.sin(V.gunA) < .15) gun();
+    { const i = im('btr_turret'); ctx.save(); ctx.translate(Math.round(g.x - sx), y); if (!left) ctx.scale(-1, 1); ctx.drawImage(i, -i.width / 4, -35.5, i.width / 2, i.height / 2); ctx.restore(); }
+    if (Math.sin(V.gunA) >= .15) gun();
+    if (V.mode === 'aim') { const c = Math.cos(V.gunA), s = Math.sin(V.gunA); ctx.strokeStyle = `rgba(255,70,50,${.35 + .35 * Math.sin(S.t * 30)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(g.mx - sx, g.my + oy); ctx.lineTo(g.mx - sx + c * 420, g.my + oy + s * 420); ctx.stroke(); }
+    if (V.mode === 'dead') for (let q = 0; q < 16; q++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 26 + Math.random() * 52 | 0, y - 20 - Math.random() ** 2 * 26 | 0, 2, 3);
   }]);
   for (const q of G.shots) L.push([q.y + 40, () => { ctx.save(); ctx.translate(q.x - sx, q.y - sy); ctx.rotate(q.a); P(ctx, '#2a2c26', -7, -1, 12, 3); P(ctx, '#ffb040', -12, -1, 5, 2); ctx.restore(); }]);
 }
