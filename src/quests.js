@@ -1,7 +1,7 @@
 // Задания: список, проверка целей и задания-действия в рейде (поставить, запустить, вывести человека).
 
 // goal.type: fetch — принести на базу, kill, boss, extract, build,
-//   siege — оборона базы (siege.js), train — бронепоезд (train.js), captive — побег из плена (captive.js), final — прорыв с отрядом (final.js),
+//   siege — оборона базы (siege.js), train — бронепоезд (train.js), captive — побег из плена (captive.js), sniper — прикрыть Деда с крыши (sniper.js), final — прорыв с отрядом (final.js),
 //   do — сделать на локации (goal.step одинаковый n раз или goal.steps по порядку), escort — найти человека (FRIENDS[who]) и вывести с собой, hunt — прийти на встречу, отбиться от засады и убить того, кто есть только в этом задании (HUNT[who]), crew — убить охрану босса, а его самого оставить живым и уйти, story — вынести предмет из сюжетного рейда STORY[k] и отдать
 // Шаг: spr/after — спрайт до и после, act — подсказка, work — подпись полосы, t — секунд работы, item — тратится из рюкзака,
 //   on — где стоит (rail — на рельсах, shore — на причале, wall — снаружи у стены дома, room — внутри у стены, без on — на открытом месте, но не на дороге; flat — в самой стене, пройти не мешает; w — ширина в клетках; spot — на местах самой карты, m.spots: { id, x, y, spr, after, act }; какие уже сделаны, помнит st.got), hold — сколько секунд потом держать точку, wave — сколько бандитов прибежит,
@@ -21,8 +21,9 @@ const QUESTS = {
       done: 'Вот это дело. На изоленте, сынок, полстраны держится. Бери, не жалко.' },
     { id: 'aid', name: 'Аптечка на чёрный день', text: 'Принеси спирт и пару бинтов. Медпункт сам себя не соберёт.', goal: { type: 'fetch', items: { alcohol: 2, bandage: 3 } }, reward: { money: 600, items: [['medkit', 1]] },
       done: 'Спирт на раны, я сказал. Ну, почти весь. А это тебе, собрал по карманам.' },
-    { id: 'purge', name: 'Чистка промзоны', text: 'Бандиты на промзоне совсем обнаглели. Убери пятерых.', goal: { type: 'kill', loc: 'zone', n: 5 }, reward: { money: 1200, items: [['vest1', 1]] },
-      done: 'Пятеро, и ни царапины? Врёшь ведь. Надень броню, в другой раз может не повезти.' },
+    { id: 'purge', name: 'Чистка промзоны', text: 'Бандиты на промзоне совсем обнаглели: три схрона со стволами натаскали, скоро к нам пойдут. Я тот двор с закрытыми глазами обойду и всё пожгу. А вот обратно без прикрытия не выйду. Сядешь на крышу с моей винтовкой?', goal: { type: 'sniper', loc: 'sniper' }, reward: { money: 2000, items: [['vest1', 1]] },
+      give: 'Винтовка моя, армейская, пристреляна. Кто на крыше блеснёт стеклом, того бей первым. А я по низу.',
+      done: 'Три костра, и я на своих ногах. Глаз у тебя верный. Надень броню, в другой раз на крышу могут и не пустить.' },
     { id: 'pump', name: 'Живая вода', text: 'Воды осталось на два дня. На Промзоне старый водовод, он идёт прямо под нами. Открой три вентиля, и пойдёт самотёком. Скрипят они громко, так что не зевай.',
       goal: { type: 'do', loc: 'zone', n: 3, text: 'Открыть вентили водовода', step: { spr: 'q_valve', after: 'q_valve_on', act: 'Открыть вентиль', work: 'Кручу вентиль…', t: 4, on: 'wall', loud: 220 } }, reward: { money: 1500, items: [['water', 3], ['stew', 3]] },
       done: 'Слышишь, капает? Нет, не крыша. Из крана! Сегодня чай пьём без экономии.' },
@@ -108,9 +109,9 @@ const QUESTS = {
     { id: 'quiet', name: 'Тихий час', text: 'Гром нас продал. Хочу знать, где он сидит, но две глушилки на Военной базе забивают его частоту. Отключи обе тихо. Поднимут тревогу, и он сразу сменит место. Да, я знаю, кого прошу.', give: 'Заметили? Успей убрать того, кто видел, или спрячься. Глушитель возьми.',
       goal: { type: 'do', loc: 'military', n: 2, quiet: true, text: 'Отключить глушилки без тревоги', step: { spr: 'q_jam', after: 'q_jam_on', act: 'Отключить глушилку', work: 'Отключаю глушилку…', t: 4 } }, reward: { money: 6000, items: [['a762bp', 40], ['repkit', 1]] },
       done: 'В эфире тишина, и его слышно как на ладони. Он в Городе… Погоди. Он сам вышел на нашу частоту. Сокол, он вызывает тебя.' },
-    { id: 'grom', name: 'Гром', text: 'Зовёт поговорить, ночью, в Городе. Не верю ни слову, но другого случая не будет. Борис, Док, Студент, Рыжий. Возьми побольше патронов и убей Грома.',
-      call: ['grom', 'Сокол, это Гром. Не стреляй, дай сказать. Меня подставили так же, как вас. Приходи ночью в Город, один. Я всё объясню.'],
-      goal: { type: 'hunt', loc: 'city', n: 1, night: true, who: 'grom', text: 'Убить Грома' }, reward: { money: 12000, items: [['vest3', 1], ['a762bp', 60]] },
+    { id: 'grom', name: 'Гром', text: 'Зовёт поговорить, ночью, на проспекте. Не верю ни слову, но другого случая не будет. Борис, Док, Студент, Рыжий. Возьми побольше патронов и убей Грома.',
+      call: ['grom', 'Сокол, это Гром. Не стреляй, дай сказать. Меня подставили так же, как вас. Приходи ночью на проспект, один. Я всё объясню.'],
+      goal: { type: 'grom', loc: 'grom' }, reward: { money: 12000, items: [['vest3', 1], ['a762bp', 60]] },
       done: 'Значит, всё. Его жетон я положу отдельно, не к ребятам. Спасибо, Сокол. Частота колонны свободна. Теперь она наша.' },
   ],
 };
@@ -168,6 +169,7 @@ function qState(g) {
     st.line = 1; if (st.cur === 'tracks' && st.prog < 2) st.prog = 0;
     if (g === 'ded' && st.cur === 'switchman' && st.active && st.done.tracks) { SAVE.money = (SAVE.money || 0) + 3500; giveHome('grenade', 3); st.done.switchman = 1; Object.assign(st, { cur: null, active: false, prog: 0 }); } // поезд сдан, взятый «Стрелочник» исчезает: награда за него сразу
   }
+  if (g === 'ded' && !st.sn) { st.sn = 1; if (st.cur === 'purge') st.prog = st.prog >= 5 ? 1 : 0; } // «Чистка» раньше была на пятерых убитых
   if (g === 'kira' && st.done.grom) st.done.captive = 1; // «Плен» про поиски Грома: кто его уже убил, туда не идёт
   // сюжетные рейды раньше засчитывались сами: пройденные главы считаются сданными
   if (g === 'ded') STORY.forEach((s, k) => { if ((SAVE.story || 0) > k) st.done[s.id] = 1; });
@@ -221,7 +223,9 @@ function questMark(g) { const q = curQuest(g); return !!q && (!qState(g).active 
 function goalText(q, st) {
   const G = q.goal, p = st ? st.prog : 0, ok = done => done ? ': выполнено' : ''; // у целей без счёта пишем только «выполнено»
   if (G.type === 'siege') return 'Отстоять базу' + ok(p);
+  if (G.type === 'sniper') return 'Прикрыть Деда с крыши' + ok(p);
   if (G.type === 'captive') return 'Сходить на встречу у трассы' + ok(p);
+  if (G.type === 'grom') return 'Убить Грома' + ok(p);
   if (G.type === 'train') return 'Взорвать бронепоезд' + ok(p);
   if (G.type === 'final') return 'Прорваться с отрядом к нашим за мостом';
   if (G.type === 'kill') return `Убить бандитов (${placeOf(G.loc).name}): ${p}/${G.n}`;
@@ -242,8 +246,8 @@ function questLine(g) {
   if (G.type === 'story' && S.kind === 'raid') { const n = ITEMS[STORY[G.k].item].name; return `• ${q.name}: ` + (invCount(SAVE.backpack, STORY[G.k].item) ? `«${n}» у тебя, неси Деду` : `найди «${n}» (синяя стрелка)`); }
   if (questReady(g)) return `• ${q.name}: выполнено, вернись к ${GIVER[g].to}`;
   if (S.kind === 'raid' && G.type === 'hunt' && S.trap) return `• ${q.name}: ` + ['иди на место встречи', `засада! Отбейся, осталось ${trapLeft()}`, G.text.toLowerCase().replace('убить', 'убей').replace(HUNT[G.who].name.toLowerCase(), HUNT[G.who].name)][S.trap.stage];
-  if (S.kind === 'raid' && G.quiet && S.alarm > 0) return `• ${q.name}: ТРЕВОГА через ${Math.ceil(ALARM_T - S.alarm)} с! Убери того, кто видит, или спрячься`;
-  if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? `удержи точку, ${Math.ceil(h.dur - h.t)} с` : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
+  if (S.kind === 'raid' && G.quiet && S.alarm > 0) return `• ${q.name}: ТРЕВОГА! Убери того, кто видит, или спрячься`;
+  if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? 'удержи точку' : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
   if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? FRIENDS[G.who].wait : `веди к ${S.jeep ? 'джипу' : 'выходу'} и береги` : 'найди и поговори');
   if (S.kind === 'raid' && G.type === 'crew') { const n = crewLeft().length; return `• ${q.name}: ` + (n ? `охраны осталось ${n}, ${BOSSES[S.loc].name} нужен живым` : `охраны нет. Уходи, ${BOSSES[S.loc].name} нужен живым`); }
   if (G.hint) return `• ${q.name}: ${G.hint}`;
@@ -523,7 +527,18 @@ function questWave(o, n, make = at => ({ ...at, w: raidGun() })) {
   return out;
 }
 const holdNear = () => dist(S.player, S.hold.o) < 110;
-const holdJob = () => S.hold && holdNear() ? { t: S.hold.t, dur: S.hold.dur, label: `${S.hold.s.holdT}: ${Math.ceil(S.hold.dur - S.hold.t)} с` } : null;
+// крупный отсчёт по центру экрана, как при эвакуации: [заголовок, секунды, доля полосы, подпись]. Все таймеры миссий и заданий — сюда
+function bigClock() {
+  if (S.player.dead) return null; const F = S.final, G = S.siege, N = S.sn, h = S.hold; if (S.train) return trainClock();
+  if (F && F.hold > 0) return ['ШМЕЛЬ ЗАВОДИТ «УРАЛ»', F.hold, 1 - F.hold / FIN.hold, 'Держи двор'];
+  if (F && F.ride && F.ride.stuck) { const t = FIN_STUCK - F.ride.stuck.t; return ['«УРАЛ» ЗАСТРЯЛ', t, 1 - t / FIN_STUCK, 'Отбивайся, пока Шмель его раскачивает']; }
+  if (G && G.rest && !G.end && G.t > 0 && G.wave < WAVES.length - 1) return ['СЛЕДУЮЩАЯ ВОЛНА', G.t, 1 - G.t / SG_REST, 'Перезарядись и займи место'];
+  if (N && N.state === 'work' && N.leg < 3) { const t = Math.max(0, SN.work - N.work); return ['ДЕД ПОДЖИГАЕТ СХРОН', t, 1 - t / SN.work, 'Прикрывай его']; }
+  if (S.cap && S.cap.call > 0) return ['ПОДМОГА ЧЕРЕЗ', S.cap.call, 1 - S.cap.call / CAP_CALL, 'Связист в казарме, останови его'];
+  if (S.alarm > 0) return ['ТРЕВОГА ЧЕРЕЗ', ALARM_T - S.alarm, 1 - S.alarm / ALARM_T, 'Убери того, кто видит, или спрячься'];
+  if (h) return [h.s.holdT.toUpperCase(), h.dur - h.t, h.t / h.dur, holdNear() ? 'Не отходи от точки' : 'Вернись к точке, отсчёт стоит'];
+  return null;
+}
 function updateQuest(dt) {
   const h = S.hold; quietTick(dt); trapTick(dt);
   if (h && !S.player.dead && holdNear()) {

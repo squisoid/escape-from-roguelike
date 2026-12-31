@@ -121,7 +121,7 @@ const texMod = (g, k, sx, sy, dx, dy, w, h) => { const t = WTEX[k]; g.drawImage(
 function blockHD(m, b0, tx, ty) {
   const same = (x, y) => { if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; const o = WIN_OF[m.block[y * m.w + x]] || m.block[y * m.w + x], b = WIN_OF[b0] || b0; return o === b || (b === 'door' || o === 'door') && !!BLK[o] && BLK[o].h === BLK[b].h; };
   const l = !same(tx - 1, ty), r = !same(tx + 1, ty), u = !same(tx, ty - 1), d = !same(tx, ty + 1);
-  const b = WIN_OF[b0] || b0, cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % (b === 'trn' ? 32 : b === 'trw' ? 6 : 8), ay = cont ? 0 : ty % 3, key = [b0, ax, ay, +l, +r, +u, +d].join();
+  const b = WIN_OF[b0] || b0, cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, key = [b0, ax, ay, +l, +r, +u, +d].join();
   if (_bhd[key]) return _bhd[key];
   const F = BLK[b].h * 2, c = cnv(32, 32 + F), g = c.getContext('2d'); c.hd = 2;
   if (b === 'fence') { // сетка на столбах. Участок вдоль экрана виден целиком, участок сверху вниз — с торца, тонкой полосой; углы сходятся на столбе в середине клетки
@@ -140,8 +140,6 @@ function blockHD(m, b0, tx, ty) {
     texMod(g, 'wall_top', ax * 32 % 224, ay * 32, 0, 0, 32, 32);
     if (b === 'brick') g.drawImage(WTEX.brick_side, (tx % 5) * 32, 6, 32, F, 0, 32, 32, F);
     else if (b === 'wood') { P(g, 'rgba(52,38,24,.45)', 0, 0, 32, 32); g.drawImage(WTEX.wood_side, (tx % 6) * 32, 12, 32, F, 0, 32, 32, F); }
-    else if (b === 'trw') { for (let y = 0; y < 32; y += 16) g.drawImage(WTEX.wood_side, (tx + y / 8) % 6 * 32, 12, 32, 16, 0, y, 32, 16); P(g, 'rgba(12,8,4,.35)', 0, 0, 32, 32); g.drawImage(WTEX.wood_side, tx % 6 * 32, 12, 32, F, 0, 32, 32, F); }
-    else if (b === 'trn' && WTEX.tr_side) { const w0 = (m.wag || []).find(w => tx >= w.x && tx < w.x + w.w), i = w0 ? tx - w0.x : tx; g.drawImage(WTEX.tr_side, i % 16 * 32, 0, 32, F, 0, 32, 32, F); for (let y = 0; y < 32; y += 14) g.drawImage(WTEX.tr_edge, tx % 2 * 32, 0, 32, 14, 0, y, 32, 14); }
     else { const s = WTEX.wall_side, n = F - 8; g.drawImage(s, ax * 32, 0, 32, n, 0, 32, 32, n); g.drawImage(s, ax * 32, s.height - 8, 32, 8, 0, 32 + n, 32, 8); }
     if (b === 'barrier') { P(g, 'rgba(255,255,245,.14)', 0, 0, 32, 32 + F); for (let y = 0; y < 7; y++) for (let x = 0; x < 32; x++) if (hash(x + tx * 32, y + 9) % 9) P(g, ((x + y) >> 3) & 1 ? '#9c3a2e' : '#b9b5a6', x, 35 + y, 1, 1); }
     if (b === 'door') {
@@ -218,6 +216,7 @@ function drawShade(img, left, top, cast) {
 }
 // тени стен и контейнеров на земле карты: клетка протягивается вправо-вниз, четыре слоя смягчают край. Точки — 2 на пиксель мира
 function blockShade(g, m) {
+  keepBare(g, m);
   for (const f of [1, .85, .7, .55]) {
     const c = cnv(m.w * T * 2, m.h * T * 2), q = c.getContext('2d'); q.scale(2, 2);
     for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) {
@@ -226,6 +225,36 @@ function blockShade(g, m) {
     }
     g.globalAlpha = .11; g.drawImage(c, 0, 0, m.w * T, m.h * T); g.globalAlpha = 1;
   }
+}
+
+// земля без теней: понадобится, когда стены начнут рушиться. Пока картинки не загрузились, земля вдвое грубее
+function keepBare(g, m) { if (!m.breaks) return; m.bare = cnv(g.canvas.width, g.canvas.height); m.bare.getContext('2d').drawImage(g.canvas, 0, 0); }
+// стены рухнули: в прямоугольнике клеток земля берётся без теней, и тени ложатся заново от того, что ещё стоит
+function reshade(g, m, x0, y0, x1, y1) {
+  if (!m.bare) return; x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(m.w, x1 + 3); y1 = Math.min(m.h, y1 + 3); const X = x0 * T, Y = y0 * T, W = (x1 - x0) * T, H = (y1 - y0) * T, c = cnv(W * 2, H * 2), q = c.getContext('2d');
+  const k = m.bare.width / (m.w * T); g.save(); g.imageSmoothingEnabled = false; g.drawImage(m.bare, X * k, Y * k, W * k, H * k, X, Y, W, H);
+  if (k < 2) { for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) wallFoot(g, m, tx, ty); g.restore(); return; }
+  for (const f of [1, .85, .7, .55]) {
+    q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, W * 2, H * 2); q.setTransform(2, 0, 0, 2, -X * 2, -Y * 2); q.beginPath();
+    for (let ty = Math.max(0, y0 - 2); ty < y1; ty++) for (let tx = Math.max(0, x0 - 2); tx < x1; tx++) {
+      const b = m.block[ty * m.w + tx]; if (!b || !BLK[b] || b === 'fence') continue;
+      const l = BLK[b].h * .5 * f, e = l * .7, x = tx * T, y = ty * T; q.moveTo(x, y); q.lineTo(x + T, y); q.lineTo(x + T + l, y + e); q.lineTo(x + T + l, y + T + e); q.lineTo(x + l, y + T + e); q.lineTo(x, y + T); q.closePath();
+    }
+    q.fill(); g.globalAlpha = .11; g.drawImage(c, X, Y, W, H);
+  }
+  g.restore();
+}
+// та же картинка темнее (сгорела) или светлее (попали). Раньше это делал ctx.filter, а он на каждом кадре тормозит
+function toned(i, k) {
+  const c = i.tone || (i.tone = {}); if (c[k]) return c[k]; const o = cnv(i.width, i.height), g = o.getContext('2d'); g.drawImage(i, 0, 0); if (k === 'lit') { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .8; g.drawImage(i, 0, 0); } else { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(8,8,9,.7)'; g.fillRect(0, 0, o.width, o.height); }
+  o.hd = i.hd; return c[k] = o;
+}
+// «Урал» с открытым кузовом: люди в кузове встают между машиной и ближним бортом. x, y — середина и низ колёс; URAL_BED — на сколько выше низа их ноги
+const URAL_BED = 27;
+for (const k of ['n_uralo', 'n_uralf']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
+function drawUral(L, x, y, sx, sy, { ride = true, dead, hit, q = 0 } = {}) {
+  const put = i => { if (i.width < 9) return; const o = dead ? toned(i, 'dark') : hit ? toned(i, 'lit') : i; ctx.drawImage(o, Math.round((x - sx - 52) * 2) / 2, y - sy - 47 + q, 104, 48); };
+  L.push([ride ? y - 50 : y, () => { P(ctx, 'rgba(0,0,0,.4)', x - 50 - sx, y - 3 - sy, 100, 5); put(OBJ.n_uralo); }]); if (ride) L.push([y + 1, () => put(OBJ.n_uralf)]);
 }
 
 // ---------- Лужи ----------
