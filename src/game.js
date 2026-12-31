@@ -634,6 +634,7 @@ function damage(c, dmg, b) {
   if (S.final && S.final.ride && c === S.player) dmg *= b.blast ? .15 : .3; // борта кузова: увернуться там нельзя
   if (b.src === FIN_MORT) { if (c.ally) return; if (c === S.player) dmg *= .3; c.byMort = S.t; } // мина на мосту; своих не валит, иначе герой только и бегает их поднимать
   if (S.grom && b.src === S.grom.V.shellBy && c === S.player) dmg *= .6; // снаряд БТР: больно, но не насмерть
+  if (S.grom && S.grom.boom && c === S.player) dmg *= .1; // БТР взрывается тремя взрывами сразу: героя оглушит, но не убьёт в миг победы
   if (S.train && S.train.gun && c === S.player) dmg *= .35; // за бронёй башни
   if (S.heli && S.heli.on && c === S.player && b.gun !== 'grenade') dmg *= HL.bags; // мешки вокруг «Утёса»
   if (c === S.friend) { friendHit(c, b); return; }
