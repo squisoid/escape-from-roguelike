@@ -51,11 +51,12 @@ function rrFoe(e, dt) {
   const p = S.player, on = RR.foe === 'all' || RR.foe === e.where, wd = WEAPONS[e.weapon.id], toP = Math.atan2(p.y - e.y, p.x - e.x);
   turnTo(e, toP, dt); raiseTo(e, on, dt); if (!on) { e.left = 0; return; }
   if (e.cool > 0) return;
-  if (!e.left) e.left = wd.auto ? 3 + Math.random() * 5 | 0 : 1 + Math.random() * 2 | 0;
+  if (!e.left) e.left = wd.auto ? 3 + Math.random() * 3 | 0 : 1 + Math.random() * 2 | 0;
+  // темп — как у врагов в игре (updateEnemy): очередь в 1.4 раза реже, чем у героя
   // большинство пуль проходит рядом с героем: так слышно и выстрел, и пролёт
   const d = dist(e, p), side = (Math.random() < .5 ? -1 : 1) * (6 + Math.random() * 12);
   e.aim = toP; fire(e, toP + Math.atan2(Math.random() < .2 ? 0 : side, d), Object.assign({}, wd, { life: 4 }), wd.pellets > 1 ? .06 : .004);
-  e.cool = --e.left ? Math.max(e.cool, -.02) + wd.rate + (wd.auto ? 0 : .25) : 1.4 + Math.random() * 1.2;
+  e.cool = --e.left ? Math.max(e.cool, -.02) + (wd.auto ? wd.rate * 1.4 : wd.rate * 2.5 + Math.random() * .5) : 1.4 + Math.random() * 1.2;
 }
 
 // ---------- Звук ----------
@@ -118,7 +119,7 @@ function rrShot(id, h, quiet = 1) {
 // приглушить то, что ещё звучит от прошлого выстрела: L — [звук, за сколько секунд гаснет]
 function rrChoke(key, L, auto, at) { const t = at || SFX.ac.currentTime; for (const [g, k] of RR.last[key] || []) if (g) g.gain.setTargetAtTime(0, t + .01, auto ? k : .3); RR.last[key] = L; }
 // Когда звучать выстрелу очереди: игра стреляет на границе кадра, и промежутки гуляют на 10–20 мс. Здесь они ровные, по темпу оружия
-function rrWhen(key, id) { const t = SFX.ac.currentTime, W = WEAPONS[id], K = 'w' + key, was = RR.last[K], next = was && was.id === id ? was.t + W.rate : 0; const i = W.auto && Math.abs(t - next) < .035 ? next : t; RR.last[K] = { id, t: i }; return W.auto ? Math.max(t, i + .016) : t; }
+function rrWhen(key, id) { const t = SFX.ac.currentTime, W = WEAPONS[id], K = 'w' + key, was = RR.last[K], next = was && was.id === id ? was.t + W.rate * (key === 'me' ? 1 : 1.4) : 0; const i = W.auto && Math.abs(t - next) < .035 ? next : t; RR.last[K] = { id, t: i }; return W.auto ? Math.max(t, i + .016) : t; }
 function rrImpact(mat, h) {
   const v = RR.pick.imp; if (v === '0' || !RR.ready) return RR.old.impact.call(SFX, mat, h);
   if (h.v <= 0 || !SFX.rare(mat, .035)) return;
