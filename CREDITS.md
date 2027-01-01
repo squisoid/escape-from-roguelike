@@ -35,6 +35,8 @@ Recordings are cut, level-matched and packed as MP3 into `src/sfx-data.js` by `t
 
 Variants to choose from, built by `tools/range_sfx.py`. Gun variants А and Б: The Free Firearm Sound Library (CC0, see above). The rest are CC0 recordings from freesound.org: aust_paul (#30932); kevinkace (#66780); EchoCinematics (#132901); haydensayshi123 (#138680); duesto (#156073); AnthonyChan0 (#159710); deleted_user_2104797 (#164472, #325274); gattoangus (#217805); Stereo Surgeon (#262516); worthahep88 (#319222, #319229); dslrguide (#321478); qubodup (#332058); mickyman5000 (#340495); aerror (#350750); wilhellboy (#351371); Pól (#385938); morganpurkis (#390663); deleted_user_6479820 (#394099); janbezouska (#399183); u1769092 (#423301); jackthemurray (#429402); NeoSpica (#434146); Deathscyp (#443293); bananplyte (#452155); leonelmail (#504626); danlucaz (#517744); SciFiSounds (#529925); Sheyvan (#569723); dichardson (#570977); craigsmith (#675833); discofield (#711656); Sadiquecat (#739466); serøutōnin--deprivəd (#855841, #855842, #855843, #882745); SignatureSoundsOrg (#876004, #876005); harrisonlace (#886465).
 
+Variant «Тарков» (`src/range-tark.js`, built by `tools/range_tark.py`) uses the same library and more CC0 recordings from freesound.org: straget (#410551, #410552); michorvath (#427597); SuperPhat (#432366); Resaural (#541164); DledeSOUND (#731942); SignatureSoundsOrg (#876002).
+
 # Voice
 
 Ded's radio lines in the prologue (`voice/`) are AI-generated speech: Gemini 3.8 Flash TTS in Google AI Studio, voice "Milo". The radio effect is added by `tools/radio_voice.py`.

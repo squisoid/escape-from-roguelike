@@ -2,8 +2,8 @@
 // Вход: ?test=range или кнопка «Звуковой тир» у станции «Тир» в тестовой игре (src/testsave.js). Сейв не меняется.
 // Записи вариантов лежат в src/range-data.js и грузятся только при входе. Здесь же подменяются SFX.shot, impact, whiz и hit; при выходе из тира всё возвращается.
 // Когда Paul выберет звуки: перенести выбранное в src/sfx.js и sfx-data.js, а этот файл и range-data.js можно удалить.
-const RR_VARS = { 0: 'Сейчас', A: 'А', B: 'Б', C: 'В' };
-const RR_SHOT = { 0: 'как в игре', A: 'живая запись и раскат', B: 'она же, но тяжелее', C: 'другие записи' };
+const RR_VARS = { 0: 'Сейчас', A: 'А', B: 'Б', C: 'В', T: 'Тарков' };
+const RR_SHOT = { 0: 'как в игре', A: 'живая запись и раскат', B: 'она же, но тяжелее', C: 'другие записи', T: 'плотный удар, затвор, раскат улицы' };
 const RR_IMP = { 0: 'как в игре', A: 'чёткие', B: 'тяжёлые' }, RR_WHIZ = { 0: 'как в игре', A: 'пролёт', B: 'пролёт со свистом', C: 'хлопок' };
 // оружие → [запись для А и Б, скорость, запись для В, скорость]
 const RR_GUN = {
@@ -62,7 +62,8 @@ function rrFoe(e, dt) {
 function rrLoad() {
   if (RR.ready || RR.busy) return; RR.busy = true;
   const s = document.createElement('script'); s.src = 'src/range-data.js?v=' + (document.querySelector('script[src*="game.js"]').src.split('v=')[1] || ''); s.onerror = () => { RR.busy = false; RR.err = true; rrPanel(); };
-  s.onload = async () => {
+  s.onload = () => { const q = document.createElement('script'); q.src = s.src.replace('range-data', 'range-tark'); q.onerror = s.onerror; q.onload = decode; document.head.appendChild(q); };
+  const decode = async () => {
     SFX.init(); // до первого щелчка браузер держит звук на паузе, но раскодировать записи уже можно
     await Promise.all(Object.keys(RANGE_DATA).map(k => { const b = atob(RANGE_DATA[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
       return SFX.ac.decodeAudioData(u.buffer).then(buf => { const d = buf.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; RR.buf[k] = { b: buf, at: Math.max(0, i / buf.sampleRate - .001) }; }); }));
@@ -72,9 +73,12 @@ function rrLoad() {
 }
 // громкость начала записи: варианты подгоняются под нынешний звук, чтобы не выигрывал тот, что просто громче
 function rrLoud(B) { if (B.l) return B.l; const d = B.b.getChannelData(0), a = B.at * B.b.sampleRate | 0, n = Math.min(d.length - a, .25 * B.b.sampleRate | 0); let s = 0; for (let i = 0; i < n; i++) s += d[a + i] * d[a + i]; return B.l = Math.sqrt(s / n); }
+// «Тарков»: громкость по калибру, а не по нынешнему звуку. Плотная запись при равной громкости казалась бы слабее
+const RR_LOUD = { pistol: .11, smg: .115, ar: .155, rifle: .185, mg: .17, shotgun: .18, val: .11, deagle: .155, akm: .165 };
 function rrGain(id, v) {
   const key = id + v; if (RR.gains[key]) return RR.gains[key];
   const [n, , vol] = GUN_SND[id], now = SFX.buf[n + 0], G = RR_GUN[id]; if (!now) return .6;
+  if (v === 'T') return RR.gains[key] = Math.min(1, (RR_LOUD[id] || RR_LOUD[WEAPONS[id].cls]) / rrLoud(RR.buf[`t_${id}_n0`]));
   const nw = v === 'C' ? rrLoud(RR.buf[G[2] + '_f0']) : Math.hypot(rrLoud(RR.buf[G[0] + '_n0']), .6 * rrLoud(RR.buf[G[0] + '_m0'])) * (v === 'B' ? 1.15 : 1);
   return RR.gains[key] = clamp(rrLoud(now) * vol / nw, .2, 1.25);
 }
@@ -86,10 +90,19 @@ function rrPlay(B, vol, o = {}) {
   for (const [type, f] of [['lowpass', o.lp], ['highpass', o.hp]]) if (f) { const k = a.createBiquadFilter(); k.type = type; k.frequency.value = f; k.Q.value = .5; q.connect(k); q = k; }
   q.connect(g); SFX.out(g, o.pan || 0, SFX.bus); s.start(t, B.at); if (o.cut) { g.gain.setTargetAtTime(0, t + o.cut * .3, o.cut * .25); s.stop(t + o.cut * 2); } return g;
 }
+const rrCur = id => RR.pick.shot[id] || 'T'; // пока не выбрано, звучит новый вариант
 function rrShot(id, h, quiet = 1) {
-  const v = RR.pick.shot[id] || '0', G = RR_GUN[id]; if (v === '0' || !RR.ready || !G) return RR.old.shot.call(SFX, id, h, quiet);
+  const v = rrCur(id), G = RR_GUN[id]; if (v === '0' || !RR.ready || !G) return RR.old.shot.call(SFX, id, h, quiet);
   const n = h ? h.v : 1; if (n <= 0) return;
-  const C = v === 'C', vol = .85 * rrGain(id, v), r = (C ? G[3] : G[1]) * (.985 + Math.random() * .03), pan = h ? h.pan : 0, muff = h && h.muff, out = [];
+  const C = v === 'C', r0 = .985 + Math.random() * .03, vol = .85 * rrGain(id, v), r = (C ? G[3] : G[1]) * (.985 + Math.random() * .03), pan = h ? h.pan : 0, muff = h && h.muff, out = [];
+  if (v === 'T') {
+    const q = quiet < 1, k = 't_' + id, tail = RANGE_TAIL[id], far = h ? 1 - n : 0;
+    if (q) { rrPlay(rrTake(k + '_n'), vol * .5 * (h ? .7 * n * n + .1 * n : 1), { rate: r0, pan, lp: muff ? 1200 : 4200, cut: .22 }); rrPlay(rrTake(k + '_t'), vol * .12 * n, { rate: r0, pan, lp: 1500 }); SFX.play('bolt', vol * .2 * n * n, { rate: 1.6, pan, cut: .12 }); return; }
+    // вблизи — удар и раскат, с расстоянием удар уступает записи издали; за стеной остаётся глухой раскат
+    const hit = rrPlay(rrTake(k + '_n'), vol * (h ? .75 * n * n * n * (muff ? .3 : 1) : 1), { rate: r0, pan, lp: h ? muff ? 1100 : 4000 + 16000 * n * n : 0 });
+    const ring = h ? rrPlay(rrTake(k + '_x'), vol * (.04 + .66 * n) * (muff ? .6 : 1) * Math.min(1, n * 5) * Math.min(1, .6 + far * .5), { rate: r0, pan: pan * .8, lp: muff ? 900 : 3500 + 12000 * n }) : rrPlay(rrTake(k + '_t'), vol * tail, { rate: r0 });
+    rrChoke(h ? 'foe' + Math.round(pan * 4) : 'me', [[hit, .07], [ring, .14]], WEAPONS[id].auto); return;
+  }
   if (quiet < 1) { rrPlay(rrTake(C ? G[2] + '_f' : G[0] + '_n'), vol * .5 * (h ? .6 * n * n + .12 * n : 1), { rate: r * 1.1, pan, lp: muff ? 1200 : 3200, cut: .09 }); SFX.play('bolt', vol * .22 * n * n, { rate: 1.5, pan, cut: .12 }); return; }
   if (C) out.push(rrPlay(rrTake(G[2] + '_f'), vol * (h ? .6 * n * n + .15 * n : 1), { rate: r, pan, lp: h ? muff ? 1500 : 2500 + 16000 * n * n : 0 }));
   else {
@@ -100,8 +113,10 @@ function rrShot(id, h, quiet = 1) {
     if (B) out.push(rrPlay(rrTake(G[0] + '_m'), vol * 1.1 * far, { rate: .72 * r, pan: pan * .5, lp: 170 }));
   }
   // в очереди раскат прошлого выстрела гаснет под новым, иначе всё сливается в гул
-  const key = h ? 'foe' + Math.round(pan * 4) : 'me', t = SFX.ac.currentTime, auto = WEAPONS[id].auto; for (const g of RR.last[key] || []) if (g) g.gain.setTargetAtTime(0, t + .01, auto ? .09 : .3); RR.last[key] = out;
+  rrChoke(h ? 'foe' + Math.round(pan * 4) : 'me', out.map(g => [g, .09]), WEAPONS[id].auto);
 }
+// приглушить то, что ещё звучит от прошлого выстрела: L — [звук, за сколько секунд гаснет]
+function rrChoke(key, L, auto) { const t = SFX.ac.currentTime; for (const [g, k] of RR.last[key] || []) if (g) g.gain.setTargetAtTime(0, t + .01, auto ? k : .3); RR.last[key] = L; }
 function rrImpact(mat, h) {
   const v = RR.pick.imp; if (v === '0' || !RR.ready) return RR.old.impact.call(SFX, mat, h);
   if (h.v <= 0 || !SFX.rare(mat, .035)) return;
@@ -118,10 +133,6 @@ function rrHook() {
 
 // ---------- Панель ----------
 function rrSave() { try { localStorage.setItem('efr-range', JSON.stringify(RR.pick)); } catch (e) { /* без памяти браузера выбор живёт до перезагрузки */ } rrPanel(); }
-function rrSummary() {
-  const by = {}; for (const id in RR.pick.shot) (by[RR.pick.shot[id]] = by[RR.pick.shot[id]] || []).push(ITEMS[id].name);
-  return [...Object.keys(RR_VARS).filter(v => by[v]).map(v => `${RR_VARS[v]}: ${by[v].join(', ')}`), `Попадания: ${RR_VARS[RR.pick.imp]}`, `Пули мимо: ${RR_VARS[RR.pick.whiz]}`].join('\n');
-}
 function rrStep(id, d) { const L = Object.keys(RR_GUN); return L[(L.indexOf(id) + d + L.length) % L.length]; }
 function rrPanel() {
   let el = $('rrp'); if (!el) {
@@ -130,26 +141,25 @@ function rrPanel() {
     el.addEventListener('click', e => { const b = e.target.closest('[data-rr]'); if (b) rrAct(...b.dataset.rr.split(':')); });
   }
   const row = (act, V, cur) => `<div class="rrb">${Object.keys(V).map(v => `<button data-rr="${act}:${v}" class="${cur === v ? 'on' : ''}">${act === 'foe' ? V[v] : RR_VARS[v]}</button>`).join('')}</div>${act === 'foe' ? '' : `<i>${V[cur]}</i>`}`;
-  const gun = (act, id) => `<div class="rrg"><button data-rr="${act}:-1">◄</button><b>${ITEMS[id].name}</b><button data-rr="${act}:1">►</button></div>`, cur = id => RR.pick.shot[id] || '0';
+  const gun = (act, id) => `<div class="rrg"><button data-rr="${act}:-1">◄</button><b>${ITEMS[id].name}</b><button data-rr="${act}:1">►</button></div>`, done = Object.keys(RR_GUN).filter(id => RR.pick.shot[id]).length, cur = rrCur;
   el.innerHTML = `<h3>Звуковой тир</h3>${RR.err ? '<p>Записи не загрузились, обнови страницу.</p>' : RR.ready ? '' : '<p>Загружаю записи…</p>'}
-    <h4>Моё оружие <small>колесо мыши</small></h4>${gun('gun', RR.gun)}<h4>Его выстрел <small>клавиши 1–4</small></h4>${row('shot', RR_SHOT, cur(RR.gun))}<button class="rrw" data-rr="all">Этот вариант всему оружию</button>
+    <h4>Моё оружие <small>колесо мыши</small></h4>${gun('gun', RR.gun)}<h4>Его выстрел <small>клавиши 1–5</small></h4>${row('shot', RR_SHOT, cur(RR.gun))}<button class="rrw" data-rr="all">Этот вариант всему оружию</button>
     <h4>В меня стреляют</h4>${row('foe', RR_FOES, RR.foe)}${gun('fgun', RR.foeGun)}${row('fshot', RR_SHOT, cur(RR.foeGun))}
     <h4>Попадания</h4>${row('imp', RR_IMP, RR.pick.imp)}<h4>Пули мимо меня</h4>${row('whiz', RR_WHIZ, RR.pick.whiz)}
-    <div class="rrb end"><button data-rr="copy">${RR.copied ? 'Скопировано' : 'Скопировать мой выбор'}</button><button data-rr="exit">На базу</button></div>`;
+    <p class="sv">Выбор сохраняется сам: ${done} из ${Object.keys(RR_GUN).length}</p><div class="rrb end"><button data-rr="exit">На базу</button></div>`;
   rrFit();
 }
 // панель видна целиком в любом окне: не влезла по высоте — уменьшается, прокрутки нет
 function rrFit() { const el = $('rrp'); if (!el) return; el.style.zoom = ''; const b = el.getBoundingClientRect().bottom, k = (innerHeight - 6) / b; if (k < 1) el.style.zoom = UI * k; }
 addEventListener('resize', rrFit);
 function rrAct(a, v) {
-  if (!S.rr) return; RR.copied = false; const P = RR.pick;
+  if (!S.rr) return; const P = RR.pick;
   if (a === 'gun') { rrGun(rrStep(RR.gun, +v)); rrPanel(); } else if (a === 'fgun') { rrFoeGun(rrStep(RR.foeGun, +v)); rrPanel(); } else if (a === 'foe') { RR.foe = v; rrPanel(); }
-  else if (a === 'shot') { P.shot[RR.gun] = v; rrSave(); } else if (a === 'fshot') { P.shot[RR.foeGun] = v; rrSave(); } else if (a === 'all') { const k = P.shot[RR.gun] || '0'; for (const id in RR_GUN) P.shot[id] = k; rrSave(); }
+  else if (a === 'shot') { P.shot[RR.gun] = v; rrSave(); } else if (a === 'fshot') { P.shot[RR.foeGun] = v; rrSave(); } else if (a === 'all') { const k = rrCur(RR.gun); for (const id in RR_GUN) P.shot[id] = k; rrSave(); }
   else if (a === 'imp' || a === 'whiz') { P[a] = v; rrSave(); }
-  else if (a === 'copy') { const t = rrSummary(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { RR.copied = true; if (S.rr) rrPanel(); }, () => prompt('Скопируй текст:', t)); }
   else if (a === 'exit') startScene('base');
 }
-function rrKey(code) { const v = { Digit1: '0', Digit2: 'A', Digit3: 'B', Digit4: 'C' }[code]; if (!v) return false; rrAct('shot', v); return true; }
+function rrKey(code) { const v = { Digit1: '0', Digit2: 'A', Digit3: 'B', Digit4: 'C', Digit5: 'T' }[code]; if (!v) return false; rrAct('shot', v); return true; }
 addEventListener('wheel', e => { if (S && S.rr && !screenOn && !S.ui && e.deltaY && !(e.target.closest && e.target.closest('#rrp'))) rrAct('gun', e.deltaY > 0 ? 1 : -1); });
 // подписи под целями
 function rrMarks(sx, sy) {
