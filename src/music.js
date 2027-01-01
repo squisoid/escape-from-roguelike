@@ -29,7 +29,7 @@ const MUSIC = {
   scene(kind) {
     this.want = kind;
     if (!this.ready) return;
-    const name = kind === 'raid' ? this.TRACKS[typeof S !== 'undefined' && S && S.loc] || 'zone' : this.TRACKS[kind] || null;
+    const name = kind === 'raid' && typeof S !== 'undefined' && S && S.loc === 'range' ? null : kind === 'raid' ? this.TRACKS[typeof S !== 'undefined' && S && S.loc] || 'zone' : this.TRACKS[kind] || null;
     if (name === this.cur) return;
     this.cur = name; this.vol = this.VOL[kind === 'base' ? 'base' : 'raid'];
     this.start(name, this.FADE);
