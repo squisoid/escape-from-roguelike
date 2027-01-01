@@ -632,7 +632,7 @@ function updateBullets(dt) {
 }
 function damage(c, dmg, b) {
   if (S.chase && c === S.player) { heroShield(dmg, b); return; }
-  if (S.rr) { c.flash = 0.08; SFX.hit(); return; } // в звуковом тире никто не ранен
+  if (S.rr) { c.flash = 0.08; SFX.hit(c); return; } // в звуковом тире никто не ранен
   if (S.final && S.final.ride && c === S.player) dmg *= b.blast ? .15 : .3; // борта кузова: увернуться там нельзя
   if (b.src === FIN_MORT) { if (c.ally) return; if (c === S.player) dmg *= .3; c.byMort = S.t; } // мина на мосту; своих не валит, иначе герой только и бегает их поднимать
   if (S.grom && b.src === S.grom.V.shellBy && c === S.player) dmg *= .6; // снаряд БТР: больно, но не насмерть
@@ -653,7 +653,7 @@ function damage(c, dmg, b) {
   }
   const real = Math.min(dmg, Math.max(0, c.hp));
   if (c.team === 0) { S.st.taken += real; S.killer = b.src; } else if (b.team === 0) { const g = gunSt(b.gun); if (!b.barrel) { S.st.hits++; g.hits++; } S.st.dmg += real; g.dmg += real; S.lastGun = b.gun; }
-  c.hp -= dmg; c.byBarrel = b.barrel; c.flash = 0.08; SFX.hit(); if (c.sure && c.hp <= 0) c.hp = 1; // засада пролога успевает выстрелить
+  c.hp -= dmg; c.byBarrel = b.barrel; c.flash = 0.08; SFX.hit(c); if (c.sure && c.hp <= 0) c.hp = 1; // засада пролога успевает выстрелить
   for (let k = 0; k < 6; k++) S.parts.push({ k: 'blood', x: c.x, y: c.y, z: 8, vx: b.vx * .08 + (Math.random() - .5) * 50, vy: b.vy * .08 + (Math.random() - .5) * 30, vz: 20 + Math.random() * 40, t: 0.6 });
   puff(c.x + b.vx * .01, c.y, 9, '#7a1a1a', 2, 0.3, b.vx * .05, 0.5);
   bloodDecal(S.ground, c.x + b.vx * .02, c.y + b.vy * .02, false);

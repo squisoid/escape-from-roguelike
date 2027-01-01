@@ -4,7 +4,7 @@
 // Когда Paul выберет звуки: перенести выбранное в src/sfx.js и sfx-data.js, а этот файл и range-data.js можно удалить.
 const RR_VARS = { 0: 'Сейчас', A: 'А', B: 'Б', C: 'В', T: 'Тарков' };
 const RR_SHOT = { 0: 'как в игре', A: 'живая запись и раскат', B: 'она же, но тяжелее', C: 'другие записи', T: 'плотный удар, затвор, раскат улицы' };
-const RR_IMP = { 0: 'как в игре', A: 'чёткие', B: 'тяжёлые' }, RR_WHIZ = { 0: 'как в игре', A: 'пролёт', B: 'пролёт со свистом', C: 'хлопок' };
+const RR_IMP = { 0: 'как в игре', A: 'чёткие', B: 'тяжёлые' }, RR_SUP = { 0: 'как в игре', A: 'настоящая запись с глушителем', B: 'хлопок газов и затвор' }, RR_HE = { 0: 'как в игре', A: 'плотный шлепок', B: 'мокрый', C: 'глухой и тяжёлый' }, RR_HM = { 0: 'как в игре', A: 'глухой удар в грудь', B: 'резкий и мокрый', C: 'удар и стон' }, RR_WHIZ = { 0: 'как в игре', A: 'пролёт', B: 'пролёт со свистом', C: 'хлопок' };
 // оружие → [запись для А и Б, скорость, запись для В, скорость]
 const RR_GUN = {
   pm: ['pm', 1, 'pm', 1], aps: ['aps', 1, 'pm', 1.06], deagle: ['m44', .9, 'pm', .74], kedr: ['smg', 1.06, 'smg', 1], bizon: ['smg', .96, 'smg', .94], mp5: ['mp5', 1, 'smg', 1.07], ump: ['c45', 1, 'smg', .87],
@@ -12,7 +12,7 @@ const RR_GUN = {
   sks: ['sks', 1, 'akm', 1.06], svd: ['svd', 1, 'svd', 1], mosin: ['mosin', 1, 'mosin', 1], mp133: ['m12', 1, 'shot', 1], saiga: ['moss', 1, 'shot', 1.05], toz: ['nova', 1, 'shot', .95], obrez: ['nova', .92, 'shot', .9],
 };
 const RR_FOES = { off: 'Нет', near: 'Вблизи', far: 'Издали', wall: 'За стеной', all: 'Все' };
-const RR = { buf: {}, ready: false, pick: { shot: {}, imp: '0', whiz: '0' }, gun: 'ak74', foeGun: 'akm', foe: 'off', old: null, last: {}, gains: {} };
+const RR = { buf: {}, ready: false, pick: { shot: {}, imp: '0', whiz: '0', sup: 'A', he: 'A', hm: 'A' }, gun: 'ak74', foeGun: 'akm', foe: 'off', tab: 'guns', old: null, last: {}, gains: {} };
 try { const s = JSON.parse(localStorage.getItem('efr-range') || 'null'); if (s) Object.assign(RR.pick, s); } catch (e) { /* выбора ещё нет */ }
 
 // ---------- Карта ----------
@@ -42,8 +42,11 @@ function rrStart() {
 function rrLeave() {
   const el = $('rrp'); if (el) el.remove(); if (RR.old) { Object.assign(SFX, RR.old); RR.old = null; }
 }
-function rrGun(id) { RR.gun = id; S.rr.gun = { id, mods: {} }; S.rr.gun.mag = magOf(S.rr.gun); syncHand(); S.player.reload = S.player.raise = 0; }
-function rrFoeGun(id) { RR.foeGun = id; for (const e of Object.values(S.rr.foes)) { e.weapon = { id, mods: {} }; e.weapon.mag = magOf(e.weapon); e.left = 0; } }
+// глушитель, который подходит этому стволу в игре; у «Вала» он встроен
+function rrSup(id) { return Object.keys(ITEMS).find(k => ITEMS[k].fam === 'sup' && modFits(id, k)); }
+function rrMods(id, on) { const k = on && rrSup(id); return k ? { [ITEMS[k].slot]: k } : {}; }
+function rrGun(id) { RR.gun = id; S.rr.gun = { id, mods: rrMods(id, RR.sup) }; S.rr.gun.mag = magOf(S.rr.gun); syncHand(); S.player.reload = S.player.raise = 0; }
+function rrFoeGun(id) { RR.foeGun = id; for (const e of Object.values(S.rr.foes)) { e.weapon = { id, mods: rrMods(id, RR.fsup) }; e.weapon.mag = magOf(e.weapon); e.left = 0; } }
 
 // ---------- Стрелки ----------
 function updateRR(dt) { const p = S.player; S.timer = 3600; p.food = p.water = 100; p.hp = p.max; p.bleed = false; }
@@ -63,7 +66,8 @@ function rrFoe(e, dt) {
 function rrLoad() {
   if (RR.ready || RR.busy) return; RR.busy = true;
   const s = document.createElement('script'); s.src = 'src/range-data.js?v=' + (document.querySelector('script[src*="game.js"]').src.split('v=')[1] || ''); s.onerror = () => { RR.busy = false; RR.err = true; rrPanel(); };
-  s.onload = () => { const q = document.createElement('script'); q.src = s.src.replace('range-data', 'range-tark'); q.onerror = s.onerror; q.onload = decode; document.head.appendChild(q); };
+  const next = (n, f) => () => { const q = document.createElement('script'); q.src = s.src.replace('range-data', n); q.onerror = s.onerror; q.onload = f; document.head.appendChild(q); };
+  s.onload = () => next('range-tark', next('range-extra', decode))();
   const decode = async () => {
     SFX.init(); // до первого щелчка браузер держит звук на паузе, но раскодировать записи уже можно
     await Promise.all(Object.keys(RANGE_DATA).map(k => { const b = atob(RANGE_DATA[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
@@ -93,6 +97,7 @@ function rrPlay(B, vol, o = {}) {
 }
 const rrCur = id => RR.pick.shot[id] || 'T'; // пока не выбрано, звучит новый вариант
 function rrShot(id, h, quiet = 1) {
+  if (quiet < 1 && RR.ready && RR.pick.sup !== '0' && RR.buf[`sa_${id}_n0`]) return rrQuiet(id, h);
   const v = rrCur(id), G = RR_GUN[id]; if (v === '0' || !RR.ready || !G) return RR.old.shot.call(SFX, id, h, quiet);
   const n = h ? h.v : 1; if (n <= 0) return;
   const C = v === 'C', r0 = v === 'T' ? .996 + Math.random() * .008 : .985 + Math.random() * .03, vol = .85 * rrGain(id, v), r = (C ? G[3] : G[1]) * (.985 + Math.random() * .03), pan = h ? h.pan : 0, muff = h && h.muff, out = [];
@@ -116,6 +121,20 @@ function rrShot(id, h, quiet = 1) {
   // в очереди раскат прошлого выстрела гаснет под новым, иначе всё сливается в гул
   rrChoke(h ? 'foe' + Math.round(pan * 4) : 'me', out.map(g => [g, .09]), WEAPONS[id].auto);
 }
+// выстрел с глушителем: вблизи хлопок и затвор, с расстоянием быстро теряется
+const RR_QLOUD = { ar: .07, rifle: .075, pistol: .052, smg: .05, val: .05 };
+function rrQuiet(id, h) {
+  const n = h ? h.v : 1; if (n <= 0) return; const k = `s${RR.pick.sup.toLowerCase()}_${id}_n`, key = h ? 'foe' + Math.round(h.pan * 4) : 'me', at = rrWhen(key, id), K = 'q' + k;
+  const g = RR.gains[K] || (RR.gains[K] = Math.min(1, .85 * (RR_QLOUD[id] || RR_QLOUD[WEAPONS[id].cls]) / rrLoud(RR.buf[k + 0])));
+  rrChoke(key, [[rrPlay(rrTake(k), g * (h ? .8 * n * n + .1 * n : 1), { rate: .996 + Math.random() * .008, at, pan: h ? h.pan : 0, lp: h ? h.muff ? 1200 : 3500 + 15000 * n * n : 0 }), .05]], WEAPONS[id].auto, at);
+}
+// попадание по телу: свой звук у врага (с расстоянием тише) и у героя
+function rrHit(c) {
+  const me = !c || c === S.player, v = RR.pick[me ? 'hm' : 'he']; if (v === '0' || !RR.ready) return RR.old.hit.call(SFX, c);
+  if (!SFX.rare(me ? 'hitm' : 'hite', .045)) return;
+  const h = me ? { v: 1, pan: 0 } : hear(c.x, c.y, 520); rrPlay(rrTake(`h_${me ? 'm' : 'e'}${v.toLowerCase()}`), me ? .85 : .75 * h.v ** 1.3, { pan: h.pan, rate: .94 + Math.random() * .12, lp: h.muff ? 1700 : 0 });
+  if (me && v === 'C' && SFX.rare('oof', 1.1)) rrPlay(rrTake('h_oof'), .3, { rate: .95 + Math.random() * .08, at: SFX.ac.currentTime + .05 });
+}
 // приглушить то, что ещё звучит от прошлого выстрела: L — [звук, за сколько секунд гаснет]
 function rrChoke(key, L, auto, at) { const t = at || SFX.ac.currentTime; for (const [g, k] of RR.last[key] || []) if (g) g.gain.setTargetAtTime(0, t + .01, auto ? k : .3); RR.last[key] = L; }
 // Когда звучать выстрелу очереди: игра стреляет на границе кадра, и промежутки гуляют на 10–20 мс. Здесь они ровные, по темпу оружия
@@ -131,7 +150,7 @@ function rrWhiz(pan) {
 }
 function rrHook() {
   if (RR.old) return; RR.old = { shot: SFX.shot, impact: SFX.impact, whiz: SFX.whiz, hit: SFX.hit };
-  Object.assign(SFX, { shot: rrShot, impact: rrImpact, whiz: rrWhiz, hit() { if (RR.pick.imp === '0' || !RR.ready) RR.old.hit.call(SFX); else rrImpact('flesh', { v: .9, pan: 0 }); } });
+  Object.assign(SFX, { shot: rrShot, impact: rrImpact, whiz: rrWhiz, hit: rrHit });
 }
 
 // ---------- Панель ----------
@@ -145,10 +164,15 @@ function rrPanel() {
   }
   const row = (act, V, cur) => `<div class="rrb">${Object.keys(V).map(v => `<button data-rr="${act}:${v}" class="${cur === v ? 'on' : ''}">${act === 'foe' ? V[v] : RR_VARS[v]}</button>`).join('')}</div>${act === 'foe' ? '' : `<i>${V[cur]}</i>`}`;
   const gun = (act, id) => `<div class="rrg"><button data-rr="${act}:-1">◄</button><b>${ITEMS[id].name}</b><button data-rr="${act}:1">►</button></div>`, done = Object.keys(RR_GUN).filter(id => RR.pick.shot[id]).length, cur = rrCur;
+  const sup = (act, id, on) => WEAPONS[id].quiet ? '<i>глушитель встроен, звук выбирай ниже</i>' : rrSup(id) ? `<button class="rrw${on ? ' on' : ''}" data-rr="${act}:x">${on ? 'Глушитель надет, снять' : 'Надеть глушитель'}</button>` : '<i>глушитель на него не ставится</i>';
   el.innerHTML = `<h3>Звуковой тир</h3>${RR.err ? '<p>Записи не загрузились, обнови страницу.</p>' : RR.ready ? '' : '<p>Загружаю записи…</p>'}
-    <h4>Моё оружие <small>колесо мыши</small></h4>${gun('gun', RR.gun)}<h4>Его выстрел <small>клавиши 1–5</small></h4>${row('shot', RR_SHOT, cur(RR.gun))}<button class="rrw" data-rr="all">Этот вариант всему оружию</button>
-    <h4>В меня стреляют</h4>${row('foe', RR_FOES, RR.foe)}${gun('fgun', RR.foeGun)}${row('fshot', RR_SHOT, cur(RR.foeGun))}
-    <h4>Попадания</h4>${row('imp', RR_IMP, RR.pick.imp)}<h4>Пули мимо меня</h4>${row('whiz', RR_WHIZ, RR.pick.whiz)}
+    <div class="rrb">${[['guns', 'Выстрелы'], ['hits', 'Попадания']].map(([t, n]) => `<button data-rr="tab:${t}" class="${RR.tab === t ? 'on' : ''}">${n}</button>`).join('')}</div>${RR.tab === 'guns' ? `
+    <h4>Моё оружие <small>колесо мыши</small></h4>${gun('gun', RR.gun)}<h4>Его выстрел <small>клавиши 1–5</small></h4>${row('shot', RR_SHOT, cur(RR.gun))}${sup('sup', RR.gun, RR.sup)}<button class="rrw" data-rr="all">Этот вариант всему оружию</button>
+    <h4>В меня стреляют</h4>${row('foe', RR_FOES, RR.foe)}${gun('fgun', RR.foeGun)}${row('fshot', RR_SHOT, cur(RR.foeGun))}${sup('fsup', RR.foeGun, RR.fsup)}
+    <h4>Звук глушителя</h4>${row('qs', RR_SUP, RR.pick.sup)}` : `
+    <h4>В меня стреляют</h4>${row('foe', RR_FOES, RR.foe)}
+    <h4>Попадание по врагу <small>стреляй по стрелкам</small></h4>${row('he', RR_HE, RR.pick.he)}<h4>Попадание по мне</h4>${row('hm', RR_HM, RR.pick.hm)}
+    <h4>Попадания в предметы</h4>${row('imp', RR_IMP, RR.pick.imp)}<h4>Пули мимо меня</h4>${row('whiz', RR_WHIZ, RR.pick.whiz)}`}
     <p class="sv">Выбор сохраняется сам: ${done} из ${Object.keys(RR_GUN).length}</p><div class="rrb end"><button data-rr="exit">На базу</button></div>`;
   rrFit();
 }
@@ -156,10 +180,11 @@ function rrPanel() {
 function rrFit() { const el = $('rrp'); if (!el) return; el.style.zoom = ''; const b = el.getBoundingClientRect().bottom, k = (innerHeight - 6) / b; if (k < 1) el.style.zoom = UI * k; }
 addEventListener('resize', rrFit);
 function rrAct(a, v) {
-  if (!S.rr) return; const P = RR.pick;
+  if (!S.rr) return; const P = RR.pick; if (a === 'tab') { RR.tab = v; rrPanel(); return; }
   if (a === 'gun') { rrGun(rrStep(RR.gun, +v)); rrPanel(); } else if (a === 'fgun') { rrFoeGun(rrStep(RR.foeGun, +v)); rrPanel(); } else if (a === 'foe') { RR.foe = v; rrPanel(); }
   else if (a === 'shot') { P.shot[RR.gun] = v; rrSave(); } else if (a === 'fshot') { P.shot[RR.foeGun] = v; rrSave(); } else if (a === 'all') { const k = rrCur(RR.gun); for (const id in RR_GUN) P.shot[id] = k; rrSave(); }
-  else if (a === 'imp' || a === 'whiz') { P[a] = v; rrSave(); }
+  else if (a === 'sup') { RR.sup = !RR.sup; rrGun(RR.gun); rrPanel(); } else if (a === 'fsup') { RR.fsup = !RR.fsup; rrFoeGun(RR.foeGun); rrPanel(); } else if (a === 'qs') { P.sup = v; rrSave(); }
+  else if (a === 'imp' || a === 'whiz' || a === 'he' || a === 'hm') { P[a] = v; rrSave(); }
   else if (a === 'exit') startScene('base');
 }
 function rrKey(code) { const v = { Digit1: '0', Digit2: 'A', Digit3: 'B', Digit4: 'C', Digit5: 'T' }[code]; if (!v) return false; rrAct('shot', v); return true; }

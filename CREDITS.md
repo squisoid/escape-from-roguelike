@@ -46,6 +46,15 @@ Variant «Тарков» (`src/range-tark.js`, built by `tools/range_tark.py`): 
 
 CC0: vabadus (#151071); AnthonyChan0 (#159710); Franki-01234 (#201670, #201671); AugustSandberg (#231243); straget (#410551, #410552); michorvath (#427597); Resaural (#541164); Kobrakon47 (#569309); SignatureSoundsOrg (#876002, #876005).
 
+Silencers and body hits in the range (`src/range-extra.js`, built by `tools/range_extra.py`), CC0 except two:
+
+| Sound | Recording | Author | License | Source |
+|---|---|---|---|---|
+| Wet layer of body hits | Blood Hits 1 (cut, filtered) | WillHiccups | [CC BY](https://creativecommons.org/licenses/by/3.0/) | https://freesound.org/people/WillHiccups/sounds/104042/ |
+| Body of heavy hits | Heavy Impacts (cut, filtered) | RICHERlandTV | [CC BY](https://creativecommons.org/licenses/by/4.0/) | https://freesound.org/people/RICHERlandTV/sounds/232358/ |
+
+CC0: qubodup (#182815), Clutvh (#627087), DSPena (#241950), BarryTheWhite (#396345), u1769092 (#423301), qdo (#528732).
+
 # Voice
 
 Ded's radio lines in the prologue (`voice/`) are AI-generated speech: Gemini 3.8 Flash TTS in Google AI Studio, voice "Milo". The radio effect is added by `tools/radio_voice.py`.
