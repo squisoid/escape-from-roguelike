@@ -279,7 +279,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function update(dt) {
-  S.t += dt; touchTick(dt); stormTick(dt);
+  S.t += dt; touchTick(dt); stormTick(dt); dayTick(dt);
   const p = S.player;
   if (!p.dead) updatePlayer(p, dt);
   for (const e of S.enemies) if (!e.dead) updateEnemy(e, dt);
@@ -2368,7 +2368,8 @@ function renderFog(sx, sy) {
   const p = S.player; if (S.kind === 'base' || p.dead || S.chase || S.sn) return;
   const R = S.fogEv ? 150 : 300, px = p.x - sx, py = p.y - 4 - sy;
   fctx.globalCompositeOperation = 'source-over'; fctx.clearRect(0, 0, VW, VH);
-  fctx.fillStyle = S.fogEv ? 'rgba(110,116,122,.7)' : 'rgba(3,5,9,.3)'; fctx.fillRect(0, 0, VW, VH);
+  const fk = clamp(1 - (S.ambient - 0.18) * 1.1, 0.35, 1); // ночью туман темнее
+  fctx.fillStyle = S.fogEv ? `rgba(${110 * fk | 0},${116 * fk | 0},${122 * fk | 0},.7)` : 'rgba(3,5,9,.3)'; fctx.fillRect(0, 0, VW, VH);
   fctx.globalCompositeOperation = 'destination-out';
   const g = fctx.createRadialGradient(px, py, R * 0.55, px, py, R); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
   // лучи считаются точно по сетке (без ступенек), дальность сглаживается во времени, край размыт
@@ -2438,7 +2439,7 @@ function otherTorches(sx, sy) {
 function renderLights(sx, sy) {
   const bolt = stormLight(), a = S.ambient * (1 - bolt * .85); // молния на миг прогоняет темноту
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, VW, VH);
-  lctx.fillStyle = `rgba(5,9,20,${a})`; lctx.fillRect(0, 0, VW, VH);
+  lctx.fillStyle = `rgba(${S.tint || '5,9,20'},${a})`; lctx.fillRect(0, 0, VW, VH);
   lctx.globalCompositeOperation = 'destination-out';
   const hole = (g2, x, y, r, s, col) => { const g = g2.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col ? `rgba(${col},${s})` : `rgba(0,0,0,${s})`); g.addColorStop(1, col ? `rgba(${col},0)` : 'rgba(0,0,0,0)'); g2.fillStyle = g; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.fill(); };
   const vis = l => l.x - sx > -l.r && l.x - sx < VW + l.r && l.y - sy > -l.r && l.y - sy < VH + l.r;
