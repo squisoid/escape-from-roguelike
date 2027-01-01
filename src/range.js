@@ -55,7 +55,7 @@ function rrFoe(e, dt) {
   // большинство пуль проходит рядом с героем: так слышно и выстрел, и пролёт
   const d = dist(e, p), side = (Math.random() < .5 ? -1 : 1) * (6 + Math.random() * 12);
   e.aim = toP; fire(e, toP + Math.atan2(Math.random() < .2 ? 0 : side, d), Object.assign({}, wd, { life: 4 }), wd.pellets > 1 ? .06 : .004);
-  e.cool = --e.left ? wd.rate + (wd.auto ? 0 : .25) : 1.4 + Math.random() * 1.2;
+  e.cool = --e.left ? Math.max(e.cool, -.02) + wd.rate + (wd.auto ? 0 : .25) : 1.4 + Math.random() * 1.2;
 }
 
 // ---------- Звук ----------
@@ -86,7 +86,7 @@ function rrGain(id, v) {
 function rrTake(base) { let n = 0; while (RR.buf[base + n]) n++; let i = Math.random() * n | 0; if (n > 1 && i === RR.last[base]) i = (i + 1) % n; RR.last[base] = i; return RR.buf[base + i]; }
 function rrPlay(B, vol, o = {}) {
   const a = SFX.ac; if (!a || !B || vol < .004) return null;
-  const t = a.currentTime, s = a.createBufferSource(), g = a.createGain(); let q = s; s.buffer = B.b; s.playbackRate.value = o.rate || 1; g.gain.setValueAtTime(vol, t);
+  const t = o.at || a.currentTime, s = a.createBufferSource(), g = a.createGain(); let q = s; s.buffer = B.b; s.playbackRate.value = o.rate || 1; g.gain.setValueAtTime(vol, t);
   for (const [type, f] of [['lowpass', o.lp], ['highpass', o.hp]]) if (f) { const k = a.createBiquadFilter(); k.type = type; k.frequency.value = f; k.Q.value = .5; q.connect(k); q = k; }
   q.connect(g); SFX.out(g, o.pan || 0, SFX.bus); s.start(t, B.at); if (o.cut) { g.gain.setTargetAtTime(0, t + o.cut * .3, o.cut * .25); s.stop(t + o.cut * 2); } return g;
 }
@@ -94,14 +94,14 @@ const rrCur = id => RR.pick.shot[id] || 'T'; // пока не выбрано, з
 function rrShot(id, h, quiet = 1) {
   const v = rrCur(id), G = RR_GUN[id]; if (v === '0' || !RR.ready || !G) return RR.old.shot.call(SFX, id, h, quiet);
   const n = h ? h.v : 1; if (n <= 0) return;
-  const C = v === 'C', r0 = .985 + Math.random() * .03, vol = .85 * rrGain(id, v), r = (C ? G[3] : G[1]) * (.985 + Math.random() * .03), pan = h ? h.pan : 0, muff = h && h.muff, out = [];
+  const C = v === 'C', r0 = v === 'T' ? .996 + Math.random() * .008 : .985 + Math.random() * .03, vol = .85 * rrGain(id, v), r = (C ? G[3] : G[1]) * (.985 + Math.random() * .03), pan = h ? h.pan : 0, muff = h && h.muff, out = [];
   if (v === 'T') {
-    const q = quiet < 1, k = 't_' + id, tail = RANGE_TAIL[id], far = h ? 1 - n : 0;
-    if (q) { rrPlay(rrTake(k + '_n'), vol * .5 * (h ? .7 * n * n + .1 * n : 1), { rate: r0, pan, lp: muff ? 1200 : 4200, cut: .22 }); rrPlay(rrTake(k + '_t'), vol * .12 * n, { rate: r0, pan, lp: 1500 }); SFX.play('bolt', vol * .2 * n * n, { rate: 1.6, pan, cut: .12 }); return; }
+    const at = rrWhen(h ? 'foe' + Math.round(pan * 4) : 'me', id), q = quiet < 1, k = 't_' + id, tail = RANGE_TAIL[id], far = h ? 1 - n : 0;
+    if (q) { rrPlay(rrTake(k + '_n'), vol * .5 * (h ? .7 * n * n + .1 * n : 1), { rate: r0, at, pan, lp: muff ? 1200 : 4200, cut: .22 }); rrPlay(rrTake(k + '_t'), vol * .12 * n, { rate: r0, at, pan, lp: 1500 }); SFX.play('bolt', vol * .2 * n * n, { rate: 1.6, pan, cut: .12 }); return; }
     // вблизи — удар и раскат, с расстоянием удар уступает записи издали; за стеной остаётся глухой раскат
-    const hit = rrPlay(rrTake(k + '_n'), vol * (h ? .75 * n * n * n * (muff ? .3 : 1) : 1), { rate: r0, pan, lp: h ? muff ? 1100 : 4000 + 16000 * n * n : 0 });
-    const ring = h ? rrPlay(rrTake(k + '_x'), vol * (.04 + .66 * n) * (muff ? .6 : 1) * Math.min(1, n * 5) * Math.min(1, .6 + far * .5), { rate: r0, pan: pan * .8, lp: muff ? 900 : 3500 + 12000 * n }) : rrPlay(rrTake(k + '_t'), vol * tail, { rate: r0 });
-    rrChoke(h ? 'foe' + Math.round(pan * 4) : 'me', [[hit, .07], [ring, .14]], WEAPONS[id].auto); return;
+    const hit = rrPlay(rrTake(k + '_n'), vol * (h ? .75 * n * n * n * (muff ? .3 : 1) : 1), { rate: r0, at, pan, lp: h ? muff ? 1100 : 4000 + 16000 * n * n : 0 });
+    const ring = h ? rrPlay(rrTake(k + '_x'), vol * (.04 + .66 * n) * (muff ? .6 : 1) * Math.min(1, n * 5) * Math.min(1, .6 + far * .5), { rate: r0, at, pan: pan * .8, lp: muff ? 900 : 3500 + 12000 * n }) : rrPlay(rrTake(k + '_t'), vol * tail, { rate: r0, at });
+    rrChoke(h ? 'foe' + Math.round(pan * 4) : 'me', [[hit, .07], [ring, .14]], WEAPONS[id].auto, at); return;
   }
   if (quiet < 1) { rrPlay(rrTake(C ? G[2] + '_f' : G[0] + '_n'), vol * .5 * (h ? .6 * n * n + .12 * n : 1), { rate: r * 1.1, pan, lp: muff ? 1200 : 3200, cut: .09 }); SFX.play('bolt', vol * .22 * n * n, { rate: 1.5, pan, cut: .12 }); return; }
   if (C) out.push(rrPlay(rrTake(G[2] + '_f'), vol * (h ? .6 * n * n + .15 * n : 1), { rate: r, pan, lp: h ? muff ? 1500 : 2500 + 16000 * n * n : 0 }));
@@ -116,7 +116,9 @@ function rrShot(id, h, quiet = 1) {
   rrChoke(h ? 'foe' + Math.round(pan * 4) : 'me', out.map(g => [g, .09]), WEAPONS[id].auto);
 }
 // приглушить то, что ещё звучит от прошлого выстрела: L — [звук, за сколько секунд гаснет]
-function rrChoke(key, L, auto) { const t = SFX.ac.currentTime; for (const [g, k] of RR.last[key] || []) if (g) g.gain.setTargetAtTime(0, t + .01, auto ? k : .3); RR.last[key] = L; }
+function rrChoke(key, L, auto, at) { const t = at || SFX.ac.currentTime; for (const [g, k] of RR.last[key] || []) if (g) g.gain.setTargetAtTime(0, t + .01, auto ? k : .3); RR.last[key] = L; }
+// Когда звучать выстрелу очереди: игра стреляет на границе кадра, и промежутки гуляют на 10–20 мс. Здесь они ровные, по темпу оружия
+function rrWhen(key, id) { const t = SFX.ac.currentTime, W = WEAPONS[id], K = 'w' + key, was = RR.last[K], next = was && was.id === id ? was.t + W.rate : 0; const i = W.auto && Math.abs(t - next) < .035 ? next : t; RR.last[K] = { id, t: i }; return W.auto ? Math.max(t, i + .016) : t; }
 function rrImpact(mat, h) {
   const v = RR.pick.imp; if (v === '0' || !RR.ready) return RR.old.impact.call(SFX, mat, h);
   if (h.v <= 0 || !SFX.rare(mat, .035)) return;

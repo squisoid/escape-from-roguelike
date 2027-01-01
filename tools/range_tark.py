@@ -43,9 +43,9 @@ FAR=[load(W+'/fs/427597.mp3')[int(.59*SR):int(2.9*SR)],load(W+'/fs/541164.mp3')[
 AK=[('855841',[0]),('855842',[.18]),('855843',[0])]
 # главный слой (удар), второй слой, раскат; rate; drive; low — удар в грудь; tail — сколько леса; mech — лязг затвора (громкость, сдвиг)
 G={
-'ak74':dict(a=AK,b=('ak',),m='ak',r=1.03,rb=1.1,gb=.55,d=2.2,low=.35,tail=.42,mech=(.10,.045)),
-'aks74u':dict(a=AK,b=('ak',),m='ak',r=1.12,rb=1.16,gb=.7,d=3,low=.45,tail=.40,mech=(.12,.04)),
-'rpk':dict(a=AK,b=('ak',),m='mosin',r=.96,rb=1.02,gb=.65,d=2.4,low=.45,tail=.48,mech=(.10,.05)),
+'ak74':dict(take=0,a=AK,b=('ak',),m='ak',r=1.03,rb=1.1,gb=.55,d=2.2,low=.35,tail=.42,mech=(.10,.045)),
+'aks74u':dict(take=0,a=AK,b=('ak',),m='ak',r=1.12,rb=1.16,gb=.7,d=3,low=.45,tail=.40,mech=(.12,.04)),
+'rpk':dict(take=0,a=AK,b=('ak',),m='mosin',r=.96,rb=1.02,gb=.65,d=2.4,low=.45,tail=.48,mech=(.10,.05)),
 'akm':dict(gm=.75,md=4.5,a=[('ak',)],b=('855841',[0]),m='ak',r=.98,rb=.93,gb=.4,d=2.2,low=.55,tail=.45,mech=(.13,.05)),
 'val':dict(gm=.75,md=4.5,a=[('blk',)],b=('ak',),m='blk',r=1,rb=1.,gb=.3,d=1.8,low=.3,tail=.2,mech=(.2,.035)),
 'm16':dict(gm=.75,md=4.5,a=[('ar15',)],b=('432366',[.1]),m='ar15',r=1.02,rb=1.0,gb=.45,d=2.4,low=.3,tail=.42,mech=(.10,.04)),
@@ -69,17 +69,18 @@ def enc(x,br):
     o=f'/tmp/rtark/k{os.getpid()}.mp3';subprocess.run(['ffmpeg','-y','-v','error','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-b:a',br,o],input=(x*.95).astype(np.float32).tobytes(),check=True);return base64.b64encode(open(o,'rb').read()).decode()
 def job(k):
     g=G[k];A=[y for s in g['a'] for y in src(s)];B=src(g['b']);M=mid(g['m']);bolt=old('bolt');R={};S=[]
-    for i in range(3):
-        j=1+[0,.012,-.014][i];a=rs(A[i%len(A)],g['r']*j);b=rs(B[i%len(B)],g['rb']*j);m=rs(M[i%len(M)],j);n=int(.62*SR);o=np.zeros((n,2))
+    TK=g.get('take',0);TA=A[TK%len(A)];TB=B[TK%len(B)];TM=M[0]
+    for i in range(3): # один и тот же выстрел: разные записи подряд звучат как разное оружие; между тремя отличается только лязг затвора
+        j=1;a=rs(TA,g['r']*j);b=rs(TB,g['rb']*j);m=rs(TM,j);n=int(.62*SR);o=np.zeros((n,2))
         # удар: главная запись, вторая под ней, середина раската телом
         add(o,sat(a,g['d'])*env(len(a),.05,.13),1);add(o,sat(b,g['d'])*env(len(b),.03,.09),g['gb']);add(o,sat(m,g.get('md',3))*env(len(m),.06,.12),g.get('gm',.45),.002)
         lo=pk(filt(rs(m,.7),lo=140,hi=38))*env(int(len(m)/.7),.03,.07)[:len(rs(m,.7))];add(o,lo,g['low'],.004)
         if g['mech']: q=pk(filt(rs(bolt,1.7*j),hi=900))[:int(.16*SR)];add(o,fade(q,.16),g['mech'][0]*2,g['mech'][1]+rng.uniform(0,.006))
         o=pk(sat(fade(o,.62,.45),1.6))*.6
         # щелчок в самом начале: сырая запись у ствола без насыщения, он и бьёт по ушам
-        c=next(q for q in(g['a'][0][0],g['b'][0],g['m']) if q in lib);c=CR(c);add(o,rs(c[i%len(c)],g['r']*j)*env(len(rs(c[i%len(c)],g['r']*j)),.006,.012),.75);o=pk(o);R[f't_{k}_n{i}']=enc(o,'128k')
+        c=next(q for q in(g['a'][0][0],g['b'][0],g['m']) if q in lib);c=CR(c);add(o,rs(c[TK%len(c)],g['r']*j)*env(len(rs(c[TK%len(c)],g['r']*j)),.006,.012),.75);o=pk(o);R[f't_{k}_n{i}']=enc(o,'128k')
         S.append(o)
-        if i<2:
+        if i<1:
             # раскат: настоящие записи того, как выстрел гаснет на улице; отдельно от удара, чтобы после очереди он дозвучал один
             z=np.zeros((int(2.4*SR),2))
             for f,g0,r0 in TAILS[g.get('t','rifle')][i]: w=TL(f);add(z,rs(w,r0*g['r']**.5*j),g0)
