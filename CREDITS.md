@@ -12,7 +12,7 @@ All tracks are free to use. CC BY tracks require attribution, which the game sho
 | Mall | Apocalyptic Loop I | RUOK, https://ruok2000.itch.io/ | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://opengameart.org/content/ruok-apocalyptic-loopstracks |
 | Port | Space Graveyard | TinyWorlds | CC0 | https://opengameart.org/content/space-graveyard-ambient-track |
 | Military base | Stay the Course | Kevin MacLeod (incompetech.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://incompetech.filmmusic.io/song/5048-stay-the-course |
-| Special missions (`music/m-*.mp3`) | 8 tracks | Generated with Google Gemini (AI) | Google claims no ownership: https://policies.google.com/terms | Gemini app |
+| Special missions (`music/m-*.mp3`, cut by `tools/cut_music.sh`) | 8 tracks | Generated with Google Gemini (AI) | Google claims no ownership: https://policies.google.com/terms | Gemini app |
 
 # Sound effects credits
 
