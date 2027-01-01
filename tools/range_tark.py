@@ -33,42 +33,43 @@ def src0(s):
     return [y for tt in ix[0] for y in cut(f'{W}/fs/{k}.mp3',[tt],ix[1] if len(ix)>1 else .6)]
 CC={}
 def CR(k):
-    if k not in CC: CC[k]=[pk(y) for y in src0((k,))]
-    return CC[k]
+    if str(k) not in CC: CC[str(k)]=[pk(y) for y in src0(k)]
+    return CC[str(k)]
 def mid(k): f=find(lib[k][1]);return cut(f,times(f,1.6,2),1.6)
 def TL(f):
     x=load(f'{W}/fs/{f[0]}.mp3')[int(f[1]*SR):int((f[1]+2.6)*SR)];return pk(x)
 TAILS={'rifle':[[(('876005',.12),1,1),(('410552',.72),.5,1)],[(('410552',.7),.9,.97),(('876002',.5),.5,1)]],'pistol':[[(('410552',.72),1,1.2)],[(('410551',.84),1,1.15)]],'shot':[[(('410551',.84),1,.94),(('159710',.3),.5,1)],[(('410552',.72),1,.9),(('159710',.3),.5,.96)]]}
 FAR=[load(W+'/fs/427597.mp3')[int(.59*SR):int(2.9*SR)],load(W+'/fs/541164.mp3')[int(.03*SR):int(2.4*SR)]]
-AK=[('855841',[0]),('855842',[.18]),('855843',[0])]
 # главный слой (удар), второй слой, раскат; rate; drive; low — удар в грудь; tail — сколько леса; mech — лязг затвора (громкость, сдвиг)
+# Правило: запись того же ствола, а если её нет — того же калибра. 5.45 — АК-74 с freesound #157900 (CC BY), 7.62x54R — Мосинка, 9x18 — Bersa .380 (9x17, ближайший), .45 — 1911
+A545=[('157900',[0.])]
 G={
-'ak74':dict(take=0,a=AK,b=('ak',),m='ak',r=1.03,rb=1.1,gb=.55,d=2.2,low=.35,tail=.42,mech=(.10,.045)),
-'aks74u':dict(take=0,a=AK,b=('ak',),m='ak',r=1.12,rb=1.16,gb=.7,d=3,low=.45,tail=.40,mech=(.12,.04)),
-'rpk':dict(take=0,a=AK,b=('ak',),m='mosin',r=.96,rb=1.02,gb=.65,d=2.4,low=.45,tail=.48,mech=(.10,.05)),
-'akm':dict(gm=.75,md=4.5,a=[('ak',)],b=('855841',[0]),m='ak',r=.98,rb=.93,gb=.4,d=2.2,low=.55,tail=.45,mech=(.13,.05)),
-'val':dict(gm=.75,md=4.5,a=[('blk',)],b=('ak',),m='blk',r=1,rb=1.,gb=.3,d=1.8,low=.3,tail=.2,mech=(.2,.035)),
-'m16':dict(gm=.75,md=4.5,a=[('ar15',)],b=('432366',[.1]),m='ar15',r=1.02,rb=1.0,gb=.45,d=2.4,low=.3,tail=.42,mech=(.10,.04)),
-'pkm':dict(gm=.75,md=4.5,a=[('mosin',)],b=('882745',[0.]),m='mosin',r=1.05,rb=1.,gb=.6,d=2.8,low=.6,tail=.5,mech=(.16,.05)),
-'sks':dict(gm=.75,md=4.5,a=[('sks',)],b=('ak',),m='sks',r=1,rb=.95,gb=.35,d=2.2,low=.3,tail=.5,mech=(.12,.06)),
-'svd':dict(a=[('876005',[.02],1.2)],b=('svd',),m='svd',r=1,rb=1,gb=.6,d=2.2,low=.55,tail=.55,mech=(.12,.07)),
-'mosin':dict(a=[('876004',[.02],1.2)],b=('mosin',),m='mosin',r=1,rb=.96,gb=.6,d=2.2,low=.65,tail=.6,mech=None),
-'mp133':dict(t='shot',gm=.7,a=[('159710',[.1])],b=('m12',),m='m12',r=1,rb=1,gb=.7,d=2.6,low=.2,tail=.45,mech=None),
-'saiga':dict(t='shot',gm=.7,a=[('moss',)],b=('159710',[.1]),m='moss',r=1,rb=1.06,gb=.5,d=2.6,low=.2,tail=.42,mech=(.14,.05)),
+'ak74':dict(a=A545,b=A545[0],m=A545[0],r=1.,rb=1.,gb=.0,d=1.6,gm=.25,md=3,low=.3,tail=.42,mech=(.12,.045)),
+'aks74u':dict(a=A545,b=A545[0],m=A545[0],r=1.06,rb=1.,gb=.0,d=2.4,gm=.45,md=4,low=.45,tail=.44,mech=(.14,.04)),
+'rpk':dict(a=A545,b=A545[0],m=A545[0],r=.95,rb=.9,gb=.2,d=1.8,gm=.35,md=3,low=.45,tail=.48,mech=(.12,.05)),
+'akm':dict(a=[('ak',)],b=('201670',[.1],.11),m='ak',r=.98,rb=1.,gb=.45,d=2.2,gm=1.1,md=7,low=.5,tail=.45,mech=(.13,.05)),
+'val':dict(a=[('blk',)],b=('blk',),m='blk',r=1,rb=.9,gb=.3,d=1.8,gm=.75,md=4.5,low=.3,tail=.2,mech=(.2,.035)),
+'m16':dict(a=[('ar15',)],b=('255217',[.6]),m='ar15',r=1.,rb=1.,gb=.5,d=2.4,gm=.75,md=4.5,low=.3,tail=.42,mech=(.10,.04)),
+'pkm':dict(a=[('mosin',)],b=('160773',[.5],.2),m='mosin',r=1.05,rb=1.,gb=.5,d=2.8,gm=1.1,md=7,low=.6,tail=.5,mech=(.16,.05)),
+'sks':dict(gm=1.1,md=7,a=[('sks',)],b=('ak',),m='sks',r=1,rb=.95,gb=.35,d=2.2,low=.3,tail=.5,mech=(.12,.06)),
+'svd':dict(a=[('mosin',)],b=('mosin',),m='mosin',r=1.,rb=.9,gb=.4,d=2.,gm=1.1,md=7,low=.5,tail=.6,mech=(.12,.07)),
+'mosin':dict(a=[('mosin',)],b=('mosin',),m='mosin',r=.95,rb=.84,gb=.5,d=1.8,gm=1.1,md=7,low=.6,tail=.65,mech=None),
+'mp133':dict(t='shot',gm=.7,a=[('m12',)],b=('159710',[.1]),m='m12',r=1,rb=1,gb=.7,d=2.6,low=.2,tail=.45,mech=None),
+'saiga':dict(t='shot',gm=.4,a=[('569309',[.1])],b=('moss',),m='moss',r=1,rb=1.,gb=.4,d=1.8,low=.2,tail=.42,mech=(.14,.05)),
 'toz':dict(t='shot',gm=.7,a=[('nova',)],b=('159710',[.1]),m='nova',r=1,rb=.94,gb=.5,d=2.4,low=.25,tail=.48,mech=None),
 'obrez':dict(t='shot',gm=.7,a=[('159710',[.1])],b=('nova',),m='nova',r=.92,rb=.9,gb=.8,d=3.4,low=.3,tail=.5,mech=None),
-'pm':dict(t='pistol',gm=.8,md=5,a=[('pm',)],b=('731942',[3.7,5.6,8.2]),m='pm',r=1,rb=1,gb=.4,d=2,low=.25,tail=.26,mech=(.12,.035)),
-'aps':dict(t='pistol',gm=.8,md=5,a=[('aps',)],b=('731942',[3.7,5.6,8.2]),m='aps',r=1,rb=1.04,gb=.5,d=2,low=.25,tail=.26,mech=(.14,.035)),
-'deagle':dict(t='pistol',gm=.8,md=5,a=[('m44',)],b=('876004',[.02]),m='m44',r=.95,rb=1.05,gb=.6,d=2.8,low=.7,tail=.42,mech=(.14,.045)),
-'kedr':dict(t='pistol',gm=.8,md=5,a=[('smg',)],b=('731942',[3.7,5.6,8.2]),m='smg',r=1.08,rb=1.05,gb=.5,d=2,low=.22,tail=.22,mech=(.2,.03)),
-'bizon':dict(t='pistol',gm=.8,md=5,a=[('mp5',)],b=('smg',),m='smg',r=.95,rb=.96,gb=.5,d=2,low=.3,tail=.25,mech=(.2,.035)),
-'mp5':dict(t='pistol',gm=.8,md=5,a=[('mp5',)],b=('aps',),m='mp5',r=1.05,rb=1,gb=.5,d=2.2,low=.25,tail=.26,mech=(.16,.03)),
-'ump':dict(t='pistol',gm=.8,md=5,a=[('c45',)],b=('731942',[3.7,5.6,8.2]),m='c45',r=1,rb=.85,gb=.4,d=2.2,low=.45,tail=.28,mech=(.2,.045)),
+'pm':dict(t='pistol',gm=.8,md=5,a=[('pm',)],b=('pm',),m='pm',r=1,rb=1.1,gb=.3,d=2,low=.25,tail=.26,mech=(.12,.035)),
+'aps':dict(t='pistol',gm=.8,md=5,a=[('pm',)],b=('pm',),m='pm',r=.95,rb=.88,gb=.4,d=2.2,low=.3,tail=.26,mech=(.16,.035)),
+'deagle':dict(t='pistol',gm=.5,md=3,a=[('231243',[1.05],.8)],b=('151071',[.07]),m=('231243',[1.05],.8),r=1.,rb=1.,gb=.5,d=2.2,low=.5,tail=.4,mech=(.14,.045)),
+'kedr':dict(t='pistol',gm=.9,md=6,a=[('pm',)],b=('pm',),m='pm',r=1.06,rb=.95,gb=.5,d=2.6,low=.25,tail=.24,mech=(.22,.03)),
+'bizon':dict(t='pistol',gm=.9,md=6,a=[('pm',)],b=('pm',),m='pm',r=.9,rb=.82,gb=.5,d=2.6,low=.35,tail=.28,mech=(.22,.035)),
+'mp5':dict(t='pistol',gm=.8,md=5,a=[('mp5',)],b=('201671',[.05],.08),m='mp5',r=1.,rb=1.,gb=.6,d=2.2,low=.25,tail=.28,mech=(.16,.03)),
+'ump':dict(t='pistol',gm=.8,md=5,a=[('c45',)],b=('255216',[0.]),m='c45',r=.97,rb=.97,gb=.45,d=2.2,low=.45,tail=.28,mech=(.2,.045)),
 }
 def enc(x,br):
     o=f'/tmp/rtark/k{os.getpid()}.mp3';subprocess.run(['ffmpeg','-y','-v','error','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-b:a',br,o],input=(x*.95).astype(np.float32).tobytes(),check=True);return base64.b64encode(open(o,'rb').read()).decode()
 def job(k):
-    g=G[k];A=[y for s in g['a'] for y in src(s)];B=src(g['b']);M=mid(g['m']);bolt=old('bolt');R={};S=[]
+    g=G[k];A=[y for s in g['a'] for y in src(s)];B=src(g['b']);M=mid(g['m']) if isinstance(g['m'],str) else src(g['m']);bolt=old('bolt');R={};S=[]
     TK=g.get('take',0);TA=A[TK%len(A)];TB=B[TK%len(B)];TM=M[0]
     for i in range(3): # один и тот же выстрел: разные записи подряд звучат как разное оружие; между тремя отличается только лязг затвора
         j=1;a=rs(TA,g['r']*j);b=rs(TB,g['rb']*j);m=rs(TM,j);n=int(.62*SR);o=np.zeros((n,2))
@@ -78,7 +79,7 @@ def job(k):
         if g['mech']: q=pk(filt(rs(bolt,1.7*j),hi=900))[:int(.16*SR)];add(o,fade(q,.16),g['mech'][0]*2,g['mech'][1]+rng.uniform(0,.006))
         o=pk(sat(fade(o,.62,.45),1.6))*.6
         # щелчок в самом начале: сырая запись у ствола без насыщения, он и бьёт по ушам
-        c=next(q for q in(g['a'][0][0],g['b'][0],g['m']) if q in lib);c=CR(c);add(o,rs(c[TK%len(c)],g['r']*j)*env(len(rs(c[TK%len(c)],g['r']*j)),.006,.012),.75);o=pk(o);R[f't_{k}_n{i}']=enc(o,'128k')
+        c=g['a'][0];c=CR(c);add(o,rs(c[TK%len(c)],g['r']*j)*env(len(rs(c[TK%len(c)],g['r']*j)),.006,.012),g.get('ck',.4));o=pk(o);R[f't_{k}_n{i}']=enc(o,'128k')
         S.append(o)
         if i<1:
             # раскат: настоящие записи того, как выстрел гаснет на улице; отдельно от удара, чтобы после очереди он дозвучал один
