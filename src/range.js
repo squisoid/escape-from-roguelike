@@ -18,11 +18,11 @@ try { const s = JSON.parse(localStorage.getItem('efr-range') || 'null'); if (s) 
 // ---------- Карта ----------
 // [подпись, что стоит, x]; цель — четыре клетки в ряд
 const RR_MAT = [['Дерево', 'wood', 31], ['Металл', 'cr', 36], ['Бетон', 'wall', 41], ['Кирпич', 'brick', 46], ['Ящики', 'd_pallets', 51], ['Мешки', 'd_sandbags', 56], ['Бочки', 'barrel', 61]];
-const RR_AT = { near: [55, 15], far: [5, 13], wall: [47, 23] };
+const RR_AT = { near: [37, 16], far: [5, 13], wall: [47, 23] };
 function buildRange() {
-  const m = newMap(68, 28, '.'), r = R(515); Object.assign(m, { name: 'Звуковой тир', tod: 'день', ambient: 0, rain: false, seed: 515, danger: 1 });
-  for (let i = 0; i < 40; i++) fill(m, r() * 66 | 0, r() * 27 | 0, 2 + r() * 4 | 0, 1 + r() * 2 | 0, ',');
-  blocks(m, 0, 0, 68, 1, 'wall'); blocks(m, 0, 27, 68, 1, 'wall'); blocks(m, 0, 0, 1, 28, 'wall'); blocks(m, 67, 0, 1, 28, 'wall');
+  const m = newMap(92, 28, '.'), r = R(515); Object.assign(m, { name: 'Звуковой тир', tod: 'день', ambient: 0, rain: false, seed: 515, danger: 1 });
+  for (let i = 0; i < 40; i++) fill(m, r() * 90 | 0, r() * 27 | 0, 2 + r() * 4 | 0, 1 + r() * 2 | 0, ',');
+  blocks(m, 0, 0, 92, 1, 'wall'); blocks(m, 0, 27, 92, 1, 'wall'); blocks(m, 0, 0, 1, 28, 'wall'); blocks(m, 91, 0, 1, 28, 'wall');
   for (const [, b, x] of RR_MAT) if (BLK[b]) blocks(m, x, 6, 4, 2, b); else for (const d of [0, 1, 2, 3]) obj(m, b === 'barrel' ? 'barrel' : 'decor', x + d, 7, b === 'barrel' ? { v: 0 } : { spr: b });
   blocks(m, 43, 19, 9, 1, 'brick'); // за этой стеной стоит третий стрелок
   m.start = { x: 46 * T, y: 13 * T };
@@ -136,7 +136,11 @@ function rrPanel() {
     <h4>В меня стреляют</h4>${row('foe', RR_FOES, RR.foe)}${gun('fgun', RR.foeGun)}${row('fshot', RR_SHOT, cur(RR.foeGun))}
     <h4>Попадания</h4>${row('imp', RR_IMP, RR.pick.imp)}<h4>Пули мимо меня</h4>${row('whiz', RR_WHIZ, RR.pick.whiz)}
     <div class="rrb end"><button data-rr="copy">${RR.copied ? 'Скопировано' : 'Скопировать мой выбор'}</button><button data-rr="exit">На базу</button></div>`;
+  rrFit();
 }
+// панель видна целиком в любом окне: не влезла по высоте — уменьшается, прокрутки нет
+function rrFit() { const el = $('rrp'); if (!el) return; el.style.zoom = ''; const b = el.getBoundingClientRect().bottom, k = (innerHeight - 6) / b; if (k < 1) el.style.zoom = UI * k; }
+addEventListener('resize', rrFit);
 function rrAct(a, v) {
   if (!S.rr) return; RR.copied = false; const P = RR.pick;
   if (a === 'gun') { rrGun(rrStep(RR.gun, +v)); rrPanel(); } else if (a === 'fgun') { rrFoeGun(rrStep(RR.foeGun, +v)); rrPanel(); } else if (a === 'foe') { RR.foe = v; rrPanel(); }
