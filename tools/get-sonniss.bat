@@ -15,9 +15,10 @@ $list = @(
   @{ n = 'Sonniss.com - GDC 2020 - Game Audio Bundle Part3of14';  w = 'АК-74, 3,39 ГБ' },
   @{ n = 'Sonniss.com-GDC2024-GameAudioBundle1of9';               w = 'СВД и Сайга-12, 2,72 ГБ' },
   @{ n = 'Sonniss.com - GDC 2016- Game Audio Bundle Part 3of6';   w = 'MP5 и АКМ, 1,91 ГБ' },
-  @{ n = 'Sonniss.com - GDC 2020 - Game Audio Bundle Part4of14';  w = 'Мосинка, 3,57 ГБ' }
+  @{ n = 'Sonniss.com - GDC 2020 - Game Audio Bundle Part4of14';  w = 'Мосинка, 3,57 ГБ' },
+  @{ n = 'Sonniss.com - GDC 2016- Game Audio Bundle Part 4of6';   w = 'винтовка с глушителем и ленточный пулемёт, 2,2 ГБ' }
 )
-$want = '(?i)(\bAK|AKM|AKS|SVD|Dragunov|Saiga|Mosin|MP-?5|FLYSOUND|Dramatic Cat|HK416|Glock|gun|rifle|pistol|weapon|bullet|ricochet|firearm)'
+$want = '(?i)(\bAK|AKM|AKS|SVD|Dragunov|Saiga|Mosin|MP-?5|FLYSOUND|Dramatic Cat|HK416|Glock|gun|rifle|pistol|weapon|bullet|ricochet|firearm|De.?Lisle|TRG|silenc|suppress|punch|body|flesh|L7A2|GPMG)'
 
 # папка загрузок: из переменной SONNISS_DIR, из настроек Windows или обычная
 $dir = $env:SONNISS_DIR
@@ -34,7 +35,7 @@ function Find-Zip($n) {
 }
 
 Write-Host "Папка загрузок: $dir"
-Write-Host 'Нужно около 13 ГБ свободного места. Если браузер качает в другую папку, перенеси архивы сюда.'
+Write-Host 'Нужно около 15 ГБ свободного места. Если браузер качает в другую папку, перенеси архивы сюда.'
 foreach ($p in $list) {
   if (Find-Zip $p.n) { Write-Host "Уже скачан: $($p.w)" }
   else {
