@@ -11,7 +11,7 @@ const SPECIAL = { siege: { g: 'ded', name: 'Осада', at: 'left:27%;top:56%' 
 const specialOn = t => { const g = SPECIAL[t] && SPECIAL[t].g, q = g && curQuest(g); return !!q && q.goal.type === t && qState(g).active && !questReady(g); };
 
 // ---------- Кто где ----------
-MUSIC.TRACKS.final = 'military';
+MUSIC.TRACKS.final = 'm-final';
 LOOKS.guards.block = LOOKS.guards.grom; // остатки наёмников Грома
 LOOKS.bosses.block = { cap: '#8a2420', hair: '#2a2018', skin: '#c4956c', top: '#4c4e52', camo: '#3a3c40', vest: '#1a1c20', vest2: '#a8261f', pants: '#3a3c40', boots: '#111' };
 HUNT.block = { name: 'Рубеж', say: 'К мосту никого не пускать! Огонь!', hp: 300, w: 'rpk', helm: 'helm2', mods: { muzzle: 'comp_mg' }, acc: 0.75, spd: 0.85, nades: 2, sight: 260, loot: [['a545bp', 40], ['medkit', 1]],

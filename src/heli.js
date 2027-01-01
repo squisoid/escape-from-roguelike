@@ -15,7 +15,7 @@ const HL = {
 };
 // откуда берётся бой: какое сюжетное задание им кончается (id из STORY)
 const HELI_AFTER = 'falcon';
-MUSIC.TRACKS.heli = 'military';
+MUSIC.TRACKS.heli = 'm-heli';
 LOOKS.guards.heli = LOOKS.guards.grom;
 HUNT.heli = { name: 'Вертолёт', crew: { name: 'Десантник', w: ['ak74', 'aks74u', 'm16'], hp: 50, acc: 2.6, armor: 'vest1', helm: 'helm2', nades: 0, mods: { grip: 'grip' }, say: ['Кейс у него!', 'Прижать огнём!', 'Вертушка, прикрой!'], loot: [['a545', 30, 0.6], ['bandage', 2, 0.5]] }, loot: [] };
 for (const k of ['h_side', 'h_side2', 'h_front', 'h_wreck', 'h_nest', 'h_rpg', 'h_rotor0', 'h_rotor1', 'h_tail', 'h_rocket', 'h_plane', 'h_tower', 'h_sock', 'h_hangar', 'h_fuel', 'h_ammo']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }

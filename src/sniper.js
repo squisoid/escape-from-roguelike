@@ -7,7 +7,7 @@
 // Своё оружие и патроны не тратятся: оружие миссии лежит в S.sn.gun. Провал — погиб герой или Дед; сохранение возвращается (S.sn.snap).
 
 SPECIAL.sniper = { g: 'ded', name: 'Чистка', at: 'left:65%;top:36%' };
-MUSIC.TRACKS.sniper = 'zone';
+MUSIC.TRACKS.sniper = 'm-sniper';
 
 // ---------- Настройка ----------
 const SN = { W: 64, H: 30, roof: 25, hp: 240, dmg: .08, duck: .5, work: 13, aim: 2.4, lock: .35, shot: .5, vel: 1.4, gun: 2, blast: 78, rpgT: 9, truck: 3 };
