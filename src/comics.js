@@ -28,11 +28,14 @@ const comicReady = g => { const G = comicWaits(g) && curQuest(g).goal; return !!
 // Звать там, где герой уже в безопасности: после постройки, на выходе из рейда, перед базой (смерть в рейде, старое сохранение)
 function questComic(next) {
   const g = Object.keys(QUESTS).find(comicReady); if (!g) { next(); return; }
-  const q = curQuest(g), c = QUEST_COMICS[q.name];
+  const q = curQuest(g);
   // показанной считается закрытая картинка: если игру закрыли посреди неё, она появится снова
-  questComicNext = () => { (SAVE.comics = SAVE.comics || {})[q.id] = 1; writeSave(); next(); };
+  comicScreen(q.name, () => { (SAVE.comics = SAVE.comics || {})[q.id] = 1; writeSave(); next(); });
+}
+function comicScreen(name, next) { // сама картинка; next — что после неё
+  const c = QUEST_COMICS[name]; questComicNext = next;
   comicAt = performance.now();
-  showScreen(`<div class="comic" data-a="qcomic"><img src="${questComicSrc(c)}" alt=""><div class="ccap"><p><b class="cname">${q.name}</b>${c.text}</p>
+  showScreen(`<div class="comic" data-a="qcomic"><img src="${questComicSrc(c)}" alt=""><div class="ccap"><p><b class="cname">${name}</b>${c.text}</p>
     <div class="cnav"><span></span><button data-a="qcomic">Дальше [Пробел]</button></div></div></div>`);
 }
 function questComicClose() { if (comicEarly()) return; const f = questComicNext; questComicNext = null; if (f) f(); }

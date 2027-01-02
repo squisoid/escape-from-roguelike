@@ -1,9 +1,9 @@
 // Высота: штурм трёх линий окопов и бункера с огнемётом.
 // Бруствер держит пули снаружи (flStop), а струя льётся через него и растекается по дну траншеи за углы (flIgnite). Кто загорелся, бросает оружие, бежит и поджигает соседей.
 // Ходы (stage): 0 первая траншея, 1 вторая и пулемёт, 2 контратака с отсчётом, 3 двор бункера и три амбразуры, 4 комендант, 5 поджечь снаряды, 6 бежать до взрыва, 7 победа.
+// В сюжете её нет: это бонус альбома (album.js, строка с bonus), поэтому задания у неё нет и запускается она только оттуда.
 // Возврат — heightCp { save, kills, stage } после каждой взятой линии. Провал — погиб; сохранение возвращается (S.fl.snap). Проверка: ?test=height
 
-SPECIAL.height = { g: 'ded', name: 'Высота', at: 'left:73%;top:72%' };
 MUSIC.TRACKS.height = 'military';
 LOOKS.guards.height = LOOKS.guards.grom;
 LOOKS.bosses.height = { mask: '#2a2c2a', goggles: '#1c1e1c', skin: '#b88a64', top: '#5c5a48', camo: '#4a4838', vest: '#2a2a24', vest2: '#8a5a24', pants: '#4a4838', boots: '#15140f' };
@@ -302,13 +302,12 @@ function heightMarks(sx, sy) {
 function flSwap(h) { const F = S.fl; if (F.on && !GUN_SLOTS.some(s => SAVE[s])) return; F.on = h ? false : !F.on; if (h && SAVE[h]) SAVE.hand = h; S.player.reload = 0; S.player.raise = 0; syncHand(); SFX.click(); refreshPanel(); }
 
 // ---------- Старт и конец ----------
-function heightStart(cp) { if (!specialOn('height')) return; if (!cp) heightCp = null; cpStart('height', cp); }
+function heightStart(cp) { if (!cp) heightCp = null; cpStart('height', cp); }
 const heightFail = reason => missionFail(S.fl.snap, 'ВЫСОТА УСТОЯЛА', reason, heightCp ? 'Живой? Дымишься, но живой. Взятые траншеи за нами, начнёшь от них.' : 'Живой? Дымишься, но живой. Смеси я ещё намешаю, отдышись.', 'heightgo');
 function heightDone() {
-  qState('ded').prog = 1; radioQ.length = 0; const report = raidReport(true, 'высота').replace('ЭВАКУАЦИЯ', 'ВЫСОТА ВЗЯТА').replace('</h1>', '</h1><div class="storyend"><b>Высота</b><p>Поговори с Дедом на базе.</p></div>');
-  SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); SAVE.hp = Math.max(1, Math.round(S.player.hp)); logRun('win'); bankCash(); arriveBase(); questComic(() => showScreen(report));
+  radioQ.length = 0; const report = raidReport(true, 'высота').replace('ЭВАКУАЦИЯ', 'ВЫСОТА ВЗЯТА');
+  SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); SAVE.hp = Math.max(1, Math.round(S.player.hp)); logRun('win'); bankCash(); arriveBase(); comicScreen('Высота', () => showScreen(report));
 }
-const heightHTML = () => `<div class="loc sel story"><b>Высота</b>${dangerHTML(4)}<p>Холм над портом: три линии окопов и бункер с пулемётами. Огнемёт даст Дед, заправка ждёт в траншеях. Возьми гранаты и аптечки.</p><p class="dim">Если не выйдет, снаряжение вернётся таким, каким было.</p></div>`;
 // проверка карт из консоли: heightCheck() — до каждого врага, заправки и двери бункера можно дойти
 function heightCheck(n = 200) {
   for (let k = 0; k < n; k++) {

@@ -11,11 +11,12 @@ const ALBUM = [
   { id: 'captive', n: 3, name: 'Плен', where: 'Старое отделение', danger: 2, text: 'Камера, ни одной вещи, охрана с фонарями. Выберись тихо.', go: () => capStart() },
   { id: 'shmel', n: 4, name: 'Погоня', where: 'Дорога к бункеру', danger: 3, text: 'Шмель за рулём, ты за пулемётом. Не дай догнать УАЗ.', go: () => replayChase() },
   { id: 'falcon', n: 5, name: 'Вертолёт', where: 'Аэродром', danger: 4, text: 'Кейс у тебя, но с неба спускается боевой вертолёт.', go: () => replayHeli() },
-  { id: 'height', n: 9, name: 'Высота', where: 'Холм над портом', danger: 4, text: 'Три линии окопов, бункер и огнемёт у тебя в руках.', go: () => heightStart() },
   { id: 'grom', n: 6, name: 'Гром', where: 'Проспект, ночь', danger: 4, text: 'Встреча с предателем. Гром приехал на БТР.', go: () => gromStart() },
   { id: 'final', n: 7, name: 'Прорыв', where: 'Мост', danger: 5, text: 'Всем отрядом к своим: посёлок, промзона, автобаза, трасса, мост.', go: () => finalStart() },
+  { id: 'height', n: 9, bonus: 1, name: 'Высота', where: 'Холм над портом', danger: 4, text: 'Три линии окопов, бункер и огнемёт у тебя в руках.', go: () => heightStart() },
 ];
-const albumOpen = A => !!qState(lineGiver(A.id)).done[A.id];
+// bonus — миссия вне сюжета, задания у неё нет: открывается вместе с первым фото
+const albumOpen = A => A.bonus ? ALBUM.some(a => !a.bonus && albumOpen(a)) : !!qState(lineGiver(A.id)).done[A.id];
 const albumNew = () => ALBUM.some(A => albumOpen(A) && !(SAVE.album || {})[A.id]); // «!» на кнопке: есть фото, которого ещё не видели
 
 // ---------- Окно ----------
@@ -29,8 +30,8 @@ function openAlbum() {
     // отпечаток на уголках; непройденная миссия — пустое место с одними уголками
     const card = (a, i) => `<div class="alb${albumOpen(a) ? '' : ' lock'}${S.ui.sel === a.id ? ' on' : ''}" style="--r:${[-1.6, 1.2, -.7, 1.8, -1.3, .8, -1.9, 1.4, -.5][i % 9]}deg"${albumOpen(a) ? ` data-a="albsel:${a.id}"` : ''}>
       <div class="aph"><i></i>${albumOpen(a) ? `<img src="img/album/${a.n}.webp" alt="" draggable="false">` : ''}</div><span>${albumOpen(a) ? a.name : '…'}</span>${fresh.includes(a.id) ? '<em>новое</em>' : ''}</div>`;
-    const page = A ? `<div class="aph big"><i></i><img src="img/album/${A.n}.webp" alt=""></div><h3>${A.name}</h3><p class="hand">${A.where}. ${A.text}</p><div class="adng">${dangerHTML(A.danger)}</div>
-      <p class="anote">Снаряжение своё, патроны и аптечки выдадут. После повтора всё останется как было: добыча и опыт не считаются, вещи не теряются.</p><button data-a="albgo:${A.id}" class="main">Пройти ещё раз</button>`
+    const page = A ? `<div class="aph big"><i></i><img src="img/album/${A.n}.webp" alt=""></div><h3>${A.name}</h3><p class="hand">${A.bonus ? 'Бонус. ' : ''}${A.where}. ${A.text}</p><div class="adng">${dangerHTML(A.danger)}</div>
+      <p class="anote">Снаряжение своё, патроны и аптечки выдадут. ${A.bonus ? 'После миссии' : 'После повтора'} всё останется как было: добыча и опыт не считаются, вещи не теряются.</p><button data-a="albgo:${A.id}" class="main">${A.bonus ? 'Сыграть' : 'Пройти ещё раз'}</button>`
       : '<h3>Пока пусто</h3><p class="hand">Пройди особую миссию по сюжету, и здесь появится её фото. По нему миссию можно сыграть заново.</p>';
     return `<div class="stn album"><div class="ph"><span class="mname">Альбом</span><span class="money">фото: ${n} из ${ALBUM.length}</span>${xBtn('E')}</div>
       <div class="craft abook"><div class="sc apage" data-sc="album"><div class="albs">${ALBUM.map(card).join('')}</div></div><div class="rd apage">${page}</div></div></div>`;
@@ -39,12 +40,12 @@ function openAlbum() {
 
 // ---------- Повтор ----------
 let REPLAY = null; // { A, real } — что переигрываем и настоящее сохранение строкой
-const REPLAY_NOTE = 'Повтор из альбома: вещи, деньги, опыт и задания остались такими, какими были.';
+const REPLAY_NOTE = 'Миссия из альбома: вещи, деньги, опыт и задания остались такими, какими были.';
 // копия сохранения, в которой задание этой миссии взято, а остальные не мешают
 function replaySave(A) {
   SAVE = JSON.parse(REPLAY.real); const g = lineGiver(A.id); delete SAVE.capGear; SAVE.meal = null;
   for (const k in QUESTS) Object.assign(qState(k), { active: false, cur: null, prog: 0 });
-  const st = qState(g); delete st.done[A.id]; Object.assign(st, { active: true, cur: A.id, prog: 0 });
+  if (!A.bonus) { const st = qState(g); delete st.done[A.id]; Object.assign(st, { active: true, cur: A.id, prog: 0 }); }
   if (SAVE.comics) delete SAVE.comics[A.id]; // картинка после победы покажется снова
   // своё снаряжение, целое и заряженное; чего нет, выдаётся
   if (!SAVE.weapon) SAVE.weapon = { id: 'ak74', mods: {} };
@@ -60,7 +61,7 @@ function replayStart(id) {
   const A = ALBUM.find(a => a.id === id); if (!A || !albumOpen(A) || S.kind !== 'base') return;
   writeSave(); closePanel(); REPLAY = { A, real: JSON.stringify(SAVE) }; replayGo();
 }
-function replayGo() { replaySave(REPLAY.A); radioQ.length = 0; REPLAY.A.go(); log('Повтор из альбома: добыча и опыт не сохранятся', 'acc'); }
+function replayGo() { replaySave(REPLAY.A); radioQ.length = 0; REPLAY.A.go(); log((REPLAY.A.bonus ? 'Бонус' : 'Повтор') + ' из альбома: добыча и опыт не сохранятся', 'acc'); }
 // настоящее сохранение обратно; зовётся перед базой и перед главным меню
 function replayEnd() { if (!REPLAY) return; SAVE = JSON.parse(REPLAY.real); REPLAY = null; radioQ.length = 0; }
 const blankSt = () => JSON.stringify(Object.assign({}, S.st, { shots: 0, pellets: 0, hits: 0, dmg: 0, taken: 0, absorbed: 0, heals: 0, heads: 0, searched: 0, dist: 0, gun: {}, ammo: {}, boss: undefined, skills: SAVE.skills, exp0: SAVE.exp }));
@@ -76,7 +77,7 @@ function replayHeli() {
 // итог победы вместо отчёта о рейде: без добычи, денег и опыта. Заголовок потом меняет сама миссия (БАЗА ОТБИТА и так далее)
 function replayReport() {
   const st = S.st, t = (S.timer0 || 12 * 60) - S.timer, row = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`;
-  return `<div class="box report replay"><h1 class="ok">ЭВАКУАЦИЯ</h1><p>${REPLAY.A.name} · повтор из альбома${REPLAY.A.id === 'grom' && !qState('kira').prog ? '. Гром остался жив' : ''}</p>
+  return `<div class="box report replay"><h1 class="ok">ЭВАКУАЦИЯ</h1><p>${REPLAY.A.name} · ${REPLAY.A.bonus ? 'бонус' : 'повтор'} из альбома${REPLAY.A.id === 'grom' && !qState('kira').prog ? '. Гром остался жив' : ''}</p>
     <div class="stats">${row('Время', `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`)}${row('Врагов убито', S.kills)}${row('Урона нанесено', Math.round(st.dmg))}${row('Урона получено', Math.round(st.taken))}${row('Точность', (st.pellets ? Math.round(st.hits / st.pellets * 100) : 0) + '%')}${row('В голову', st.heads)}</div>
     <p class="dim">${REPLAY_NOTE}</p><button data-a="tobase">На базу</button><button data-a="albgo:again" class="alt">Ещё раз</button></div>`;
 }
