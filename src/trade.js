@@ -38,7 +38,7 @@ function dealTake(i) {
 // долистать стол до вещи, которую только что положили; зовётся после перерисовки окна
 function dealSee() {
   const it = DEAL.see; DEAL.see = null; if (!it || !trading()) return;
-  for (const k of ['give', 'take']) { const i = DEAL[k].findIndex(e => e.it === it), el = i >= 0 && $('panel').querySelector(`.dr[data-src="${k}|${i}"]`); if (!el) continue;
+  for (const k of ['give', 'take']) { const i = DEAL[k].findIndex(e => e.it === it), el = i >= 0 && $('panel').querySelector(`.ti[data-src="${k}|${i}"]`); if (!el) continue;
     for (const b of [el.closest('.sc'), el.closest('.dls')]) { const a = el.getBoundingClientRect(), c = b.getBoundingClientRect(), d = a.bottom > c.bottom ? a.bottom - c.bottom : a.top < c.top ? a.top - c.top : 0; if (d) b.scrollTop += d / UI + Math.sign(d) * 2; } }
 }
 const dealMax = (k, e) => k === 'give' ? e.it.n || 1 : Math.min(99, stockLeft(e.id));
@@ -75,22 +75,26 @@ function dealGo() {
 }
 
 // ---------- Вид ----------
-function dealRow(k, e, i) {
-  const it = e.it, at = k === 'give' && dealAt(it), many = dealMax(k, e) > 1, n = k === 'give' ? e.n : e.n * it.n, gun = ITEMS[e.id].type === 'weapon';
-  const mods = Object.keys(it.mods || {}).length, sub = [at && (at === 'bag' ? 'из рюкзака' : at === 'stash' ? '' : 'надето на тебе'), mods && `с модулями: ${mods}`, k === 'take' && e.worn && 'сразу наденешь'].filter(Boolean).join(' · ');
-  return `<div class="dr t-${ITEMS[e.id].type}" data-src="${k}|${i}" data-t="${esc(tipHTML(Object.assign({}, it, { n })))}"><span class="di"><img src="${iconOf(it)}" draggable="false"${isHD(e.id) ? ' class="hd"' : ''}></span>
-    <div class="dn"><b>${nameOf(it)}</b>${sub ? `<small>${sub}</small>` : ''}${gun && at && tuned(it) ? '<small class="bad">Работа Кузьмича пропадёт</small>' : ''}</div>
-    <div class="dq">${many ? `<button data-a="dless:${k}-${i}">−</button><button class="q" data-a="dnum:${k}-${i}" data-t="${esc('<b>Сколько</b><p>Клик — выбрать ползунком</p>')}">${n}</button><button data-a="dmore:${k}-${i}" ${e.n >= dealMax(k, e) ? 'disabled' : ''}>+</button>` : ''}</div>
-    <span class="dp">${k === 'give' ? giveGain(e) : takeCost(e)} ₽</span><button class="dx" data-a="dback:${k}-${i}" aria-label="Убрать со стола">✕</button></div>`;
+// половина стола: такая же сетка с картинками, как в схроне. table — ширина в ячейках: gridW в grid.js
+const dealRows = (k, W) => { const L = DEAL[k].map(e => ({ id: e.id })); repack(L, W, NO_CAP); return L.reduce((m, o) => Math.max(m, o.y + sizeOf(o)[1]), 0); };
+const DEAL_FIT = 7, DEAL_W = 10; // столько рядов обычных ячеек видно на столе; больше — ячейки мельче, по DEAL_W в ряд
+function dealGrid(k, W) {
+  const V = DEAL[k].map(e => Object.assign({}, e.it, { n: k === 'give' ? e.n : e.n * e.it.n })); V.table = W;
+  return grid(V, `dpick:${k}-`, k, NO_CAP, (it, i) => {
+    const e = DEAL[k][i], at = k === 'give' && dealAt(e.it);
+    return { html: k === 'give' ? giveGain(e) : takeCost(e), cls: '', tip: (at && at !== 'stash' ? `<p>${at === 'bag' ? 'Из рюкзака' : 'Надето на тебе'}</p>` : '') + (k === 'take' && e.worn ? '<p>Сразу наденешь: слот пустой</p>' : '')
+      + (at && tuned(e.it) ? '<p class="bad">Работа Кузьмича пропадёт</p>' : '') + `<p class="ok">${dealMax(k, e) > 1 ? 'Клик — изменить количество или убрать' : 'Клик — убрать со стола'}</p>` };
+  }, V.map((_, i) => i));
 }
 function dealHTML() {
   const g = giveSum(), t = takeSum(), net = g - t, any = DEAL.give.length + DEAL.take.length, why = any ? dealRun(false) : '', G = DEAL.give, B = DEAL.take;
-  const sec = (k, name, sum, hint) => `<section><h4>${name}<b>${DEAL[k].length ? sum + ' ₽' : ''}</b></h4><div class="sc" data-sc="${k}">${DEAL[k].map((e, i) => dealRow(k, e, i)).join('') || `<p class="dh">${hint}</p>`}</div></section>`;
+  const big = !TOUCH && dealRows('give', SHOP_W) + dealRows('take', SHOP_W) > DEAL_FIT, W = TOUCH ? 6 : big ? DEAL_W : SHOP_W; // место между половинами делится по числу рядов
+  const sec = (k, name, sum, hint) => `<section class="${!DEAL[k].length && any ? 'mt' : ''}" style="--g:${Math.max(2, dealRows(k, W))}"><h4>${name}<b>${DEAL[k].length ? sum + ' ₽' : ''}</b></h4><div class="sc" data-sc="${k}">${DEAL[k].length ? dealGrid(k, W) : `<p class="dh">${hint}</p>`}</div></section>`;
   const go = !any ? 'Стол пуст' : !B.length ? `Продать за ${g} ₽` : !G.length ? `Купить за ${t} ₽` : net > 0 ? `Обмен: получишь ${net} ₽` : net < 0 ? `Обмен: доплатишь ${-net} ₽` : 'Обменять';
-  return `<div class="deal" data-drop="deal"><div class="din"><h3 class="hd2">Стол${any ? '<button class="x" data-a="dclear">Убрать всё</button>' : ''}</h3>
-    <div class="dls">${sec('give', 'Отдаёшь', g, 'Выбери свою вещь слева')}${sec('take', 'Берёшь', t, 'Выбери товар справа')}</div>
-    <div class="dft">${B.length ? `<div class="dto"><span>Покупки сложить</span><button data-a="dto:stash" class="${DEAL.to === 'stash' ? 'on' : ''}">В схрон</button><button data-a="dto:bag" class="${DEAL.to === 'bag' ? 'on' : ''}">В рюкзак</button></div>` : ''}
-      <p class="${why ? 'bad' : DEAL.done ? 'ok' : 'dim'}">${why || DEAL.done || (any ? `После сделки останется ${(SAVE.money || 0) + net} ₽` : 'Пока не нажмёшь кнопку, ничего не продаётся')}</p>
+  const kz = G.find(e => tuned(e.it)), dest = (k, n) => `<button data-a="dto:${k}" class="${DEAL.to === k ? 'on' : ''}">${n}</button>`;
+  return `<div class="deal${big ? ' sm' : ''}" data-drop="deal"><div class="din"><div class="dls">${sec('give', 'Отдаёшь', g, 'Выбери свою вещь слева')}${sec('take', 'Берёшь', t, 'Выбери товар справа')}</div>
+    <div class="dft">${any ? `<div class="dto"><button data-a="dclear">Убрать всё</button><span></span>${B.length ? `<small>Покупки:</small>${dest('stash', 'В схрон')}${dest('bag', 'В рюкзак')}` : ''}</div>` : ''}
+      <p class="${why || kz ? 'bad' : DEAL.done ? 'ok' : 'dim'}">${why || (kz ? `Работа Кузьмича пропадёт: ${nameOf(kz.it)}` : DEAL.done || (any ? `После сделки останется ${(SAVE.money || 0) + net} ₽` : 'Пока не нажмёшь кнопку, ничего не продаётся'))}</p>
       <button class="dgo" data-a="dgo" ${any && !why ? '' : 'disabled'}>${go}</button></div></div></div>`;
 }
 function tradeHTML() {
@@ -102,10 +106,10 @@ function tradeHTML() {
   };
   const sellTag = it => { const e = onTable('give', it), all = it.n || 1; return { html: sellPrice(it) + trend(it.id), cls: e ? 'ont' + (e.n >= all ? ' gone' : '') : '', tip: `<p>Продать${it.n > 1 ? ' всё' : ''}: ${sellPrice(it)} ₽</p>` + (e ? `<p class="ok">На столе: ${e.n} из ${all}</p>` : '') }; };
   const tab = (k, n, u, c) => `<button data-a="dside:${k}" data-drop="${k}" class="${side === k ? 'on' : ''}">${n} <small>${u}/${c}</small></button>`;
-  return `<div class="cols trade desk"><div class="own" data-drop="${side}"><div class="mtabs">${tab('stash', 'Схрон', usedCells(SAVE.stash), stashSlots())}${tab('bag', 'Рюкзак', usedCells(SAVE.backpack), bagSlots())}</div>
-      ${side === 'stash' ? `<h3 class="hd2">Схрон <small>${catName('stash').slice(3)}</small>${sortBtn('stash')}</h3>${stashGrid('sell:', sellTag)}` : `<div class="onme">${dollHTML(true)}<div>${bagHTML('sellbag:', 'bag', sellTag)}</div></div>`}</div>
+  return `<div class="cols trade desk"><div class="own" data-drop="${side}"><div class="mtabs">${tab('stash', 'Схрон', usedCells(SAVE.stash), stashSlots())}${tab('bag', 'Рюкзак', usedCells(SAVE.backpack), bagSlots())}${side === 'stash' ? sortBtn('stash') : ''}</div>
+      ${side === 'stash' ? stashGrid('sell:', sellTag) : `<div class="onme">${dollHTML(true)}<div>${bagHTML('sellbag:', 'bag', sellTag)}</div></div>`}</div>
     ${deal}<div class="other" data-drop="shop"><h3 class="hd2">Товары <small>${catName('shop').slice(3)}</small></h3>${shopGrid(buyTag)}</div></div>
-    <p class="dim">Клик или перетаскивание кладёт вещь на стол, второй клик по своей вещи убирает её обратно. Ctrl+клик — одна штука из пачки. Сделка совершится только по кнопке под столом. Патронов, лекарств, деталей и тюнинга мало, завоз после рейда: недостающее делай на верстаке и в медпункте.</p>`;
+    <p class="dim">Клик кладёт вещь на стол, Ctrl+клик — одну штуку. Сделка — только по кнопке под столом. Чего мало, завезут после рейда.</p>`;
 }
 // перетаскивание в окне торговли: что и откуда ни тяни через стол или к чужим товарам — вещь ложится на стол, со стола — обратно.
 // Возвращает { el, drop, say } или null — обычное перекладывание своих вещей
@@ -119,6 +123,6 @@ function dealAct(k, v, x, y) {
   const [w, i] = (v || '').split('-'), e = DEAL[w] && DEAL[w][+i];
   if (k === 'dgo') dealGo(); else if (k === 'dclear') dealClear(); else if (k === 'dside') DEAL.side = v; else if (k === 'dto') DEAL.to = v;
   else if (!e) return;
-  else if (k === 'dback') dealSet(w, +i, 0); else if (k === 'dless') dealSet(w, +i, e.n - 1); else if (k === 'dmore') dealSet(w, +i, e.n + 1);
-  else if (k === 'dnum') partPick(dealMax(w, e), e.n, w === 'take' ? e.it.n : 1, [['Готово', n => dealSet(w, DEAL[w].indexOf(e), n)]], x, y);
+  else if (dealMax(w, e) < 2) dealSet(w, +i, 0);
+  else partPick(dealMax(w, e), e.n, w === 'take' ? e.it.n : 1, [['Готово', n => dealSet(w, DEAL[w].indexOf(e), n)], ['Убрать со стола', () => dealSet(w, DEAL[w].indexOf(e), 0)]], x, y);
 }

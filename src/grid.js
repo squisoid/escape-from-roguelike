@@ -4,7 +4,7 @@ const BAG_W = 6, STASH_W = 10, CONT_W = 6, SHOP_W = 8, NO_CAP = 999; // NO_CAP �
 const sizeOf = (it, r = it.r) => { const [w, h] = ITEMS[it.id].size; return r ? [h, w] : [w, h]; };
 const area = it => ITEMS[it.id].size[0] * ITEMS[it.id].size[1];
 const SHOP = []; // витрина Барахольщика: предметы из TRADER, уложенные в сетку (заполняется ниже)
-const gridW = inv => inv === SHOP ? SHOP_W : inv === SAVE.backpack ? BAG_W : inv === SAVE.stash ? STASH_W : CONT_W;
+const gridW = inv => inv.table ? inv.table : inv === SHOP ? SHOP_W : inv === SAVE.backpack ? BAG_W : inv === SAVE.stash ? STASH_W : CONT_W;
 const gridRows = (W, cap) => cap >= NO_CAP ? 200 : Math.ceil(cap / W);
 const usedCells = inv => inv.reduce((s, it) => s + area(it), 0);
 

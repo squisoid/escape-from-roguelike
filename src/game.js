@@ -1148,7 +1148,7 @@ function grid(inv, act, loc, cap, tag, only) {
     const i = only ? only[k] : k, it = inv[i];
     const I = ITEMS[it.id], gun = I.type === 'weapon', [w, h] = sizeOf(at), one = area(it) === 1, P = tag && tag(it, i), wear = I.dur && it.dur != null ? clamp(it.dur / I.dur * 100, 0, 100) : null;
     const cap1 = one ? (I.type === 'ammo' ? `<span class="nm">${CAL_N[calOf(it.id)]}${I.pen && calOf(it.id) !== it.id ? '<b>+</b>' : ''}</span>` : '') : `<span class="nm">${shortName(it)}</span>`;
-    return `<div class="ti t-${I.type}${one ? '' : h === 1 ? ' big flat' : ' big'}${at.y >= rows ? ' out' : ''}${P ? ' tagged ' + P.cls : ''}" data-r="${at.r ? 1 : 0}" style="--x:${at.x};--y:${at.y};--w:${w};--h:${h}" ${act ? `data-a="${act}${i}"` : ''} ${loc ? `data-src="${loc}|${i}"` : ''} ${only && gun && loc !== 'shop' ? `data-drop="load:${loc}|${i}"` : ''} data-t="${esc(tipHTML(it) + (P ? P.tip : ''))}">${itemImg(it, at.r)}${bpTick(it.id)}${cap1}${P ? `<span class="pr">${P.html}</span>` : ''}`
+    return `<div class="ti t-${I.type}${one ? '' : h === 1 ? ' big flat' : ' big'}${at.y >= rows ? ' out' : ''}${P ? ' tagged ' + P.cls : ''}" data-r="${at.r ? 1 : 0}" style="--x:${at.x};--y:${at.y};--w:${w};--h:${h}" ${act ? `data-a="${act}${i}"` : ''} ${loc ? `data-src="${loc}|${i}"` : ''} ${only && gun && loc !== 'shop' && !inv.table ? `data-drop="load:${loc}|${i}"` : ''} data-t="${esc(tipHTML(it) + (P ? P.tip : ''))}">${itemImg(it, at.r)}${bpTick(it.id)}${cap1}${P ? `<span class="pr">${P.html}</span>` : ''}`
       + (gun && !P ? `<span class="n mg">${it.mag || 0}/${magOf(it)}</span>` : it.n > 1 ? `<span class="n">${P ? '×' : ''}${it.n}</span>` : '') + (wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`) + '</div>';
   }).join('');
   return `<div class="tg" data-w="${W}" ${loc && !only ? `data-drop="${loc}"` : ''} style="--w:${W};--h:${H}">${rest ? `<i class="tb" style="--x:${rest};--y:${rows - 1};--w:${W - rest};--h:1"></i>` : ''}${H > rows ? `<i class="tb" style="--x:0;--y:${rows};--w:${W};--h:${H - rows}"></i>` : ''}${cells}</div>`
@@ -1389,7 +1389,7 @@ let drag = null, dragged = false; // dragged — только что тащил�
 const dragOK = () => { const q = invOf(drag.src); return drag.src.startsWith('slot:') ? SAVE[drag.src.slice(5)] === drag.ref : q && q[drag.i] === drag.ref; };
 function dragEnd() { dragNote(''); if (drag && drag.el) drag.el.remove(); drag = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over', 'no')); document.querySelectorAll('.tmark').forEach(x => x.remove()); }
 $('panel').addEventListener('mousedown', e => {
-  dragged = false; const c = e.button === 0 && !e.target.closest('.dr button') && e.target.closest('[data-src]'); if (!c) return;
+  dragged = false; const c = e.button === 0 && e.target.closest('[data-src]'); if (!c) return;
   const [src, i] = c.dataset.src.split('|'), ref = src.startsWith('slot:') ? SAVE[src.slice(5)] : (invOf(src) || [])[+i]; if (!ref) return;
   const b = c.getBoundingClientRect(), grid = c.classList.contains('ti'), r = grid ? +c.dataset.r : 0, [w, h] = sizeOf(ref, r);
   // g — за какое место предмета взяли, в ячейках
@@ -1694,7 +1694,7 @@ function openTrader(tab) {
     const h = head + radioCall('trader', line, { mini: t !== 'quest' });
     if (t === 'daily') return h + `<p class="dim">Обновляются каждый день. Сегодня: ${daily().day}</p>` + dailyCards(daily().list, (d, k) => !d.got && d.prog >= d.n ? `<button data-a="dclaim:${k}">Забрать</button>` : '');
     if (t === 'quest') return head + questHTML('trader', line);
-    return h + tradeHTML();
+    return head + tradeHTML();
   }, S.ui.tab === 'shop' ? 3 : true);
 }
 const DED_LINES = ['Садись, чай остывает. Рассказывай, где был.', 'Карту видишь? Красным — где бандиты. Не лезь туда без брони.', 'Я в твои годы по три рейда за ночь делал. Врал, конечно.', 'Ствол почисти. И голову не подставляй.'];
@@ -1808,7 +1808,7 @@ function act(a, ev) {
     case 'buy': dealTake(i); break;
     case 'sell': dealGive('stash', i); break;
     case 'sellbag': dealGive('bag', i); break;
-    case 'dgo': case 'dclear': case 'dside': case 'dto': case 'dback': case 'dless': case 'dmore': case 'dnum': dealAct(k, v, ev ? ev.clientX : ptr.x, ev ? ev.clientY : ptr.y); break;
+    case 'dgo': case 'dclear': case 'dside': case 'dto': case 'dpick': dealAct(k, v, ev ? ev.clientX : ptr.x, ev ? ev.clientY : ptr.y); break;
     case 'cat': { const [loc, c] = v.split('-'); FILT[loc] = c; const e = $('panel').querySelector(`[data-sc=${loc}]`); if (e) e.scrollTop = 0; break; }
     case 'ttab': openTrader(v); return;
     case 'itab': openInv(v); return;
@@ -1910,7 +1910,7 @@ function act(a, ev) {
 addEventListener('click', e => { if (e.target.closest && e.target.closest('.rcall')) typeSkip(); }, true);
 // Ctrl+клик — одна штука из пачки
 function takeOne(e) {
-  const c = (e.ctrlKey || e.metaKey) && e.target.closest('.ti[data-src]'), [src, i] = c ? c.dataset.src.split('|') : [], it = c && src !== 'shop' && (invOf(src) || [])[+i];
+  const c = (e.ctrlKey || e.metaKey) && e.target.closest('.ti[data-src]'), [src, i] = c ? c.dataset.src.split('|') : [], it = c && !['shop', 'give', 'take'].includes(src) && (invOf(src) || [])[+i];
   if (!it || it.n < 2) return false;
   movePart(src, it, 1, partTo(src)[0]); if (S.kind === 'base') writeSave(); refreshPanel(); return true;
 }
