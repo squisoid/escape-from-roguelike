@@ -211,6 +211,7 @@ function clearHud(next) {
 function startScene(kind, opt = {}) {
   rrLeave(); if (kind === 'base') { replayEnd(); capBack(); } // игру закрыли посреди побега из плена
   const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : opt.loc === 'chase' ? buildChase() : opt.loc === 'heli' ? buildHeli() : opt.loc === 'train' ? buildTrain() : opt.loc === 'captive' ? buildCaptive() : opt.loc === 'sniper' ? buildSniper() : opt.loc === 'grom' ? buildGrom() : opt.loc === 'height' ? buildHeight() : opt.loc === 'fire' ? buildFire() : opt.loc === 'range' ? buildRange() : buildRaid(opt.loc, opt.seed, opt.story != null, SAVE.raids >= PMC_FROM);
+  if (opt.loc !== 'range') fitBlocks(m); // в звуковом тире мешки — мишень: по ним слушают попадания
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
   clearHud(kind); chaseHum(false); heliHum(0); heliBar(false);
   S = { kind, m, t: 0, bullets: [], nades: [], parts: [], enemies: [], conts: [], cam: { x: 0, y: 0 }, cx: 0, cy: 0, shake: 0, flash: 0, hitT: 0,
@@ -623,7 +624,7 @@ function updateBullets(dt) {
       const h = b.hi ? 8 + (b.hi - 8) * Math.max(0, 1 - (b.fly += Math.hypot(b.vx, b.vy) * dt / steps) / b.far) : b.far ? 8 + b.lift * Math.min(1, (b.fly += Math.hypot(b.vx, b.vy) * dt / steps) / b.far) : 8; // высота пули над землёй
       if (b.shot && rangeHit(b, b.y - b.vy * dt / steps)) { dead = true; break; }
       if (S.fl && flStop(b, h)) { dead = true; break; }
-      if (b.air ? S.sn && snStop(b, Math.floor(b.x / T), Math.floor((b.y + h) / T)) : bulletSolid(S.m, Math.floor(b.x / T), Math.floor((b.y + h) / T))) {
+      if (b.air ? S.sn && snStop(b, Math.floor(b.x / T), Math.floor((b.y + h) / T)) : bulletPx(S.m, b.x, b.y + h)) {
         bulletImpact(b, b.x, b.y + h, h, b.x - b.vx * dt / steps, b.y + h - b.vy * dt / steps); shotBarrel(Math.floor(b.x / T), Math.floor((b.y + h) / T), b);
         dead = true; break;
       }
@@ -775,8 +776,14 @@ function updateEnemy(e, dt) {
       const ax = (p.x - e.x) / d, ay = (p.y - e.y) / d; let mx = -ay * e.sdir, my = ax * e.sdir;
       if (d > 150) { mx += ax; my += ay; } else if (d < 70) { mx -= ax; my -= ay; }
       const l = Math.hypot(mx, my);
-      if (!clear) goTo(e, p.x, p.y, 40, dt); // обходит укрытие
-      else if (l) { if (!moveChar(e, mx / l * 40 * e.spd * dt, my / l * 40 * e.spd * dt)) e.sdir = -e.sdir; e.moving = true; }
+      if (!clear || d > 150 && S.t < e.roundT) goTo(e, p.x, p.y, 40, dt); // обходит укрытие
+      else if (l) {
+        const ox = e.x, oy = e.y;
+        if (!moveChar(e, mx / l * 40 * e.spd * dt, my / l * 40 * e.spd * dt) && !(S.t < e.bumpT)) { // упёрся: шагает вбок, а издалека идёт в обход по клеткам
+          e.sdir = -e.sdir || (Math.random() < .5 ? -1 : 1); e.bumpT = S.t + .4; e.strafe = .4 + Math.random() * .6; if (d > 150) e.roundT = S.t + 1.5;
+        }
+        e.moving = Math.hypot(e.x - ox, e.y - oy) > .1; // стоя на месте, ногами не перебирает
+      }
     } else {
       e.lost += dt;
       if (goTo(e, e.last.x, e.last.y, 52, dt) || e.lost > 8) { e.state = 'search'; e.wait = 0; if (!e.pmc && Math.random() < .4) bark(e, 'lost'); }

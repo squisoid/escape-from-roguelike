@@ -125,7 +125,7 @@ const SITES = {
     k.put('d_wreck', k.r() < .5 ? 2 : 11, 4, 5); k.loot('crate', 12, 1); k.loot('crate', 4, 10); k.foe(8, 4); k.foe(5, 7); k.foe(12, 8);
   }, paint(g, x, y, s) { const w = s.w * T, h = s.h * T; line(g, x + 12, y + 44, w - 24, 2); line(g, x + 12, y + h - 12, w - 24, 2); line(g, x + 12, y + 44, 2, h - 56); line(g, x + w - 14, y + 44, 2, h - 56); for (let i = 40; i < w - 30; i += 24) for (const j of [76, 108, 140]) line(g, x + i, y + j, 8, 1.5, .4); } },
   tents: { n: 'Палаточный лагерь', w: 17, h: 12, make(k) {
-    k.ground(',', 1, 1, 15, 10); for (const y of [3, 9]) for (const x of [1, 6, 12]) k.put('s_mtent', x, y, 4, 2); k.fire(8, 6); k.put('n_kitchen', 10, 6, 2); k.put('n_ammo', 3, 6, 2); k.put('d_sandbags', 2, 11, 2, 1, 'low'); k.put('d_sandbags', 13, 11, 2, 1, 'low');
+    k.ground(',', 1, 1, 15, 10); for (const y of [3, 9]) for (const x of [1, 6, 12]) k.put('s_mtent', x, y, 4); k.fire(8, 6); k.put('n_kitchen', 10, 6, 2); k.put('n_ammo', 3, 6, 2); k.put('d_sandbags', 2, 11, 2, 1, 'low'); k.put('d_sandbags', 13, 11, 2, 1, 'low');
     k.loot('medbag', 5, 4); k.loot('crate', 11, 9); k.loot('crate', 3, 5); k.foe(9, 5); k.foe(7, 6); k.foe(13, 5);
   } },
   motor: { n: 'Автопарк', w: 20, h: 11, make(k) {
