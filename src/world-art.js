@@ -9,7 +9,7 @@ const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'barrel_x0', 'barrel_x1', 'b
   'i_bed', 'i_bench', 'i_books', 'i_boxes', 'i_bunk', 'i_clothes', 'i_cooler', 'i_counter', 'i_lathe', 'i_lockers', 'i_mannequin', 'i_map', 'i_oven', 'i_panel', 'i_press', 'i_rack', 'i_rifles', 'i_sched', 'i_seats', 'i_sink', 'i_sofa', 'i_stove', 'i_table', 'i_ticket', 'i_tv', 'i_wardrobe', 'n_ammo', 'n_anchor', 'n_atm', 'n_boat', 'n_carousel', 'n_clock', 'n_column', 'n_compressor', 'n_cubes', 'n_forklift', 'n_gas', 'n_hive', 'n_howitzer', 'n_hydrant', 'n_kitchen', 'n_luggage', 'n_net', 'n_outhouse', 'n_phone', 'n_planter', 'n_reel', 'n_scare', 'n_ship', 'n_trafo', 'n_tram', 'n_trash', 'n_tribune', 'n_umbrella', 'n_ural', 'n_van', 'n_wheels', 'n_woodpile', // tools/cut_props.py
   'c_uaz', 'c_truck', 'c_crater', 'c_desk', 'c_safe0', 'c_safe1', 'c_rug', 'c_chair', 'c_trophy', 'c_banner', 'c_coat', 'c_map', 'c_side', 'c_books', 'c_boxes', 'c_debris', 'c_tyre', 'c_sign', // сюжетные места, tools/cut_props.py
   'h_glass', 'h_curtain', 'h_broken', 'h_board', 'h_open', 'h_cuts', 'h_vglass', 'h_vboard', 'h_vopen', 'h_factory', 'h_factory1', 'h_slit', 'h_balc0', 'h_balc1', 'h_door', 'h_lock', 'h_canopy', 'h_booth', 'h_vent', 'h_tv', 'h_chimney', 'h_fan', 'h_pipe', 'h_sky', 'h_star', 'h_clock', 'h_fence', 'h_leaf', 'g_track', // детали домов, tools/cut_code_art.py
-  'q_cache', 'q_cache_on', 'depot', 'ex_deck']; // tools/cut_code_art.py
+  'q_cache', 'q_cache_on', 'depot', 'ex_deck', 'n_bed0', 'n_bed1', 'n_bed2', 'g_tram', 'g_field']; // tools/cut_code_art.py
 const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_side', 'cu_side', 'cr_top', 'cg_top', 'cu_top', 'wall_side', 'wall_top', 'brick_side', 'wood_side', 't_slate', 't_siding', 't_felt', 't_plaster', 'g_water', 'g_gravel'];
 const WTEX = {};
 const WORLD_V = (document.currentScript.src.split('?')[1] || ''); // номер кэша скрипта — и картинкам, иначе браузер покажет старые
@@ -71,7 +71,7 @@ function drawSpur(g, sp) {
   const i = OBJ.g_track; if (!i) return; let d = 0, o = null;
   for (const p of spurPath(sp)) {
     if (o) d += Math.hypot(p.x - o.x, p.y - o.y); o = p; const x = d * 2 % (i.width - 4) | 0;
-    g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.drawImage(i, x, 0, 4, i.height, -.5, -i.height / 4, 2, i.height / 2); g.restore();
+    g.save(); g.translate(p.x, p.y); g.rotate(p.a); const h = i.height / 2 * (1 + .55 * Math.abs(Math.sin(p.a))); g.drawImage(i, x, 0, 4, i.height, -.5, -h / 2, 2, h); g.restore(); // путь вглубь не сжат наклоном, поэтому шире главного
   }
 }
 // пиксели земли, 2 точки на пиксель мира; вода и щебень — плитки g_water, g_gravel

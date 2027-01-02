@@ -78,7 +78,10 @@ const SITES = {
     k.ground(','); for (const [x, y] of [[2, 2], [7, 3], [13, 2], [4, 7], [10, 6], [15, 7]]) k.put('d_haystack', x, y, 2); k.put('n_scare', 9, 5, 1, 1, 'low');
     k.put('s_tractor', 11, 9, 3); k.put('d_well', 1, 9); k.loot('toolbox', 14, 9); k.loot('crate', 6, 8); k.loot('jacket', 9, 3); k.foe(9, 8); k.foe(12, 4);
   }, paint(g, x, y, s) { // борозды
-    for (let j = 6; j < s.h * T - 4; j += 7) for (let i = 4; i < s.w * T - 4; i += 3) { const o = hash(i, j + x) % 3; if (o || i % 4) { P(g, 'rgba(24,16,10,.34)', x + i, y + j + o * .5, 3, 2); P(g, 'rgba(214,186,140,.13)', x + i, y + j + 2 + o * .5, 3, 1); } if (hash(i + y, j) % 9 === 0) P(g, '#8f8045', x + i, y + j - 2, 1, 3); }
+const i = OBJ.g_field; if (!i) return; const w = s.w * T * 2, h = s.h * T * 2, c = cnv(w, h), f = c.getContext('2d'); for (let Y = 0; Y < h; Y += i.height) for (let X = 0; X < w; X += i.width) f.drawImage(i, X, Y);
+    for (let X = 0; X < w; X += 4) { const a = 2 + hash(X >> 3, x) % 9, b = 2 + hash(X >> 3, y + 5) % 9; f.clearRect(X, 0, 4, a + hash(X, 3) % 4); f.clearRect(X, h - b - hash(X, 4) % 4, 4, 20); } // рваный край
+    for (let Y = 0; Y < h; Y += 4) { const a = 2 + hash(Y >> 3, x + 7) % 12, b = 2 + hash(Y >> 3, y + 9) % 12; f.clearRect(0, Y, a + hash(Y, 5) % 4, 4); f.clearRect(w - b - hash(Y, 6) % 4, Y, 20, 4); }
+    g.drawImage(c, x, y, w / 2, h / 2);
   } },
   sawmill: { n: 'Лесопилка', w: 16, h: 10, make(k) {
     k.ground(','); for (const [x, y] of [[1, 2], [5, 2], [1, 8]]) k.put('d_logs', x, y, 3); for (const [x, y] of [[10, 2], [10, 5], [5, 8]]) k.put('s_planks', x, y, 3); k.put('s_sand', 2, 5, 3, 1, 'low'); // опилки
@@ -115,7 +118,7 @@ const SITES = {
     k.ground('.'); const c = k.put('s_crane', 5, 8, 5, 1, 0); k.wall('o', 5, 8, 1); k.wall('o', 9, 8, 1); c.cells = 5;
     k.wall('cu', 0, 1, 5, 2); k.wall('cr', 11, 1, 5, 2); k.wall('cg', 11, 5, 5, 2); k.put('d_pallets', 1, 5); k.put('d_pallets', 2, 5); k.put('d_pallets', 2, 8); k.put('n_forklift', 12, 9, 2); k.put('n_reel', 15, 9);
     k.loot('crate', 3, 6); k.loot('crate', 7, 3); k.loot('toolbox', 13, 8); k.foe(7, 9); k.foe(9, 4);
-  }, paint(g, x, y, s) { const f = s.flip ? s.w - 10 : 5; for (const q of [8.4, 8.9]) { P(g, 'rgba(0,0,0,.4)', x, y + q * T + 1, s.w * T, 1); P(g, '#8a8f94', x, y + q * T, s.w * T, 1); } for (let i = 0; i < 10; i++) P(g, 'rgba(206,166,60,.45)', x + f * T + i * 8, y + 3 * T, 5, 2); } },
+  }, paint(g, x, y, s) { const f = s.flip ? s.w - 10 : 5; tramRails(g, x, y + 8.65 * T, s.w * T); for (let i = 0; i < 10; i++) P(g, 'rgba(206,166,60,.45)', x + f * T + i * 8, y + 3 * T, 5, 2); } },
   pallets: { n: 'Грузовой двор', w: 15, h: 10, make(k) {
     k.ground('.'); for (const y of [2, 5, 8]) for (const x of [1, 2, 3, 6, 7, 10, 11, 12]) if (k.r() < .78) k.put('d_pallets', x, y); k.put('n_forklift', 8, 4, 2); k.barrel(14, 2); k.barrel(14, 3); k.loot('crate', 4, 3); k.loot('crate', 8, 6); k.loot('crate', 13, 8); k.foe(11, 4); k.foe(5, 7);
   }, paint(g, x, y) { for (const q of [1, 6, 10]) for (const j of [1, 4, 7]) { const w = (q === 6 ? 2 : 3) * T; line(g, x + q * T - 2, y + j * T, w + 4, 1, .4); line(g, x + q * T - 2, y + j * T + 34, w + 4, 1, .4); } } },
@@ -150,7 +153,7 @@ const SITES = {
   tram: { n: 'Трамвайная остановка', w: 18, h: 9, make(k) {
     k.ground('.'); k.put('n_tram', 3, 4, 7); k.put('d_kiosk', 13, 2, 2); k.put('n_column', 12, 7); k.put('s_bench', 4, 7, 1, 1, 'low'); k.put('s_bench', 8, 7, 1, 1, 'low'); k.put('n_trash', 6, 7, 1, 1, 'low'); k.put('n_phone', 15, 7); k.lamp(10, 7);
     k.loot('jacket', 5, 6); k.loot('jacket', 12, 3); k.foe(9, 6); k.foe(14, 5);
-  }, paint(g, x, y, s) { for (const q of [4.35, 5.05]) { P(g, 'rgba(0,0,0,.45)', x, y + q * T + 1, s.w * T, 1); P(g, '#8a8f94', x, y + q * T, s.w * T, 1); } } }, // рельсы в асфальте
+  }, paint(g, x, y, s) { tramRails(g, x, y + 4.7 * T, s.w * T); } }, // рельсы в асфальте
   dock: { n: 'Лодочная стоянка', w: 17, h: 11, make(k) {
     k.ground(','); k.put('n_ship', 1, 4, 4); k.put('n_ship', 7, 4, 4); k.put('n_boat', 13, 3, 3); k.put('n_boat', 13, 6, 3); k.put('n_ship', 2, 9, 4); k.put('n_net', 8, 7, 2, 1, 'low'); k.put('n_net', 12, 9, 2, 1, 'low'); k.put('n_anchor', 6, 7); k.put('n_reel', 15, 9); k.barrel(11, 7);
     k.loot('toolbox', 6, 5); k.loot('crate', 10, 9); k.loot('toolbox', 12, 4); k.foe(9, 9); k.foe(6, 6);
@@ -166,7 +169,7 @@ const SITES = {
   yard: { n: 'Заброшенный двор', w: 16, h: 11, make(k) {
     k.ground(','); k.fence([[2, 7, 3], [1, 4, 2]]); k.put('n_outhouse', 2, 3); k.put('n_woodpile', 4, 2, 2); k.put('n_woodpile', 6, 2, 2); for (const [x, y] of [[10, 3], [12, 3], [10, 5], [12, 5]]) k.put('n_hive', x, y); k.put('d_well', 7, 5); k.put('n_scare', 4, 7, 1, 1, 'low'); k.put('n_boat', 11, 8, 3); k.tree(1, 8); k.tree(14, 1);
     k.loot('toolbox', 3, 3); k.loot('crate', 9, 7); k.loot('jacket', 3, 5); k.foe(8, 6); k.foe(6, 4);
-  }, paint(g, x, y) { for (let j = 0; j < 3; j++) for (let i = 0; i < 74; i += 3) { P(g, 'rgba(24,16,10,.38)', x + 34 + i, y + 100 + j * 13, 3, 3); if (hash(i, j + y) % 4 === 0) { P(g, '#5b7a3c', x + 34 + i, y + 97 + j * 13, 1, 3); P(g, '#7a9a4c', x + 35 + i, y + 98 + j * 13, 1, 2); } } } }, // грядки
+  }, paint(g, x, y, s) { for (let j = 0; j < 3; j++) onGround(g, 'n_bed' + (j + (hash(x, y) % 3)) % 3, s.flip ? x + s.w * T - 124 : x + 28, y + 94 + j * 20); } }, // грядки
   // --- торговый центр
   parking: { n: 'Парковка', w: 21, h: 9, make(k) {
     k.ground('.'); for (const y of [2, 7]) for (let x = 1; x < 19; x += 4) { const q = k.r(); if (q < .7) k.car(x, y); else if (q < .85) k.put('d_cart', x + 1, y); } k.put('d_cart', 10, 4); k.put('d_cart', 11, 4); k.put('d_cart', 15, 5); k.lamp(8, 4);
@@ -177,6 +180,8 @@ const SITES = {
 // --- места сюжетных предметов: встают только в своём сюжетном рейде, картинки c_* — tools/cut_props.py
 // ящик с story: true получает предмет задания (game.js), name — его название, look — картинки [предмет внутри, пусто]
 const STORY_SITE = { forest: 'command', military: 'office' };
+// рельсы в асфальте: полоса картинки g_tram, cy — её середина
+function tramRails(g, x, cy, w) { const i = OBJ.g_tram; if (i) for (let X = 0; X < w * 2; X += i.width) { const a = Math.min(i.width, w * 2 - X); g.drawImage(i, 0, 0, a, i.height, x + X / 2, cy - i.height / 4, a / 2, i.height / 2); } }
 const onGround = (g, spr, x, y) => { const i = OBJ[spr]; if (i) g.drawImage(i, x, y, i.width / i.hd, i.height / i.hd); }; // плоская вещь лежит на земле, по ней ходят
 Object.assign(SITES, {
   command: { n: 'Место засады', w: 20, h: 11, door: [8, 6], make(k) { // головная машина колонны подорвалась, грузовик за ней сгорел
