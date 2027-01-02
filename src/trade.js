@@ -2,8 +2,8 @@
 // Клик или перетаскивание только кладёт вещь на стол. Сами вещи до кнопки под столом лежат где лежали, деньги не тратятся:
 // закрыл окно — ничего не случилось. Всю сделку проводит dealRun.
 // give: { id, it — сама вещь, n — сколько отдаём }, take: { id, it — товар из SHOP, n — сколько покупок по it.n штук }
-// side — что открыто слева (stash / bag), to — куда сложить покупки
-const DEAL = { give: [], take: [], side: 'stash', to: 'stash', done: '' };
+// side — что открыто слева (stash / bag), туда же ложатся покупки
+const DEAL = { give: [], take: [], side: 'stash', done: '' };
 const dealClear = () => { DEAL.give = []; DEAL.take = []; DEAL.done = ''; };
 const trading = () => !!(S && S.ui && S.ui.kind === 'trader' && S.ui.tab === 'shop');
 // где сейчас лежит вещь со стола; null — её уже нет (сложили с другой пачкой, переложили)
@@ -58,9 +58,9 @@ function dealRun(commit) {
     if (n) buys.push([e, n]);
   }
   if (SAVE.pack !== keep.pack && !fitAll(SAVE.backpack, BAG_W, bagSlots())) return end('Сначала разгрузи рюкзак: без него вещи не влезут');
-  const inv = invOf(DEAL.to), cap = capOf(DEAL.to);
+  const inv = invOf(DEAL.side), cap = capOf(DEAL.side);
   for (const [e, n] of buys.sort((a, b) => area(b[0].it) - area(a[0].it))) if (invAdd(inv, e.id, n, cap, ex(e.it)) < n) {
-    const [w, h] = ITEMS[e.id].size; return end(`${DEAL.to === 'stash' ? 'В схроне' : 'В рюкзаке'} нет места${w * h > 1 ? ` ${w}×${h}` : ''}: ${ITEMS[e.id].name}`);
+    const [w, h] = ITEMS[e.id].size; return end(`${DEAL.side === 'stash' ? 'В схроне' : 'В рюкзаке'} нет места${w * h > 1 ? ` ${w}×${h}` : ''}: ${ITEMS[e.id].name}`);
   }
   if (!commit) return end('');
   SAVE.money = (SAVE.money || 0) + net; SAVE.sold = SAVE.sold || {};
@@ -91,9 +91,9 @@ function dealHTML() {
   const big = !TOUCH && dealRows('give', SHOP_W) + dealRows('take', SHOP_W) > DEAL_FIT, W = TOUCH ? 6 : big ? DEAL_W : SHOP_W; // место между половинами делится по числу рядов
   const sec = (k, name, sum, hint) => `<section class="${!DEAL[k].length && any ? 'mt' : ''}" style="--g:${Math.max(2, dealRows(k, W))}"><h4>${name}<b>${DEAL[k].length ? sum + ' ₽' : ''}</b></h4><div class="sc" data-sc="${k}">${DEAL[k].length ? dealGrid(k, W) : `<p class="dh">${hint}</p>`}</div></section>`;
   const go = !any ? 'Стол пуст' : !B.length ? `Продать за ${g} ₽` : !G.length ? `Купить за ${t} ₽` : net > 0 ? `Обмен: получишь ${net} ₽` : net < 0 ? `Обмен: доплатишь ${-net} ₽` : 'Обменять';
-  const kz = G.find(e => tuned(e.it)), dest = (k, n) => `<button data-a="dto:${k}" class="${DEAL.to === k ? 'on' : ''}">${n}</button>`;
+  const kz = G.find(e => tuned(e.it));
   return `<div class="deal${big ? ' sm' : ''}" data-drop="deal"><div class="din"><div class="dls">${sec('give', 'Продажа', g, 'Выбери свою вещь слева')}${sec('take', 'Покупка', t, 'Выбери товар справа')}</div>
-    <div class="dft">${any ? `<div class="dto"><button data-a="dclear">Убрать всё</button><span></span>${B.length ? `<small>Сложить:</small>${dest('stash', 'В схрон')}${dest('bag', 'В рюкзак')}` : ''}</div>` : ''}
+    <div class="dft">${any ? `<div class="dto"><button data-a="dclear">Убрать всё</button><span></span>${B.length ? `<small>Покупки — в ${DEAL.side === 'stash' ? 'схрон' : 'рюкзак'}</small>` : ''}</div>` : ''}
       <p class="${why || kz ? 'bad' : DEAL.done ? 'ok' : 'dim'}">${why || (kz ? `Работа Кузьмича пропадёт: ${nameOf(kz.it)}` : DEAL.done || (any ? `После сделки останется ${(SAVE.money || 0) + net} ₽` : 'Пока не нажмёшь кнопку, ничего не продаётся'))}</p>
       <button class="dgo" data-a="dgo" ${any && !why ? '' : 'disabled'}>${go}</button></div></div></div>`;
 }
@@ -121,7 +121,7 @@ function dealDrag(src, ref, t) {
 }
 function dealAct(k, v, x, y) {
   const [w, i] = (v || '').split('-'), e = DEAL[w] && DEAL[w][+i];
-  if (k === 'dgo') dealGo(); else if (k === 'dclear') dealClear(); else if (k === 'dside') DEAL.side = v; else if (k === 'dto') DEAL.to = v;
+  if (k === 'dgo') dealGo(); else if (k === 'dclear') dealClear(); else if (k === 'dside') DEAL.side = v;
   else if (!e) return;
   else if (dealMax(w, e) < 2) dealSet(w, +i, 0);
   else partPick(dealMax(w, e), e.n, w === 'take' ? e.it.n : 1, [['Готово', n => dealSet(w, DEAL[w].indexOf(e), n)], ['Убрать со стола', () => dealSet(w, DEAL[w].indexOf(e), 0)]], x, y);
