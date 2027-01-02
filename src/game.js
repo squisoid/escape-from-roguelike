@@ -1071,7 +1071,7 @@ function raidReport(ok, sub) {
     <h3>${ok ? 'Добыча' : 'Потеряно'} <small>${items.length} шт.</small></h3>
     <div class="grid">${items.map(it => itemCell(it)).join('') || '<p class="dim">Ничего</p>'}</div>
     <p class="dim">${ok ? 'Добыча осталась в рюкзаке.' : 'Снаряжение и рюкзак потеряны. Опыт навыков сохранён.'}</p><!--gift-->
-    <button data-a="tobase">На базу</button></div>`;
+    <button data-a="tobase">На базу${TOUCH ? '' : ' [E]'}</button></div>`;
 }
 // возвращение: добыча остаётся в рюкзаке, раскладывает игрок сам
 function arriveBase() {
@@ -2007,7 +2007,8 @@ function radioNext() {
 }
 
 // ---------- Экраны ----------
-function showScreen(html) { screenOn = true; $('screen').innerHTML = forTouch(html); typeIn($('screen')); $('screen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
+let screenAt = 0; // когда открыт экран
+function showScreen(html) { screenOn = true; screenAt = performance.now(); $('screen').innerHTML = forTouch(html); typeIn($('screen')); $('screen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
 function hideScreen() { screenOn = false; $('screen').classList.add('hidden'); $('hud').classList.remove('hidden'); }
 // все действия с клавишами: в настройках и перед прологом
 const CONTROLS = TOUCH ? TOUCH_CONTROLS : [
@@ -2017,7 +2018,7 @@ const CONTROLS = TOUCH ? TOUCH_CONTROLS : [
   ['Оружие и лечение', [
     ['1', 'основное оружие'], ['2', 'оружие на ремне, за спиной'], ['3', 'пистолет'], ['Q', 'следующее оружие по кругу'], ['4', 'аптечка'], ['H', 'лечиться тем, что нужнее: бинт, аптечка, шина']]],
   ['Мир и меню', [
-    ['E', 'обыскать, открыть, поговорить, построить'], ['F', 'забрать весь лут'], ['Tab', 'рюкзак и снаряжение'], ['J', 'задания'], ['K', 'навыки и перки'],
+    ['E', 'обыскать, открыть, поговорить, построить; после рейда — на базу'], ['F', 'забрать весь лут'], ['Tab', 'рюкзак и снаряжение'], ['J', 'задания'], ['K', 'навыки и перки'],
     ['M', 'музыка вкл/выкл'], ['Esc', 'закрыть окно или открыть настройки'], ['F1', 'настройки: клавиши и сложность']]],
   ['Вещи в рюкзаке', [
     ['ЛКМ', 'надеть или использовать'], ['Shift ЛКМ', 'в рейде выкинуть; в схроне надеть с заменой'], ['Ctrl ЛКМ', 'взять одну штуку из пачки'], ['ПКМ', 'меню: осмотреть, взять часть, разрядить'], ['Тянуть', 'переложить, надеть на слот или поменять вещи местами'], ['R', 'повернуть вещь под курсором или пока тянешь']]],
@@ -2674,6 +2675,9 @@ addEventListener('keydown', e => {
   if (ctrlNext && !e.repeat && ['Enter', 'Space', 'Escape', 'F1'].includes(e.code)) { e.preventDefault(); closeControls(); return; }
   if (drag && drag.el) { if (e.code === 'KeyR') { e.preventDefault(); if (!e.repeat) dragTurn(); return; } if (e.code === 'Escape') { dragEnd(); return; } }
   if (rewardW && screenOn && document.querySelector('.rwd')) { if (['Enter', 'NumpadEnter', 'Space', 'Escape', 'KeyE'].includes(e.code)) { e.preventDefault(); if (!e.repeat) rewardOk(); } return; }
+  // итоги рейда: E или Esc — на базу. Первые полсекунды не считаются: E могли нажать ещё в рейде
+  const home = screenOn && !ctrlNext && ['KeyE', 'Escape'].includes(e.code) && document.querySelector('#screen .box > button[data-a=tobase]:not(.alt)');
+  if (home) { e.preventDefault(); if (!e.repeat && performance.now() - screenAt > 500) act('tobase'); return; }
   if (questComicNext) { if (['Enter', 'NumpadEnter', 'Space', 'ArrowRight', 'Escape', 'KeyE'].includes(e.code)) { e.preventDefault(); if (!e.repeat) questComicClose(); } return; }
   if (comicI >= 0) {
     if (['Enter', 'NumpadEnter', 'Space', 'ArrowRight', 'Escape'].includes(e.code)) { e.preventDefault(); if (!e.repeat) { if (e.code === 'Escape') act('comicskip'); else if (typing.length) typeSkip(); else act('comic'); } }
