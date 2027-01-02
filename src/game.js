@@ -210,7 +210,7 @@ function clearHud(next) {
 }
 function startScene(kind, opt = {}) {
   if (kind === 'base') { replayEnd(); capBack(); } // игру закрыли посреди побега из плена
-  const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : opt.loc === 'chase' ? buildChase() : opt.loc === 'heli' ? buildHeli() : opt.loc === 'train' ? buildTrain() : opt.loc === 'captive' ? buildCaptive() : opt.loc === 'sniper' ? buildSniper() : opt.loc === 'grom' ? buildGrom() : buildRaid(opt.loc, opt.seed, opt.story != null, SAVE.raids >= PMC_FROM);
+  const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : opt.loc === 'chase' ? buildChase() : opt.loc === 'heli' ? buildHeli() : opt.loc === 'train' ? buildTrain() : opt.loc === 'captive' ? buildCaptive() : opt.loc === 'sniper' ? buildSniper() : opt.loc === 'grom' ? buildGrom() : opt.loc === 'height' ? buildHeight() : buildRaid(opt.loc, opt.seed, opt.story != null, SAVE.raids >= PMC_FROM);
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
   clearHud(kind); chaseHum(false); heliHum(0); heliBar(false);
   S = { kind, m, t: 0, bullets: [], nades: [], parts: [], enemies: [], conts: [], cam: { x: 0, y: 0 }, cx: 0, cy: 0, shake: 0, flash: 0, hitT: 0,
@@ -234,7 +234,7 @@ function startScene(kind, opt = {}) {
   S.rain = m.rain ? Array.from({ length: 260 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 200 + Math.random() * 120 })) : [];
   SFX.amb(m.rain);
   MUSIC.scene(kind);
-  if (opt.loc === 'final') finalSetup(opt.snap, opt.cp); else if (opt.loc === 'siege') siegeSetup(opt.snap); else if (opt.loc === 'chase') chaseSetup(); else if (opt.loc === 'heli') heliSetup(); else if (opt.loc === 'train') trainSetup(opt.snap, opt.cp); else if (opt.loc === 'captive') capSetup(opt.snap); else if (opt.loc === 'sniper') snSetup(opt.snap); else if (opt.loc === 'grom') gromSetup(opt.snap, opt.cp); else if (kind === 'raid') { raidEvent(); S.snap0 = JSON.stringify(SAVE); } // snap0 — каким герой вышел в рейд: для провала боя с вертолётом
+  if (opt.loc === 'final') finalSetup(opt.snap, opt.cp); else if (opt.loc === 'siege') siegeSetup(opt.snap); else if (opt.loc === 'chase') chaseSetup(); else if (opt.loc === 'heli') heliSetup(); else if (opt.loc === 'train') trainSetup(opt.snap, opt.cp); else if (opt.loc === 'captive') capSetup(opt.snap); else if (opt.loc === 'sniper') snSetup(opt.snap); else if (opt.loc === 'grom') gromSetup(opt.snap, opt.cp); else if (opt.loc === 'height') heightSetup(opt.snap, opt.cp); else if (kind === 'raid') { raidEvent(); S.snap0 = JSON.stringify(SAVE); } // snap0 — каким герой вышел в рейд: для провала боя с вертолётом
   if (opt.story != null) { // сюжет: предмет в своём месте на карте (сейф вагона связи), а где такого нет — в самом дальнем от старта контейнере, до которого можно дойти без ключа
     const seen = reach(m, m.start.x / T | 0, m.start.y / T | 0), st = STORY[S.story = opt.story], own = S.conts.find(c => c.story), c = own || S.conts.filter(c => c.type !== 'body' && seen[c.ty * m.w + c.tx]).sort((a, b) => Math.hypot(b.x - m.start.x, b.y - m.start.y) - Math.hypot(a.x - m.start.x, a.y - m.start.y))[0];
     c.items = [{ id: st.item, n: 1 }]; c.name = own ? own.label || 'Сейф связиста' : 'Тайник'; S.storyCont = c; log(st.intro, 'radio');
@@ -291,7 +291,7 @@ function update(dt) {
   S.shake = Math.max(0, S.shake - dt * 18); { const k = Math.exp(-13 * dt); S.kx = (S.kx || 0) * k; S.ky = (S.ky || 0) * k; } S.flash = Math.max(0, S.flash - dt * 1.5); S.hitT -= dt;
   p.flash -= dt; for (const e of S.enemies) e.flash -= dt;
   if (S.kind === 'raid' && !p.dead) { S.timer -= dt; if (S.timer <= 0 && !S.siege) die('Время рейда вышло. Ты пропал без вести.'); else updateExtract(dt); updateQuest(dt); }
-  if (S.final) updateFinal(dt); if (S.siege) updateSiege(dt); if (S.chase) updateChase(dt); if (S.heli) updateHeli(dt); if (S.train) updateTrain(dt); if (S.cap) updateCaptive(dt); if (S.sn) updateSniper(dt); if (S.grom) updateGrom(dt);
+  if (S.final) updateFinal(dt); if (S.siege) updateSiege(dt); if (S.chase) updateChase(dt); if (S.heli) updateHeli(dt); if (S.train) updateTrain(dt); if (S.cap) updateCaptive(dt); if (S.sn) updateSniper(dt); if (S.grom) updateGrom(dt); if (S.fl) updateHeight(dt);
   if (S.kind === 'prologue') { updatePro(dt); updateObjectives(); updateTut(dt); }
   if (S.kind === 'base') updateBaseTut(dt);
   // медпункт: медленное восстановление на базе
@@ -350,7 +350,7 @@ function updatePlayer(p, dt) {
   const wd = p.weapon && WEAPONS[p.weapon.id];
   if (S.kind === 'base') { updateRange(p, wd); updateBag(p, dt); }
   if (wd && mouse.down && !S.ui && !(S.train && S.train.out) && S.kind !== 'base' && p.cool <= 0 && p.reload <= 0 && !S.heal && (wd.auto || mouse.pressed)) {
-    if (p.weapon.id === 'rpg') S.sn ? snRocket() : S.train ? trainShot() : S.grom ? gromRocket() : rpgFire(); else if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
+    if (p.weapon.id === 'flame') flFire(); else if (p.weapon.id === 'rpg') S.sn ? snRocket() : S.train ? trainShot() : S.grom ? gromRocket() : rpgFire(); else if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate; }
     else { SFX.dry(); p.cool = 0.3; startReload(p); }
   }
 }
@@ -377,7 +377,7 @@ function setAmmo(w, id) { if (id === WEAPONS[w.id].ammo) delete w.ammo; else w.a
 // вернуть патроны из магазина в inv (не влезло — на землю в рейде)
 function returnRounds(w, inv, cap) { if (!w.mag) return; const id = ammoOf(w), n = invAdd(inv, id, w.mag, cap); if (n < w.mag && S.kind !== 'base') dropToGround({ id, n: w.mag - n }); w.mag = 0; }
 function startReload(p, want) {
-  const w = p.weapon; if (!w || p.reload > 0) return;
+  const w = p.weapon; if (!w || p.reload > 0 || w.id === 'flame') return; // огнемёт заправляют у баллонов
   if (inRange()) { rangeReload(p); return; }
   if (WEAPONS[w.id].belt || S.sn) { if (w.mag < magOf(w)) { p.reload = p.reloadDur = reloadT(w); SFX.reloadGun(w, p.reload, 1, null, () => p.reload > 0 && p.weapon === w && !p.dead); } return; }
   const cur = ammoOf(w), am = want || (invCount(SAVE.backpack, cur) ? cur : ammoTypes(w).find(k => invCount(SAVE.backpack, k)));
@@ -440,7 +440,7 @@ const wearSlot = it => { const s = slotOf(it); return s === 'weapon' && SAVE.wea
 // пустой слот, в который вещь сама наденется, когда её подбирают или покупают
 const freeSlot = it => { const s = wearSlot(it); return EQUIP.includes(s) && !SAVE[s] ? s : null; };
 // длинные стволы, которые сейчас не в руках, — висят за спиной
-const slung = () => LONG_SLOTS.filter(s => (s !== SAVE.hand || S.chase || S.heli && S.heli.gun || S.grom && S.grom.gun || S.final && S.final.gun) && SAVE[s]).map(s => SAVE[s]);
+const slung = () => S.fl ? [] : LONG_SLOTS.filter(s => (s !== SAVE.hand || S.chase || S.heli && S.heli.gun || S.grom && S.grom.gun || S.final && S.final.gun) && SAVE[s]).map(s => SAVE[s]);
 function swapSling() { [SAVE.weapon, SAVE.sling] = [SAVE.sling, SAVE.weapon]; syncHand(); SFX.pick(); }
 // в руках — выбранный слот, а если он пуст — другой
 function syncHand() {
@@ -448,6 +448,7 @@ function syncHand() {
   if (S && S.train && S.train.gun) { S.player.weapon = S.train.gun; return; } // у пушки бронепоезда
   if (S && S.final && S.final.gun) { S.player.weapon = S.final.gun; return; } // пулемёт в кузове
   if (S && S.grom && S.grom.gun) { S.player.weapon = S.grom.gun; return; } // труба из ящика
+  if (S && S.fl && S.fl.on) { S.player.weapon = S.fl.gun; return; } // огнемёт на высоте
   if (S && S.sn) { S.player.weapon = S.sn.gun; return; } // винтовка Деда
   if (S && S.heli && S.heli.gun) { S.player.weapon = S.heli.gun; return; } // стоит у «Утёса» на аэродроме
   if (!SAVE[SAVE.hand]) SAVE.hand = GUN_SLOTS.find(s => SAVE[s]) || 'pistol';
@@ -456,6 +457,7 @@ function syncHand() {
 function setHand(h) {
   if (S.chase) { log('Ты за пулемётом: свой ствол не нужен'); return; }
   if (S.final && S.final.gun) return;
+  if (S.fl && (S.fl.on ? SAVE[h] : SAVE.hand === h)) { flSwap(S.fl.on && h); return; }
   if (S.grom && S.grom.gun) { S.grom.gun = null; syncHand(); if (SAVE.hand === h) return; }
   if (S.heli && S.heli.rpg) { rpgDrop(); if (!S.heli.on && SAVE.hand === h) return; } if (S.heli && S.heli.on) { utesLeave(); if (SAVE.hand === h) return; }
   if (!SAVE[h]) { log({ weapon: 'Нет основного оружия', sling: 'На ремне ничего нет', pistol: 'Нет пистолета' }[h]); return; }
@@ -491,7 +493,7 @@ function unequip(s, inv, max, at) {
   SAVE[s] = null; syncHand();
 }
 function swapWeapon() {
-  if (S.chase) { setHand(); return; }
+  if (S.chase) { setHand(); return; } if (S.fl) { flSwap(); return; }
   const have = GUN_SLOTS.filter(s => SAVE[s]); // по кругу: основное, на ремне, пистолет
   if (have.length > 1) { setHand(have[(have.indexOf(SAVE.hand) + 1) % have.length]); return; }
   const i = SAVE.backpack.findIndex(it => ITEMS[it.id].type === 'weapon');
@@ -595,7 +597,7 @@ function explode(x, y, own = S.player, by = { gun: 'grenade' }) {
   }
   for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 140; S.parts.push({ k: 'spark', x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 40 + Math.random() * 80, t: 0.4 }); }
   const g = S.ground.getContext('2d'); g.globalAlpha = 0.5; disc(g, x, y, 9, '#141412'); g.globalAlpha = 0.35; disc(g, x, y, 14, '#1c1c1a'); g.globalAlpha = 1;
-  if (own !== FIN_MORT) alertEnemies(x, y, 360); if (S.sn && !own.team) snBlast(x, y); if (S.train) trainBlast(x, y, own); if (S.grom) gromBlast(x, y, own); if (S.chase) chaseBlast(x, y, own);
+  if (own !== FIN_MORT) alertEnemies(x, y, 360); if (S.sn && !own.team) snBlast(x, y); if (S.train) trainBlast(x, y, own); if (S.grom) gromBlast(x, y, own); if (S.fl) flBlast(x, y, own); if (S.chase) chaseBlast(x, y, own);
   for (const o of S.m.objs) if (isFuel(o)) { const d = Math.hypot(o.x - x, o.y - 6 - y); if (d <= R && blastReach(x, y, o)) lightBarrel(o, own, by.gun, 0.1 + d / R * 0.15); }
   for (const c of [S.player, ...S.enemies, ...(S.friend ? [S.friend] : []), ...(S.allies || [])]) {
     if (c.dead) continue;
@@ -618,12 +620,13 @@ function updateBullets(dt) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
       const h = b.hi ? 8 + (b.hi - 8) * Math.max(0, 1 - (b.fly += Math.hypot(b.vx, b.vy) * dt / steps) / b.far) : b.far ? 8 + b.lift * Math.min(1, (b.fly += Math.hypot(b.vx, b.vy) * dt / steps) / b.far) : 8; // высота пули над землёй
       if (b.shot && rangeHit(b, b.y - b.vy * dt / steps)) { dead = true; break; }
+      if (S.fl && flStop(b, h)) { dead = true; break; }
       if (b.air ? S.sn && snStop(b, Math.floor(b.x / T), Math.floor((b.y + h) / T)) : bulletSolid(S.m, Math.floor(b.x / T), Math.floor((b.y + h) / T))) {
         bulletImpact(b, b.x, b.y + h, h, b.x - b.vx * dt / steps, b.y + h - b.vy * dt / steps); shotBarrel(Math.floor(b.x / T), Math.floor((b.y + h) / T), b);
         dead = true; break;
       }
       for (const c of targets) if (c.team !== b.team && !c.dead && !pal(c, b) && Math.abs(b.x - c.x) < 5 && b.y > c.y - (c === b.mark ? 22 : 17) && b.y < c.y - 1) { if (b.thru && b.thru.includes(c)) continue; damage(c, b.dmg, b); if (S.sn && b.gun === 'svd' && b.src === S.player) { (b.thru = b.thru || []).push(c); continue; } dead = true; break; }
-      if (!dead && (S.chase && chaseHit(b) || S.heli && heliHit(b) || S.train && trainHit(b) || S.grom && gromHit(b))) dead = true;
+      if (!dead && (S.chase && chaseHit(b) || S.heli && heliHit(b) || S.train && trainHit(b) || S.grom && gromHit(b) || S.fl && flHit(b))) dead = true;
     }
     if (b.team !== 0 && !b.whiz && !S.player.dead && Math.hypot(b.x - S.player.x, b.y - S.player.y + 9) < 22) { b.whiz = 1; if (!dead) SFX.whiz(clamp((b.x - S.player.x) / 20, -1, 1)); }
     if (b.life <= 0 && !b.shot) groundHit(b);
@@ -636,6 +639,7 @@ function damage(c, dmg, b) {
   if (b.src === FIN_MORT) { if (c.ally) return; if (c === S.player) dmg *= .3; c.byMort = S.t; } // мина на мосту; своих не валит, иначе герой только и бегает их поднимать
   if (S.grom && b.src === S.grom.V.shellBy && c === S.player) dmg *= .6; // снаряд БТР: больно, но не насмерть
   if (S.grom && S.grom.boom && c === S.player) dmg *= .1; // БТР взрывается тремя взрывами сразу: героя оглушит, но не убьёт в миг победы
+  if (S.fl && S.fl.stage === 7 && c === S.player) return; // высота взята: догорающие бочки победу не отнимут
   if (S.train && S.train.gun && c === S.player) dmg *= .35; // за бронёй башни
   if (S.heli && S.heli.on && c === S.player && b.gun !== 'grenade') dmg *= HL.bags; // мешки вокруг «Утёса»
   if (c === S.friend) { friendHit(c, b); return; }
@@ -724,7 +728,7 @@ function updateEnemy(e, dt) {
   if (e.blind) return; // часовой в прологе: стоит спиной и ничего не замечает
   const p = S.allies ? foeOf(e) : S.player, m = S.m;
   e.cool -= dt; e.react -= dt; e.repath -= dt; e.moving = false;
-  if (S.cap && capFoe(e, dt) || S.sn && snFoe(e, dt) || S.train && trainFoe(e, dt)) return;
+  if (S.cap && capFoe(e, dt) || S.sn && snFoe(e, dt) || S.train && trainFoe(e, dt) || S.fl && flFoe(e, dt)) return;
   if (S.siege && siegeWalk(e, dt) || e.away || S.train && (S.train.t < 2 || trainIdle(e))) return; // away — едет в отцепленном вагоне; первые секунды на поезде героя не ждали
   if (e.reload > 0) { e.reload -= dt; if (e.reload <= 0) e.weapon.mag = magOf(e.weapon); }
   const d = dist(e, p), toP = Math.atan2(p.y - e.y, p.x - e.x);
@@ -879,7 +883,7 @@ function promptText(it) {
   if (it.kind === 'folk') return `[E] Поговорить ${FOLK[it.o.who].to}` + (folkNew(it.o.who) ? ' (!)' : '');
   if (it.kind === 'journal') return '[E] Журнал: навыки и перки' + (perkMark() ? ' (!)' : '');
   if (it.kind === 'wardrobe') return '[E] Гардероб' + (clothMark() ? ' (!)' : '');
-  if (it.kind === 'album') return '[E] Альбом: пройти миссию ещё раз' + (albumNew() ? ' (!)' : '');
+  if (it.kind === 'album') return '[E] Альбом: сыграть миссию' + (albumNew() ? ' (!)' : '');
   if (it.kind === 'cat') return '[E] Погладить кота';
   if (it.kind === 'bag') return '[E] / ЛКМ — стукнуть грушу';
   if (it.kind === 'trophy') return '[E] Трофеи и достижения' + (achFresh() ? ' (!)' : '');
@@ -968,7 +972,7 @@ function objectiveTarget() {
 function objectiveText() {
   if (tutGoal()) return tutGoal();
   if (S.kind === 'prologue') return OBJECTIVES[S.objIdx].text;
-  if (S.final) return finalText(); if (S.siege) return siegeText(); if (S.chase) return chaseText(); if (S.heli) return heliText(); if (S.train) return trainText(); if (S.cap) return capText(); if (S.sn) return snText(); if (S.grom) return gromText();
+  if (S.final) return finalText(); if (S.siege) return siegeText(); if (S.chase) return chaseText(); if (S.heli) return heliText(); if (S.train) return trainText(); if (S.cap) return capText(); if (S.sn) return snText(); if (S.grom) return gromText(); if (S.fl) return heightText();
   const ql = questLines(S.kind === 'raid' ? S.loc : null), q = ql ? '\n' + ql : '';
   if (S.kind === 'base') return SAVE.modules.generator ? (inRange() ? rangeText() : 'Улучшай базу. Станции — кнопками справа или подойди и нажми [E].') + q : ql; // до генератора на базе одно дело — первое задание Деда
   if (jeepOn()) return jeepText() + q;
@@ -1878,6 +1882,7 @@ function act(a, ev) {
     case 'siegego': siegeStart(); return;
     case 'traingo': trainStart(trainCp); return;
     case 'gromgo': gromStart(gromCp); return;
+    case 'heightgo': heightStart(heightCp); return;
     case 'capgo': capStart(); return;
     case 'sngo': snStart(); return;
     case 'chasego': chaseGo(); return;
@@ -2058,7 +2063,7 @@ function showDeath(reason) {
     showScreen(`<div class="box"><h1 class="bad">ПОГИБ</h1><p>${reason}</p><p class="dim">Пролог начнётся заново.</p><button data-a="retry">Ещё раз</button></div>`);
     return;
   }
-  if (S.final) { finalFail(reason); return; } if (S.siege) { siegeFail(reason); return; } if (S.chase) { chaseFail(reason); return; } if (S.heli) { heliFail(reason); return; } if (S.train) { trainFail(reason); return; } if (S.cap) { capFail(reason); return; } if (S.sn) { snFail(reason); return; } if (S.grom) { gromFail(reason); return; }
+  if (S.final) { finalFail(reason); return; } if (S.siege) { siegeFail(reason); return; } if (S.chase) { chaseFail(reason); return; } if (S.heli) { heliFail(reason); return; } if (S.train) { trainFail(reason); return; } if (S.cap) { capFail(reason); return; } if (S.sn) { snFail(reason); return; } if (S.grom) { gromFail(reason); return; } if (S.fl) { heightFail(reason); return; }
   if (REPLAY) { replayDeath(reason); return; }
   const report = raidReport(false, reason); logRun('dead');
   S.meal = null;
@@ -2136,7 +2141,7 @@ function render(dt) {
   if (m.wagon) commsWagon(m.wagon, L, hid, sx, sy, dt);
   if (m.houses) houseTops(L, hid, sx, sy, dt);
   const it = !S.player.dead && !screenOn && !(S.bagT > S.t) && !(inRange() && (S.player.ads || S.player.cool > -1.5)) ? nearestInteract() : null;
-  if (S.train) trainDraw(L, sx, sy); if (S.cap) capDraw(L, sx, sy); if (S.sn) snDraw(L, sx, sy); if (S.grom) gromDraw(L, sx, sy);
+  if (S.train) trainDraw(L, sx, sy); if (S.cap) capDraw(L, sx, sy); if (S.sn) snDraw(L, sx, sy); if (S.grom) gromDraw(L, sx, sy); if (S.fl) heightDraw(L, sx, sy);
   if (S.chase) chaseDraw(L, sx, sy, it); else {
   for (const c of S.conts) if (inView(c.x, c.y)) L.push([c.type === 'uaz' ? c.y + 1 : c.y - 8, () => drawCont(c, sx, sy, it && it.c === c)]);
   for (const e of S.enemies) if (!e.dead && inView(e.x, e.y) && seen(e)) L.push([e.roof ? e.y + 90 : e.y, () => drawChar(e, sx, sy)]); // на крыше — поверх дома
@@ -2259,16 +2264,16 @@ function drawChar(c, sx, sy) {
   const body = c.weapon ? c.spr.armed : c.spr, img = c.flash > 0 ? (back ? body.whiteB : body.whiteF) : (back ? body.back : body.front)[f];
   const x = Math.round(c.x - sx), y = Math.round(c.y - sy);
   P(ctx, 'rgba(0,0,0,.35)', x - 5, y - 1, 10, 2); P(ctx, 'rgba(0,0,0,.35)', x - 4, y + 1, 8, 1);
-  const me = c.team === 0, arm = me ? SAVE.armor && SAVE.armor.id : c.armor && c.armor.id, pk = me ? SAVE.pack && SAVE.pack.id : c.pack, gear = c.flash <= 0 && !c.dead;
+  const me = c.team === 0, arm = me ? SAVE.armor && SAVE.armor.id : c.armor && c.armor.id, fl = me && S.fl, pk = fl ? null : me ? SAVE.pack && SAVE.pack.id : c.pack, gear = c.flash <= 0 && !c.dead;
   const sl = c === S.player && !c.dead ? slung() : [], side = back === flip ? 1 : -1; // дуло за плечом с той стороны, где не мешает стволу в руках
-  if (back) drawGun(c, x, y); else { drawSlung(ctx, sl, x, y, side, DN, 0.75); if (gear && pk) drawPack(pk, x, y, 'behind'); }
+  if (back) drawGun(c, x, y); else { drawSlung(ctx, sl, x, y, side, DN, 0.75); if (gear && pk) drawPack(pk, x, y, 'behind'); if (fl) flPack(x, y); }
   ctx.save(); if (flip) { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } 
   if (c.weapon && c.raise > 0) { // целится: голова наклоняется к прикладу
     const k = v => Math.round(v * c.raise * DN) / DN; ctx.drawImage(img, 0, 9, 18, 13, x - 9, y - 12, 18, 13); ctx.drawImage(img, 0, 0, 18, 9, x - 9 + k(Math.abs(Math.cos(c.aim))), y - 21 + (back ? 0 : k(1)), 18, 9);
   } else ctx.drawImage(img, x - 9, y - 21);
   ctx.restore();
   if (gear && arm) drawVest(arm, x, y, back);
-  if (gear && pk) drawPack(pk, x, y, back ? 'back' : 'straps');
+  if (gear && pk) drawPack(pk, x, y, back ? 'back' : 'straps'); if (fl && back) flPack(x, y, 1);
   if (back) drawSlung(ctx, sl, x, y, side, DN, 0.55); else if (sl.length && c.flash <= 0) drawSling(ctx, x, y, side);
   if (!back) drawGun(c, x, y);
   if (c.boss) P(ctx, '#c8453a', x - 1, y - 25, 3, 2);
@@ -2487,7 +2492,7 @@ function drawMarkers(sx, sy) {
   if (screenOn || S.player.dead) return;
   const t = objectiveTarget(); if (t) arrowTo(t.x, t.y, sx, sy, '#e3b341');
   if (S.kind === 'base') { baseMarks(sx, sy); rangeMarks(sx, sy); }
-  if (S.final) finalMarks(sx, sy); if (S.siege) siegeMarks(sx, sy); if (S.chase) chaseMarks(sx, sy); if (S.heli) heliMarks(sx, sy); if (S.train) trainMarks(sx, sy); if (S.cap) capMarks(sx, sy); if (S.sn) snMarks(sx, sy); if (S.grom) gromMarks(sx, sy);
+  if (S.final) finalMarks(sx, sy); if (S.siege) siegeMarks(sx, sy); if (S.chase) chaseMarks(sx, sy); if (S.heli) heliMarks(sx, sy); if (S.train) trainMarks(sx, sy); if (S.cap) capMarks(sx, sy); if (S.sn) snMarks(sx, sy); if (S.grom) gromMarks(sx, sy); if (S.fl) heightMarks(sx, sy);
   if (jeepOn()) arrowTo(S.jeep.x, S.jeep.y - 12, sx, sy, '#6fd36f'); else if (S.kind === 'raid') for (const e of S.m.extracts) arrowTo(e.x, e.y, sx, sy, e.cost ? '#e3b341' : '#6fd36f');
   if (S.kind === 'raid') for (const o of S.m.objs) if (o.interact === 'quest') arrowTo(o.x, o.y, sx, sy, '#c89aff');
   if (S.trap && S.trap.stage < 2) arrowTo(S.trap.o.x, S.trap.o.y, sx, sy, '#c89aff');
@@ -2576,7 +2581,7 @@ function updateHUD(it) {
   const gun = S.train && S.train.gun; $('gunN').textContent = gun ? 'Орудие' : w ? nameOf(w) : 'Без оружия';
   const gi = w && !gun ? iconOf(w) : ''; $('gunI').style.visibility = gun ? 'hidden' : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
   $('mag').textContent = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) : '-';
-  $('res').textContent = w ? (inRange() || gun ? '∞' : w && w.id === 'rpg' ? '0' : w && (WEAPONS[w.id].belt || S.sn || S.final && S.final.gun) ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
+  $('res').textContent = w ? (inRange() || gun ? '∞' : w && w.id === 'rpg' ? '0' : w && w.id === 'flame' ? '100' : w && (WEAPONS[w.id].belt || S.sn || S.final && S.final.gun) ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
   stationBar();
   const vt = panel && $('panel').querySelector('.vit'); if (vt) { const h = vitHTML(); if (vt.dataset.h !== h) { vt.innerHTML = h; vt.dataset.h = h; } }
   $('gunS').textContent = (gun ? 'Снаряды · ОДИН' : w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
@@ -2693,5 +2698,5 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 
 // ---------- Старт ----------
 startScene(SAVE.prologue ? 'base' : 'prologue');
-if (/[?&]test=chase\b/.test(location.search)) chaseTest(); else if (/[?&]test=heli\b/.test(location.search)) heliTest(); else if (/[?&]test=train\b/.test(location.search)) trainTest(); else if (/[?&]test=captive\b/.test(location.search)) capTest(); else if (/[?&]test=sniper\b/.test(location.search)) snTest(); else if (/[?&]test=grom\b/.test(location.search)) specialTest('kira', 'grom', gromStart); else if (/[?&]test=final\b/.test(location.search)) specialTest('kira', 'final', finalStart); else showTitle();
+if (/[?&]test=chase\b/.test(location.search)) chaseTest(); else if (/[?&]test=heli\b/.test(location.search)) heliTest(); else if (/[?&]test=train\b/.test(location.search)) trainTest(); else if (/[?&]test=captive\b/.test(location.search)) capTest(); else if (/[?&]test=sniper\b/.test(location.search)) snTest(); else if (/[?&]test=grom\b/.test(location.search)) specialTest('kira', 'grom', gromStart); else if (/[?&]test=height\b/.test(location.search)) specialTest('ded', 'height', () => { REPLAY = { A: ALBUM.find(A => A.id === 'height'), real: JSON.stringify(SAVE) }; replayGo(); }); else if (/[?&]test=final\b/.test(location.search)) specialTest('kira', 'final', finalStart); else showTitle();
 requestAnimationFrame(frame);
