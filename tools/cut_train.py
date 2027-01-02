@@ -38,6 +38,13 @@ save(part(B, [(163, 990)], 573, 613, 512, 26), 'tr_board')
 
 # паровоз: той же высоты, что вагоны (верх крыши и колёса на одном уровне)
 save(part(sheet('train-loco.png'), [(50, 1486)], 126, 526, 1088, 304), 'tr_loco')
+# он же после взрыва: лист — правка train-loco.png в том же чате Gemini, поэтому вырезается по тем же координатам
+save(part(sheet('train-wreck.png'), [(50, 1486)], 126, 526, 1088, 304), 'tr_wreck')
+# взрыв котла: 8 кадров в ряд по 336x378. Дым на листе полупрозрачный: доля пурпура в точке становится прозрачностью
+q = np.asarray(Image.open(os.path.join(D, 'train-boom.png')).convert('RGB')).astype(float); k = np.clip(np.minimum(q[..., 0], q[..., 2]) - q[..., 1], 0, 255) / 255; k[k < .08] = 0; k[k > .8] = 1
+rgb = np.clip((q - k[..., None] * np.array(MG)) / np.maximum(1 - k, .2)[..., None], 0, 255); q = Image.fromarray(np.dstack([rgb, 255 * (1 - k)]).astype('uint8'), 'RGBA'); o = Image.new('RGBA', (8 * 336, 378))
+for i in range(8): o.paste(q.crop((i % 4 * 336, i // 4 * 378, i % 4 * 336 + 336, i // 4 * 378 + 378)), (i * 336, 0))
+save(o.quantize(160, method=Image.FASTOCTREE).convert('RGBA'), 'tr_boom')
 # орудие в пяти направлениях: 0 — вправо, 1 — вправо-вниз, 2 — вниз, 3 — вправо-вверх, 4 — вверх; влево — зеркало. Низ тумбы у всех в одной точке: середина нижнего края
 G = sheet('train-gun.png')
 for k, (cx, l, r, y) in enumerate([(185, 0, 435, 0), (624, 435, 866, 0), (1040, 866, 1248, 0), (208, 0, 435, 416), (624, 435, 866, 416)]):
