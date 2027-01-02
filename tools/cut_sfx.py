@@ -54,8 +54,7 @@ def make(kv):
 with ThreadPoolExecutor(4) as p: R=list(p.map(make,[(n,v) for n,v in C.items() if not ONLY or n in ONLY]))
 for r in R: print(*r)
 print(sum(r[1] for r in R))
-old={}
-if ONLY: t=open(OUT).read();old=json.loads(t[t.index('{'):t.rindex('}')+1])
+t=open(OUT).read();old=json.loads(t[t.index('{'):t.rindex('}')+1]) # сирену собирает tools/cut_siren.py
 new={r[0]:base64.b64encode(open(f'{TMP}/{r[0]}.mp3','rb').read()).decode() for r in R}
-b=json.dumps({n:new.get(n) or old[n] for n in C},indent=0)
+b=json.dumps({**{n:new.get(n) or old[n] for n in C},'siren':old['siren']},indent=0)
 open(OUT,'w').write('// Записи настоящего оружия и предметов: MP3 в base64, чтобы звук работал и при открытии index.html с диска.\n// Собирает tools/cut_sfx.py, авторы и лицензии — в CREDITS.md и SFX_CREDITS (src/sfx.js).\nconst SFX_DATA = '+b+';\n')

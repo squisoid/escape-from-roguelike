@@ -1933,7 +1933,7 @@ function act(a, ev) {
     case 'traingo': trainStart(trainCp); return;
     case 'gromgo': gromStart(gromCp); return;
     case 'heightgo': heightStart(heightCp); return;
-    case 'capgo': capStart(); return;
+    case 'capgo': capGo(); return;
     case 'sngo': snStart(); return;
     case 'chasego': chaseGo(); return;
     case 'heligo': heliGo(); return; case 'firego': fireGo(); return;
@@ -2105,7 +2105,7 @@ function showComic(i) {
   VOICE.stop();
   if (i >= comicSet.length) { comicI = -1; typeSkip(); comicEnd(); return; }
   const c = comicSet[comicI = i];
-  showScreen(`<div class="comic" data-a="comic">${c.art != null ? '<canvas></canvas>' : `<img src="${comicSrc(i)}" alt="">`}<div class="ccap"><p>${c.text}</p>${c.say ? radioCall(c.who, c.say, { mini: true, live: c.art != null }) : ''}
+  showScreen(`<div class="comic" data-a="comic">${c.art != null ? '<canvas></canvas>' : `<img src="${c.img ? `img/story/${c.img}.webp` : comicSrc(i)}" alt="">`}<div class="ccap"><p>${c.text}</p>${c.say ? radioCall(c.who, c.say, { mini: true, live: c.art != null }) : ''}
     <div class="cnav"><button data-a="comicskip" class="alt">Пропустить [Esc]</button><span>${comicSet.map((_, j) => `<i${j === i ? ' class="on"' : ''}></i>`).join('')}</span><button data-a="comic">Дальше [Пробел]</button></div></div></div>`);
   if (c.art != null) finaleArt($('screen').querySelector('.comic canvas'), c.art);
 }

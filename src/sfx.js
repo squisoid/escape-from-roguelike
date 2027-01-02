@@ -10,6 +10,7 @@ const SFX_CREDITS = [
   ['Гильзы, помпа', 'Real Foley SFX', 'Sound effects by DailySounds (dailysounds.org)', 'CC BY 4.0'],
   ['Гром', 'Thunder, Very Close, Rain, 01', 'InspectorJ, www.jshaw.co.uk (opengameart.org)', 'CC BY 3.0'],
   ['Дальний гром', 'Rain, long thunder', 'opengameart.org', 'CC0'],
+  ['Сирена', 'Air Raid Siren Alarm', 'Poligonstudio (freesound.org)', 'CC0'],
   ['Взрыв', '2 High Quality Explosions', 'Michel Baradari (opengameart.org)', 'CC BY 3.0'],
 ];
 // оружие → запись, скорость (ниже 1 — басовитее), громкость. Записан тот же ствол или ближайший по патрону
@@ -19,6 +20,7 @@ const GUN_SND = {
   obrez: ['dbl', 1.05, 1.1], aks74u: ['ak', 1.05, .95], bizon: ['smg', .95, .75], mosin: ['svd', 1, 1.05], saiga: ['pump', 1.04, 1.05], val: ['ak', .9, .9], pkm: ['akm', .95, 1.05],
   m16: ['ar15', 1, .95], deagle: ['m44', 1, .95], mp5: ['aps', 1, .75], ump: ['c45', 1, .75], utes: ['akm', .78, 1.1],
 };
+const SIREN_LOOP = 13.34; // виток сирены в секундах (tools/cut_siren.py)
 const SFX = {
   ac: null, nb: null, ambG: null, buf: {}, bus: null, rev: null, last: {},
   init() {
@@ -132,6 +134,14 @@ const SFX = {
   thunder(far, wait) {
     const near = far < .4, v = near ? .75 - far * .5 : .5 - far * .25, o = { wait, pan: Math.random() * 1.2 - .6, rate: .88 + Math.random() * .2, lp: 9000 - far * 7600, bus: true };
     this.play(near ? 'thun0' : 'thun1', v, o);
+  },
+  // сирена тревоги: запись по кругу. Звать каждый кадр, пока воет: перестали (пауза, конец миссии, смерть) — сама затихает
+  siren(vol) {
+    const a = this.ac, B = this.buf.siren; if (!a || !B) return; const t = a.currentTime;
+    if (!this.wail) { const s = a.createBufferSource(), g = a.createGain(); s.buffer = B.b; s.loop = true; s.loopStart = .15; s.loopEnd = .15 + SIREN_LOOP; g.gain.value = 0; s.connect(g).connect(a.destination); s.start(t, B.at); this.wail = { s, g, t: -1 }; }
+    const W = this.wail; if (t - W.t < .1) return; W.t = t;
+    W.g.gain.cancelScheduledValues(t); W.g.gain.setTargetAtTime(vol, t, .25); W.g.gain.setTargetAtTime(0, t + .4, .25);
+    clearTimeout(W.off); W.off = setTimeout(() => { W.s.stop(); this.wail = null; }, 3000);
   },
   // пуля попала в предмет: mat — stone, metal, wood, dirt, flesh
   impact(mat, h) {
