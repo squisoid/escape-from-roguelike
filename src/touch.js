@@ -62,6 +62,7 @@ function touchTarget(ang) {
   };
   if (inRange()) for (const o of S.m.targets || []) see(o, o.x, o.y - o.cy, 0.06, 1e9);
   else for (const e of S.enemies) if (!e.dead && seen(e)) see(e, e.x, e.y - 10, 0.26, 1e9);
+  if (S.chase && S.chase.bron && !S.chase.bron.out) see(S.chase.bron, S.chase.bron.x, S.chase.bron.y - 14, 0.3, 1e9);
   if (S.heli && heliUp()) see(S.heli, S.heli.x, S.heli.y - S.heli.z, 0.3, 1e9);
   if (S.train) { const Q = S.train; for (const c of Q.cars) if (!c.dead && !c.leave) see(c, c.x, c.y - 14, 0.2, 1e9); if (Q.gun && !Q.door && !Q.cars.length) see(Q.doorT ||= { x: 118.5 * T, y: 15 * T }, 118.5 * T, 15 * T, 0.2, 1e9); }
   if (S.grom && gromUp()) see(S.grom.V, S.grom.V.x, S.grom.V.y - 14, .3, 1e9);
