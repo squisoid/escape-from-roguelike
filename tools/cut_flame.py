@@ -20,7 +20,22 @@ def part(a, x0, x1, y0, y1, w, h, thin=110, v=.9):            # кусок ли�
 save(part(sheet('flame-bunker'), 70, 2620, 470, 1047, 704, 128), 'fl_bunker')
 t = sheet('flame-trench')
 save(part(t, 84, 2604, 92, 378, 384, 44, v=.8), 'fl_wall'); save(part(t, 84, 1344, 464, 755, 256, 96, v=.62), 'fl_floor')
-save(part(t, 84, 2604, 832, 1073, 384, 38, v=.72), 'fl_bags'); save(part(t, 84, 700, 1172, 1430, 128, 54, 60), 'fl_wire')
+save(part(t, 84, 700, 1172, 1430, 128, 54, 60), 'fl_wire')
+def bags():                                                  # мешки бруствера по одному: 3 вида x 12 поворотов через 15 градусов, ниже те же темнее; кадр 40x40
+    src = np.asarray(opn('flame-trench')).astype('float32'); out = Image.new('RGBA', (480, 240)); K = 8; yy, xx = np.mgrid[-1:1:184j, -1:1:272j]; form = abs(xx) ** 3.4 + abs(yy) ** 2.8
+    for v, x0 in enumerate((182, 392, 602)):
+        q = np.asarray(Image.fromarray(src[832:958, x0:x0 + 208].astype('uint8')).resize((272, 184), Image.BICUBIC)).astype('float32')
+        mask = (form < 1) & ~((q[..., 0] - q[..., 1] > 30) & (q[..., 2] - q[..., 1] > 30)); lum = q.mean(2); row = (lum * mask).sum(1) / mask.sum(1).clip(1); q *= (112 / np.maximum(row, 40))[:, None, None]   # свет листа снят, ставим свой: всегда сверху
+        hi = np.zeros((320, 320, 4), 'float32'); hi[68:252, 24:296, :3] = q * mask[..., None]; hi[68:252, 24:296, 3] = mask * 255
+        bump = np.zeros((320, 320), 'float32'); bump[68:252, 24:296] = np.clip(1 - form, 0, 1) ** .5 * 20
+        for a in range(12):
+            turn = lambda c: np.asarray(Image.fromarray(c).rotate(-a * 15, Image.BICUBIC)).reshape(40, K, 40, K).mean((1, 3))
+            c = [turn(hi[..., i]) for i in range(4)]; on = c[3] > 120; rgb = np.dstack(c[:3]) / np.maximum(c[3], 1)[..., None] * 255; gy, gx = np.gradient(turn(bump))
+            pad = np.pad(on, 1); edge = on & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:])
+            rgb = rgb * np.clip(.82 + gy * .09 + gx * .025, .5, 1.12)[..., None]; rgb[edge] *= .5
+            for k, d in enumerate((.95, .66)): out.paste(Image.fromarray(np.dstack([np.clip(rgb * d, 0, 255) * on[..., None], on * 255]).astype('uint8'), 'RGBA'), (a * 40, (k * 3 + v) * 40))
+    return out
+save(bags(), 'fl_bags')
 p = Image.fromarray(sheet('flame-props'))
 def item(c, r, size): return cut(p.crop((c * 672, r * 756, c * 672 + 672, r * 756 + 756)), size)
 save(item(0, 0, 212), 'flame', 'guns'); save(item(1, 0, 32), 'fl_pack'); tank = item(2, 0, 64); save(tank, 'fl_tank'); save(dim(tank, .38), 'fl_tank0')

@@ -243,6 +243,29 @@ function flLamps() {
 }
 
 // ---------- Картинка ----------
+// бруствер: мешки лежат вдоль линии, проведённой через его клетки. Углы линии скруглены, поэтому стенки вниз и повороты складываются сами
+function flBags(m) {
+  const w = m.w, N = i => [i - w, i + 1, i + w, i - 1].filter(j => m.para[j]), R = Array.from({ length: m.h }, () => []), seen = new Set(), key = (a, b) => Math.min(a, b) * 1e5 + Math.max(a, b);
+  const up = i => m.tr[i + w] || N(i).length < 3 && N(i).some(j => Math.abs(j - i) === 1 && m.tr[j + w]); // над обшивкой мешки лежат выше, угол поднят вместе с ней
+  const node = i => [i % w * T + 8, (i / w | 0) * T + (up(i) ? -16 : 2), i / w | 0];
+  const lay = c => {
+    const ends = [c[0], c[c.length - 1]], ring = c.length > 2 && ends[0] === ends[1]; let P = c.map(node);
+    if (ring) { const [a, b] = P, h = a.map((v, k) => (v + b[k]) / 2); P = [h, ...P.slice(1), h]; } // стык кольца на прямом месте
+    else if (P.length < 2) { const [x, y, r] = P[0]; P = [[x - 7, y, r], [x + 7, y, r]]; }
+    else for (const [a, b, i] of [[P[0], P[1], ends[0]], [P[P.length - 1], P[P.length - 2], ends[1]]]) if (N(i).length < 2) { const d = Math.hypot(a[0] - b[0], a[1] - b[1]); for (const k of [0, 1]) a[k] += (a[k] - b[k]) / d * 6; }
+    for (let n = 0; n < 2; n++) P = P.flatMap((p, i) => i === P.length - 1 ? [p] : [...(i ? [] : [p]), ...(i ? [p.map((v, k) => v * .75 + P[i + 1][k] * .25)] : []), ...(i < P.length - 2 ? [p.map((v, k) => v * .25 + P[i + 1][k] * .75)] : [])]);
+    const D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const len = D[D.length - 1], n = Math.max(1, Math.round(len / 14));
+    const bag = (t, l) => { const s = t / n * len; let i = 1; while (i < P.length - 1 && D[i] < s) i++; const a = P[i - 1], b = P[i], f = (s - D[i - 1]) / (D[i] - D[i - 1] || 1), g = ((Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) / Math.PI * 12) % 12) + 12) % 12;
+      if (l && g > 3 && g < 9 && t > .6 && t < n - .6) return; // у стенки вниз нижние ряды закрыты верхним
+      R[Math.round(a[2] + (b[2] - a[2]) * f)].push({ x: Math.round(a[0] + (b[0] - a[0]) * f), y: Math.round(a[1] + (b[1] - a[1]) * f) + l * 5, a: g, v: (Math.round(t * 2) + c[0]) % 3 + (l ? 3 : 0), l }); };
+    for (let t = 0; t < n; t++) { bag(t + .5, 2); bag(t + .5, 0); if (t) bag(t, 1); }
+  };
+  const walk = (i, j) => { const c = [i, j]; seen.add(key(i, j)); while (N(j).length === 2) { const q = N(j).find(q => !seen.has(key(j, q))); if (q === undefined) break; seen.add(key(j, q)); c.push(j = q); } lay(c); };
+  const all = [...m.para.keys()].filter(i => m.para[i]);
+  for (const i of all) { const n = N(i); if (!n.length) lay([i]); else if (n.length !== 2) for (const j of n) if (!seen.has(key(i, j))) walk(i, j); }
+  for (const i of all) for (const j of N(i)) if (!seen.has(key(i, j))) walk(i, j); // остались замкнутые кольца
+  for (const r of R) r.sort((a, b) => b.l - a.l || a.y - b.y); return R;
+}
 // дно траншей, тени под стенками и воронки ложатся прямо на землю
 function flPaint() {
   const g = S.ground.getContext('2d'), m = S.m, f = OBJ.fl_floor; g.save(); g.imageSmoothingEnabled = false;
@@ -251,6 +274,12 @@ function flPaint() {
   for (const [x, y, w, h] of m.digs) { g.save(); g.translate(x * T, y * T); if (h > w) { g.translate(w * T, 0); g.rotate(Math.PI / 2); strip(h * T, w * T); } else strip(w * T, h * T); g.restore(); }
   for (let y = 1; y < m.h - 1; y++) for (let x = 1; x < m.w - 1; x++) { const i = y * m.w + x; if (!m.tr[i]) continue; const X = x * T, Y = y * T; P(g, 'rgba(8,7,6,.22)', X, Y, T, T); // в глубине темнее
     if (!m.tr[i - 1]) for (let k = 0; k < 4; k++) P(g, 'rgba(0,0,0,.14)', X, Y, 9 - k * 2, T); if (!m.tr[i - m.w]) for (let k = 0; k < 4; k++) P(g, 'rgba(0,0,0,.14)', X, Y, T, 8 - k * 2); if (!m.tr[i + 1]) P(g, 'rgba(0,0,0,.2)', X + 13, Y, 3, T); }
+  // бруствер вживается в землю: тень от мешков, кромка досок вдоль боковых стенок и осыпь вместо прямых углов дна
+  m.bags = flBags(m); g.fillStyle = 'rgba(8,7,6,.34)'; g.beginPath(); for (const r of m.bags) for (const b of r) if (!b.l) { const t = b.a > 3 && b.a < 9; g.rect(b.x - (t ? 7 : 8), b.y - 5, t ? 17 : 16, t ? 15 : 20); } g.fill();
+  for (let y = 1; y < m.h - 1; y++) for (let x = 1; x < m.w - 1; x++) { const i = y * m.w + x; if (!m.tr[i]) continue; const Y = y * T;
+    for (const s of [-1, 1]) if (!m.tr[i + s]) { const e = s < 0 ? x * T : x * T + T; // край дна
+      if (m.para[i + s]) { P(g, '#15100b', e - 3, Y, 6, T); P(g, '#3c2f21', e - 2, Y, 3, T); P(g, '#4d3d2b', e - 2, Y, 1, T); P(g, '#2b2016', e - 2, Y + 7, 3, 1); if (y % 2) { P(g, '#15100b', e - 3, Y + 1, 6, 6); P(g, '#4a3a28', e - 2, Y + 2, 4, 4); P(g, '#5e4a34', e - 2, Y + 2, 4, 1); } }
+      for (const v of [-1, 1]) if (!m.tr[i + v * m.w]) for (let k = 0; k < 10; k++) { const n = 10 - k - (k * 7 + x + y) % 3; if (n > 0) P(g, k % 3 ? '#2a2018' : '#33271c', s < 0 ? e + 2 : e - 2 - n, v < 0 ? Y + k : Y + T - 1 - k, n, 1); } } }
   g.restore(); S.fl.painted = true;
 }
 // бункер снаружи: земляная крыша и фасад одной картинкой
@@ -268,9 +297,10 @@ function flHull() {
 function heightDraw(L, sx, sy) {
   const F = S.fl, m = S.m; if (!F.painted && FL_IMG.every(k => OBJ[k].width > 8)) flPaint(); if (!F.painted) return;
   L.push([-1, () => { for (const [i, o] of F.fire) { const x = i % m.w * T - sx, y = (i / m.w | 0) * T - sy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue; ctx.globalAlpha = Math.min(1, o.t * .6) * (.75 + Math.random() * .25); ctx.drawImage(FL_GLOW, x - 8, y - 8); } ctx.globalAlpha = 1; }]);
-  const x0 = Math.max(0, sx / T | 0), x1 = Math.min(m.w - 1, (sx + VW) / T | 0), y0 = Math.max(0, sy / T | 0), y1 = Math.min(m.h - 1, ((sy + VH) / T | 0) + 2), W = OBJ.fl_wall, B = OBJ.fl_bags, bh = B.height / 2;
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.para[y * m.w + x]) { // стенка к траншее видна только с дальней от нас стороны
-    const X = x * T - sx, Y = y * T - sy, wall = m.tr[(y + 1) * m.w + x]; L.push([y * T + T, () => { const u = x % 12 * 32, v = (x * 5 + y * 3) % 12 * 32; if (wall) ctx.drawImage(W, u, 0, 32, W.height, X, Y + T - W.height / 2, T, W.height / 2); ctx.drawImage(B, v, 0, 32, B.height, X, Y + T - bh - (wall ? W.height / 2 - 4 : 0), T, bh); }]); }
+  const x0 = Math.max(0, sx / T | 0), x1 = Math.min(m.w - 1, (sx + VW) / T | 0), y0 = Math.max(0, sy / T | 0), y1 = Math.min(m.h - 1, ((sy + VH) / T | 0) + 3), W = OBJ.fl_wall, B = OBJ.fl_bags, wh = W.height / 2;
+  for (let y = y0; y <= y1; y++) L.push([y * T + T, () => { const Y = y * T + T - sy - wh, wall = x => m.para[y * m.w + x] && m.tr[(y + 1) * m.w + x]; // обшивка видна только на дальней от нас стенке, по краям угловые столбы
+    for (let x = x0; x <= x1; x++) if (wall(x)) { const X = x * T - sx; ctx.drawImage(W, x % 12 * 32, 0, 32, W.height, X, Y, T, wh); if (!wall(x - 1)) ctx.drawImage(W, 8, 4, 8, W.height - 4, X - 1, Y + 2, 4, wh - 2); if (!wall(x + 1)) ctx.drawImage(W, 8, 4, 8, W.height - 4, X + 13, Y + 2, 4, wh - 2); }
+    for (const b of m.bags[y]) { const X = b.x - sx, Z = b.y - sy; if (X > -20 && X < VW + 20) ctx.drawImage(B, b.a * 40, b.v * 40, 40, 40, X - 10, Z - 10, 20, 20); } }]);
   const N = F.mg[0], n = m.nest; L.push([n.y - 2, () => { if (!N.dead) drawChar(N.c, sx, sy); }]); L.push([n.y + 2, () => { const i = N.dead ? toned(OBJ.h_nest, 'dark') : OBJ.h_nest; ctx.drawImage(i, Math.round(n.x - sx - i.width / 4), Math.round(n.y - sy - i.height / 2 + 6), i.width / 2, i.height / 2); }]);
   if (F.cut < 1) L.push([(FL.by + FL.bh) * T + .5, () => { const c = flHull(); ctx.globalAlpha = 1 - F.cut; ctx.drawImage(c, FL.bx * T - sx, (FL.by + FL.bh) * T - sy - c.height / 2, c.width / 2, c.height / 2); ctx.globalAlpha = 1; }]);
   for (const g of F.mg) if (!g.dead && g.mode === 'aim') L.push([1e6, () => { const c = Math.cos(g.a), s = Math.sin(g.a); ctx.strokeStyle = `rgba(255,70,50,${.4 + .35 * Math.sin(S.t * 30)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(g.x - sx + c * 8, g.y - sy + s * 8); ctx.lineTo(g.x - sx + c * g.R, g.y - sy + s * g.R); ctx.stroke(); }]);
