@@ -6,7 +6,7 @@
 // Возврат — gromCp (mid — середина боя с БТР). Провал — погиб; сохранение возвращается (S.grom.snap).
 
 SPECIAL.grom = { g: 'kira', name: 'Гром', at: 'left:52%;top:44%' };
-MUSIC.TRACKS.grom = 'military';
+MUSIC.TRACKS.grom = 'm-grom';
 const GR = { W: 88, H: 42, y0: 18, y1: 24, hp: 6, side: .5, ram: 28, shell: 1.25, rpgT: 9, duel: 460, dmg: 6 };
 // y0–y1 — проспект; hp — сколько ракет держит БТР, side — доля от бочки или гранаты; ram — урон тарана; shell — сколько секунд виден круг; rpgT — когда в ящике новая ракета; duel — здоровье Грома
 const GR_RPG = [[24, 9], [42, 13], [62, 9], [28, 32], [48, 29], [68, 33]];

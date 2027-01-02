@@ -9,7 +9,7 @@ QUESTS.kira.splice(QUESTS.kira.findIndex(q => q.id === 'tags') + 1, 0, { id: 'ca
   give: 'Оставь рацию включённой. Замолчишь надолго, начну волноваться.',
   done: 'Живой… Прости, это я тебя туда послала. Он говорил под дулом, теперь я это слышу. Одно не пойму: откуда бандиты знают частоту нашей колонны?' });
 SPECIAL.captive = { g: 'kira', name: 'Встреча', at: 'left:48%;top:42%' };
-MUSIC.TRACKS.captive = 'zone';
+MUSIC.TRACKS.captive = 'm-captive';
 OBJ.cap_dot = cnv(1, 1); // невидимая точка: к ней привязана подсказка [E]
 
 // ---------- Карта ----------
