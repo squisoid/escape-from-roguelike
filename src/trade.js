@@ -63,7 +63,7 @@ function dealRun(commit) {
     const [w, h] = ITEMS[e.id].size; return end(`${DEAL.to === 'stash' ? 'В схроне' : 'В рюкзаке'} нет места${w * h > 1 ? ` ${w}×${h}` : ''}: ${ITEMS[e.id].name}`);
   }
   if (!commit) return end('');
-  SAVE.money = (SAVE.money || 0) + net; SAVE.sold = SAVE.sold || {};
+  SAVE.money = (SAVE.money || 0) + net; SAVE.sold = soldNow(); SAVE.soldAt = SAVE.raids;
   for (const e of DEAL.take) if (STOCK[e.id]) SAVE.sold[e.id] = (SAVE.sold[e.id] || 0) + e.n;
   return '';
 }
