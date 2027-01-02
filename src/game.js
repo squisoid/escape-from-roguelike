@@ -204,7 +204,7 @@ function addFoes(m) {
   }
 }
 // надписи HUD живут на странице, а не в сцене: без уборки реплики прошлой карты остались бы на экране навсегда
-function clearHud(next) {
+function clearHud(next) { $('hud').classList.remove('cine', 'mute');
   for (const el of document.querySelectorAll('#hud .bubble')) el.remove();
   if (S && (S.kind !== 'base' || next === 'prologue')) { radioCut(); $('rpop').classList.add('off'); $('qfail').classList.add('hidden'); } // с базы слова Деда о задании дозвучат и в рейде
 }
@@ -2139,7 +2139,7 @@ function camera(dt, snap) {
   tx = W < VW ? (W - VW) / 2 : clamp(tx, 0, W - VW + pad); // на базе карта выезжает из-под панелей HUD
   ty = H < VH ? (H - VH) / 2 : clamp(ty, -pad, H - VH + pad);
   if (S.chase) { const J = S.chase.J; tx = J.x - VW * S.chase.camK + (mouse.x - VW / 2) * look * 0.6; ty = CH_MID + (J.y - CH_MID) * 0.4 - 14 - VH / 2 + (mouse.y - VH / 2) * look * 0.6; } // джип правее середины: погоня идёт слева
-  if (S.train && S.train.out) { const q = clamp((S.train.out.t - TR_RIDE - .3) / 1.2, 0, 1); tx += (TR_LOCO * T + S.train.away - VW * .4 - tx) * q; ty += ((TR_Y + 3) * T - VH * .5 - ty) * q; } // прыгнул: камера догоняет паровоз
+  if (S.train && S.train.out) { const q = clamp((S.train.out.t - TR_RIDE - .3) / 1.2, 0, 1); tx += (TR_LOCO * T + S.train.away + 215 - VW * .5 - tx) * q; ty += ((TR_Y + 2) * T - VH * .5 - ty) * q; } // прыгнул: камера догоняет паровоз
   if (S.sn) { const D = S.sn.D; tx = clamp(p.x + (D.x - p.x) * .45 + (mouse.x - VW / 2) * .55 - VW / 2, 0, Math.max(0, W - VW)); ty = clamp(p.y - VH * .72 + (D.y - p.y) * .22 + (mouse.y - VH / 2) * .35, 0, Math.max(0, H - VH)); } // с крыши: взгляд между героем и Дедом
   const k = snap ? 1 : Math.min(1, dt * 8);
   S.cam.x += (tx - S.cam.x) * k; S.cam.y += (ty - S.cam.y) * k;
@@ -2230,7 +2230,7 @@ function render(dt) {
   for (const n of S.nades) { if (m.houses && roofed(n.x, n.y)) continue; const x = n.x - sx | 0, y = n.y - sy | 0; P(ctx, 'rgba(0,0,0,.35)', x - 1, y, 3, 1); P(ctx, '#3a4a2a', x - 1, y - (n.z | 0) - 3, 3, 3); P(ctx, '#8a8f96', x, y - (n.z | 0) - 4, 1, 1); if (n.fuse < 0.6 && (S.t * 12 | 0) % 2) P(ctx, '#ff4a2a', x, y - (n.z | 0) - 2, 1, 1); }
   renderLights(sx, sy);
   renderFog(sx, sy);
-  if (S.ff) ffGlow(); if (S.heli) drawHeli(sx, sy); // поверх домов и тумана: он в воздухе
+  if (S.train) trBoomDraw(sx, sy); if (S.ff) ffGlow(); if (S.heli) drawHeli(sx, sy); // поверх домов и тумана: он в воздухе
   drawNadePaths(sx, sy); // поверх темноты, иначе ночью гранату не видно
   // дождь
   if (!(S.train && S.train.dark > .5)) for (const d of S.rain) { // в тоннеле сухо

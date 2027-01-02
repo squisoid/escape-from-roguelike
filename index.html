@@ -20,6 +20,7 @@
   #c { position: absolute; image-rendering: pixelated; cursor: none; }
   body:has(#panel:not(.hidden)) #c { cursor: default; } /* открыто окно — прицела нет, показываем обычный курсор */
   .hidden { display: none !important; }
+  #hud > * { transition: opacity .5s; } #hud.cine > :not(#rpop), #hud.mute > #rpop { opacity: 0 !important; }
   #fx { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55)); }
   #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 1px 1px 0 #000; }
   #hud, #panel, #screen, #tut, #tip, #cmenu, #dnote, #ghost, #musicBtn, #achpop { zoom: var(--ui, 1); } /* крупнее в большом окне: src/uiscale.js */
@@ -478,6 +479,7 @@
 <script src="src/chase.js?v=367"></script>
 <script src="src/heli.js?v=367"></script>
 <script src="src/train.js?v=367"></script>
+<script src="src/train-boom.js?v=367"></script>
 <script src="src/captive.js?v=367"></script>
 <script src="src/sniper.js?v=367"></script>
 <script src="src/grom.js?v=367"></script>
