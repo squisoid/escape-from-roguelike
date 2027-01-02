@@ -291,17 +291,17 @@ function siteExit(m, e, blds, taken, r) {
     clearRect(m, c[0] - 2, c[1] - 1, 5, 3); return at(mid(c), c[1] * T + 14);
   }
   if (/^Депо/.test(N)) { // здание депо к северу от путей, от путей в ворота заходит ветка с поворотом
-    const C = []; for (const q of m.rails || []) for (let len = 3; len < 5; len++) for (let x = 7; x < W - 10; x++) for (const dir of [1, -1]) {
-      const b = q.y - len; if (b < 7 || x - 3 < 3 || dir < 0 && x < 9) continue; // b — первая строка перед воротами, x — столбец ветки
-      if (ok(x - 2, b - 6, 9, 6) && ok(x - 2, b, 9, len, { road: true }) && ok(dir > 0 ? x - 1 : x - 4, b, 6, len + 1, { road: true, rail: true })) C.push([x, b, { dir, y: q.y }]);
+    const C = []; for (const q of m.rails || []) for (let len = 3; len < 7; len++) for (let x = 7; x < W - 7; x++) for (const dir of [1, -1]) {
+      const b = q.y - len; if (b < 8 || dir < 0 && x < 9) continue; // b — первая строка перед воротами, x — столбец ветки
+      if (ok(x - 4, b - 7, 9, 7) && ok(x - 4, b, 9, len, { road: true }) && ok(dir > 0 ? x - 1 : x - 4, b, 6, len + 1, { road: true, rail: true })) C.push([x, b, { dir, y: q.y }]);
     }
     const c = pick(C); if (!c) return false; const [x, b, { dir, y }] = c;
-    clearRect(m, x - 2, b - 7, 9, 7 + y - b); clearRect(m, dir > 0 ? x - 1 : x - 4, b, 6, y - b + 1);
-    blocks(m, x - 1, b - 6, 7, 6, 'o');
+    clearRect(m, x - 5, b - 8, 11, 8 + y - b); clearRect(m, dir > 0 ? x - 1 : x - 4, b, 6, y - b + 1);
+    blocks(m, x - 4, b - 7, 9, 7, 'o');
     m.objs = m.objs.filter(o => { const hide = /^(tree|lamp)$/.test(o.type) && Math.abs(o.tx - x - dir) < 5 && o.ty >= b && o.ty < y + 6; if (hide) m.block[o.ty * W + o.tx] = 0; return !hide; }); // поворот ветки не закрыт деревьями
     const sp = { x: x * T + 8, y0: b * T - 8, y1: y * T + 7.25, r: 34, dir }; (m.spurs = m.spurs || []).push(sp);
     for (let ty = b; ty < y; ty++) for (let tx = x - 3; tx <= x + 3; tx++) if (spurPath(sp).some(p => Math.hypot(p.x - tx * T - 8, p.y - ty * T - 8) < 10)) m.ground[ty * W + tx] = '=';
-    Object.assign(obj(m, 'decor', 0, 0, { spr: 'depot', solid: false, flat: true }), { x: x * T + 8 + 30, y: b * T, tx: x + 2, ty: b - 1, k: b * T - 2 });
+    Object.assign(obj(m, 'decor', 0, 0, { spr: 'depot', solid: false, flat: true }), { x: x * T + 8, y: b * T + 2, tx: x, ty: b - 1, k: b * T - 2 });
     e.kind = 'none'; return at(x * T + 8, b * T + 10);
   }
   if (k === 'door') { // дверь в южной стене здания
