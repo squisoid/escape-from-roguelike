@@ -318,7 +318,7 @@ function chaseDraw(L, sx, sy, it) {
     const x = Math.round(b.x - sx), y = Math.round(b.y - sy - b.z); if (b.body) { ctx.drawImage(b.body.dead, x - 11, y - 14); return; }
     if (b.car) { const V = VEH[b.car]; ctx.filter = 'brightness(.32) saturate(.5)'; if (V.bed) vehImg(V.bed, x, y, V.off); vehImg(V.spr, x, y, V.off); wheels(V, x, y, 0); ctx.filter = 'none'; } // сгоревшая машина — та же, но чёрная
     else { const i = OBJ[b.spr]; ctx.drawImage(hdSprite(i, DN), half(x - i.width / 4), half(y - i.height / 2), i.width / 2, i.height / 2); }
-    if (b.fire) for (let k = 0; k < 9; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 10 + Math.random() * 20 | 0, y - 5 - Math.random() * 14 | 0, 1, 2);
+    if (b.fire) { if (b.car) wreckFire(x, y - 13, 40, b.y | 0); else flame('m', x, y - 1, b.spr === 'v_fpvx' ? .45 : .7, b.y | 0); }
   }]);
   if (C.fpv.length) L.push([1e6, () => drawFpv(sx, sy)]);
   if (!C.jeepOut) L.push([C.J.y, () => drawVeh(C.J, sx, sy)]); else if (S.player.dead) L.push([C.J.y + 1, () => {}]);

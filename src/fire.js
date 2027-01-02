@@ -14,7 +14,7 @@ LOOKS.guards.fire = [{ beanie: '#7a2a1c', skin: '#b88a64', top: '#3a3630', coat:
 LOOKS.bosses.fire = { mask: '#1c1a18', goggles: '#c8641e', skin: '#b88a64', top: '#6a2418', camo: '#4a1a12', vest: '#26221e', vest2: '#c8862a', pants: '#26221e', boots: '#12100c' };
 HUNT.fire = { name: 'Спичка', say: 'Планшет сюда! Или сгоришь вместе с ним!', hp: 400, w: 'aks74u', helm: 0, mods: {}, acc: 1.3, spd: 1.15, nades: 0, sight: 280, loot: [['a9', 40], ['medkit', 1]],
   crew: { name: 'Поджигатель', w: ['kedr', 'saiga', 'aks74u', 'kedr'], hp: 62, acc: 2, armor: null, helm: 0, nades: 0, mods: {}, say: ['Вон он! С планшетом!', 'Не выпускай его!', 'Жги, жги давай!', 'За него заплатят!'], loot: [['a9', 16, .6], ['bandage', 1, .5]] } };
-for (const k of ['fire0', 'fire1', 'fire2', 'fire3', 'fire4', 'fire5', 'deer0', 'deer1', 'boar0', 'boar1', 'hare0', 'hare1', 'fox0', 'fox1', 'burnt0', 'burnt1', 'stump', 'pack', 'shield']) { OBJ['ff_' + k] = cnv(2, 2); OBJ['ff_' + k].hd = 2; loadWorld('ff_' + k, i => OBJ['ff_' + k] = i); }
+for (const k of ['deer0', 'deer1', 'boar0', 'boar1', 'hare0', 'hare1', 'fox0', 'fox1', 'burnt0', 'burnt1', 'stump', 'pack', 'shield']) { OBJ['ff_' + k] = cnv(2, 2); OBJ['ff_' + k].hd = 2; loadWorld('ff_' + k, i => OBJ['ff_' + k] = i); }
 SEE_PAST.add('ff_shield'); SEE_PAST.add('ff_stump');
 
 // ---------- Когда начинается ----------
@@ -237,8 +237,8 @@ function ffDraw(L, sx, sy) {
   for (const i of F.live) {
     const tx = i % m.w, ty = i / m.w | 0, x = tx * T + 8 - sx, y = ty * T + 14 - sy; if (x < -30 || x > VW + 30 || y < -10 || y > VH + 60) continue;
     const q = (tx * 73 + ty * 151) % 97, left = F.burn[i] - S.t, s = Math.min(1, left / 1.5), big = q % 3 === 0;
-    L.push([ty * T + 14, () => ffImg('fire' + (big ? (fr + q) % 4 : 4 + (fr + q) % 2), x + q % 5 - 2, y + 2 + q % 7 - 3, (big ? .85 + q % 4 * .12 : 1.05) * (.35 + .65 * s))]);
-    const o = F.trees.get(i); if (o && !o.fell) L.push([o.y + .5, () => { for (let k = 0; k < 3; k++) ffImg('fire' + (fr + q + k * 2) % 4, x + [-7, 6, 0][k], y - [12, 26, 42][k], .8 * (.4 + .6 * s)); }]);
+    L.push([ty * T + 14, () => flame(big ? 's' : 'g', x + q % 5 - 2, y + 2 + q % 7 - 3, (big ? .95 + q % 4 * .1 : .8 + q % 4 * .07) * (.35 + .65 * s), q, 0)]);
+    const o = F.trees.get(i); if (o && !o.fell) L.push([o.y + .5, () => { for (let k = 0; k < 3; k++) flame(k ? 's' : 'm', x + [-3, 6, 0][k], y - [10, 24, 38][k], [.8, 1, .9][k] * (.4 + .6 * s), q + k * 2, 0); }]);
   }
   for (const q of F.falls) if (q.t > 0) L.push([-1, () => { const k = 1 - q.t / 1.25; ctx.save(); ctx.translate(q.x - sx, q.y - 2 - sy); ctx.rotate(q.a); ctx.fillStyle = `rgba(255,60,40,${.14 + .2 * k})`; ctx.fillRect(4, -9, 70, 18); ctx.strokeStyle = 'rgba(255,90,60,.7)'; ctx.lineWidth = 1; ctx.strokeRect(4, -9, 70, 18); ctx.restore(); }]);
   for (const q of F.falls) if (q.t < .4) L.push([q.t > 0 ? q.y + 40 : q.y + Math.max(0, Math.sin(q.a) * 30), () => { // дерево валится, потом лежит бревном

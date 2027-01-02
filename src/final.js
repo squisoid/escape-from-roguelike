@@ -80,7 +80,7 @@ function buildFinal() {
   cont(m, 'medbag', B - 6, 21, [{ id: 'medkit', n: 2 }, { id: 'bandage', n: 2 }]);
   cont(m, 'medbag', B + 40, 19, [{ id: 'medkit', n: 2 }, { id: 'bandage', n: 2 }]); cont(m, 'crate', B + 42, 19, [{ id: 'a545', n: 60 }, { id: 'a762', n: 60 }, { id: 'a9', n: 60 }, { id: 'a12', n: 20 }]);
   for (const [x, y] of [[19, 17], [32, 19], [34, 16], [48, 17], [50, 19], [59, 18], [68, 19], [73, 17]]) merc(B + x, y);
-  obj(m, 'decor', 198, 16, { spr: 'd_wreck' }); blocks(m, 195, 16, 6, 1, 'o'); m.objs[m.objs.length - 1].x -= T / 2; obj(m, 'firebarrel', 199, 16, { hidden: true, light: { r: 80, c: '255,120,40' } });
+  obj(m, 'decor', 198, 16, { spr: 'd_wreck' }); blocks(m, 195, 16, 6, 1, 'o'); m.objs[m.objs.length - 1].x -= T / 2; obj(m, 'firebarrel', 199, 16, { hidden: true, wreck: 54, light: { r: 80, c: '255,120,40' } });
   // наши
   for (const [x, y] of [[270, 14], [272, 14], [270, 21], [272, 21]]) bags(x, y);
   for (const [x, y] of [[279, 12], [279, 24]]) { obj(m, 'uaz', x, y, {}); blocks(m, x - 1, y, 3, 1, 'o'); }
@@ -255,7 +255,7 @@ function finRide(dt) {
   if (Math.random() < dt * 14 && c.v > 20) puff(c.x - 48, c.y, 2, '#8a8478', 3, .6, -20, .5);
   p.x = c.x - 22; p.y = c.y - URAL_BED; p.moving = false;
   if (c.x < FIN.end * T || p.dead) return;
-  c.dead = true; c.v = 0; F.ride = null; F.gun = null; F.rode = true; syncHand(); S.slow = .6; chaseBang(c.x + 30, c.y - 6); chaseBang(c.x + 10, c.y - 14); m.objs.push({ type: 'firebarrel', x: c.x + 34, y: c.y - 4, hidden: true });
+  c.dead = true; c.v = 0; F.ride = null; F.gun = null; F.rode = true; syncHand(); S.slow = .6; chaseBang(c.x + 30, c.y - 6); chaseBang(c.x + 10, c.y - 14); m.objs.push({ type: 'firebarrel', x: c.x + 34, y: c.y - 4, hidden: true, wreck: 50 });
   p.y = c.y + 16; for (const a of S.squad) { a.x = c.x - 40 + S.squad.indexOf(a) * 22; a.y = c.y + 18; a.ride = 0; a.hide = false; a.path = null; } blocks(m, (c.x / T | 0) - 3, c.y / T | 0, 6, 1, 'o'); S.reach = null; radioCut(); log('Шмель: «Мина! Все целы? Эх, „Урал“… Дальше ногами, немного осталось.»', 'radio');
 }
 function finalDraw(L, sx, sy) {
@@ -354,7 +354,7 @@ const FIN_ART = [
     for (let k = -1; k < 7; k++) { const x = Math.round(k * 40 - off); for (let i = 0; i < 40; i++) { P(g, '#1b2028', x + i, 22 + i, 2, 2); P(g, '#1b2028', x + 40 - i, 22 + i, 2, 2); } P(g, '#222832', x, 20, 3, 46); }
     P(g, '#2a303a', 0, 19, FW, 3); P(g, '#3c434e', 0, 19, FW, 1);
     P(g, '#4a4d50', 0, 62, FW, 30); P(g, '#5c6064', 0, 62, FW, 1); P(g, '#2a2d30', 0, 92, FW, 12); P(g, '#3a3e42', 0, 92, FW, 2); for (let k = -1; k < 8; k++) P(g, '#8a8468', Math.round(k * 34 - t * 46 % 34), 77, 14, 1);
-    const cx = Math.round(16 - t * 3), w = OBJ.d_wreck, wk = w.hd || 1; g.drawImage(w, cx - 12, 78 - w.height / wk, w.width / wk, w.height / wk); for (let i = 0; i < 26; i++) P(g, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], cx - 6 + Math.random() * 22 | 0, 62 - Math.random() * 16 | 0, 1, 2);
+    const cx = Math.round(16 - t * 3), w = OBJ.d_wreck, wk = w.hd || 1; g.drawImage(w, cx - 12, 78 - w.height / wk, w.width / wk, w.height / wk); wreckFire(cx + 8, 64, 34, 1);
     for (let i = 0; i < 14; i++) { const q = (t * 9 + i * 5) % 60; g.globalAlpha = 0.35 * (1 - q / 60); disc(g, cx + 4 + q * 0.5 + Math.sin(i) * 4 | 0, 48 - q, 3 + q / 12 | 0, '#15171a'); } g.globalAlpha = 1;
     for (const [k, x, y, s] of [['ded', 78, 76, 0], ['kira', 116, 74, 1], ['shmel', 108, 88, 2], ['hero', 146, 84, 3]]) { const back = k === 'shmel' && t % 3 < 1.4; finChar(k, x + Math.sin(t * 1.3 + s) * 3, y, { moving: true, anim: t * 11 + s, aim: back ? Math.PI : 0.05, raise: back ? 1 : 0 }); if (back && t * 14 % 2 < 1) { P(g, '#fff6c0', x - 19, y - 10, 4, 3); P(g, '#ffb040', x - 22, y - 9, 3, 1); } }
     for (let i = 0; i < 5; i++) { const x = (t * 330 + i * 97) % 340 - 40; P(g, '#ffe18c', x | 0, 58 + (i * 13) % 30, 9, 1); }
