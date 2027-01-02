@@ -53,7 +53,7 @@ function buildCaptive() {
   put('b_bunk', 9, 7, 2); put('b_bunk', 15, 7, 2); put('b_bunk', 21, 7, 2); put('s_bench', 24, 10, 2);
   put('b_desk', 30, 7, 2); cont(m, 'cabinet', 28, 7); m.block[7 * CAP_W + 28] = 'o'; put('b_map', 34, 7); put('b_rack', 48, 7); put('b_shelf', 39, 7, 2); put('b_crates', 45, 9, 2); cont(m, 'crate', 39, 10, [{ id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }, { id: 'grenade', n: 2 }]); m.block[10 * CAP_W + 39] = 'o';
   put('b_table', 11, 25, 3); put('b_bunk', 9, 18, 2); put('b_bunk', 9, 22, 2); put('b_tv', 14, 30, 2); put('b_stove', 20, 30); cont(m, 'medbag', 20, 17, [{ id: 'bandage', n: 2 }, { id: 'medkit', n: 1 }]);
-  put('b_kitchen', 24, 17, 3); put('b_table', 30, 24, 3); put('b_fridge', 34, 17); put('d_pallets', 26, 24); put('d_pallets', 34, 30); put('b_barrel0', 24, 25); put('b_barrel1', 33, 30);
+  put('b_kitchen', 24, 17, 3); put('b_table', 30, 24, 3); put('b_fridge', 34, 17); put('d_pallets', 26, 24); put('d_pallets', 34, 30); put('b_barrel0', 24, 25); obj(m, 'barrel', 33, 30, { v: 1 }); // красная взрывается, как везде
   put('b_crates', 45, 18, 2); put('d_pallets', 39, 25); put('b_shelf', 47, 30, 2); put('b_junk', 45, 27, 2); put('d_tires', 38, 30);
   put('d_sedan', 18, 39, 3); put('d_pallets', 36, 36); put('d_sandbags', 46, 36, 2); put('d_barrel', 10, 40); put('d_sandbags', 34, 39, 2); put('d_dumpster', 50, 40, 2); put('d_pallets', 22, 35);
   for (const o of m.objs) if (!OBJ[o.spr]) o.spr = 'd_pallets';
@@ -85,7 +85,7 @@ const CAP_DIR = { u: -Math.PI / 2, d: Math.PI / 2, l: Math.PI, r: 0 };
 function capSetup(snap) {
   S.cap = { snap, bar: false, key: false, gear: false, siren: 0 }; S.timer = S.timer0 = 15 * 60; syncHand();
   S.enemies.forEach((e, i) => { const f = CAP_FOES[i]; if (!f) return; Object.assign(e, { way: f.way, wi: 0, wait: 1 + Math.random() * 2, seeT: 0, aim: CAP_DIR[f.way[0][2]], armor: null, helmet: null, key: f.key, radio: f.radio, nap: f.nap, bname: f.key ? 'Старший' : f.radio ? 'Связист' : e.bname }); });
-  log('Мешок на голову, удар, темнота. Ты в камере, и у тебя забрали всё.', 'red');
+  log('Ты в камере, и у тебя забрали всё.', 'red');
   S.cap.say = 4;
 }
 function capShout(x, y) { for (const e of S.enemies) if (!e.dead && !e.nap && e.state === 'idle' && Math.hypot(e.x - x, e.y - y) < 150) { e.state = 'search'; e.last = { x, y }; e.path = null; e.wait = 0; } }
@@ -172,7 +172,7 @@ function capGear() {
   C.out = { x: 31 * T, y: 42 * T + 10 };
 }
 function updateCaptive(dt) {
-  const C = S.cap, p = S.player; if (p.dead) return;
+  const C = S.cap, p = S.player; if (p.dead) return; if (C.siren && !C.done) SFX.siren(.22);
   if (C.say > 0 && (C.say -= dt) <= 0) log('Койка старая, прут в изголовье болтается', 'acc');
   if (!C.key) capKey(); capStoneStep(dt); capRadio(dt); if (C.ring && (C.ring.t -= dt) <= 0) C.ring = null;
   if (C.alarmT > 0 && (C.alarmT -= dt) <= 0) {
@@ -180,7 +180,7 @@ function updateCaptive(dt) {
     for (const e of S.enemies) if (!e.dead && e.state === 'idle') { e.state = 'search'; e.last = { x: p.x, y: p.y }; e.wait = 0; e.path = null; }
     capMen(3);
   }
-  if (C.siren) { C.siren += dt; if ((C.siren * 1.1 | 0) !== ((C.siren - dt) * 1.1 | 0)) SFX.tone((C.siren * 1.1 | 0) % 2 ? 620 : 470, .5, .035, 'triangle'); }
+  if (C.siren) C.siren += dt;
   if (C.gear && !C.done && p.y > 42 * T + 2 && p.x > 28.5 * T && p.x < 33.5 * T) { C.done = true; capDone(); }
 }
 const capRoof = (x, y) => !!S.cap && x > 8 * T && x < 51 * T && y > 5 * T && y < 32 * T; // под крышей сухо
@@ -213,7 +213,14 @@ function capMarks(sx, sy) {
 }
 
 // ---------- Старт и конец ----------
-function capStart() { if (!specialOn('captive')) return; const snap = JSON.stringify(SAVE); SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); capTake(); hideScreen(); startScene('raid', { loc: 'captive', snap }); }
+// вступление: как герой попал в камеру. После провала (capgo) побег начинается сразу, без картинок
+const CAP_COMIC = [
+  { img: 'captive-1', text: 'Старое отделение милиции у трассы. Кире эта встреча не нравилась, тебе тоже. Но человек, который видел Грома живым, ждал у двери один, как и договаривались.' },
+  { img: 'captive-2', text: 'Он вдруг поднял руки: за его спиной стоял бандит с пистолетом. Ты шагнул назад, но сзади уже скрипнула дверь. Засада. Мешок на голову, удар, темнота.' },
+  { img: 'captive-3', text: 'Очнулся ты в камере. Оружие, броню и рацию унесли куда-то по коридору. Помощи ждать неоткуда, выбираться придётся самому.' },
+];
+function capStart() { if (!specialOn('captive')) return; closePanel(); for (const c of CAP_COMIC) new Image().src = `img/story/${c.img}.webp`; playComic(CAP_COMIC, capGo); }
+function capGo() { if (!specialOn('captive')) return; const snap = JSON.stringify(SAVE); SAVE.raids++; SAVE.hp = Math.max(1, Math.round(SAVE.hp)); capTake(); hideScreen(); startScene('raid', { loc: 'captive', snap }); if (REPLAY) log('Повтор из альбома: добыча и опыт не сохранятся', 'acc'); }
 const capFail = reason => missionFail(S.cap.snap, 'ПОБЕГ НЕ УДАЛСЯ', reason, 'Тихо, тихо. Это был дурной сон. Кира места себе не находит. Давай с начала, только осторожнее.', 'capgo');
 function capDone() {
   qState('kira').prog = 1; radioQ.length = 0; const report = raidReport(true, 'ворота').replace('ЭВАКУАЦИЯ', 'ТЫ НА СВОБОДЕ').replace('</h1>', '</h1><div class="storyend"><b>Плен</b><p>Поговори с Кирой на базе.</p></div>');
