@@ -8,7 +8,7 @@ const WORLD_OBJ = ['barrel0', 'barrel1', 'barrel2', 'barrel_x0', 'barrel_x1', 'b
   's_tank0', 's_tank1', 's_tent0', 's_tent1', 's_mtent', 's_grave0', 's_grave1', 's_grave2', 's_swing', 's_slide', 's_sandbox', 's_stall0', 's_stall1', 's_pump', 's_canopy', 's_statue', 's_bench', 's_coal', 's_sand', 's_crane', 's_radar', 's_flag', 's_tractor', 's_shelf0', 's_shelf1', 's_planks', 's_fountain', // tools/cut_props.py
   'i_bed', 'i_bench', 'i_books', 'i_boxes', 'i_bunk', 'i_clothes', 'i_cooler', 'i_counter', 'i_lathe', 'i_lockers', 'i_mannequin', 'i_map', 'i_oven', 'i_panel', 'i_press', 'i_rack', 'i_rifles', 'i_sched', 'i_seats', 'i_sink', 'i_sofa', 'i_stove', 'i_table', 'i_ticket', 'i_tv', 'i_wardrobe', 'n_ammo', 'n_anchor', 'n_atm', 'n_boat', 'n_carousel', 'n_clock', 'n_column', 'n_compressor', 'n_cubes', 'n_forklift', 'n_gas', 'n_hive', 'n_howitzer', 'n_hydrant', 'n_kitchen', 'n_luggage', 'n_net', 'n_outhouse', 'n_phone', 'n_planter', 'n_reel', 'n_scare', 'n_ship', 'n_trafo', 'n_tram', 'n_trash', 'n_tribune', 'n_umbrella', 'n_ural', 'n_van', 'n_wheels', 'n_woodpile', // tools/cut_props.py
   'c_uaz', 'c_truck', 'c_crater', 'c_desk', 'c_safe0', 'c_safe1', 'c_rug', 'c_chair', 'c_trophy', 'c_banner', 'c_coat', 'c_map', 'c_side', 'c_books', 'c_boxes', 'c_debris', 'c_tyre', 'c_sign', // сюжетные места, tools/cut_props.py
-  'h_glass', 'h_curtain', 'h_broken', 'h_board', 'h_open', 'h_vglass', 'h_vboard', 'h_vopen', 'h_factory', 'h_factory1', 'h_slit', 'h_balc0', 'h_balc1', 'h_door', 'h_lock', 'h_canopy', 'h_booth', 'h_vent', 'h_tv', 'h_chimney', 'h_fan', 'h_pipe', 'h_sky', 'h_star', 'h_clock', 'h_fence', 'h_leaf', 'g_track', // детали домов, tools/cut_code_art.py
+  'h_glass', 'h_curtain', 'h_broken', 'h_board', 'h_open', 'h_cuts', 'h_vglass', 'h_vboard', 'h_vopen', 'h_factory', 'h_factory1', 'h_slit', 'h_balc0', 'h_balc1', 'h_door', 'h_lock', 'h_canopy', 'h_booth', 'h_vent', 'h_tv', 'h_chimney', 'h_fan', 'h_pipe', 'h_sky', 'h_star', 'h_clock', 'h_fence', 'h_leaf', 'g_track', // детали домов, tools/cut_code_art.py
   'q_cache', 'q_cache_on', 'depot', 'ex_deck']; // tools/cut_code_art.py
 const WORLD_TEX = ['g_dirt', 'g_asphalt', 'g_grass', 'g_floor', 'cr_side', 'cg_side', 'cu_side', 'cr_top', 'cg_top', 'cu_top', 'wall_side', 'wall_top', 'brick_side', 'wood_side', 't_slate', 't_siding', 't_felt', 't_plaster', 'g_water', 'g_gravel'];
 const WTEX = {};
@@ -25,7 +25,7 @@ for (const k of WORLD_TEX) loadWorld(k, i => { WTEX[k] = i; houseParts.n++; });
 // с диска (file://) браузер не даёт читать точки картинок — тогда земля и стены рисуются кодом, как раньше
 let _wready = null;
 const worldReady = () => {
-  if (_wready == null && WORLD_TEX.every(k => WTEX[k]) && ['g_track', 'h_fence', 'h_leaf'].every(k => OBJ[k])) try { texData(WORLD_TEX[0]); _wready = true; } catch (e) { _wready = false; }
+  if (_wready == null && WORLD_TEX.every(k => WTEX[k]) && ['g_track', 'h_fence', 'h_leaf', 'h_cuts'].every(k => OBJ[k])) try { texData(WORLD_TEX[0]); _wready = true; } catch (e) { _wready = false; }
   return !!_wready;
 };
 const texData = k => WTEX[k].data || (WTEX[k].data = (() => { const i = WTEX[k], c = cnv(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); })());
@@ -121,7 +121,7 @@ const texMod = (g, k, sx, sy, dx, dy, w, h) => { const t = WTEX[k]; g.drawImage(
 function blockHD(m, b0, tx, ty) {
   const same = (x, y) => { if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; const o = WIN_OF[m.block[y * m.w + x]] || m.block[y * m.w + x], b = WIN_OF[b0] || b0; return o === b || (b === 'door' || o === 'door') && !!BLK[o] && BLK[o].h === BLK[b].h; };
   const l = !same(tx - 1, ty), r = !same(tx + 1, ty), u = !same(tx, ty - 1), d = !same(tx, ty + 1);
-  const b = WIN_OF[b0] || b0, cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, key = [b0, ax, ay, +l, +r, +u, +d].join();
+  const b = WIN_OF[b0] || b0, cont = b[0] === 'c' && b.length === 2, ax = cont ? tx % 3 : tx % 8, ay = cont ? 0 : ty % 3, wv = b0 !== b ? hash(tx, ty) % 6 : 0, key = [b0, ax, ay, +l, +r, +u, +d, wv].join();
   if (_bhd[key]) return _bhd[key];
   const F = BLK[b].h * 2, c = cnv(32, 32 + F), g = c.getContext('2d'); c.hd = 2;
   if (b === 'fence') { // сетка на столбах. Участок вдоль экрана виден целиком, участок сверху вниз — с торца, тонкой полосой; углы сходятся на столбе в середине клетки
@@ -153,11 +153,8 @@ function blockHD(m, b0, tx, ty) {
   if (l) { P(g, HD_LINE, 0, 0, 1, 32 + F); P(g, 'rgba(255,255,255,.12)', 1, 1, 1, 30 + F); }
   if (r) { P(g, HD_LINE, 31, 0, 1, 32 + F); P(g, 'rgba(0,0,0,.25)', 30, 1, 1, 30 + F); }
   P(g, HD_LINE, 0, 31 + F, 32, 1);
-  if (b0 !== b) { // окно в срезе стены: проём с рамой и осколками стекла
-    const v = l && r; // стена идёт сверху вниз
-    const q = (x, y, w, h, c) => v ? P(g, c, y, x, h, w) : P(g, c, x, y, w, h);
-    q(0, 5, 32, 20, HD_LINE); q(1, 6, 30, 18, '#2b3136'); q(0, 5, 3, 20, '#8f8b7c'); q(29, 5, 3, 20, '#8f8b7c'); q(3, 13, 26, 4, '#a5a294'); q(3, 16, 26, 1, '#5d5b50');
-    for (const [x, y, w, h] of [[4, 11, 5, 3], [11, 15, 3, 4], [18, 10, 4, 4], [23, 15, 5, 3]]) { q(x, y, w, h, '#7fa0ad'); q(x, y, w, 1, '#dcebf0'); }
+  if (b0 !== b && OBJ.h_cuts) { // окно в срезе стены: в h_cuts шесть видов, верхний ряд — стена вдоль экрана, нижний — сверху вниз
+    if (l && r) g.drawImage(OBJ.h_cuts, wv * 32, 20, 20, 32, 6, 0, 20, 32); else g.drawImage(OBJ.h_cuts, wv * 32, 0, 32, 20, 0, 6, 32, 20);
   }
   return _bhd[key] = c;
 }

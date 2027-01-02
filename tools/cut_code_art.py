@@ -70,6 +70,13 @@ def soft(c, w, h, low=.08, pink=0):                                             
     z = np.dstack([np.asarray(Image.fromarray(v.astype('float32'), 'F').resize((w, h), Image.BOX)) for v in (*np.moveaxis(rgb, 2, 0), on)]); al = z[..., 3]; z[..., :3] /= np.maximum(al, .02)[..., None]
     if pink: z[..., 0] = np.minimum(z[..., 0], z[..., 1] * 1.22); z[..., 2] = np.minimum(z[..., 2], z[..., 1])      # на краях остаётся розовый отсвет
     z[..., 3] = np.where(al > .75, 1, np.where(al < low, 0, al ** .75)) * 255; return Image.fromarray(z.clip(0, 255).astype('uint8'), 'RGBA')
+def cuts(d):                                                   # окна в срезе стены: шесть видов; сверху — стена вдоль экрана (32x20), снизу — сверху вниз (20x32)
+    im = Image.new('RGBA', (192, 52)); H, V = load(d, 'cut-windows-h'), load(d, 'cut-windows-v')
+    for i in range(6):
+        x, y = i % 3 * 384, i // 3 * 384
+        im.paste(soft(H.crop((x + 50, y + 143, x + 334, y + 278)), 32, 20, .3, 1), (i * 32, 0)); im.paste(soft(V.crop((x + 126, y + 84, x + 258, y + 336)), 20, 32, .3, 1), (i * 32, 20))
+    a = np.asarray(im).astype(float); a[..., :3] = ((a[..., :3] - 105) * 1.55 + 78).clip(12, 205)    # подоконник темнее крыши стены, рама светлее
+    a[[0, 19]] = (15, 16, 19, 255); a[20:, [i * 32 + k for i in range(6) for k in (0, 19)]] = (15, 16, 19, 255); put(Image.fromarray(a.astype('uint8'), 'RGBA'), 'h_cuts')
 def parts(d):                                                  # рельсы, мостки, фонарь цеха, сетка забора, стена базы, дверь в срезе стены
     s = load(d, 'parts-2'); a = np.asarray(s)
     put(soft(s.crop((40, 64, 454, 224)), 130, 29, .45, 1), 'g_track')  # 10 шпал, период 13 точек
@@ -105,5 +112,5 @@ if __name__ == '__main__':
         if not ok(n): continue
         s = load(d, 'ground-2'); x, y = i % 2 * 576, i // 2 * 288
         put(img(tone(np.asarray(s.crop((x, y, x + 576, y + 288)).resize(size, Image.BOX)).astype(float), hx(col), con)), n, BASE)
-    for n, f in (('h_door', doors), ('w_comms', comms), ('depot', depot), ('h_sky', parts), ('b_cat0', small)):
-        if ok(n) and os.path.exists(os.path.join(d, {'h_door': 'house-2-doors-roof', 'w_comms': 'wagon-comms', 'depot': 'depot', 'h_sky': 'parts-2', 'b_cat0': 'base-small'}[n] + '.png')): f(d)
+    for n, f in (('h_door', doors), ('w_comms', comms), ('depot', depot), ('h_sky', parts), ('b_cat0', small), ('h_cuts', cuts)):
+        if ok(n) and os.path.exists(os.path.join(d, {'h_door': 'house-2-doors-roof', 'w_comms': 'wagon-comms', 'depot': 'depot', 'h_sky': 'parts-2', 'b_cat0': 'base-small', 'h_cuts': 'cut-windows-h'}[n] + '.png')): f(d)
