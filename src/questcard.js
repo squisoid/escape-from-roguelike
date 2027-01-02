@@ -25,6 +25,7 @@ function questWhere(q) {
   if (G.type === 'fetch') return '<b>Любая</b> <span>вещи отдать на базе</span>';
   if (G.type === 'final') return '<b>Мост</b> <span>отдельная вылазка</span>';
   if (G.type === 'sniper') return '<b>Промзона</b> <span>отдельная вылазка</span>';
+  if (G.type === 'height') return '<b>Холм над портом</b> <span>отдельная вылазка</span>';
   if (G.type === 'grom') return '<b>Проспект</b> <span>отдельная вылазка</span>'; if (G.type === 'train') return '<b>Железная дорога</b> <span>отдельная вылазка</span>'; if (G.type === 'captive') return '<b>Отделение у трассы</b> <span>отдельная вылазка</span>';
   return '<b>База</b>';
 }

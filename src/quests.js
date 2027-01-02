@@ -47,6 +47,13 @@ const QUESTS = {
       done: 'Значит, всё. Он ведь меня когда-то в сержанты произвёл… Забирай автомат, заслужил. Но кейс его ещё там.' },
     { id: 'falcon', name: 'Последний рейс', text: 'Полковника больше нет, но кейс ещё на базе: лежит в сейфе у него в кабинете. Это наш билет отсюда. Забери кейс и уходи живым. И сразу ко мне.', goal: { type: 'story', k: 2 }, reward: { money: 10000, items: [['vest3', 1], ['svd', 1]] },
       done: 'Вот он, твой тёзка. И наш билет. За эти документы штаб отдаст что угодно. Теперь торговаться будем мы! Броня и винтовка твои, лучшее, что у меня было.' },
+    { id: 'mix', name: 'Огнесмесь', text: 'Кейс у нас, теперь надо звать штаб с моря. Только над Портом высота: окопы, бункер, пулемёты. Оттуда любой огонёк на берегу видно. Выкурим их. Буквально. Неси две канистры и изоленту, остальное у меня есть.', goal: { type: 'fetch', items: { fuel: 2, tape: 1 } }, reward: { money: 4000, items: [['grenade', 4]] },
+      done: 'Чуешь, пахнет? Это победой. Ну и бензином немножко. Огнемёт ещё мой дед собирал, а я прокладки поменял.' },
+    { id: 'patrol', name: 'Дозор', text: 'С высоты в Порт спускаются дозоры. Пока они там ходят, незаметно не подберёшься. Убери восьмерых, и наверху ослепнут.', goal: { type: 'kill', loc: 'port', n: 8 }, reward: { money: 5000, items: [['medkit', 2], ['bandage', 4]] },
+      done: 'Тихо стало в Порту. Теперь они сидят в своих траншеях и гадают, кто идёт. А идёшь ты.' },
+    { id: 'height', name: 'Высота', text: 'Пора. Три линии окопов, а наверху бункер. Пулей их там не достать: бруствер. А огонь за угол сам затечёт. Баллоны полные, вентиль не крути, ради бога. Сожги там всё и бегом назад.', give: 'Заправка ждёт в самих окопах, у них своей смеси хватает.',
+      goal: { type: 'height', loc: 'height' }, reward: { money: 12000, items: [['medkit', 3], ['a762bp', 60]] },
+      done: 'Я отсюда видел, как бункер подпрыгнул! Чай в кружке подпрыгнул тоже. Всё, берег наш. Можно зажигать огни.' },
     { id: 'signal', name: 'Условный знак', text: 'Штаб готов говорить о кейсе. Их катер подойдёт к Порту ночью и будет ждать знака: три огня на причалах. Зажги их. Только огонь увидят не одни они.', give: 'Факелы в схроне.',
       goal: { type: 'do', loc: 'port', n: 3, night: true, text: 'Зажечь сигнальные огни', step: { spr: 'q_fire', after: 'q_fire_on', act: 'Зажечь огонь', work: 'Разжигаю…', t: 4, item: 'qflare', on: 'shore', loud: 380, wave: 1, light: '255,120,60' } }, reward: { money: 12000, items: [['helm4', 1], ['a762bp', 60]] },
       done: 'Видел? С моря три раза мигнули. Придут говорить, и говорить будут с нами. Садись, Сокол, сегодня чай наливаю я.' },
@@ -186,6 +193,7 @@ const LINE = [
   'ears', 'tags', 'captive',
   'solder', 'wave', 'shmel',
   'radio', 'colonel', 'falcon',
+  'mix', 'patrol', 'height',
   'signal', 'quiet', 'grom',
   'final',
 ];
@@ -226,6 +234,7 @@ function goalText(q, st) {
   if (G.type === 'sniper') return 'Прикрыть Деда с крыши' + ok(p);
   if (G.type === 'captive') return 'Сходить на встречу у трассы' + ok(p);
   if (G.type === 'grom') return 'Убить Грома' + ok(p);
+  if (G.type === 'height') return 'Взять высоту над портом' + ok(p);
   if (G.type === 'train') return 'Взорвать бронепоезд' + ok(p);
   if (G.type === 'final') return 'Прорваться с отрядом к нашим за мостом';
   if (G.type === 'kill') return `Убить бандитов (${placeOf(G.loc).name}): ${p}/${G.n}`;
@@ -529,7 +538,7 @@ function questWave(o, n, make = at => ({ ...at, w: raidGun() })) {
 const holdNear = () => dist(S.player, S.hold.o) < 110;
 // крупный отсчёт по центру экрана, как при эвакуации: [заголовок, секунды, доля полосы, подпись]. Все таймеры миссий и заданий — сюда
 function bigClock() {
-  if (S.player.dead) return null; const F = S.final, G = S.siege, N = S.sn, h = S.hold; if (S.train) return trainClock();
+  if (S.player.dead) return null; const F = S.final, G = S.siege, N = S.sn, h = S.hold; if (S.train) return trainClock(); if (S.fl) return heightClock();
   if (F && F.hold > 0) return ['ШМЕЛЬ ЗАВОДИТ «УРАЛ»', F.hold, 1 - F.hold / FIN.hold, 'Держи двор'];
   if (F && F.ride && F.ride.stuck) { const t = FIN_STUCK - F.ride.stuck.t; return ['«УРАЛ» ЗАСТРЯЛ', t, 1 - t / FIN_STUCK, 'Отбивайся, пока Шмель его раскачивает']; }
   if (G && G.rest && !G.end && G.t > 0 && G.wave < WAVES.length - 1) return ['СЛЕДУЮЩАЯ ВОЛНА', G.t, 1 - G.t / SG_REST, 'Перезарядись и займи место'];
