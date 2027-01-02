@@ -1736,6 +1736,38 @@ function storyHTML(k) {
 }
 // место из QUEST_PLACES открыто, пока взято его задание
 const placeOpen = k => Object.keys(QUESTS).some(g => { const q = curQuest(g); return q && qState(g).active && q.goal.loc === k && !questReady(g); });
+// «Собраться в рейд»: из схрона — защита и рюкзак в пустые слоты, потом расходники в рюкзак до нормы KIT.
+// Что уже лежит в рюкзаке, засчитывается, поэтому второе нажатие лишнего не берёт
+const KIT = { bandage: 5, medkit: 2, ammo: 2 }; // ammo — полных пачек на каждый калибр надетого оружия
+// лучшее для слота: защита с учётом износа (разбитое не берём), рюкзак — по вместимости
+const wearRate = it => { const I = ITEMS[it.id]; return I.type === 'pack' ? I.slots : I.prot * (it.dur == null ? 1 : it.dur / I.dur); };
+function packKit() {
+  let got = 0, wear = 0; const none = [], tight = []; // чего нет в схроне и что не влезло
+  for (const s of ['pack', 'armor', 'helmet']) { // рюкзак первым: в него влезет остальное
+    if (SAVE[s]) continue;
+    const it = SAVE.stash.filter(o => slotOf(o) === s && wearRate(o) > 0).sort((a, b) => wearRate(b) - wearRate(a))[0];
+    if (it) { equipAt(SAVE.stash, SAVE.stash.indexOf(it)); if (SAVE[s]) wear++; }
+  }
+  // добрать до n штук; ids — взаимозаменяемые, первые в приоритете. Возвращает [нет в схроне, не влезло]
+  const take = (ids, n) => {
+    let big = 0, need = n - ids.reduce((a, id) => a + invCount(SAVE.backpack, id), 0);
+    for (const id of ids) {
+      const k = Math.min(need, invCount(SAVE.stash, id)); if (k <= 0) continue;
+      const m = invAdd(SAVE.backpack, id, k, bagSlots()); invTake(SAVE.stash, id, m); need -= m;
+      got += m; big += k - m; need -= k - m;
+    }
+    return [Math.max(0, need), big];
+  };
+  const cals = {}; for (const s of GUN_SLOTS) { const w = SAVE[s]; if (w && !cals[WEAPONS[w.id].ammo]) cals[WEAPONS[w.id].ammo] = [...new Set([ammoOf(w), ...ammoTypes(w)])]; } // сперва тот тип, что заряжен
+  const miss = (id, [a, b]) => { if (a) none.push(`${ITEMS[id].name} ×${a}`); if (b) tight.push(`${ITEMS[id].name} ×${b}`); };
+  miss('bandage', take(['bandage'], KIT.bandage)); miss('medkit', take(['medkit'], KIT.medkit));
+  for (let p = 1; p <= KIT.ammo; p++) for (const c in cals) { const k = take(cals[c], p * ITEMS[c].stack); if (p === KIT.ammo) miss(c, k); } // по одной пачке каждому стволу, потом по второй
+  const any = wear || got; // что взято, видно в рюкзаке и на персонаже; словами — только чего не хватило
+  S.ui.kit = (any ? '<p class="ok">Собрано</p>' : !none.length && !tight.length ? '<p class="ok">Всё уже собрано</p>' : '')
+    + (tight.length ? `<p class="bad">Не влезло в рюкзак: ${tight.join(', ')}</p>` : '') + (none.length ? `<p class="bad">Нет в схроне: ${none.join(', ')}</p>` : '');
+  if (any) SFX.pick();
+  writeSave();
+}
 function openRaid() {
   S.ui = { kind: 'raid', loc: S.ui && S.ui.loc || LOC_FIRST };
   showPanel(() => {
@@ -1751,7 +1783,7 @@ function openRaid() {
       + questForgot(S.ui.story != null ? STORY[S.ui.story].loc : S.ui.loc) + (!w ? '<p class="bad">Нет оружия в руках.</p>' : !ammo ? '<p class="bad">В рюкзаке нет патронов к оружию.</p>' : '')
       + (SAVE.hp < maxHP() ? `<p class="bad">Здоровье: ${Math.ceil(SAVE.hp)}/${maxHP()}</p>` : '') + mealHTML()
       + `<p class="dim">${S.ui.final ? 'Если не выйдет, снаряжение вернётся таким, каким было.' + (S.ui.final === 'final' ? ' 20 минут до рассвета.' : '') : 'Снаряжение и рюкзак теряются при смерти. 12 минут на рейд.'}</p>
-      <div class="row"><button data-a="raid" ${shut || S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button></div>`
+      <div class="row">${S.ui.kit ? `<div class="kit">${S.ui.kit}</div>` : ''}<button data-a="kit" class="alt">Собраться в рейд</button><button data-a="raid" ${shut || S.ui.story != null && !storyOpen(S.ui.story) ? 'disabled' : ''}>В рейд</button></div>`
       + `</div><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('tostash:')}</div>
       <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('tobag:')}</div></div>
       <p class="dim">Клик — переложить между схроном и рюкзаком, снаряжение надевается в пустой слот. Ctrl+клик — одна штука из пачки. Тяни мышью (вещь на вещь — поменять местами), R — повернуть вещь под курсором, ПКМ — меню.</p>`;
@@ -1885,9 +1917,10 @@ function act(a, ev) {
     case 'trader': openTrader(); return;
     case 'allstash': for (let j = SAVE.backpack.length - 1; j >= 0; j--) moveItem('bag', j, 'stash'); writeSave(); break;
     case 'module': openModule(v); return;
-    case 'loc': S.ui.loc = v; S.ui.story = null; S.ui.final = false; break;
-    case 'story': S.ui.story = i; S.ui.final = false; break;
+    case 'loc': S.ui.kit = ''; S.ui.loc = v; S.ui.story = null; S.ui.final = false; break;
+    case 'story': S.ui.kit = ''; S.ui.story = i; S.ui.final = false; break;
     case 'qpack': questPack(v); break;
+    case 'kit': packKit(); break;
     case 'gofinal': if (!S.ui || S.ui.kind !== 'raid') { closePanel(); openRaid(); } S.ui.story = null; S.ui.final = v; break;
     case 'albsel': S.ui.sel = v; SFX.click(); break;
     case 'albgo': if (v !== 'again') replayStart(v); else if (REPLAY) replayGo(); return;
