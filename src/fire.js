@@ -1,36 +1,30 @@
-// Лесной пожар: конец задания «Место засады». Планшет у героя, и поджигатели палят лес, чтобы тот не вышел.
-// Отдельная сцена, как вертолёт: fireFrom() зовётся из extractDone, дальше бег от огня, потом тот же выход из рейда (fireDone).
+// Лесной пожар: бонус из альбома, вне сюжета (открывается после последней миссии). Планшет у героя, и поджигатели палят лес, чтобы тот не вышел.
+// Отдельная сцена: replayFire() зовётся из альбома и по ?test=fire, в конце обычный выход из рейда (fireDone).
 // Огонь идёт слева сплошной стеной (F.x — её край в пикселях) и подстраивается под героя: далеко отстал — догоняет, рядом — ползёт. Насмерть не давит, в огне убывает здоровье.
 // Ходы (stage): 0 бежать до ручья, 1 лагерь поджигателей и ранец с водой, 2 горящие полосы леса, 3 встречный пал: поджечь три копны, 4 Спичка, 5 к лодке.
 // Вода — на [X], пока она есть в ранце (ffSplash). Клетка горит, пока burn[i] > S.t; char[i] — выгорела; wet[i] — мокрая до этого времени.
 // Возврат — fireCp { save, kills, stage }: после ручья, перед поляной, перед Спичкой.
 
-let fireRun = null, fireCp = null; // fireRun — как heliRun: с чем герой пришёл и куда вернуться
+let fireRun = null, fireCp = null; // fireRun — как heliRun: с чем герой начал и что показать в итоге
 const FF = { W: 232, H: 36, brook: 64, camp: 74, belts: [[108, 5], [122, 5], [136, 6], [150, 6]], glade: 162, plow: 180, heapX: 174, heaps: [8, 18, 28], boss: 192, shore: 222,
   hot: 11, count: 50, water: 5, cone: 92, tree: 20, boar: 8 };
 // hot — урон в огне за секунду; count — за сколько огонь доходит до копен; water — зарядов в ранце; cone — на сколько бьёт вода; tree и boar — урон от дерева и кабана
 MUSIC.TRACKS.fire = 'military';
 LOOKS.guards.fire = [{ beanie: '#7a2a1c', skin: '#b88a64', top: '#3a3630', coat: '#2c2a26', vest: null, pants: '#2a2c30', boots: '#15120e' }, { cap: '#20201e', skin: '#c4956c', top: '#5a3a20', vest: null, pants: '#33302a', boots: '#15120e' }];
 LOOKS.bosses.fire = { mask: '#1c1a18', goggles: '#c8641e', skin: '#b88a64', top: '#6a2418', camo: '#4a1a12', vest: '#26221e', vest2: '#c8862a', pants: '#26221e', boots: '#12100c' };
-HUNT.fire = { name: 'Спичка', say: 'Планшет сюда! Или сгоришь вместе с ним!', hp: 230, w: 'kedr', helm: 0, mods: {}, acc: 1.3, spd: 1.15, nades: 0, sight: 280, loot: [['a9', 40], ['medkit', 1]],
-  crew: { name: 'Поджигатель', w: ['pm', 'toz', 'kedr', 'pm'], hp: 42, acc: 2, armor: null, helm: 0, nades: 0, mods: {}, say: ['Вон он! С планшетом!', 'Не выпускай его!', 'Жги, жги давай!', 'За него заплатят!'], loot: [['a9', 16, .6], ['bandage', 1, .5]] } };
+HUNT.fire = { name: 'Спичка', say: 'Планшет сюда! Или сгоришь вместе с ним!', hp: 400, w: 'aks74u', helm: 0, mods: {}, acc: 1.3, spd: 1.15, nades: 0, sight: 280, loot: [['a9', 40], ['medkit', 1]],
+  crew: { name: 'Поджигатель', w: ['kedr', 'saiga', 'aks74u', 'kedr'], hp: 62, acc: 2, armor: null, helm: 0, nades: 0, mods: {}, say: ['Вон он! С планшетом!', 'Не выпускай его!', 'Жги, жги давай!', 'За него заплатят!'], loot: [['a9', 16, .6], ['bandage', 1, .5]] } };
 for (const k of ['fire0', 'fire1', 'fire2', 'fire3', 'fire4', 'fire5', 'deer0', 'deer1', 'boar0', 'boar1', 'hare0', 'hare1', 'fox0', 'fox1', 'burnt0', 'burnt1', 'stump', 'pack', 'shield']) { OBJ['ff_' + k] = cnv(2, 2); OBJ['ff_' + k].hd = 2; loadWorld('ff_' + k, i => OBJ['ff_' + k] = i); }
 SEE_PAST.add('ff_shield'); SEE_PAST.add('ff_stump');
 
 // ---------- Когда начинается ----------
-const fireDue = () => !S.ff && !S.ffWon && S.story != null && STORY[S.story].id === 'ambush' && invCount(SAVE.backpack, STORY[S.story].item) > 0;
-function fireFrom() {
-  const p = S.player; closePanel(); S.heal = S.search = null; p.hp = Math.max(p.hp, p.max * .7); SAVE.hp = Math.round(p.hp); fireCp = null;
-  fireRun = { snap: JSON.stringify(SAVE), snap0: S.snap0 || JSON.stringify(SAVE), st: JSON.stringify(S.st), kills: S.kills, timer: S.timer, t: S.t, loc: S.loc, story: S.story, name: S.m.name, body: { bleed: false, leg: false, arm: p.arm, food: Math.max(25, p.food), water: Math.max(25, p.water) } };
-  fireGo();
-}
 function fireGo() { SAVE = JSON.parse(fireCp ? fireCp.save : fireRun.snap); hideScreen(); startScene('raid', { loc: 'fire', snap: fireRun.snap, cp: fireCp }); }
 
 // ---------- Карта ----------
 const ffTrail = x => Math.round(18 + 6 * Math.sin(x / 15) * Math.sin(x / 41 + .6)); // середина тропы в клетках
 function buildFire() {
   const { W, H } = FF, m = newMap(W, H, '"'), n = Math.random() * 1e5 | 0, r = R(n + 1), at = (x, y) => y * W + x;
-  Object.assign(m, { name: 'Горящий лес', tod: 'сумерки', ambient: .34, rain: false, seed: 4101, danger: 2 });
+  Object.assign(m, { name: 'Горящий лес', tod: 'сумерки', ambient: .34, rain: false, seed: 4101, danger: 4 });
   for (let i = 0; i < 130; i++) fill(m, r() * W | 0, r() * H | 0, 2 + r() * 5 | 0, 1 + r() * 2 | 0, ',');
   const put = (spr, x, y, c = 1, b = 'o') => { const o = obj(m, 'decor', x, y, { spr, solid: false }); o.cells = c; o.x = x * T + c * T / 2; if (b) blocks(m, x, y, c, 1, b); return o; };
   for (let x = 0; x < W; x++) { const y = ffTrail(x); fill(m, x, y - 1, 1, 3, ','); }
@@ -60,9 +54,9 @@ function buildFire() {
   m.heaps = FF.heaps.map(y => { const o = put('d_haystack', FF.heapX, y, 2); o.hy = y; return o; }); for (const [x, y] of [[170, 11], [178, 23], [196, 10], [203, 25], [212, 13]]) obj(m, 'barrel', x, y, { v: 1 });
   // поджигатели: пары на тропе, лагерь, пары между полосами огня
   const foe = (x, y, w, o) => { for (let k = 0; k < 20; k++) { const X = x + (r() * 5 | 0) - 2, Y = clamp(y + (r() * 7 | 0) - 3, 4, H - 5); if (!solidAt(m, X, Y)) { enemy(m, X, Y, Object.assign({ w, guard: 'fire' }, o)); return; } } };
-  foe(36, ffTrail(36), 'pm'); foe(50, ffTrail(50), 'pm'); foe(53, ffTrail(53), 'toz');
-  for (const [x, y, w] of [[8, 0, 'kedr'], [12, 2, 'pm'], [15, 1, 'toz'], [19, -1, 'pm'], [13, -2, 'pm']]) foe(C + x, cy + y, w);
-  for (const [x, w, v] of [[116, 'pm', 'kedr'], [130, 'toz', 'pm'], [144, 'kedr', 'pm']]) { foe(x, ffTrail(x), w); foe(x + 1, ffTrail(x) + 2, v); }
+  foe(36, ffTrail(36), 'kedr'); foe(50, ffTrail(50), 'kedr'); foe(53, ffTrail(53), 'saiga');
+  for (const [x, y, w] of [[8, 0, 'aks74u'], [12, 2, 'kedr'], [15, 1, 'saiga'], [19, -1, 'kedr'], [13, -2, 'kedr']]) foe(C + x, cy + y, w);
+  for (const [x, w, v] of [[116, 'kedr', 'aks74u'], [130, 'saiga', 'kedr'], [144, 'aks74u', 'kedr']]) { foe(x, ffTrail(x), w); foe(x + 1, ffTrail(x) + 2, v); }
   // лодка у берега
   m.boat = { x: FF.shore * T, y: 18 * T };
   m.start = { x: 7 * T, y: 18 * T + 8 }; return m;
@@ -208,12 +202,12 @@ function updateFire(dt) {
   if (F.stage === 1 && p.x > (FF.belts[0][0] - 8) * T) { F.stage = 2; if (!F.water && !m.pack.hidden) log('У красного щита позади остался ранец с водой', 'acc'); }
   if (F.stage < 3 && p.x > FF.glade * T) { ffGlade(); ffMark(3); }
   if (F.stage === 3) {
-    F.ht = (F.ht || 0) + dt; for (const [k, [t, n]] of [[1, [1.5, 3]], [2, [14, 3]], [3, [29, 4]]]) if (F.wave < k && F.ht > t && !F.stop) { F.wave = k; ffMen(moreFoes(n), (k % 2 ? 190 : 186) * T, (k === 2 ? 6 : 14) * T, (k === 2 ? 14 : 29) * T, ['pm', 'toz', 'kedr', 'pm']); }
+    F.ht = (F.ht || 0) + dt; for (const [k, [t, n]] of [[1, [1.5, 3]], [2, [14, 3]], [3, [29, 4]]]) if (F.wave < k && F.ht > t && !F.stop) { F.wave = k; ffMen(moreFoes(n), (k % 2 ? 190 : 186) * T, (k === 2 ? 6 : 14) * T, (k === 2 ? 14 : 29) * T, ['kedr', 'saiga', 'aks74u', 'kedr']); }
     if (!F.stop && !F.late) { F.hold -= dt; if (F.hold <= 0) { F.late = true; for (const o of m.heaps) if (!o.lit) { o.lit = true; o.interact = null; o.gone = S.t + 3; } log('Дед: «Не успел! Он перекинулся через полосу, беги к озеру!»', 'radio'); } }
     if (F.win && S.t - F.win > 3 || F.late && p.x > FF.boss * T) { if (F.win) radioCut(), log('Дед: «Встретились! Сел огонь, сел! Молодец, Сокол! До лодки рукой подать.»', 'radio'); F.stage = 4; p.hp = Math.max(p.hp, p.max * .75); ffMark(4); }
   }
   if (F.stage === 4 && !F.boss && p.x > (FF.plow + 5) * T) {
-    const e = F.boss = mkEnemy({ tx: 1, ty: 1, boss: 'fire', w: 'kedr' }, 'raid'), q = [212, 210, 214, 208].map(x => ({ x: x * T, y: 18 * T })).find(q => !solidPx(m, q.x, q.y) && !solidPx(m, q.x, q.y - 5)) || { x: 212 * T, y: 20 * T }; Object.assign(e, { x: q.x, y: q.y, home: q, state: 'combat', last: { x: p.x, y: p.y }, react: 1, mol: 1.5, armor: null, dmgMul: e.dmgMul * .7 }); S.enemies.push(e); bark(e, null, HUNT.fire.say); ffMen(moreFoes(2), 208 * T, 10 * T, 26 * T, ['pm', 'toz']);
+    const e = F.boss = mkEnemy({ tx: 1, ty: 1, boss: 'fire', w: 'aks74u' }, 'raid'), q = [212, 210, 214, 208].map(x => ({ x: x * T, y: 18 * T })).find(q => !solidPx(m, q.x, q.y) && !solidPx(m, q.x, q.y - 5)) || { x: 212 * T, y: 20 * T }; Object.assign(e, { x: q.x, y: q.y, home: q, state: 'combat', last: { x: p.x, y: p.y }, react: 1, mol: 1.5, armor: null, dmgMul: e.dmgMul * .7 }); S.enemies.push(e); bark(e, null, HUNT.fire.say); ffMen(moreFoes(2), 208 * T, 10 * T, 26 * T, ['kedr', 'saiga']);
     radioCut(); log('Спичка: «Мне заплатили за пепел, а не за тебя. Планшет гори, и ты гори!»', 'radio');
   }
   if (F.stage === 4 && F.boss && F.boss.dead) { // канистры за спиной рвутся
@@ -261,15 +255,15 @@ function ffGlow() {
 
 // ---------- Конец ----------
 function fireDone(e) {
-  const Q = fireRun; S.ff = null; S.ffWon = true; fireCp = null; S.loc = Q.loc; S.story = Q.story; S.m.name = Q.name; S.timer = Q.timer - S.t; S.t += Q.t; extractDone({ name: e.name });
+  const Q = fireRun; S.ff = null; fireCp = null; S.loc = Q.loc; S.story = Q.story; S.m.name = Q.name; S.timer = Q.timer - S.t; S.t += Q.t; extractDone({ name: e.name });
 }
 function fireFail(reason) {
   const Q = fireRun; radioQ.length = 0; SAVE = JSON.parse(Q.snap0); logRun('fail'); writeSave();
   showScreen(`<div class="box"><h1 class="bad">НЕ УШЁЛ ОТ ОГНЯ</h1><p>${reason}</p>${radioCall('ded', fireCp ? 'Живой, закопчённый только. Огонь тебя не ждёт: вставай, и дальше к озеру!' : 'Живой! Не стой на месте, он только этого и ждёт. Беги по тропе на восток.', { live: true })}
-    <p class="dim">«Ещё раз»: ${fireCp ? 'с последней отметки' : 'с начала пожара'}, вещи и патроны те же, что были тогда. «На базу»: ${REPLAY ? 'повтор закончится, всё останется как было.' : 'всё станет как до выхода в рейд, за планшетом надо будет идти заново.'}</p><button data-a="firego">Ещё раз</button><button data-a="tobase" class="alt">На базу</button></div>`);
+    <p class="dim">«Ещё раз»: ${fireCp ? 'с последней отметки' : 'с начала пожара'}, вещи и патроны те же, что были тогда. «На базу»: миссия закончится, всё останется как было.</p><button data-a="firego">Ещё раз</button><button data-a="tobase" class="alt">На базу</button></div>`);
 }
-// из альбома и по ?test=fire: сразу пожар, планшет уже в рюкзаке
+// из альбома и по ?test=fire
 function replayFire() {
-  invAdd(SAVE.backpack, 'tablet', 1, bagSlots()); const s = JSON.stringify(SAVE); fireCp = null;
-  fireRun = { snap: s, snap0: s, st: blankSt(), kills: 0, timer: 12 * 60, t: 0, loc: 'forest', story: STORY.findIndex(q => q.id === 'ambush'), name: LOCATIONS.forest.name, body: { bleed: false, food: 100, water: 100 } }; fireGo();
+  const s = JSON.stringify(SAVE); fireCp = null;
+  fireRun = { snap: s, snap0: s, st: blankSt(), kills: 0, timer: 12 * 60, t: 0, loc: 'forest', story: null, name: LOCATIONS.forest.name, body: { bleed: false, food: 100, water: 100 } }; fireGo();
 }

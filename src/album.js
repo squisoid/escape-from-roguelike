@@ -5,7 +5,6 @@
 // До go задание уже взято (replaySave), снаряжение и патроны выданы
 
 const ALBUM = [
-  { id: 'ambush', n: 10, name: 'Лесной пожар', where: 'Окраина', danger: 2, text: 'Лес горит за спиной, деревья падают. Беги к озеру и не стой.', go: () => replayFire() },
   { id: 'purge', n: 8, name: 'Чистка промзоны', where: 'Промзона', danger: 2, text: 'Дед жжёт схроны внизу, ты на крышах: винтовка, ракеты и пулемёт.', go: () => snStart() },
   { id: 'tracks', n: 2, name: 'Бронепоезд', where: 'Железная дорога', danger: 3, text: 'Пробейся по вагонам к паровозу, заложи шашку и прыгай.', go: () => trainStart() },
   { id: 'siege', n: 1, name: 'Осада', where: 'Двор бункера', danger: 3, text: 'Шесть волн с разных сторон. Не дай выломать дверь.', go: () => siegeStart() },
@@ -15,6 +14,7 @@ const ALBUM = [
   { id: 'grom', n: 6, name: 'Гром', where: 'Проспект, ночь', danger: 4, text: 'Встреча с предателем. Гром приехал на БТР.', go: () => gromStart() },
   { id: 'final', n: 7, name: 'Прорыв', where: 'Мост', danger: 5, text: 'Всем отрядом к своим: посёлок, промзона, автобаза, трасса, мост.', go: () => finalStart() },
   { id: 'height', n: 9, bonus: 1, name: 'Высота', where: 'Холм над портом', danger: 4, text: 'Три линии окопов, бункер и огнемёт у тебя в руках.', go: () => heightStart() },
+  { id: 'fire', n: 10, bonus: 1, name: 'Лесной пожар', where: 'Окраина, лес', danger: 4, text: 'Лес горит за спиной, деревья падают. Беги к озеру и не стой.', go: () => replayFire() },
 ];
 // bonus — миссия вне сюжета, задания у неё нет: открывается после последней миссии сюжета
 const albumOpen = A => { const id = A.bonus ? LINE[LINE.length - 1] : A.id; return !!qState(lineGiver(id)).done[id]; };
