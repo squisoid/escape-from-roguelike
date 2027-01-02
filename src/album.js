@@ -15,8 +15,8 @@ const ALBUM = [
   { id: 'final', n: 7, name: 'Прорыв', where: 'Мост', danger: 5, text: 'Всем отрядом к своим: посёлок, промзона, автобаза, трасса, мост.', go: () => finalStart() },
   { id: 'height', n: 9, bonus: 1, name: 'Высота', where: 'Холм над портом', danger: 4, text: 'Три линии окопов, бункер и огнемёт у тебя в руках.', go: () => heightStart() },
 ];
-// bonus — миссия вне сюжета, задания у неё нет: открывается вместе с первым фото
-const albumOpen = A => A.bonus ? ALBUM.some(a => !a.bonus && albumOpen(a)) : !!qState(lineGiver(A.id)).done[A.id];
+// bonus — миссия вне сюжета, задания у неё нет: открывается после последней миссии сюжета
+const albumOpen = A => { const id = A.bonus ? LINE[LINE.length - 1] : A.id; return !!qState(lineGiver(id)).done[id]; };
 const albumNew = () => ALBUM.some(A => albumOpen(A) && !(SAVE.album || {})[A.id]); // «!» на кнопке: есть фото, которого ещё не видели
 
 // ---------- Окно ----------
