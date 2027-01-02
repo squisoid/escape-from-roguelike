@@ -267,8 +267,8 @@ function flHull() {
 }
 function heightDraw(L, sx, sy) {
   const F = S.fl, m = S.m; if (!F.painted && FL_IMG.every(k => OBJ[k].width > 8)) flPaint(); if (!F.painted) return;
-  L.push([-1, () => { for (const [i, o] of F.fire) { const x = i % m.w * T - sx, y = (i / m.w | 0) * T - sy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue; ctx.globalAlpha = Math.min(1, o.t * .6) * (.75 + Math.random() * .25); ctx.drawImage(FL_GLOW, x - 8, y - 8); } ctx.globalAlpha = 1; }]);
   for (const [i, o] of F.fire) { const q = (i * 73 + (i / m.w | 0) * 151) % 97, x = i % m.w * T + 8 - sx, y = (i / m.w | 0) * T + 13 - sy; if (x > -20 && y > -10 && x < VW + 20 && y < VH + 30) L.push([y + sy, () => flame(q % 4 ? 'g' : 's', x + q % 5 - 2, y + q % 11 - 5, (q % 4 ? .85 : .8) * (.35 + .65 * Math.min(1, o.t)), q, 0)]); }
+  L.push([-1, () => { for (const [i, o] of F.fire) { const x = i % m.w * T - sx, y = (i / m.w | 0) * T - sy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue; ctx.globalAlpha = Math.min(1, o.t * .6) * (.75 + Math.random() * .25); ctx.drawImage(FL_GLOW, x - 8, y - 8); } ctx.globalAlpha = 1; }]);
   const x0 = Math.max(0, sx / T | 0), x1 = Math.min(m.w - 1, (sx + VW) / T | 0), y0 = Math.max(0, sy / T | 0), y1 = Math.min(m.h - 1, ((sy + VH) / T | 0) + 2), W = OBJ.fl_wall, B = OBJ.fl_bags, bh = B.height / 2;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.para[y * m.w + x]) { // стенка к траншее видна только с дальней от нас стороны
     const X = x * T - sx, Y = y * T - sy, wall = m.tr[(y + 1) * m.w + x]; L.push([y * T + T, () => { const u = x % 12 * 32, v = (x * 5 + y * 3) % 12 * 32; if (wall) ctx.drawImage(W, u, 0, 32, W.height, X, Y + T - W.height / 2, T, W.height / 2); ctx.drawImage(B, v, 0, 32, B.height, X, Y + T - bh - (wall ? W.height / 2 - 4 : 0), T, bh); }]); }
