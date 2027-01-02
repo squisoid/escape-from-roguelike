@@ -213,6 +213,7 @@ function startScene(kind, opt = {}) {
   const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : opt.loc === 'chase' ? buildChase() : opt.loc === 'heli' ? buildHeli() : opt.loc === 'train' ? buildTrain() : opt.loc === 'captive' ? buildCaptive() : opt.loc === 'sniper' ? buildSniper() : opt.loc === 'grom' ? buildGrom() : opt.loc === 'height' ? buildHeight() : opt.loc === 'fire' ? buildFire() : opt.loc === 'range' ? buildRange() : buildRaid(opt.loc, opt.seed, opt.story != null, SAVE.raids >= PMC_FROM);
   if (opt.loc !== 'range') fitBlocks(m); // в звуковом тире мешки — мишень: по ним слушают попадания
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
+  if (kind === 'prologue') proBarrel(m);
   clearHud(kind); chaseHum(false); heliHum(0); heliBar(false);
   S = { kind, m, t: 0, bullets: [], nades: [], parts: [], enemies: [], conts: [], cam: { x: 0, y: 0 }, cx: 0, cy: 0, shake: 0, flash: 0, hitT: 0,
     search: null, heal: null, ui: null, objIdx: 0, extractT: 0, bubbles: [], timer: kind === 'raid' ? 12 * 60 : 0, loc: opt.loc, kills: 0, ambient: m.ambient };
