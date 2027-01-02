@@ -341,7 +341,7 @@
   .cols .mods { margin-top: 5px; } .cols .mods i { width: 24px; height: 24px; }
   /* невысокое окно: три ствола друг под другом должны влезть без прокрутки */
   @media (max-height: 860px) { .doll:not(.mini) .slot.gun { min-height: 104px; padding: 3px 8px; } .doll:not(.mini) .slot.gun > img { height: 42px; margin: 1px 0; } .doll:not(.mini) .mods { margin-top: 2px; } .doll:not(.mini) .mods i { width: 20px; height: 20px; } }
-  .ground { margin: 8px 0 0; padding: 9px; border: 1px dashed #6a5836; color: var(--dim); text-align: center; font-size: 12px; } .cols + .dim { margin: 10px 0 0; }
+  .ground { width: calc(6 * var(--c)); height: calc(5 * var(--c) + 1px); box-sizing: border-box; display: grid; place-items: center; margin: 2px 0 0; padding: 9px; border: 1px dashed #6a5836; color: var(--dim); text-align: center; font-size: 12px; } .cols + .dim { margin: 10px 0 0; }
   .doll.mini { grid-template-columns: 1fr 1fr; grid-template-areas: "weapon sling" "pistol helmet" "armor pack"; gap: 4px; } .doll.mini .slot { min-height: 50px; padding: 2px 5px; } .doll.mini .si span, .doll.mini .mods, .doll.mini kbd, .doll.mini em { display: none; }
   .doll.mini .si { position: absolute; right: 5px; top: 3px; margin: 0; font-size: 9px; }
   .doll.mini .slot > img { position: static; width: 100%; height: 30px; margin: 0; } .doll.mini .slot > small { font-size: 9px; } .doll.mini .slot > .dim { font-size: 10px; }
@@ -424,7 +424,7 @@
   .qdays { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; } .qdays .qc { display: flex; flex-direction: column; margin: 0; } .qdays .qh b { font-size: 15px; } .qdays .qr { grid-template-columns: 62px minmax(0, 1fr); gap: 8px; padding: 8px 10px; } .qdays .qr li { font-size: 14px; } .qdays .task { flex: 1; } .qdays .danger + small { display: none; } .qdays .qc > button { margin: 8px 10px 2px; }
   .lqi { margin: 8px 0 12px; } .lqi p { margin: 0 0 5px !important; } .lqi li { font-size: 14px; } .lqr { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; } .lqr .qpay, .lqr .qit { min-height: 26px; padding: 0 7px; font-size: 12px; } .lqr .qit img { width: 24px; height: 20px; }
 </style>
-<link rel="stylesheet" href="src/touch.css?v=365">
+<link rel="stylesheet" href="src/touch.css?v=366">
 </head>
 <body>
 <canvas id="c" width="480" height="270"></canvas>
@@ -454,47 +454,47 @@
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
 <script>/* копия сохранения до нового порядка заданий (PR 120): если что-то пропадёт, её можно вернуть */ { const s = localStorage.getItem('efr-save'), k = 'efr-save-before-120'; if (s && !localStorage.getItem(k)) localStorage.setItem(k, s); }</script>
-<script src="src/touch.js?v=365"></script>
-<script src="src/uiscale.js?v=365"></script>
-<script src="src/data.js?v=365"></script>
-<script src="src/grid.js?v=365"></script>
-<script src="src/art.js?v=365"></script>
-<script src="src/world.js?v=365"></script>
-<script src="src/sites.js?v=365"></script>
-<script src="src/base.js?v=365"></script>
-<script src="src/world-art.js?v=365"></script>
-<script src="src/houses.js?v=365"></script>
-<script src="src/props.js?v=365"></script>
-<script src="src/voice.js?v=365"></script>
-<script src="src/music.js?v=365"></script>
-<script src="src/comics.js?v=365"></script>
-<script src="src/quests.js?v=365"></script>
-<script src="src/questcard.js?v=365"></script>
-<script src="src/siege.js?v=365"></script>
-<script src="src/final.js?v=365"></script>
-<script src="src/chase.js?v=365"></script>
-<script src="src/heli.js?v=365"></script>
-<script src="src/train.js?v=365"></script>
-<script src="src/captive.js?v=365"></script>
-<script src="src/sniper.js?v=365"></script>
-<script src="src/grom.js?v=365"></script>
-<script src="src/height.js?v=365"></script>
-<script src="src/fire.js?v=365"></script>
-<script src="src/wardrobe.js?v=365"></script>
-<script src="src/album.js?v=365"></script>
-<script src="src/testsave.js?v=365"></script>
-<script src="src/station.js?v=365"></script>
-<script src="src/folk.js?v=365"></script>
-<script src="src/sfx-data.js?v=365"></script>
-<script src="src/sfx-guns.js?v=365"></script>
-<script src="src/sfx.js?v=365"></script>
-<script src="src/impact.js?v=365"></script>
-<script src="src/range.js?v=365"></script>
-<script src="src/tutorial.js?v=365"></script>
-<script src="src/storm.js?v=365"></script>
-<script src="src/day.js?v=365"></script>
-<script src="src/trade.js?v=365"></script>
-<script src="src/ach.js?v=365"></script>
-<script src="src/game.js?v=365"></script>
+<script src="src/touch.js?v=366"></script>
+<script src="src/uiscale.js?v=366"></script>
+<script src="src/data.js?v=366"></script>
+<script src="src/grid.js?v=366"></script>
+<script src="src/art.js?v=366"></script>
+<script src="src/world.js?v=366"></script>
+<script src="src/sites.js?v=366"></script>
+<script src="src/base.js?v=366"></script>
+<script src="src/world-art.js?v=366"></script>
+<script src="src/houses.js?v=366"></script>
+<script src="src/props.js?v=366"></script>
+<script src="src/voice.js?v=366"></script>
+<script src="src/music.js?v=366"></script>
+<script src="src/comics.js?v=366"></script>
+<script src="src/quests.js?v=366"></script>
+<script src="src/questcard.js?v=366"></script>
+<script src="src/siege.js?v=366"></script>
+<script src="src/final.js?v=366"></script>
+<script src="src/chase.js?v=366"></script>
+<script src="src/heli.js?v=366"></script>
+<script src="src/train.js?v=366"></script>
+<script src="src/captive.js?v=366"></script>
+<script src="src/sniper.js?v=366"></script>
+<script src="src/grom.js?v=366"></script>
+<script src="src/height.js?v=366"></script>
+<script src="src/fire.js?v=366"></script>
+<script src="src/wardrobe.js?v=366"></script>
+<script src="src/album.js?v=366"></script>
+<script src="src/testsave.js?v=366"></script>
+<script src="src/station.js?v=366"></script>
+<script src="src/folk.js?v=366"></script>
+<script src="src/sfx-data.js?v=366"></script>
+<script src="src/sfx-guns.js?v=366"></script>
+<script src="src/sfx.js?v=366"></script>
+<script src="src/impact.js?v=366"></script>
+<script src="src/range.js?v=366"></script>
+<script src="src/tutorial.js?v=366"></script>
+<script src="src/storm.js?v=366"></script>
+<script src="src/day.js?v=366"></script>
+<script src="src/trade.js?v=366"></script>
+<script src="src/ach.js?v=366"></script>
+<script src="src/game.js?v=366"></script>
 </body>
 </html>

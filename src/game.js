@@ -1614,7 +1614,7 @@ function takeItem(c, i) {
   SFX.pick(); log(`+ ${ITEMS[it.id].name} x${add}`);
   return true;
 }
-// рюкзак с вкладками: снаряжение, задания, навыки
+// рюкзак с вкладками: снаряжение, задания, навыки. В рейде колонки те же, что в окне обыска (openLoot): размер окна и ячеек одинаковый
 function openInv(tab) {
   S.ui = { kind: 'inv', tab: tab || 'gear' };
   showPanel(() => {
@@ -1623,11 +1623,11 @@ function openInv(tab) {
     if (t === 'quest') h += questsHTML();
     else if (t === 'skills') h += skillsHTML();
     else if (S.kind === 'base') h += stashHTML(); // дома рядом с рюкзаком сразу открыт схрон
-    else h += `<div class="cols"><div>${dollHTML()}</div><div>${bagHTML('use:')}
-    <div class="ground" data-drop="ground">Перетащи сюда, чтобы бросить на землю</div></div></div>
+    else h += `<div class="cols${TOUCH ? '' : ' three'}"><div>${dollHTML()}</div><div>${bagHTML('use:')}</div>
+    ${TOUCH ? '' : '<div class="other"><h3 class="hd2">Земля</h3><div class="ground" data-drop="ground">Перетащи сюда, чтобы бросить на землю</div></div>'}</div>
     <p class="dim">Клик: медицина — лечиться, снаряжение — надеть. Shift+клик — бросить на землю. Ctrl+клик — одна штука из пачки. Тяни мышью (вещь на вещь — поменять местами), R — повернуть вещь под курсором, ПКМ — меню.</p>`;
     return h;
-  }, S.kind === 'base' && S.ui.tab === 'gear' ? 3 : true);
+  }, S.ui.tab === 'gear' ? 3 : true);
 }
 // сводка заданий: только смотреть, брать и сдавать — у Деда и по рации на базе
 function questsHTML() {
