@@ -608,15 +608,41 @@ function explode(x, y, own = S.player, by = { gun: 'grenade' }) {
     damage(c, dmg * (own.team ? FOE.nade : 1), { vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, team: own.team, src: own, gun: by.gun, blast: true, barrel: by.barrel });
   }
 }
+const canAlert = e => !e.dead && e.state !== 'combat' && !(S.final && e.hold > S.final.far) && !trainDeaf(e);
 function alertEnemies(x, y, r) {
   if (S.pro && S.pro.calm) return; // первые бои пролога не поднимают остальных
-  for (const e of S.enemies) if (!e.dead && e.state !== 'combat' && !(S.final && e.hold > S.final.far) && !trainDeaf(e) && Math.hypot(e.x - x, e.y - y) < r) { e.state = 'search'; e.last = { x, y }; e.path = null; e.lost = 0; }
+  for (const e of S.enemies) if (canAlert(e) && Math.hypot(e.x - x, e.y - y) < r) { e.state = 'search'; e.last = { x, y }; e.path = null; e.lost = 0; }
+}
+// Пуля рядом: глушитель прячет сам выстрел, но не свист над ухом, не удар в стену и не упавшего соседа.
+// Откуда стреляли, враг понимает примерно, с каждой новой пулей точнее
+const NEAR = { pass: 40, hit: 80, wall: 45, far: 300 }; // пролёт мимо; попадание на виду; попадание за стеной; дальше far (как слышен обычный выстрел) к стрелку не бегут, осматриваются у себя
+function nearShot(e, b) {
+  if (e.nearT > S.t) return;
+  const q = b.src, n = e.nearN = S.t - (e.nearT || -99) < 12 ? e.nearN + 1 : 1, err = Math.hypot(q.x - e.x, q.y - e.y) * 0.35 / n; e.nearT = S.t + 0.7;
+  if (e.state === 'search' && e.last && Math.hypot(e.last.x - q.x, e.last.y - q.y) <= err) return; // уже знает точнее
+  const d = Math.hypot(q.x - e.x, q.y - e.y), far = d > NEAR.far; let to = far ? { x: e.x, y: e.y } : { x: q.x, y: q.y };
+  if (far) { const x = e.x + (q.x - e.x) / d * 50, y = e.y + (q.y - e.y) / d * 50; if (e.state === 'search') return; if (!e.still && !solidPx(S.m, x, y - 2)) to = { x, y }; }
+  else for (let k = 0; k < 6; k++) { const a = Math.random() * 6.283, l = err * Math.sqrt(Math.random()), x = q.x + Math.cos(a) * l, y = q.y + Math.sin(a) * l; if (!solidPx(S.m, x, y - 2)) { to = { x, y }; break; } }
+  if (e.state === 'idle') { e.startle = S.t + 0.4 + Math.random() * 0.5; if (!e.pmc && Math.random() < .6) bark(e, 'near'); }
+  e.state = 'search'; e.last = to; e.path = null; e.lost = 0; e.wait = 0; e.goal = null; e.walkA = Math.atan2(q.y - e.y, q.x - e.x);
+}
+// x0, y0 — где пуля была в начале кадра; end — в этом кадре она во что-то попала или упала
+function nearBullet(b, x0, y0, end) {
+  if (S.pro && S.pro.calm) return;
+  const dx = b.x - x0, dy = b.y - y0, l = Math.hypot(dx, dy) || 1, bx = b.x - dx / l * 5, by = b.y - dy / l * 5;
+  for (const e of S.enemies) {
+    if (!canAlert(e)) continue;
+    const ex = e.x - x0, ey = e.y - 9 - y0, k = (ex * dx + ey * dy) / l; // сколько пуле лететь до ближайшей к врагу точки
+    if (k >= 0 && k < l && Math.abs(ex * dy - ey * dx) / l < NEAR.pass && los(S.m, x0 + dx / l * k, y0 + dy / l * k, e.x, e.y - 2)) { nearShot(e, b); continue; }
+    if (!end) continue;
+    const d = Math.hypot(e.x - b.x, e.y - 9 - b.y); if (d < NEAR.wall || d < NEAR.hit && los(S.m, bx, by, e.x, e.y - 2)) nearShot(e, b);
+  }
 }
 function updateBullets(dt) {
   const targets = [S.player, ...S.enemies]; if (S.friend) targets.push(S.friend); if (S.allies) targets.push(...S.allies);
   const pal = (c, b) => c.ally ? b.team === 0 : b.src.ally && c.team === 0; // отряд и герой друг друга не задевают
   for (let i = S.bullets.length - 1; i >= 0; i--) {
-    const b = S.bullets[i]; b.life -= dt;
+    const b = S.bullets[i], bx0 = b.x, by0 = b.y; b.life -= dt;
     const steps = Math.ceil(Math.hypot(b.vx, b.vy) * dt / 4); let dead = b.life <= 0;
     for (let s = 0; s < steps && !dead; s++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
@@ -632,6 +658,7 @@ function updateBullets(dt) {
     }
     if (b.team !== 0 && !b.whiz && !S.player.dead && Math.hypot(b.x - S.player.x, b.y - S.player.y + 9) < 22) { b.whiz = 1; if (!dead) SFX.whiz(clamp((b.x - S.player.x) / 20, -1, 1)); }
     if (b.life <= 0 && !b.shot) groundHit(b);
+    if (b.team === 0 && !b.shot && b.src) nearBullet(b, bx0, by0, dead);
     if (dead) { S.bullets.splice(i, 1); if (b.shot) rangeDone(b.shot); }
   }
 }
@@ -755,7 +782,8 @@ function updateEnemy(e, dt) {
     if (e.walkA != null) turnTo(e, e.walkA, dt, 4);
   } else if (e.state === 'idle') { /* в засаде: не бродит */ } else if (e.state === 'search') {
     const near = Math.hypot(e.last.x - e.x, e.last.y - e.y) < 26 && shotClear(m, e.x, e.y - 2, e.last.x, e.last.y - 2); // толпе на одной клетке не встать: хватит подойти вплотную
-    if (near || goTo(e, e.last.x, e.last.y, 46, dt)) { e.wait -= dt; e.walkA = e.aim + Math.sin(S.t * 2) * 0.1 + dt * 2; if (e.wait < -4) { e.state = 'idle'; e.wait = 1; e.goal = null; } }
+    if (e.startle > S.t) e.wait = 0; // замер и обернулся на выстрел
+    else if (near || goTo(e, e.last.x, e.last.y, 46, dt)) { e.wait -= dt; e.walkA = e.aim + Math.sin(S.t * 2) * 0.1 + dt * 2; if (e.wait < -4) { e.state = 'idle'; e.wait = 1; e.goal = null; } }
     else e.wait = 0;
     if (e.walkA != null) turnTo(e, e.walkA, dt, 6);
   } else {
