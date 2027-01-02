@@ -3,6 +3,7 @@
 // (красный круг, стены в нём рушатся), таранит по проспекту и высаживает наёмников. После второй ракеты прёт за героем прямо через дома.
 // После третьей ракеты трубы кончаются (gromLure): БТР надо заманить тараном в красные бочки с горючим (gromFuel).
 // На половине прочности БТР миссия запоминается в первый раз, на поединке во второй. Подбит — Гром вылезает сам, дальше бой лицом к лицу.
+// После победы миссия не кончается: можно обыскать тела и ящики, домой — через выход в начале проспекта (gromWon, конец — gromDone из extractDone).
 // Возврат — gromCp (mid — середина боя с БТР). Провал — погиб; сохранение возвращается (S.grom.snap).
 
 SPECIAL.grom = { g: 'kira', name: 'Гром', at: 'left:52%;top:44%' };
@@ -94,9 +95,15 @@ function updateGrom(dt) {
   // поединок
   const b = gromBoss(); if (!b) return;
   if (!b.dead) { if (b.hp < b.max * (.75 - .25 * (G.smoke || 0)) && (G.smoke || 0) < 3) gromSmoke(b); return; }
-  if (!G.win) { G.win = .01; S.slow = 1.1; for (const e of S.enemies) if (!e.dead) { e.state = 'idle'; } radioCut(); log('Кира: «Его частота замолчала… Всё. Возвращайся, Сокол.»', 'radio'); }
-  if ((G.win += dt) > 4.5 && !G.out) { G.out = true; gromDone(); }
+  if (!G.win) gromWon();
 }
+// Гром убит: открывается выход там, откуда герой пришёл. Уйти можно сразу, а можно сперва всё обыскать
+function gromWon() {
+  const G = S.grom; G.win = true; S.slow = 1.1; for (const e of S.enemies) if (!e.dead) e.state = 'idle';
+  const e = { x: 4 * T, y: 22 * T, name: 'Начало проспекта', kind: 'trail' }, l = { x: e.x, y: e.y - 12, r: 56, c: '90,220,90', gy: e.y }; S.m.extracts.push(e); l.poly = lightPoly(l); S.lights.push(l);
+  radioCut(); log('Кира: «Его частота замолчала… Всё. Забери у него, что пригодится, и возвращайся, Сокол. Выход там, откуда пришёл.»', 'radio'); MUSIC.scene('base');
+}
+const gromBody = () => S.conts.find(c => c.body && c.body.bk === 'grom' && !c.searched);
 // ---------- БТР ----------
 function gromLamp() { const V = S.grom.V, p = S.player, l = V.lamp; l.x += (p.x - l.x) * .06; l.y += (p.y - l.y) * .06; l.gy = l.y; }
 function gromDrive(dt) {
@@ -215,7 +222,7 @@ function gromText() {
   const G = S.grom, V = G.V; if (G.stage < 2) return 'Встреться с Громом\n• Иди к фонарю в середине проспекта';
   if (G.stage === 2 && G.lure) return `Замани БТР в красные бочки\n• Осталось взрывов: ${Math.ceil(V.hp - .01)}\n• Встань за бочками и уйди, когда он попрёт`;
   if (G.stage === 2) return `Подбей БТР Грома\n• Осталось попаданий: ${Math.ceil(V.hp - .01)}\n• ${G.gun ? 'Ракета в стволе, стреляй' : 'Возьми гранатомёт из ящика'}`;
-  return G.win ? 'Гром мёртв' : 'Убей Грома';
+  return G.win ? `Гром мёртв. Возвращайся на базу\n${gromBody() ? '• Обыщи тело Грома\n' : ''}• Выход в начале проспекта` : 'Убей Грома';
 }
 function gromMarks(sx, sy) {
   const G = S.grom, V = G.V, p = S.player;
@@ -223,6 +230,7 @@ function gromMarks(sx, sy) {
   if (G.lure && G.stage === 2) { const L = S.m.fuel.filter(o => !o.burnt).sort((a, b) => dist(a, p) - dist(b, p)); for (const o of L.slice(0, 2)) arrowTo(o.x, o.y - 40, sx, sy, '#ff7a3a'); }
   if (G.stage === 2) { if (!G.gun && !G.lure) { let b = null, d = 1e9; for (const o of S.m.rpgs) if (o.full <= 0) { const q = Math.hypot(o.x - p.x, o.y - p.y); if (q < d) { d = q; b = o; } } if (b) arrowTo(b.x, b.y - 12, sx, sy, '#e3b341'); } arrowTo(V.x, V.y - 44, sx, sy, '#ff5a4a');
     const x = Math.round(V.x - sx) - 26, y = Math.round(V.y - sy) - 48; P(ctx, 'rgba(0,0,0,.7)', x - 1, y - 1, 54, 5); P(ctx, V.hp <= 1.5 ? '#ff5a4a' : '#e3b341', x, y, Math.ceil(52 * V.hp / GR.hp), 3); }
+  if (G.win) { const c = gromBody(); if (c) arrowTo(c.x, c.y - 10, sx, sy, '#e3b341'); }
   if (G.stage === 3 && gromBoss() && !gromBoss().dead) arrowTo(gromBoss().x, gromBoss().y - 20, sx, sy, '#ff5a4a');
 }
 // красный круг на земле: сюда сейчас прилетит
