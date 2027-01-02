@@ -67,7 +67,7 @@ function rrLoad() {
   if (RR.ready || RR.busy) return; RR.busy = true;
   const s = document.createElement('script'); s.src = 'src/range-data.js?v=' + (document.querySelector('script[src*="game.js"]').src.split('v=')[1] || ''); s.onerror = () => { RR.busy = false; RR.err = true; rrPanel(); };
   const next = (n, f) => () => { const q = document.createElement('script'); q.src = s.src.replace('range-data', n); q.onerror = s.onerror; q.onload = f; document.head.appendChild(q); };
-  s.onload = () => next('range-tark', next('range-extra', decode))();
+  s.onload = () => next('range-tark', next('range-extra', next('range-sonniss', decode)))();
   const decode = async () => {
     SFX.init(); // до первого щелчка браузер держит звук на паузе, но раскодировать записи уже можно
     await Promise.all(Object.keys(RANGE_DATA).map(k => { const b = atob(RANGE_DATA[k]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
