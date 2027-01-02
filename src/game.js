@@ -1303,8 +1303,10 @@ function detachMod(v, sl2) {
   if (left > 0) { if (base) invAdd(SAVE.stash, am, left, NO_CAP); else dropToGround({ id: am, n: left }); }
 }
 // ---------- Торговля ----------
-// сколько покупок осталось до завоза; SAVE.sold[id] — сколько раз уже куплено
-const stockLeft = id => STOCK[id] ? Math.max(0, STOCK[id] - ((SAVE.sold || {})[id] || 0)) : Infinity;
+// сколько покупок осталось до завоза; SAVE.sold[id] — сколько раз уже куплено.
+// Завоз — с каждым новым выходом: счёт покупок помнит номер рейда (soldAt), поэтому особым миссиям достаточно SAVE.raids++
+const soldNow = () => SAVE.soldAt === SAVE.raids && SAVE.sold || {};
+const stockLeft = id => STOCK[id] ? Math.max(0, STOCK[id] - (soldNow()[id] || 0)) : Infinity;
 const soldOut = id => stockLeft(id) <= 0;
 const buyCost = it => buyPrice(it.id) * it.n;
 function noRoom(it, loc) { const [w, h] = sizeOf(it, 0); log(`${loc === 'stash' ? 'В схроне' : 'В рюкзаке'} нет места${w * h > 1 ? ` ${w}×${h}` : ''}: ${ITEMS[it.id].name}`, 'red'); }
@@ -1895,7 +1897,7 @@ function act(a, ev) {
     case 'raid': {
       if (S.ui.final) { ({ siege: siegeStart, final: finalStart, train: trainStart, captive: capStart, sniper: snStart, grom: gromStart })[S.ui.final](); return; }
       const sk = S.ui.story, st = sk != null && STORY[sk]; if (st ? !storyOpen(sk) : !locOpen(S.ui.loc)) break;
-      const loc = st ? st.loc : S.ui.loc; SAVE.raids++; SAVE.sold = {}; /* завоз у Барахольщика */ SAVE.hp = Math.max(Math.round(SAVE.hp), 1); writeSave();
+      const loc = st ? st.loc : S.ui.loc; SAVE.raids++; SAVE.hp = Math.max(Math.round(SAVE.hp), 1); writeSave();
       startScene('raid', st ? { loc, seed: st.seed, story: sk } : { loc, seed: Date.now() % 1e9 | 0 });
       return;
     }
