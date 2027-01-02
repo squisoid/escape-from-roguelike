@@ -8,11 +8,11 @@ LD={}
 def load(p):
     if p not in LD: LD[p]=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',find(p),'-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).reshape(-1,2).astype(float)
     return LD[p]
-def onsets(x,gap=.06,th=.35):
+def onsets(x,gap=.06,th=.35,k=1.8):
     w=SR//200;e=np.abs(x[:len(x)//w*w]).max(1).reshape(-1,w).max(1);m=e.max();t=[]
     for i in range(len(e)):
-        if e[i]>th*m and e[i]>1.8*e[max(0,i-4):max(1,i-1)].max() and (not t or i/200-t[-1]>gap): t.append(i/200)
-    return t
+        if e[i]>th*m and e[i]>k*e[max(0,i-4):max(1,i-1)].max() and (not t or i/200-t[-1]>gap): t.append(i/200)
+    return t or (onsets(x,gap,th,1.3) if k>1.3 else t) # плотная перегруженная очередь (AKSD0813): провалы между выстрелами мелкие
 def rs(x,r):
     i=np.arange(int(len(x)/r))*r;return np.stack([np.interp(i,np.arange(len(x)),x[:,c]) for c in (0,1)],1)
 def filt(x,lo=None,hi=None):
