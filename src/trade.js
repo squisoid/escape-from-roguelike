@@ -92,8 +92,8 @@ function dealHTML() {
   const sec = (k, name, sum, hint) => `<section class="${!DEAL[k].length && any ? 'mt' : ''}" style="--g:${Math.max(2, dealRows(k, W))}"><h4>${name}<b>${DEAL[k].length ? sum + ' ₽' : ''}</b></h4><div class="sc" data-sc="${k}">${DEAL[k].length ? dealGrid(k, W) : `<p class="dh">${hint}</p>`}</div></section>`;
   const go = !any ? 'Стол пуст' : !B.length ? `Продать за ${g} ₽` : !G.length ? `Купить за ${t} ₽` : net > 0 ? `Обмен: получишь ${net} ₽` : net < 0 ? `Обмен: доплатишь ${-net} ₽` : 'Обменять';
   const kz = G.find(e => tuned(e.it)), dest = (k, n) => `<button data-a="dto:${k}" class="${DEAL.to === k ? 'on' : ''}">${n}</button>`;
-  return `<div class="deal${big ? ' sm' : ''}" data-drop="deal"><div class="din"><div class="dls">${sec('give', 'Отдаёшь', g, 'Выбери свою вещь слева')}${sec('take', 'Берёшь', t, 'Выбери товар справа')}</div>
-    <div class="dft">${any ? `<div class="dto"><button data-a="dclear">Убрать всё</button><span></span>${B.length ? `<small>Покупки:</small>${dest('stash', 'В схрон')}${dest('bag', 'В рюкзак')}` : ''}</div>` : ''}
+  return `<div class="deal${big ? ' sm' : ''}" data-drop="deal"><div class="din"><div class="dls">${sec('give', 'Продажа', g, 'Выбери свою вещь слева')}${sec('take', 'Покупка', t, 'Выбери товар справа')}</div>
+    <div class="dft">${any ? `<div class="dto"><button data-a="dclear">Убрать всё</button><span></span>${B.length ? `<small>Сложить:</small>${dest('stash', 'В схрон')}${dest('bag', 'В рюкзак')}` : ''}</div>` : ''}
       <p class="${why || kz ? 'bad' : DEAL.done ? 'ok' : 'dim'}">${why || (kz ? `Работа Кузьмича пропадёт: ${nameOf(kz.it)}` : DEAL.done || (any ? `После сделки останется ${(SAVE.money || 0) + net} ₽` : 'Пока не нажмёшь кнопку, ничего не продаётся'))}</p>
       <button class="dgo" data-a="dgo" ${any && !why ? '' : 'disabled'}>${go}</button></div></div></div>`;
 }
