@@ -988,8 +988,7 @@ function objectiveText() {
 const BRIEF_CPS = 26, BRIEF_LINE = 0.35, BRIEF_START = 0.6, BRIEF_HOLD = 5; // букв в секунду, пауза между строками, пауза до начала
 function briefLines() {
   const sky = [S.m.tod, S.m.rain ? 'дождь' : !S.fogEv && 'ясно', S.fogEv && 'густой туман'].filter(Boolean).join(', '), pe = paidExit();
-  const near = (S.m.sites || []).map(s => s.n).join(', ');
-  return [S.m.name, sky, near && 'Места: ' + near, S.m.extracts.length > 0 && 'Выходы:', ...freeExits().map(e => '• ' + e.name), pe && `• Машина проводника: ${pe.cost} ₽ наличными`].filter(Boolean);
+  return [S.m.name, sky, S.m.extracts.length > 0 && 'Выходы:', ...freeExits().map(e => '• ' + e.name), pe && `• Машина проводника: ${pe.cost} ₽ наличными`].filter(Boolean);
 }
 function updateBrief() {
   const el = $('brief'), off = () => el.classList.add('off');
@@ -2583,7 +2582,9 @@ function updateHUD(it) {
   if ($('hotbar').dataset.h !== hb) { $('hotbar').innerHTML = hb; $('hotbar').dataset.h = hb; }
   for (const b of S.bubbles) {
     if (!b.el) { b.el = document.createElement('div'); b.el.className = 'bubble' + (b.boss ? ' boss' : ''); b.el.textContent = b.text; $('hud').prepend(b.el); } // под панелями: реплика не закрывает задачу
-    const c = headCss(b.c, 28); b.el.style.left = c.x + 'px'; b.el.style.top = c.y + 'px'; b.el.style.opacity = Math.min(1, b.t * 2);
+    const c = headCss(b.c, 28), w = b.el.offsetWidth, px = v => Math.round(v * UI * devicePixelRatio) / UI / devicePixelRatio; // по целым точкам экрана, чтобы буквы не дрожали на ходу
+    const x = c.x - w / 2, seen = c.x > 0 && c.x < uiW(); // говорящий на экране — реплика видна целиком; за экраном её не подтягиваем
+    b.el.style.left = px(seen ? clamp(x, 6, Math.max(6, uiW() - w - 6)) : x) + 'px'; b.el.style.top = px(c.y - b.el.offsetHeight) + 'px'; b.el.style.opacity = Math.min(1, b.t * 2);
   }
   const gun = S.train && S.train.gun; $('gunN').textContent = gun ? 'Орудие' : w ? nameOf(w) : 'Без оружия';
   const gi = w && !gun ? iconOf(w) : ''; $('gunI').style.visibility = gun ? 'hidden' : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
