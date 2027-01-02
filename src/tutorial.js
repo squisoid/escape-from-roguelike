@@ -9,9 +9,10 @@ const keyOf = what => CONTROLS.flatMap(c => c[1]).find(r => r[1].startsWith(what
 let tutKnown = new Set(), tutSkip = false; // показанные карточки и отказ от обучения: после смерти не повторяем
 
 // ---------- События ----------
-const PRO = { guard: [19, 39], ambush: [14, 25], yard: [[11, 15], [23, 20], [14, 25]] }; // часовой на дороге правее УАЗа; засада; кто стоит во дворе на карте (в прологе вместо них засада и двое бегущих)
+const PRO = { guard: [19, 39], barrel: [20, 37], ambush: [14, 25], yard: [[11, 15], [23, 20], [14, 25]] }; // часовой на дороге правее УАЗа; красная бочка рядом с ним: рванёт — убьёт и его; засада; кто стоит во дворе на карте (в прологе вместо них засада и двое бегущих)
 const proFoes = m => m.enemies.filter(e => !PRO.yard.some(([x, y]) => e.tx === x && e.ty === y));
 function proFoe(tx, ty, o) { const e = mkEnemy({ tx, ty, w: 'pm' }, 'prologue'); Object.assign(e, o); S.enemies.push(e); return e; }
+const proBarrel = m => obj(m, 'barrel', ...PRO.barrel, { v: 1 }); // только в прологе: на карте задания «Жетоны» её нет
 function proSetup() {
   S.pro = { calm: true, guard: proFoe(...PRO.guard, { hp: 1, max: 1, blind: true, aim: 0 }), // calm — пока бой учебный, шум не поднимает остальных бандитов
     ambush: proFoe(...PRO.ambush, { still: true, aim: Math.PI / 2, sight: 170 }), run: null };
@@ -61,7 +62,7 @@ const CARDS = [
   { id: 'move', goal: 'Осмотрись: пройдись вокруг', when: () => S.objIdx === 0, done: t => t.walk > 70, keys: () => [[keyOf('идти'), 'идти'], [keyOf('бежать'), TOUCH ? 'уведи палец за круг, чтобы бежать' : 'держи на ходу, чтобы бежать']], note: TOUCH ? 'Коснись левой половины экрана и веди палец' : 'W — вверх, S — вниз, A — влево, D — вправо' },
   { id: 'search', when: () => S.objIdx === 0, done: () => S.objIdx > 0, start: () => { radioCut(); $('rpop').classList.add('off'); }, // клавиша обыска ещё и закрывает рацию: первое нажатие должно открыть машину
     keys: () => !S.ui ? [[keyOf('обыскать'), 'обыскать: подойди вплотную']] : uazCont().items.length ? [[TOUCH ? 'Взять\u00a0всё' : keyOf('обыскать'), 'забрать всё']] : [[TOUCH ? 'Закрыть' : keyOf('обыскать'), TOUCH ? 'кнопка справа вверху' : 'закрыть']], note: 'К цели ведёт жёлтая стрелка' },
-  { id: 'shoot', when: () => S.objIdx === 1, done: () => S.pro.guard.dead, keys: () => [lowMag() ? reloadRow() : TOUCH ? [keyOf('целиться'), 'веди палец в сторону бандита'] : ['Мышь', 'наведи прицел на бандита'], ...(TOUCH ? [[keyOf('стрелять'), 'выстрелить']] : [['ПКМ', 'держи правую кнопку: прицелиться'], ['ЛКМ', 'левая кнопка: выстрелить']])], note: 'Он стоит спиной и не слышит. Подойди поближе, чтобы пуля долетела' },
+  { id: 'shoot', when: () => S.objIdx === 1, done: () => S.pro.guard.dead, keys: () => [lowMag() ? reloadRow() : TOUCH ? [keyOf('целиться'), 'веди палец в сторону бандита'] : ['Мышь', 'наведи прицел на бандита'], ...(TOUCH ? [[keyOf('стрелять'), 'выстрелить']] : [['ПКМ', 'держи правую кнопку: прицелиться'], ['ЛКМ', 'левая кнопка: выстрелить']])], note: 'Он стоит спиной и не слышит. Стреляй в него или в красную бочку рядом: она взорвётся. Близко к ней не подходи' },
   { id: 'gun', when: () => S.pro.run && S.pro.calm, done: () => SAVE.hand === 'weapon' && S.tut.burst > 0.5, keys: () => SAVE.hand !== 'weapon' ? [[keyOf('основное оружие'), 'взять «Кедр» в руки'], [keyOf('пистолет'), 'вернуться к пистолету']] : [lowMag() ? reloadRow() : [TOUCH ? keyOf('стрелять') : 'ЛКМ', 'держи: бьёт очередью']], note: 'На тебя бегут двое. Стреляй из-за угла контейнера' },
 ];
 const CARD_N = ['move', 'search', 'shoot', 'heal', 'gun']; // порядок для счётчика
