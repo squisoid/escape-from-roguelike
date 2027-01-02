@@ -38,7 +38,7 @@ function solidPx(m, x, y) { return solidAt(m, Math.floor(x / T), Math.floor(y / 
 // Что не заслоняет обзор и свет, хотя пройти и прострелить нельзя: низкое (бочки, шины), решётчатое (тележка, качели) и тонкие столбы.
 // Новый такой предмет — добавить сюда; остальное закрывает вид целой клеткой
 const SEE_PAST = new Set(['barrel', 'firebarrel', 'lamp', 'd_cart', 'd_bollard', 'd_pallets', 'd_tires', 'd_hedgehog', 'd_sleepers', 'd_pipes', 'd_sandbags', 'd_well', 'd_billboard', 'd_signal',
-  's_planks', 's_coal', 's_sand', 's_swing', 's_slide', 's_crane', 's_flag', 'q_tap', 'q_buoy', 'q_fire', 'q_ant']);
+  's_planks', 's_coal', 's_sand', 's_swing', 's_slide', 's_crane', 's_flag', 'q_tap', 'q_buoy', 'q_ant']);
 const TRUNK_R = 4, SPR_W = {}; // ствол дерева — круг, а не клетка; SPR_W — сколько клеток занимает декор
 // клетки с такими предметами: номер → радиус (0 — видно насквозь); пересчёт, когда на карте появился новый предмет
 function seeCells(m) {
@@ -46,7 +46,7 @@ function seeCells(m) {
   if (!SPR_W.d_pipes) for (const l of Object.values(DECOR)) for (const [k, w] of l) SPR_W[k] = w;
   m.see = new Map(); m.seeN = m.objs.length;
   for (const o of m.objs) {
-    const k = o.type === 'decor' ? o.spr : o.type, r = k === 'tree' ? TRUNK_R : SEE_PAST.has(String(k).replace(/_(on|gen)$/, '')) ? 0 : -1; if (r < 0) continue;
+    const k = o.type === 'decor' ? o.spr : o.type, r = k === 'tree' ? TRUNK_R : SEE_PAST.has(String(k).replace(/_(on|gen|fire)$/, '')) ? 0 : -1; if (r < 0) continue;
     const n = o.cells || SPR_W[k] || 1, x0 = Math.round((o.x - n * T / 2) / T); for (let i = 0; i < n; i++) m.see.set(o.ty * m.w + x0 + i, r);
   }
   return m.see;

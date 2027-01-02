@@ -13,7 +13,7 @@ SHEETS = {
     'house-2-doors-roof': (4, 3, [None, None, ('h_canopy', 86), None, ('h_booth', 44), ('h_vent', 24), ('h_tv', 40), ('h_chimney', 26), ('h_fan', 26), ('h_pipe', 15), ('h_star', 22), ('h_clock', 26)]),
     'quest-3': (4, 2, [('q_valve', 62), ('q_valve_on', 62), ('q_panel', 60), ('q_panel_on', 60), ('q_server', 34), ('q_server_on', 34), ('q_jam', 42), ('q_jam_on', 42)]),
     'quest-4': (4, 1, [('q_buoy', 50), ('q_buoy_on', 50), ('q_tap', 50), ('q_tap_on', 54)]),
-    'quest-5': (4, 2, [('q_fire', 50), ('q_fire_on', 50), ('q_meet', 32), ('q_ant', 38), ('q_ant_on', 46), None, ('q_crater', 84), None]),
+    'quest-5': (4, 2, [None, None, ('q_meet', 32), ('q_ant', 38), ('q_ant_on', 46), None, ('q_crater', 84), None]),
     'quest-items': (4, 2, [None, ('q_charge', 24), None, None, None, None, None, None]),  # остальные клетки — иконки, tools/cut_items.py
     'quest-radio': (3, 1, [('q_radio', 63), ('q_radio_gen', 74), ('q_radio_on', 74)]),
     'small-items': (4, 3, [('b_tr_zone', 14), ('b_tr_forest', 16), ('b_tr_city', 10), ('b_tr_port', 13), ('b_tr_military', 9), ('b_tr_rail', 10), ('b_tr_mall', 14), None, None, None, None, None]),
@@ -82,6 +82,10 @@ def cache(d):                                                  # дыра в ц�
         o = Image.new('RGBA', (k.width, 38)); o.paste(k, (0, 24 - k.height))
         if n == 'q_cache_on': o.alpha_composite(p, ((k.width - p.width) // 2, 21 - p.height))
         v = np.asarray(o).astype(float); v[..., :3] *= .8; put(Image.fromarray(v.astype('uint8'), 'RGBA'), n)
+def buoy_fire(im):                                             # тот же маяк, но вместо голубой лампы внутри огонь
+    a = np.asarray(im).astype(float); h = np.arange(a.shape[0])[:, None]; l = a[..., :3].mean(2); k = ((a[..., 2] - a[..., 0] + 6) / 30).clip(0, 1) * (h < 46) * (l > 40)
+    q = (l / 255)[..., None] ** np.array([.62, 1.15, 2.6]) * np.array([250, 205, 150]); a[..., :3] += (q - a[..., :3]) * k[..., None]
+    return Image.fromarray(a.clip(0, 255).astype('uint8'), 'RGBA')
 def beds(d):                                                   # грядки двора, пашня, рельсы в асфальте
     s = load(d, 'beds')
     for i, (y0, y1) in enumerate(((18, 152), (172, 314), (336, 476))):    # середина листа пропущена: грядка короче, растения крупнее
@@ -118,6 +122,7 @@ if __name__ == '__main__':
             if n == 'q_radio': o = Image.new('RGBA', (76, im.height)); o.paste(im); im = o    # без генератора справа пусто: шкаф не должен прыгать
             if n.startswith(('h_', 'q_radio', 'q_tap')) and n not in ('h_tv', 'h_star', 'h_fan', 'h_booth', 'h_chimney'): a = np.asarray(im).astype(float); a[..., :3] *= .8; im = Image.fromarray(a.astype('uint8'), 'RGBA')  # светлое в тёмном мире светится
             put(im, n)
+            if n == 'q_buoy_on': put(buoy_fire(im), 'q_buoy_fire')
             if n == 'h_factory': a = np.asarray(im).copy(); a[19:44, 24:] = a[19:44, 23::-1]; put(Image.fromarray(a), 'h_factory1')  # без фанеры
     for n, (f, cols, rows, i, size, lap, col, con) in TEX.items():
         if not ok(n): continue
