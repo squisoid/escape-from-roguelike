@@ -1,4 +1,4 @@
-# Собирает src/range-sonniss.js для звукового тира из бесплатных наборов Sonniss GDC (папка sonniss-guns от get-sonniss.bat).
+# Собирает src/range-sonniss.js для звукового тира из бесплатных наборов Sonniss GDC (папка sonniss-guns).
 # Запуск: python tools/range_sonniss.py <папка sonniss-guns>. Чего нет в папке, берётся прямо из архивов Sonniss*.zip рядом с ней. Нужны ffmpeg и numpy. Исходные файлы в репозиторий не кладём: лицензия не даёт раздавать их как звуки.
 import sys,os,re,glob,html,zipfile,json,base64,subprocess,numpy as np
 SR=44100;D=sys.argv[1];HERE=os.path.dirname(os.path.abspath(__file__))
