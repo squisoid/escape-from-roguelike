@@ -7,7 +7,7 @@
 // Провал — погиб, остался в отцепленном хвосте или не успел спрыгнуть; сохранение возвращается, как было до выхода (S.train.snap).
 
 SPECIAL.train = { g: 'ded', name: 'Бронепоезд', at: 'left:76%;top:78%' };
-MUSIC.TRACKS.train = 'rail';
+MUSIC.TRACKS.train = 'm-train';
 BLK.trn = { h: 18, top: '#5a6148', front: '#454c36', k: 'cont' }; // броня. Стены вагонов рисует trainDraw, а не общий рисовальщик блоков
 BLK.trw = { h: 18, top: '#5a452f', front: '#5a432c', k: 'wood' }; // дощатая стена грузового вагона
 for (const k of ['tr_loco', 'tr_gun0', 'tr_gun1', 'tr_gun2', 'tr_gun3', 'tr_gun4', 'tr_in16', 'tr_in14', 'tr_front16', 'tr_front14', 'tr_roof16', 'tr_roof14', 'tr_floor', 'tr_deck', 'tr_boxin', 'tr_boxfront', 'tr_boxroof', 'tr_flat16', 'tr_flat14', 'tr_flat12', 'tr_board']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }

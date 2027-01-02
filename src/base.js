@@ -406,7 +406,7 @@ function petCat() {
   const heals = hurt && SAVE.cat.n < CAT_PETS;
   if (heals) { SAVE.cat.n++; p.hp = Math.min(p.max, p.hp + CAT_HEAL); SAVE.hp = p.hp; writeSave(); }
   const got = Math.ceil(p.hp) - Math.ceil(was); // столько же прибавится в цифрах на экране
-  S.purr = S.t + 2.5; SFX.tone(520, 0.28, 0.05, 'triangle', 760); setTimeout(() => SFX.tone(60, 1.4, 0.05, 'sawtooth', 52), 320);
+  achAdd('cat'); S.purr = S.t + 2.5; SFX.tone(520, 0.28, 0.05, 'triangle', 760); setTimeout(() => SFX.tone(60, 1.4, 0.05, 'sawtooth', 52), 320);
   if (got > 0) healPop(p, got);
   log(got > 0 ? `Кот мурчит. Здоровье +${got}.` : hurt && !heals ? 'Кот мурчит. Подлечит снова после рейда.' : 'Кот мурчит. Стало спокойнее.', got > 0 ? 'acc' : '');
 }
@@ -419,6 +419,7 @@ function punchBag(o) {
   const p = S.player; if ((p.punchCd || 0) > S.t) return;
   const dx = o.x - p.x, side = Math.abs(dx) > 5 ? Math.sign(dx) : (S.bagN || 0) % 2 ? 1 : -1; // стоишь спереди — бьёшь двойками слева-справа
   S.bagN = S.t < (S.bagT || 0) ? S.bagN + 1 : 1; S.bagT = S.t + 1.2;
+  if (S.bagN === 50) achGot('BAG');
   const big = S.bagN % 4 === 0; // каждый четвёртый — с размаху
   p.punch = S.t + 0.16; p.punchCd = S.t + (big ? 0.34 : 0.22); p.punchO = o; p.reload = 0;
   o.av += side * (big ? 5.5 : 3.2); S.shake = Math.min(2, S.shake + (big ? 1.4 : 0.5));
@@ -453,7 +454,7 @@ function baseMarks(sx, sy) {
   for (const o of S.m.objs) {
     const x = Math.round(o.x - sx), y = Math.round(o.y - sy) + b;
     const bp = o.interact === 'module' && SAVE.modules[o.id] && newBps(o.id).length;
-    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || (o.interact === 'kira' && questMark('kira')) || (o.interact === 'wanted' && bountyMark()) || (o.interact === 'wardrobe' && clothMark()) || (o.interact === 'album' && albumNew()) || (o.interact === 'folk' && folkNew(o.who)) || bp) { const im = bp && OBJ[o.id + SAVE.modules[o.id]], yy = y - (o.interact === 'ded' ? 46 : o.interact === 'trader' ? 50 : o.interact === 'wanted' ? 38 : o.interact === 'wardrobe' ? 50 : o.interact === 'folk' ? 34 : Math.max(42, im && im.hd ? im.height / im.hd + 10 : 0)); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
+    if ((o.interact === 'ded' && questMark('ded')) || (o.interact === 'trader' && questMark('trader')) || (o.interact === 'kira' && questMark('kira')) || (o.interact === 'wanted' && bountyMark()) || (o.interact === 'wardrobe' && clothMark()) || (o.interact === 'album' && albumNew()) || (o.interact === 'trophy' && achFresh()) || (o.interact === 'folk' && folkNew(o.who)) || bp) { const im = bp && OBJ[o.id + SAVE.modules[o.id]], yy = y - (o.interact === 'ded' ? 46 : o.interact === 'trader' ? 50 : o.interact === 'wanted' ? 38 : o.interact === 'wardrobe' ? 50 : o.interact === 'folk' ? 34 : o.interact === 'trophy' ? 32 : Math.max(42, im && im.hd ? im.height / im.hd + 10 : 0)); P(ctx, '#14120c', x - 2, yy - 1, 5, 10); P(ctx, '#ffcf4a', x - 1, yy, 3, 5); P(ctx, '#ffcf4a', x - 1, yy + 6, 3, 2); }
     if (o.interact === 'module' && !bp && canBuild(o.id)) { const im = OBJ[o.id + SAVE.modules[o.id]], yy = y - Math.max(40, im && im.hd ? im.height / im.hd + 9 : 0); P(ctx, '#0e160c', x - 4, yy - 1, 9, 10); for (let i = 0; i < 4; i++) P(ctx, '#7ae06a', x - i, yy + i, i * 2 + 1, 1); P(ctx, '#7ae06a', x - 1, yy + 4, 3, 4); }
   }
 }
@@ -503,7 +504,7 @@ function rangeMarks(sx, sy) {
 const STATIONS = [
   ['exit', 'В рейд', () => 'b_gate', () => openRaid()],
   ...[['stash', 'Схрон'], ['workbench', 'Верстак'], ['medstation', 'Медпункт'], ['range', 'Тир'], ['generator', 'Генератор']].map(([id, n]) => [id, n, () => id + (id === 'stash' ? 2 + SAVE.modules[id] : SAVE.modules[id]), () => openModule(id)]),
-  ['ded', 'Дед', () => null, () => openDed()], ['trader', 'Рация', () => 'b_comms', () => openTrader()], ['kira', 'Кира', () => null, () => openKira()], ['folk', 'Соседи', () => folkIds()[0], () => openFolk()], ['wardrobe', 'Гардероб', () => 'b_wardrobe', () => openWardrobe()], ['album', 'Альбом', () => 'b_album', () => openAlbum()], ['journal', 'Журнал', () => 'b_desk', () => openSkills()], ['wanted', 'Розыск', () => 'board', () => openWanted()],
+  ['ded', 'Дед', () => null, () => openDed()], ['trader', 'Рация', () => 'b_comms', () => openTrader()], ['kira', 'Кира', () => null, () => openKira()], ['folk', 'Соседи', () => folkIds()[0], () => openFolk()], ['wardrobe', 'Гардероб', () => 'b_wardrobe', () => openWardrobe()], ['album', 'Альбом', () => 'b_album', () => openAlbum()], ['trophy', 'Трофеи', () => 'b_tr_military', () => openTrophies()], ['journal', 'Журнал', () => 'b_desk', () => openSkills()], ['wanted', 'Розыск', () => 'board', () => openWanted()],
 ];
 const stationOf = u => u && (u.kind === 'module' ? u.id : { raid: 'exit', skills: 'journal' }[u.kind] || u.kind);
 function thumb(k) { return _thumb[k] || (_thumb[k] = PORTRAITS[k] || (OBJ[k].src || OBJ[k].toDataURL())); }
@@ -511,7 +512,7 @@ function stationBar() {
   const el = $('stations'); if (S.kind !== 'base') { if (el._h) el.innerHTML = el._h = ''; return; }
   const u = S.ui, cur = stationOf(u), hint = baseCard();
   const h = STATIONS.filter(([id]) => id === 'kira' ? giverOpen(id) : id === 'album' ? ALBUM.some(albumOpen) : id !== 'folk' || folkIds().length).map(([id, name, spr]) => {
-    const mark = QUESTS[id] && questMark(id) || id === 'journal' && perkMark() || id === 'wanted' && bountyMark() || id === 'wardrobe' && clothMark() || id === 'album' && albumNew() || id === 'folk' && folkMark() || SAVE.modules[id] && newBps(id).length ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
+    const mark = QUESTS[id] && questMark(id) || id === 'journal' && perkMark() || id === 'wanted' && bountyMark() || id === 'wardrobe' && clothMark() || id === 'album' && albumNew() || id === 'trophy' && achFresh() || id === 'folk' && folkMark() || SAVE.modules[id] && newBps(id).length ? '<b>!</b>' : MODULES[id] && canBuild(id) ? '<b class="up">▲</b>' : '';
     return `<div class="st${id === 'exit' ? ' raid' : ''}${cur === id ? ' on' : hint && hint.st === id ? ' hint' : ''}" data-st="${id}"><img src="${thumb(spr() || id)}" alt=""><span>${name}</span>${mark}</div>`;
   }).join('');
   if (el._h !== h) { el._h = h; el.innerHTML = h; }

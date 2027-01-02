@@ -529,7 +529,7 @@ function questWave(o, n, make = at => ({ ...at, w: raidGun() })) {
 const holdNear = () => dist(S.player, S.hold.o) < 110;
 // крупный отсчёт по центру экрана, как при эвакуации: [заголовок, секунды, доля полосы, подпись]. Все таймеры миссий и заданий — сюда
 function bigClock() {
-  if (S.player.dead) return null; const F = S.final, G = S.siege, N = S.sn, h = S.hold; if (S.train) return trainClock();
+  if (S.player.dead) return null; const F = S.final, G = S.siege, N = S.sn, h = S.hold; if (S.train) return trainClock(); if (S.fl) return heightClock(); if (S.ff) return ffClock();
   if (F && F.hold > 0) return ['ШМЕЛЬ ЗАВОДИТ «УРАЛ»', F.hold, 1 - F.hold / FIN.hold, 'Держи двор'];
   if (F && F.ride && F.ride.stuck) { const t = FIN_STUCK - F.ride.stuck.t; return ['«УРАЛ» ЗАСТРЯЛ', t, 1 - t / FIN_STUCK, 'Отбивайся, пока Шмель его раскачивает']; }
   if (G && G.rest && !G.end && G.t > 0 && G.wave < WAVES.length - 1) return ['СЛЕДУЮЩАЯ ВОЛНА', G.t, 1 - G.t / SG_REST, 'Перезарядись и займи место'];
@@ -564,7 +564,7 @@ const friendNear = () => { const f = S.friend; return !!f && !f.dead && !f.stay 
 function friendOrder() { const f = S.friend; f.stay = !f.stay; f.far = 0; f.path = null; S.bubbles.push({ c: f, t: 2, text: f.stay ? 'Жду здесь.' : 'Иду!' }); SFX.click(); }
 // любое попадание — пуля бандита, своя или граната — и задание провалено: его надо взять заново
 function friendHit(f, b) {
-  f.dead = true; f.hp = 0; SFX.hit(); bloodDecal(S.ground, f.x, f.y - 3, true);
+  f.dead = true; f.hp = 0; SFX.hit(f); bloodDecal(S.ground, f.x, f.y - 3, true);
   S.m.objs = S.m.objs.filter(o => !(o.step && o.step.escort));
   const F = FRIENDS[f.who]; failQuest(f.g, b.blast ? F.dead.nade : b.team === 0 ? F.dead.own : F.dead.shot, F.radio);
 }

@@ -10,6 +10,7 @@ const QUEST_COMICS = {
   'Голос в эфире': { img: 'radio', text: 'Сорок секунд под огнём, и мёртвая станция заговорила. Кира повторяла позывной снова и снова, пока сквозь помехи не пробился чужой голос.' },
   'Последний приказ': { img: 'colonel', text: 'Дождь заливал плац. От человека, который продал колонну, остались фуражка в луже и приказ, который больше некому выполнять.' },
   'Последний рейс': { img: 'falcon', text: 'Сирена выла на всю базу, прожекторы шарили по лужам. Кейс с соколом на крышке наконец ехал домой, только не к тем, кто его ждал.' },
+  'Высота': { img: 'height', text: 'Огонь уходил за поворот траншеи раньше, чем ты успевал сделать шаг. К рассвету на высоте догорал бункер, и берег снизу больше никто не сторожил.' },
   'Условный знак': { img: 'signal', text: 'Три огня на берегу, и три вспышки в ответ с тёмной воды. Впервые за долгое время к вам шли не стрелять, а говорить.' },
 };
 let questComicNext = null; // что показать, когда картинку закроют; null — картинки на экране нет
@@ -27,11 +28,14 @@ const comicReady = g => { const G = comicWaits(g) && curQuest(g).goal; return !!
 // Звать там, где герой уже в безопасности: после постройки, на выходе из рейда, перед базой (смерть в рейде, старое сохранение)
 function questComic(next) {
   const g = Object.keys(QUESTS).find(comicReady); if (!g) { next(); return; }
-  const q = curQuest(g), c = QUEST_COMICS[q.name];
+  const q = curQuest(g);
   // показанной считается закрытая картинка: если игру закрыли посреди неё, она появится снова
-  questComicNext = () => { (SAVE.comics = SAVE.comics || {})[q.id] = 1; writeSave(); next(); };
+  comicScreen(q.name, () => { (SAVE.comics = SAVE.comics || {})[q.id] = 1; writeSave(); next(); });
+}
+function comicScreen(name, next) { // сама картинка; next — что после неё
+  const c = QUEST_COMICS[name]; questComicNext = next;
   comicAt = performance.now();
-  showScreen(`<div class="comic" data-a="qcomic"><img src="${questComicSrc(c)}" alt=""><div class="ccap"><p><b class="cname">${q.name}</b>${c.text}</p>
+  showScreen(`<div class="comic" data-a="qcomic"><img src="${questComicSrc(c)}" alt=""><div class="ccap"><p><b class="cname">${name}</b>${c.text}</p>
     <div class="cnav"><span></span><button data-a="qcomic">Дальше [Пробел]</button></div></div></div>`);
 }
 function questComicClose() { if (comicEarly()) return; const f = questComicNext; questComicNext = null; if (f) f(); }
