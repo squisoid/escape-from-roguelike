@@ -19,6 +19,10 @@ function enemy(m, tx, ty, o = {}) { m.enemies.push(Object.assign({ tx, ty }, o))
 
 function solidAt(m, tx, ty) { return !inb(m, tx, ty) || !!m.block[ty * m.w + tx]; }
 function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water' && b !== 'low' && !WIN_OF[b]; }
+// мешки с песком — низкое укрытие: пройти нельзя, стрелять поверх можно. Одно правило на все карты, как бы их ни поставили
+function bagsLow(m) {
+  for (const o of m.objs) if (o.spr === 'd_sandbags') { const n = o.cells || (o.x > o.tx * T + T / 2 ? 2 : 1); for (let i = 0; i < n; i++) { const q = o.ty * m.w + o.tx + i; if (m.block[q] === 'o') m.block[q] = 'low'; } }
+}
 function solidPx(m, x, y) { return solidAt(m, Math.floor(x / T), Math.floor(y / T)); }
 // Что не заслоняет обзор и свет, хотя пройти и прострелить нельзя: низкое (бочки, шины), решётчатое (тележка, качели) и тонкие столбы.
 // Новый такой предмет — добавить сюда; остальное закрывает вид целой клеткой

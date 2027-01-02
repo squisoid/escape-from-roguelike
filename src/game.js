@@ -211,6 +211,7 @@ function clearHud(next) {
 function startScene(kind, opt = {}) {
   rrLeave(); if (kind === 'base') { replayEnd(); capBack(); } // игру закрыли посреди побега из плена
   const m = kind === 'prologue' ? buildPrologue() : kind === 'base' ? buildBase(SAVE) : opt.loc === 'final' ? buildFinal() : opt.loc === 'siege' ? buildSiege() : opt.loc === 'chase' ? buildChase() : opt.loc === 'heli' ? buildHeli() : opt.loc === 'train' ? buildTrain() : opt.loc === 'captive' ? buildCaptive() : opt.loc === 'sniper' ? buildSniper() : opt.loc === 'grom' ? buildGrom() : opt.loc === 'height' ? buildHeight() : opt.loc === 'fire' ? buildFire() : opt.loc === 'range' ? buildRange() : buildRaid(opt.loc, opt.seed, opt.story != null, SAVE.raids >= PMC_FROM);
+  if (opt.loc !== 'range') bagsLow(m); // в звуковом тире мешки — мишень: по ним слушают попадания
   if (kind === 'raid' && questNight(opt.loc)) { m.ambient = 0.72; m.tod = 'ночь'; }
   clearHud(kind); chaseHum(false); heliHum(0); heliBar(false);
   S = { kind, m, t: 0, bullets: [], nades: [], parts: [], enemies: [], conts: [], cam: { x: 0, y: 0 }, cx: 0, cy: 0, shake: 0, flash: 0, hitT: 0,
