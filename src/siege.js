@@ -68,6 +68,8 @@ function siegeAmmo(k, armor) { // k — после какой по счёту в
   c.items.push({ id: 'grenade', n: 1 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }); if (armor) c.items.push({ id: 'vest2', n: 1, dur: ITEMS.vest2.dur }, { id: 'helm1', n: 1, dur: ITEMS.helm1.dur });
   c.searched = false;
 }
+// фонарь у каждого: есть гнездо — стоит на стволе (вместо ЛЦУ), нет — просто светит
+function siegeLamp(e) { const k = Object.keys(ITEMS).find(k => ITEMS[k].fam === 'tlight' && modFits(e.weapon.id, k)); if (k) e.weapon.mods.light = k; else e.lamp = true; }
 // вся волна начинает путь за краем карты, как только Дед заговорил: край → место под стрелкой → дверь
 function siegeSpawn(W) {
   const m = S.m, G = S.siege, seen = reach(m, m.start.x / T | 0, m.start.y / T | 0); let side = 0;
@@ -77,7 +79,7 @@ function siegeSpawn(W) {
       const x = ax + Math.random() * aw | 0, y = ay + Math.random() * ah | 0; if (!seen[y * m.w + x]) continue;
       const e = mkEnemy({ tx: x, ty: y, w: raidGun() }, 'raid'), far = lag * SG_SPD / T; // кто идёт позже, начинает дальше
       Object.assign(e, { side: k, way: 'out', gate: { x: e.x, y: e.y }, x: e.x + (ox + Math.sign(ox) * far) * T, y: e.y + (oy + Math.sign(oy) * far) * T, state: 'search' });
-      e.acc *= SG_ACC; e.last = e.gate; e.wait = 0; S.enemies.push(e); G.foes.push(e); lag += SG_GAP; n--;
+      siegeLamp(e); e.acc *= SG_ACC; e.last = e.gate; e.wait = 0; S.enemies.push(e); G.foes.push(e); lag += SG_GAP; n--;
     }
   }
 }
