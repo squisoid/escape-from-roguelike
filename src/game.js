@@ -276,6 +276,7 @@ function frame(now) {
   if (S && S.slow > 0) { S.slow -= dt; dt *= 0.2; } // короткая задержка кадра на убийстве
   if (S && !screenOn && !touchPause()) update(dt); else if (S && S.chase) chaseHush(true); else heliHush();
   if (S) { S.fogDt = dt; render(dt); }
+  achTick(now);
   requestAnimationFrame(frame);
 }
 function update(dt) {
@@ -651,7 +652,7 @@ function damage(c, dmg, b) {
   }
   const real = Math.min(dmg, Math.max(0, c.hp));
   if (c.team === 0) { S.st.taken += real; S.killer = b.src; } else if (b.team === 0) { const g = gunSt(b.gun); if (!b.barrel) { S.st.hits++; g.hits++; } S.st.dmg += real; g.dmg += real; S.lastGun = b.gun; }
-  c.hp -= dmg; c.byBarrel = b.barrel; c.flash = 0.08; SFX.hit(); if (c.sure && c.hp <= 0) c.hp = 1; // засада пролога успевает выстрелить
+  c.hp -= dmg; c.byBarrel = b.barrel; c.byBlast = b.blast; c.flash = 0.08; SFX.hit(); if (c.sure && c.hp <= 0) c.hp = 1; // засада пролога успевает выстрелить
   for (let k = 0; k < 6; k++) S.parts.push({ k: 'blood', x: c.x, y: c.y, z: 8, vx: b.vx * .08 + (Math.random() - .5) * 50, vy: b.vy * .08 + (Math.random() - .5) * 30, vz: 20 + Math.random() * 40, t: 0.6 });
   puff(c.x + b.vx * .01, c.y, 9, '#7a1a1a', 2, 0.3, b.vx * .05, 0.5);
   bloodDecal(S.ground, c.x + b.vx * .02, c.y + b.vy * .02, false);
@@ -664,7 +665,7 @@ function damage(c, dmg, b) {
     if (c.hp <= 0 && S.kind === 'raid' && perk('second') && !S.second) { S.second = true; c.hp = 25; c.bleed = false; log('Второе дыхание! Последний шанс — уходи.', 'acc'); }
     if (c.hp <= 0) die(b.barrel ? 'Рядом взорвалась бочка с горючим.' : 'Убит в перестрелке.');
   } else {
-    const mine = b.team === 0; if (mine) { S.hitT = head ? 0.3 : 0.15; S.hitHead = head; if (head) { S.st.heads++; S.parts.push({ k: 'crit', x: c.x, y: c.y, z: 30, t: 0.7 }); if (!arm) SFX.tone(1100, 0.1, 0.07, 'triangle', 1700); } xp('shooting', 1.5); }
+    const mine = b.team === 0; if (mine) { S.hitT = head ? 0.3 : 0.15; S.hitHead = head; if (head) { S.st.heads++; achAdd('heads'); S.parts.push({ k: 'crit', x: c.x, y: c.y, z: 30, t: 0.7 }); if (!arm) SFX.tone(1100, 0.1, 0.07, 'triangle', 1700); } xp('shooting', 1.5); }
     if (!c.pmc && c.hp > 0 && c.hp < c.max * 0.4 && !c.hurt) { c.hurt = 1; bark(c, 'hurt'); }
     if (c.state !== 'combat') { c.state = 'combat'; c.react = 0.2; }
     const by = b.src && b.src.ally ? b.src : S.player; c.last = { x: by.x, y: by.y };
@@ -673,7 +674,7 @@ function damage(c, dmg, b) {
 }
 function killEnemy(e, mine = true, ally) { // ally — кто из отряда убил
   e.dead = true; crewKill(e); huntKill(e); const locBoss = e.boss && BOSSES[e.bk]; // босс локации, а не цель задания из HUNT
-  if (mine) { S.slow = 0.05; S.kills++; SAVE.kills++; xp('shooting', 8); if (S.kind === 'raid') gainExp(e.boss ? EXP.boss : e.pmc ? EXP.pmc : EXP.kill); if (perk('adren')) S.player.adr = S.t + 4; if (S.lastGun) gunSt(S.lastGun).kills++; if (e.boss) S.st.boss = e.bname; }
+  if (mine) { S.slow = 0.05; S.kills++; SAVE.kills++; xp('shooting', 8); if (S.kind === 'raid') gainExp(e.boss ? EXP.boss : e.pmc ? EXP.pmc : EXP.kill); if (perk('adren')) S.player.adr = S.t + 4; if (S.lastGun) gunSt(S.lastGun).kills++; if (e.boss) S.st.boss = e.bname; achKill(e); }
   if (S.chase) { chaseKill(e); return; }
   bloodDecal(S.ground, e.x, e.y - 3, true);
   const wd = WEAPONS[e.weapon.id];
@@ -698,6 +699,7 @@ function killEnemy(e, mine = true, ally) { // ally — кто из отряда 
 }
 function die(reason) {
   const p = S.player; if (p.dead) return;
+  achDie(p.byBlast && S.killer === p);
   p.dead = true; p.hp = 0; bloodDecal(S.ground, p.x, p.y - 3, true); S.heal = S.search = null; closePanel();
   setTimeout(() => showDeath(reason), 1400);
 }
@@ -880,7 +882,7 @@ function promptText(it) {
   if (it.kind === 'album') return '[E] Альбом: пройти миссию ещё раз' + (albumNew() ? ' (!)' : '');
   if (it.kind === 'cat') return '[E] Погладить кота';
   if (it.kind === 'bag') return '[E] / ЛКМ — стукнуть грушу';
-  if (it.kind === 'trophy') return `Трофеи с боссов: ${Object.keys(TROPHY).filter(k => (SAVE.wanted || {})[k]).length}/${Object.keys(TROPHY).length}`; // просто полка, без окна
+  if (it.kind === 'trophy') return '[E] Трофеи и достижения' + (achFresh() ? ' (!)' : '');
   if (it.kind === 'wanted') return '[E] Доска розыска';
   if (it.kind === 'trader') return '[E] Рация: Барахольщик' + (questMark('trader') ? ' (!)' : '');
   if (it.kind === 'ded') return '[E] Поговорить с Дедом' + (questMark('ded') ? ' (!)' : '');
@@ -928,6 +930,7 @@ function interact() {
   else if (it.kind === 'journal') openSkills();
   else if (it.kind === 'wardrobe') openWardrobe();
   else if (it.kind === 'album') openAlbum();
+  else if (it.kind === 'trophy') openTrophies();
   else if (it.kind === 'cat') petCat();
   else if (it.kind === 'bag') punchBag(it.o);
   else if (it.kind === 'wanted') openWanted();
@@ -1023,7 +1026,7 @@ function updateExtract(dt) {
 }
 function extractDone(e) {
   if (S.final) { finalDone(); return; } if (S.heli) { heliDone(e); return; } if (heliDue()) { heliFrom(); return; }
-  let report = raidReport(true, e.name);
+  let report = raidReport(true, e.name); achExit();
   const st = S.story != null && STORY[S.story];
   if (st) report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name}</b><p>${invCount(SAVE.backpack, st.item) ? `«${ITEMS[st.item].name}» у тебя. Отдай Деду на базе, у него и награда.` : `«${ITEMS[st.item].name}» не вынесен. Рейд можно повторить.`}</p></div>`);
   SAVE.extracts++; SAVE.deaths = 0; gainExp(EXP.extract); questEvent('extract', { loc: S.loc }); if (friendNear()) questEvent('escort', { loc: S.loc }); if (crewDone()) questEvent('crew', { loc: S.loc }); xp('strength', SAVE.backpack.length * 1.5);
@@ -1840,7 +1843,7 @@ function act(a, ev) {
         if (!invAdd(SAVE.stash, r.out[0], r.out[1], stashSlots(), extra)) { log('Схрон полон', 'red'); break; }
         for (const [id, n] of Object.entries(r.in)) homeTake(id, n);
       }
-      if (made) { writeSave(); SFX.pick(); log(`Создано: ${O.name} x${r.out[1] * made}`); S.ui.q = 1; }
+      if (made) { achAdd('craft', made); writeSave(); SFX.pick(); log(`Создано: ${O.name} x${r.out[1] * made}`); S.ui.q = 1; }
       break;
     }
     case 'mtab': S.ui.tab = v; break;
