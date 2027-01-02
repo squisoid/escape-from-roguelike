@@ -83,6 +83,11 @@ const VEH = {
 };
 for (const k of ['v_jeep', 'v_jeep_in', 'v_parked', 'v_uaz', 'v_sedan', 'v_ural', 'v_ural_in', 'v_moto', 'v_moto2', 'v_motow', 'v_block', 'v_post', 'v_fpv', 'v_fpv2', 'v_fpvx', 'v_wheel', 'v_wheels', 'v_wheelt']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 SEE_PAST.add('v_parked');
+// броневик: пуля не берёт, нужны два попадания из РПГ. tur — место башенки от середины и от земли, hurt — картинка после первого попадания
+VEH.bron = { spr: 'v_bron', hurt: 'v_bron2', wheel: 'v_wheelb', wh: [[-25.5, 8], [16.2, 7.6]], off: 2.2, h: [39, 35], hp: 2, seats: [], near: 105, far: 200, n: 'Броневик', ram: true, ag: 1.2, armor: true, tur: [-12, 41] };
+for (const k of ['v_bron', 'v_bron2', 'v_wheelb', 'v_tur']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
+// фары: [место от середины, высота от земли, дальность]
+const LAMPS = { jeep: [26, 13, 1], moto: [9, 13, .8], sedan: [25, 11, 1], uaz: [26, 13, 1], ural: [45, 14, 1.1], bron: [27, 17, 1.15] };
 // волны: кто едет и что кричит Шмель. Число мотоциклов растёт со сложностью (moreFoes)
 const CH_WAVES = [
   { v: ['moto', 'moto', 'moto'], say: 'Сзади! На мотоциклах! Стреляй, я веду!' },
@@ -97,22 +102,20 @@ const CH_REST = 3, CH_NEXT = 30, CH_LAST = 55; // передышка; через
 // ---------- Начало ----------
 function chaseSetup() {
   const Q = chaseRun, p = S.player, J = { k: 'jeep', x: CH_X, y: CH_MID, vx: 0, vy: 0, ty: CH_MID, lane: 6, hp: 100, max: 100, ph: 0 };
-  const C = S.chase = { J, gun: { id: 'utes', n: 1, mag: 100, mods: {} }, camK: 0.64, swx: 0, swy: 0, svx: 0, svy: 0, bump: 3, fpv: [], fpvN: -1, fpvT: 0, go: 0, scroll: 0, V: 60, wave: -1, t: CH_WARN, veh: [], junk: [], block: [], blockT: 24, end: 0, ground: chaseLoop(S.ground), lamps: [] };
+  const C = S.chase = { J, gun: { id: 'utes', n: 1, mag: 100, mods: {} }, camK: 0.64, swx: 0, swy: 0, svx: 0, svy: 0, bump: 3, fpv: [], fpvN: -1, fpvT: 0, go: 0, scroll: 0, V: 60, wave: -1, t: CH_WARN, veh: [], junk: [], block: [], blockT: 24, end: 0, ground: chaseLoop(S.ground), mg: null, bron: null, rpgT: 0, rockets: [] }; C.mg = C.gun;
   S.ground = cnv(4, 4); // кровь и гильзы на едущей земле не остаются
   S.st = Object.assign(JSON.parse(Q.st)); S.kills = Q.kills; S.timer = 1e6; S.brief = { done: true }; $('brief').classList.add('off'); S.meal = Q.meal; S.fogEv = false; Object.assign(p, Q.body); p.aim = Math.PI;
   p.bleed = false; syncHand(); // в погоне бьют только джип: здоровье, броня, еда и вода героя не тратятся
   for (const o of S.m.objs) o.bx = o.x; for (const l of S.lights) { l.bx = l.x; l.poly = ring(l.r); }
   S.conts = []; C.driver = Object.assign(mkChar(0, 0, SPR.shmel, 2), { weapon: null });
-  headlamp(J); chasePlace(); chaseHum(true);
+  chasePlace(); chaseHum(true);
   log('Шмель: «Держись, поехали! Становись к пулемёту, лента на сто. Кончится: короба под ногами, меняй!»', 'radio');
 }
 const ring = (r, flat = 1) => Array.from({ length: 144 }, (_, i) => (i % 2 ? Math.sin((i - 1) / 144 * Math.PI * 2) * flat : Math.cos(i / 144 * Math.PI * 2)) * r);
-function headlamp(v) { const l = { r: 54, c: '255,236,180', v, poly: ring(54, 0.5), x: v.x, y: v.y, gy: v.y }; S.lights.push(l); S.chase.lamps.push(l); }
 // всё, что едет в джипе, стоит на своих местах
 function chasePlace() {
   const C = S.chase, J = C.J, p = S.player; p.x = J.x + CH_POST - Math.cos(p.aim) * CH_ARM; p.y = J.y - 14 - Math.sin(p.aim) * (Math.sin(p.aim) > 0 ? 2 : 5); p.raise = 0; // ходит вокруг стойки, но не дальше бортов и сиденья водителя
   Object.assign(C.driver, { x: J.x + 5, y: J.y - 4, aim: 0 });
-  for (const l of C.lamps) { l.x = l.v.x + VEH[l.v.k].h[0] + 26; l.y = l.gy = l.v.y - 4; }
 }
 
 // ---------- Ход погони ----------
@@ -130,8 +133,8 @@ function updateChase(dt) {
   steer(J, dt, dodge(J, J.ty)); chasePlace(); dust(J, dt); chaseSway(dt); chaseDrones(dt);
   if (J.hp < 45 && Math.random() < dt * (J.hp < 22 ? 26 : 10)) S.parts.push({ k: 'puff', c: J.hp < 22 ? '#26282a' : '#8b9092', a: 0.45, x: J.x + 24, y: J.y, z: 20, dx: 0, dy: 0, up: 26, own: 0.55, t: 0.9, T: 0.9, r: 2 });
   C.camK += clamp((C.veh.some(v => !v.out && v.x > J.x + 20) || C.fpv.some(d => d.x > J.x + 40) ? 0.48 : 0.64) - C.camK, -dt * 0.12, dt * 0.07); // есть кто-то впереди — камера открывает дорогу вперёд
-  for (const v of C.veh) updateVeh(v, dt); C.veh = C.veh.filter(v => v.x > CH_X - 700 || !v.out);
-  S.enemies = S.enemies.filter(e => !e.dead && !e.gone); C.lamps = C.lamps.filter(l => l.v === J || !l.v.out || (S.lights.splice(S.lights.indexOf(l), 1), false));
+  for (const v of C.veh) updateVeh(v, dt); chaseBron(dt); C.veh = C.veh.filter(v => v.x > CH_X - 700 || !v.out);
+  S.enemies = S.enemies.filter(e => !e.dead && !e.gone);
   for (const b of C.junk) { b.t += dt; b.x -= dx * Math.min(1, b.t * (b.x > J.x ? 1.2 : 2.2)); if (!b.body && b.x > J.x - 30 && Math.abs(b.y - J.y) < 28) b.y += (b.y >= J.y ? 1 : -1) * 110 * dt; /* обломки впереди сносит с пути джипа */ if (b.z > 0 || b.vz > 0) { b.vz -= 260 * dt; b.z = Math.max(0, b.z + b.vz * dt); } if (b.fire && Math.random() < dt * 30) S.parts.push({ k: 'puff', c: Math.random() < .5 ? '#1c1d1f' : '#3a3835', a: 0.5, x: b.x + (Math.random() - .5) * 20, y: b.y, z: 14, dx: 0, dy: 0, up: 30, own: 1, t: 1, T: 1, r: 3 }); }
   C.junk = C.junk.filter(b => b.x > CH_X - 900);
   if (p.dead) { chaseHum(false); return; }
@@ -139,7 +142,7 @@ function updateChase(dt) {
   // волны
   if (C.end) { C.end -= dt; if (C.end <= 0) chaseDone(); return; }
   const left = C.veh.filter(v => !v.out).length, over = C.wave === CH_WAVES.length - 1; if (C.wave >= 0 || !S.ui) C.t -= dt; // пока открыт рюкзак, первая волна ждёт
-  if (C.wave >= 0 && !left && !C.rest) { C.rest = true; if (over) { if (C.fpvN < 0) { C.fpvN = moreFoes(FPV_N); C.fpvT = 4; C.t = 1e9; log('Шмель: «Слышишь, жужжит? Дроны! Сбивай, пока не долетели!»', 'radio'); } return; } C.t = Math.min(C.t, CH_REST); }
+  if (C.wave >= 0 && !left && !C.rest) { C.rest = true; if (over) { if (!C.bron) bronGo(); else if (C.fpvN < 0) { C.fpvN = moreFoes(FPV_N); C.fpvT = 4; C.t = 1e9; log('Шмель: «Слышишь, жужжит? Дроны! Сбивай, пока не долетели!»', 'radio'); } return; } C.t = Math.min(C.t, CH_REST); }
   if (C.fpvN === 0 && !C.fpv.length) { C.end = 6; log('Шмель: «Оторвались! Все целы? Деду скажи, пусть ворота открывает, мы с ветерком!»', 'radio'); return; }
   if (over) { if (C.t <= 0 && left) { for (const v of C.veh) if (!v.out) leave(v); log('Шмель: «Отстают! Не тянет ихний драндулет!»', 'radio'); } return; }
   if (C.t <= 0 && left < 4) chaseWave(CH_WAVES[++C.wave]);
@@ -154,7 +157,7 @@ function chaseWave(W) {
 function addVeh(k, x, y, front = false) {
   const V = VEH[k], v = { k, x, y, vx: 0, vy: 0, ty: y, dx: front ? V.h[0] + 110 : -V.far, t: 1 + Math.random() * 2, hp: V.hp, max: V.hp, ph: Math.random() * 9, ramT: 7 + Math.random() * 6, riders: [], front, spr: k === 'moto' && Math.random() < .5 ? 'v_moto2' : V.spr };
   V.seats.forEach(([sx, h], i) => { const e = mkEnemy({ tx: 1, ty: 1, w: V.w[k === 'ural' ? i : Math.random() * V.w.length | 0] }, 'raid'); Object.assign(e, { car: v, sx, h, state: 'combat', cool: 0.6 + Math.random(), nades: 0, aim: 0 }); v.riders.push(e); S.enemies.push(e); });
-  S.chase.veh.push(v); headlamp(v); seat(v); return v;
+  S.chase.veh.push(v); seat(v); return v;
 }
 function seat(v) { for (const e of v.riders) { e.x = v.x + e.sx; e.y = v.y - e.h; } }
 // рулёжка: плавно к полосе ty
@@ -171,7 +174,7 @@ function updateVeh(v, dt) {
   const C = S.chase, J = C.J, V = VEH[v.k];
   if (v.out) { v.x -= (v.slow = Math.min(C.V, (v.slow || 0) + 130 * dt)) * dt; v.y += v.vy * dt * 0.3; if (v.x > J.x - 40 && Math.abs(v.y - J.y) < 28) v.y += (v.y >= J.y ? 1 : -1) * 80 * dt; seat(v); return; }
   v.t -= dt; v.ramT -= dt; v.jukeT = (v.jukeT || 0) - dt; const q = V.ag || 1;
-  if (v.t <= 0) { v.t = (2.2 + Math.random() * 3) / q; v.ram = false; if (q > 1 && C.wave > 0 && Math.random() < .3) v.front = !v.front; v.dx = v.front ? V.h[0] + 50 + Math.random() * 90 : -(V.near + Math.random() * (V.far - V.near)); /* обгоняет или отстаёт */ v.ty = CH_TOP + Math.random() * (CH_BOT - CH_TOP); if (V.ram && !v.front && v.ramT <= 0) { v.ram = true; v.t = 4; v.ramT = 10 + Math.random() * 6; } }
+  if (v.t <= 0) { v.t = (2.2 + Math.random() * 3) / q; v.ram = false; if (q > 1 && !V.armor && C.wave > 0 && Math.random() < .3) v.front = !v.front; v.dx = v.front ? V.h[0] + 50 + Math.random() * 90 : -(V.near + Math.random() * (V.far - V.near)); /* обгоняет или отстаёт */ v.ty = CH_TOP + Math.random() * (CH_BOT - CH_TOP); if (V.ram && !v.front && v.ramT <= 0) { v.ram = true; v.t = 4; v.ramT = 10 + Math.random() * 6; } }
   // под прицелом или под пулями бросает машину в сторону; тяжёлый грузовик так не умеет
   if (q > 1 && !v.ram && v.jukeT <= 0 && (S.t - (v.hitT ?? -9) < 0.2 || mouse.down && Math.abs(aimX() + S.cx - v.x) < V.h[0] + 6 && Math.abs(aimY() + S.cy - v.y + 10) < 22)) {
     v.jukeT = (1.6 + Math.random() * 1.4) / q; const s = v.y < CH_TOP + 22 ? 1 : v.y > CH_BOT - 22 ? -1 : Math.random() < .5 ? -1 : 1; v.ty = clamp(v.y + s * (26 + Math.random() * 30), CH_TOP, CH_BOT); v.dx = v.front ? clamp(v.dx + (Math.random() - .5) * 60, V.h[0] + 45, V.h[0] + 140) : clamp(v.dx + (Math.random() - .5) * 90, -V.far, -V.near); v.t = Math.max(v.t, 0.7);
@@ -183,11 +186,11 @@ function updateVeh(v, dt) {
   for (const o of C.veh) if (o !== v && !o.out && Math.abs(o.x - v.x) < VEH[o.k].h[0] + V.h[0] && Math.abs(o.y - v.y) < 20) { const s = (v.y - o.y || v.ph - o.ph) > 0 ? 1 : -1; v.vy += s * 150 * dt; v.vx += (v.x < o.x ? -1 : 1) * 60 * dt; }
   steer(v, dt, dodge(v, ty)); dust(v, dt); seat(v);
   if (v.ram && v.x > J.x - w - 1 && Math.abs(v.y - J.y) < 16) { // удар в задний борт
-    v.ram = false; v.t = 2.5; v.dx = -V.far; v.vx = -120; J.vy += (Math.random() - .5) * 90; jeepHurt(5); S.shake = 7; SFX.noise(0.25, 420, 0.5); SFX.play('metal0', 0.6); for (let i = 0; i < 14; i++) S.parts.push({ k: 'spark', x: J.x - 34, y: J.y, z: 8, vx: -Math.random() * 120, vy: Math.random() * 60 - 30, vz: 60, t: 0.4 });
+    v.ram = false; v.t = 2.5; v.dx = -V.far; v.vx = -120; J.vy += (Math.random() - .5) * 90; jeepHurt(V.armor ? 7 : 5); S.shake = 7; SFX.noise(0.25, 420, 0.5); SFX.play('metal0', 0.6); for (let i = 0; i < 14; i++) S.parts.push({ k: 'spark', x: J.x - 34, y: J.y, z: 8, vx: -Math.random() * 120, vy: Math.random() * 60 - 30, vz: 60, t: 0.4 });
     S.bubbles.push({ c: C.driver, t: 1.8, text: pick(['Таранит, гад!', 'Мой бампер!', 'Сними его!']) });
   }
-  for (const b of C.block) if (Math.abs(b.x - v.x) < V.h[0] + 14 && Math.abs(b.y - v.y) < 13) { wreck(v); break; }
-  if (v.hp < v.max * 0.4 && Math.random() < dt * 14) S.parts.push({ k: 'puff', c: '#3c3d3e', a: 0.45, x: v.x + V.h[0] * 0.6, y: v.y, z: V.h[1], dx: 0, dy: 0, up: 22, own: 0.6, t: 0.8, T: 0.8, r: 2 });
+  for (const b of C.block) if (Math.abs(b.x - v.x) < V.h[0] + 14 && Math.abs(b.y - v.y) < 13) { if (V.armor) { C.block.splice(C.block.indexOf(b), 1); SFX.play('metal0', 0.6); puff(b.x, b.y, 12, '#6b5a40', 4, 0.6, -60, 0.8); } else wreck(v); break; } // броневик завалы сносит
+  if (v.hp < v.max * 0.6 && Math.random() < dt * 14) S.parts.push({ k: 'puff', c: '#3c3d3e', a: 0.45, x: v.x + V.h[0] * 0.6, y: v.y, z: V.h[1], dx: 0, dy: 0, up: 22, own: 0.6, t: 0.8, T: 0.8, r: 2 });
 }
 function dust(v, dt) {
   if (Math.random() > dt * 13) return; const V = VEH[v.k], [x, r] = V.wh[Math.random() * V.wh.length | 0] || [-10, 4], t = 0.4 + Math.random() * 0.3;
@@ -197,7 +200,7 @@ function dust(v, dt) {
 function leave(v) { if (v.out) return; v.out = true; for (const e of v.riders) if (!e.dead) e.gone = true; }
 function wreck(v) { // взорвалась
   if (v.out) return; v.out = v.boom = true; chaseBang(v.x, v.y - 6); for (const e of v.riders) if (!e.dead) { e.hp = 0; killEnemy(e, true); }
-  S.chase.junk.push({ x: v.x, y: v.y, spr: 'v_motow', car: v.k !== 'moto' && v.k, z: 0, vz: v.k === 'moto' ? 90 : 60, t: 0, fire: true }); log(`${VEH[v.k].n}: готово!`, 'acc');
+  S.chase.junk.push({ x: v.x, y: v.y, spr: 'v_motow', car: v.k !== 'moto' && v.k, hurt: v.spr, z: 0, vz: v.k === 'moto' ? 90 : 60, t: 0, fire: true }); log(`${VEH[v.k].n}: готово!`, 'acc');
 }
 function chaseBang(x, y) { S.shake = Math.min(8, S.shake + 5); S.flash = Math.min(0.4, S.flash + 0.15); SFX.boom(hear(x, y, 900)); S.parts.push({ k: 'flash', cls: 'boom', lr: 130, x, y, t: 0.12, a: 0, z: 0 }); boomFx(x, y); }
 // зовётся из killEnemy: тело падает на дорогу, вещей с него не взять
@@ -273,11 +276,11 @@ const inVeh = (v, x, y) => Math.abs(x - v.x) < VEH[v.k].h[0] && y > v.y - VEH[v.
 function chaseHit(b) {
   const C = S.chase, y = b.y + 0; if (b.team !== 0) { if (C.jeepOut || !inVeh(C.J, b.x, y)) return false; jeepHurt(b.dmg * CH_JEEP); metalHit(b, y); return true; }
   if (fpvHit(b)) return true;
-  for (const v of C.veh) if (!v.out && inVeh(v, b.x, y)) { v.hp -= b.dmg; v.hitT = S.t; S.hitT = 0.12; S.hitHead = false; S.st.hits++; metalHit(b, y); if (v.hp <= 0) wreck(v); return true; }
+  for (const v of C.veh) if (!v.out && inVeh(v, b.x, y)) { if (VEH[v.k].armor) { bronPing(b, y); return true; } v.hp -= b.dmg; v.hitT = S.t; S.hitT = 0.12; S.hitHead = false; S.st.hits++; metalHit(b, y); if (v.hp <= 0) wreck(v); return true; }
   return false;
 }
 function metalHit(b, y) { SFX.impact('metal', hear(b.x, y, 420)); for (let i = 0; i < 4; i++) S.parts.push({ k: 'spark', x: b.x, y: y + 8, z: 8, vx: -b.vx * .1 + (Math.random() - .5) * 80, vy: (Math.random() - .5) * 60, vz: 20 + Math.random() * 40, t: 0.22 }); }
-function chaseBlast(x, y, own) { if (own.team === 0) for (const v of [...S.chase.veh]) { const d = Math.hypot(Math.max(0, Math.abs(v.x - x) - VEH[v.k].h[0]), v.y - 8 - y); if (!v.out && d < 60) { v.hp -= 260 * (1 - d / 60); if (v.hp <= 0) wreck(v); } } }
+function chaseBlast(x, y, own) { if (own.team === 0) for (const v of [...S.chase.veh]) { if (VEH[v.k].armor) continue; const d = Math.hypot(Math.max(0, Math.abs(v.x - x) - VEH[v.k].h[0]), v.y - 8 - y); if (!v.out && d < 60) { v.hp -= 260 * (1 - d / 60); if (v.hp <= 0) wreck(v); } } }
 function chaseFoe(e, dt) {
   const C = S.chase, p = S.player, v = e.car; e.cool -= dt; e.moving = false; if (e.reload > 0 && (e.reload -= dt) <= 0) e.weapon.mag = magOf(e.weapon);
   if (p.dead || !v || v.out) { raiseTo(e, false, dt); return; }
@@ -301,8 +304,9 @@ function drawVeh(v, sx, sy) {
   const V = VEH[v.k], x = Math.round(v.x - sx), y = Math.round(v.y - sy), run = S.chase.V > 40, b = run ? ((S.t * 13 + v.ph * 3 | 0) % 3 ? 0 : 0.5) + (Math.sin(S.t * 3.1 + v.ph) > 0.93 ? 1 : 0) : 0;
   ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.beginPath(); ctx.ellipse(x + 2, y, V.h[0] + 3, 4.5, 0, 0, 7); ctx.fill();
   if (V.bed) vehImg(V.bed, x, y - b, V.off);
-  const J = v === S.chase.J, R = J ? [] : v.riders.filter(e => !e.dead && !e.gone), low = V.seats && V.seats[0][2];
-  if (J) { ctx.save(); ctx.beginPath(); ctx.rect(x - 60, y - 70, 120, 58); ctx.clip(); drawChar(S.chase.driver, sx, sy + b); ctx.restore(); /* сидит: ноги в кузове */ { const i = OBJ.v_post; ctx.drawImage(hdSprite(i, DN), half(x + CH_POST - i.width / 4), half(y - 10 - i.height / 2 - b), i.width / 2, i.height / 2); } if (!S.player.dead) drawChar(S.player, sx, sy + b); } else if (!low) for (const e of R) drawChar(e, sx, sy + b);
+  const J = v === S.chase.J, R = J ? [] : v.riders.filter(e => !e.dead && !e.gone), low = V.seats && V.seats[0] && V.seats[0][2];
+  if (J) { ctx.save(); ctx.beginPath(); ctx.rect(x - 60, y - 70, 120, 58); ctx.clip(); drawChar(S.chase.driver, sx, sy + b); ctx.restore(); /* сидит: ноги в кузове */ { const i = OBJ.v_post; ctx.drawImage(hdSprite(i, DN), half(x + CH_POST - i.width / 4), half(y - 10 - i.height / 2 - b), i.width / 2, i.height / 2); } if (S.chase.gun !== S.chase.mg) bareGun(S.chase.mg, -0.5, x + CH_POST, y - 29 - b); if (!S.player.dead) drawChar(S.player, sx, sy + b); } else if (!low) for (const e of R) drawChar(e, sx, sy + b);
+  if (v.gunner && !v.out) { bareGun(v.gunner.weapon, v.gunner.aim, x + V.tur[0], y - V.tur[1] - b); vehImg('v_tur', x + V.tur[0], y - V.h[1] - b, 1.5); }
   vehImg(v.spr || V.spr, x, y - b, V.off);
   if (J && !S.player.dead && Math.sin(S.player.aim) > 0.1) { const p = S.player; drawGun(p, Math.round(p.x - sx), Math.round(p.y - sy - b)); } // ствол вниз — поверх борта
   if (low) for (const e of R) { ctx.save(); ctx.beginPath(); ctx.rect(x - 60, y - 60, 120, 60 - low); ctx.clip(); drawChar(e, sx, sy + b); ctx.restore(); } // высунулись из окна
@@ -316,10 +320,11 @@ function chaseDraw(L, sx, sy, it) {
   for (const v of C.veh) if (!v.boom) L.push([v.y, () => drawVeh(v, sx, sy)]);
   for (const b of C.junk) L.push([b.y - 1, () => {
     const x = Math.round(b.x - sx), y = Math.round(b.y - sy - b.z); if (b.body) { ctx.drawImage(b.body.dead, x - 11, y - 14); return; }
-    if (b.car) { const V = VEH[b.car]; ctx.filter = 'brightness(.32) saturate(.5)'; if (V.bed) vehImg(V.bed, x, y, V.off); vehImg(V.spr, x, y, V.off); wheels(V, x, y, 0); ctx.filter = 'none'; } // сгоревшая машина — та же, но чёрная
+    if (b.car) { const V = VEH[b.car]; ctx.filter = 'brightness(.32) saturate(.5)'; if (V.bed) vehImg(V.bed, x, y, V.off); vehImg(V.hurt || V.spr, x, y, V.off); wheels(V, x, y, 0); ctx.filter = 'none'; } // сгоревшая машина — та же, но чёрная
     else { const i = OBJ[b.spr]; ctx.drawImage(hdSprite(i, DN), half(x - i.width / 4), half(y - i.height / 2), i.width / 2, i.height / 2); }
     if (b.fire) for (let k = 0; k < 9; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 10 + Math.random() * 20 | 0, y - 5 - Math.random() * 14 | 0, 1, 2);
   }]);
+  if (C.rockets.length) L.push([1e6, () => { for (const q of C.rockets) { ctx.save(); ctx.translate(q.x - sx, q.y - sy); ctx.rotate(q.a); heliSprite('h_rocket', 0, 0); disc(ctx, -12, 0, 3, '#ffb04a'); disc(ctx, -11, 0, 1.5, '#fff3c0'); ctx.restore(); } }]);
   if (C.fpv.length) L.push([1e6, () => drawFpv(sx, sy)]);
   if (!C.jeepOut) L.push([C.J.y, () => drawVeh(C.J, sx, sy)]); else if (S.player.dead) L.push([C.J.y + 1, () => {}]);
 }
@@ -331,9 +336,81 @@ function chaseMarks(sx, sy) {
 function chaseText() {
   const C = S.chase, left = C.veh.filter(v => !v.out).length, n = Math.max(0, Math.ceil(C.J.hp));
   if (C.end) return 'Погоня отстала\n• Шмель везёт вас в бункер';
+  if (C.bron && !C.bron.out) return `Броневик! Бей из РПГ. Джип: ${n}%\n• Попаданий: ${2 - C.bron.hp} из 2`;
   if (C.fpvN >= 0) return `Сбивай дроны! Джип: ${n}%\n• Осталось: ${C.fpvN + C.fpv.length}`;
   return `Отстреливайся из пулемёта. Джип: ${n}%\n• ` + (C.wave < 0 ? 'Лента на 100 выстрелов, [R]: новая лента' : `Волна ${C.wave + 1} из ${CH_WAVES.length}: ` + (left ? `машин ${left}` : 'передышка, смени ленту [R]'));
 }
+// ---------- Фары ----------
+// пятно света на дороге: от фары вперёд и вниз, шире и бледнее к концу. Картинка одна на всех, рисуется растянутой
+const BEAM_L = 250, BEAM_H = 120; let beamC = null;
+function beamImg() {
+  if (beamC) return beamC; const c = beamC = cnv(BEAM_L, BEAM_H), g = c.getContext('2d'), I = g.createImageData(BEAM_L, BEAM_H), d = I.data;
+  for (let x = 0; x < BEAM_L; x++) for (let y = 0; y < BEAM_H; y++) {
+    const u = x / BEAM_L, w = 2.5 + x * 0.17, t = (y - BEAM_H / 2) / w, i = (y * BEAM_L + x) * 4;
+    d[i] = 255; d[i + 1] = 240; d[i + 2] = 200; d[i + 3] = 255 * Math.exp(-t * t * t * t * 0.9 - t * t * 0.5) * Math.min(1, 0.55 + x / 45) * (1 - u) ** 1.15 * (1 - 0.35 * u);
+  }
+  g.putImageData(I, 0, 0); return c;
+}
+// зовётся из renderLights дважды: сначала лучи прогоняют темноту (dark), потом сами светятся
+function chaseBeams(g, sx, sy, dark) {
+  const C = S.chase, im = beamImg(), a = S.ambient, was = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true;
+  const dot = (x, y, r, c, k) => { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(${c},${k})`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); };
+  for (const v of C.jeepOut ? C.veh : [C.J, ...C.veh]) {
+    if (v.boom) continue; const [lx, lh, k] = LAMPS[v.k], x = v.x - sx + lx, y = v.y - sy - lh, L = BEAM_L * k, H = BEAM_H * (v.k === 'moto' ? 0.72 : 1); if (x < -L || x > VW + 70) continue;
+    g.save(); g.translate(x, y); g.rotate(Math.atan2(lh * 0.9, L * 0.6) + clamp((v.vy || 0) / 260, -0.16, 0.16)); // луч ложится на дорогу и поворачивает вместе с машиной
+    g.globalAlpha = dark ? 1 : 0.16 + 0.34 * a; g.drawImage(im, 0, -H / 2, L, H); g.restore();
+    if (dark) { dot(x, y, 12, '0,0,0', 0.8); if (v !== C.J) dot(v.x - sx, v.y - sy - 14, VEH[v.k].h[0] + 22, '0,0,0', 0.5); } /* саму машину видно и ночью */ else { dot(x, y, 8, '255,244,215', 0.8); dot(x, y, 2.5, '255,255,245', 1); if (v.k !== 'moto' || v.spr === 'v_moto') dot(v.x - sx - VEH[v.k].h[0] + 1, y + 1, 6, '255,50,35', 0.55); } // стекло и красный огонёк сзади
+  }
+  g.globalAlpha = 1; g.imageSmoothingEnabled = was;
+}
+
+// ---------- Броневик ----------
+// выезжает после последней волны. Пулемёт его не берёт: Шмель суёт герою РПГ и подаёт ракеты, пока не будет двух попаданий. Башенка бьёт очередями
+const BRON = { rpgV: 290, far: 460, load: 2.8, give: 2.2, burst: 7, pause: 1.9, spread: 0.13, dmg: 0.5, dodge: 0.75 };
+function bareGun(w, aim, x, y) { const i = gunSprite(w, aim, Math.cos(aim) >= 0, DN); if (i) ctx.drawImage(i, half(x - i.width / DN / 2), half(y - i.height / DN / 2), i.width / DN, i.height / DN); } // ствол без рук
+function bronGo() {
+  const C = S.chase, v = C.bron = addVeh('bron', CH_X - VW * 0.62 - 90, CH_MID); C.rest = false; C.t = 1e9; C.rpgT = BRON.give; v.ramT = 9;
+  v.gunner = Object.assign(mkEnemy({ tx: 1, ty: 1, w: 'pkm' }, 'raid'), { car: v, aim: 0, cool: 1.5, burst: 0, acc: 1 }); v.gunner.weapon = { id: 'pkm', n: 1, mag: 100, mods: {} }; v.gunner.dmgMul *= BRON.dmg;
+  log('Шмель: «Броневик! Его пулемётом не взять! Под лавкой РПГ, держи, две ракеты он не переживёт!»', 'radio'); SFX.tone(440, 0.3, 0.08, 'square');
+}
+function chaseBron(dt) {
+  const C = S.chase, v = C.bron, p = S.player; rocketFly(dt); if (!v || v.out || p.dead) return;
+  if (C.rpgT > 0 && (C.rpgT -= dt) <= 0) { p.reload = 0; p.cool = 0.3; C.gun = { id: 'rpg', n: 1, mag: 1, mods: {} }; syncHand(); SFX.reload(); log('РПГ-7: ракета летит не сразу, бери упреждение', 'acc'); }
+  const g = v.gunner, V = VEH.bron; g.x = v.x + V.tur[0]; g.y = v.y - V.tur[1] + GUN_Y; if (v.stun > 0) { v.stun -= dt; return; }
+  turnTo(g, Math.atan2((g.low ? C.J.y - 6 : p.y - 8) - g.y + GUN_Y, (g.low ? C.J.x - 10 : p.x) - g.x), dt, 2.2); g.cool -= dt;
+  if (g.cool > 0 || v.x < S.cx - 10) return; const wd = WEAPONS.pkm; fire(g, g.aim, wd, BRON.spread);
+  if (++g.burst < BRON.burst) g.cool = wd.rate * 1.3; else { g.burst = 0; g.low = Math.random() < 0.5; g.cool = BRON.pause + Math.random(); }
+}
+function chaseRocket() {
+  const C = S.chase, p = S.player, a = p.aim; if (p.weapon.mag <= 0) return; p.weapon.mag = 0; C.rockets.push({ x: p.x + Math.cos(a) * 20, y: p.y - GUN_Y + Math.sin(a) * 20, a, left: BRON.far, t: 0 });
+  // увидел пуск — бросает машину вбок; дважды подряд не успевает, а сразу после рывка и на таране — лёгкая цель
+  const v = C.bron; if (v && !v.out && !v.ram && !(v.dodgeT > S.t) && Math.random() < BRON.dodge) { const s = v.y < CH_MID - 10 ? 1 : v.y > CH_MID + 10 ? -1 : Math.random() < .5 ? -1 : 1; v.dodgeT = S.t + 4; v.jukeT = 1.5; v.vy = s * 84; v.ty = s > 0 ? CH_BOT - 2 : CH_TOP + 2; v.t = Math.max(v.t, 1.2); S.bubbles.push({ c: C.driver, t: 1.2, text: pick(['В сторону пошёл!', 'Виляет! Бери упреждение!']) }); }
+  S.st.shots++; S.st.pellets++; gunSt('rpg').shots++; SFX.shot('toz'); SFX.noise(0.5, 1400, 0.35); S.shake = Math.min(6, S.shake + 3); kickCam(-Math.cos(a) * 4, -Math.sin(a) * 4); C.svy -= 60;
+  puff(p.x - Math.cos(a) * 14, p.y - 12 - Math.sin(a) * 14, 12, '#a9a69c', 3, 0.5, -Math.cos(a) * 60, 0.7);
+  p.reload = p.reloadDur = BRON.load; if (Math.random() < 0.6) S.bubbles.push({ c: C.driver, t: 1.5, text: pick(['Держи ещё одну!', 'Заряжай!', 'Лови ракету!']) });
+}
+function rocketFly(dt) {
+  const C = S.chase, v = C.bron, V = VEH.bron;
+  for (let i = C.rockets.length - 1; i >= 0; i--) {
+    const q = C.rockets[i]; q.t += dt; let d = Math.min(q.left, BRON.rpgV * Math.min(1, 0.5 + q.t * 2.5) * dt); q.left -= d;
+    for (; d > 0; d -= 4) { const s = Math.min(4, d); q.x += Math.cos(q.a) * s; q.y += Math.sin(q.a) * s; if (v && !v.out && Math.abs(q.x - v.x) < V.h[0] && q.y > v.y - V.h[1] - 6 && q.y < v.y) { q.hit = true; break; } }
+    S.parts.push({ k: 'puff', c: '#c9c4b8', a: 0.5, x: q.x, y: q.y, z: 0, dx: 0, dy: 0, up: 4, own: 0.3, t: 0.6, T: 0.6, r: 2 });
+    if (q.hit) { C.rockets.splice(i, 1); bronHit(q); } else if (q.left <= 0 || q.x < S.cx - 30 || q.y > CH_BOT + 40) { C.rockets.splice(i, 1); chaseBang(q.x, q.y); }
+  }
+}
+function bronHit(q) {
+  const C = S.chase, v = C.bron; v.hp--; S.hitT = 0.25; S.hitHead = false; S.st.hits++; gunSt('rpg').hits++; v.hitT = S.t;
+  for (let k = 0; k < 18; k++) S.parts.push({ k: 'spark', x: q.x, y: v.y, z: v.y - q.y, vx: (Math.random() - .5) * 220, vy: (Math.random() - .5) * 90, vz: 40 + Math.random() * 90, t: 0.8 });
+  if (v.hp > 0) { chaseBang(q.x, q.y); v.spr = VEH.bron.hurt; v.stun = 2.4; v.ram = false; v.vx = -420; v.vy += (Math.random() < .5 ? -1 : 1) * 60; v.dx = -VEH.bron.far - 220; v.t = 3.5; log('Шмель: «Есть! Дымит, но едет! Ещё одну туда же!»', 'radio'); return; }
+  S.kills++; S.slow = 0.5; wreck(v); for (const [dx, dy] of [[-26, -4], [24, -12]]) chaseBang(v.x + dx, v.y + dy);
+  C.gun = C.mg; C.mg.mag = 100; C.rockets = []; S.player.reload = 0; S.player.cool = 0.4; syncHand(); log('Шмель: «Горит, родимый! Становись обратно к пулемёту!»', 'radio');
+}
+// пуля о броню: искры и звон, урона нет
+function bronPing(b, y) {
+  const C = S.chase; metalHit(b, y); SFX.tone(1300, 0.05, 0.04, 'triangle', 700); C.bron.hitT = S.t;
+  if (!(C.pingT > S.t)) { C.pingT = S.t + 5; S.bubbles.push({ c: C.driver, t: 1.6, text: pick(['Пули его не берут!', 'Это броня, бей из РПГ!']) }); }
+}
+
 // мотор: низкая пила и шум дороги
 let humN = null;
 function chaseHum(on) {
@@ -366,4 +443,5 @@ function chaseTest() {
   writeSave = () => {}; SAVE = JSON.parse(JSON.stringify(SAVE)); SAVE.prologue = true; qState('ded').done.kira = 1; const k = qState('kira'); for (const q of QUESTS.kira) if (q.id === 'shmel') break; else k.done[q.id] = 1; Object.assign(k, { active: true, cur: 'shmel', prog: 0 });
   if (!SAVE.armor) SAVE.armor = { id: 'vest2', dur: ITEMS.vest2.dur }; SAVE.hp = maxHP(); S.jeepSnap = JSON.stringify(SAVE);
   chaseRun = { snap: S.jeepSnap, snap0: S.jeepSnap, st: JSON.stringify(S.st), kills: 0, timer: 600, t: 120, tod: 'сумерки', ambient: 0.3, rain: false, body: { food: 80, water: 80 } }; chaseGo();
+  if (/[?&]bron\b/.test(location.search)) { S.chase.wave = CH_WAVES.length - 1; S.chase.t = 1e9; } // &bron — сразу к броневику
 }

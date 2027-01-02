@@ -351,7 +351,7 @@ function updatePlayer(p, dt) {
   const wd = p.weapon && WEAPONS[p.weapon.id];
   if (S.kind === 'base') { updateRange(p, wd); updateBag(p, dt); }
   if (wd && mouse.down && !S.ui && !(S.train && S.train.out) && S.kind !== 'base' && p.cool <= 0 && p.reload <= 0 && !S.heal && (wd.auto || mouse.pressed)) {
-    if (p.weapon.id === 'flame') flFire(); else if (p.weapon.id === 'rpg') S.sn ? snRocket() : S.train ? trainShot() : S.grom ? gromRocket() : rpgFire(); else if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate + (S.rr ? Math.max(p.cool, -.02) : 0); }
+    if (p.weapon.id === 'flame') flFire(); else if (p.weapon.id === 'rpg') S.chase ? chaseRocket() : S.sn ? snRocket() : S.train ? trainShot() : S.grom ? gromRocket() : rpgFire(); else if (p.weapon.mag > 0) { fire(p, p.aim, wd, playerSpread(wd)); p.weapon.mag--; p.cool = wd.rate + (S.rr ? Math.max(p.cool, -.02) : 0); }
     else { SFX.dry(); p.cool = 0.3; startReload(p); }
   }
 }
@@ -2451,12 +2451,14 @@ function renderLights(sx, sy) {
       if (S.m.houses) houseLight(lctx, sx, sy, g, LEN, HALF);
     }
   } else if (S.m.houses) houseLight(lctx, sx, sy);
+  if (S.chase) chaseBeams(lctx, sx, sy, true);
   if (S.m.wagon) wagonFog(S.m.wagon, lctx, sx, sy); if (S.train) trainWallFog(lctx, sx, sy, true);
   lctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(lcv, 0, 0); stormFlash(bolt);
   ctx.globalCompositeOperation = 'lighter';
   for (const l of S.lights) if (vis(l)) { lightClip(ctx, l, sx, sy); hole(ctx, l.x - sx, l.y - sy, l.r * 0.7, 0.2 * (l.flick ? 0.8 + Math.random() * 0.4 : 1), l.c); ctx.restore(); }
   for (const q of S.parts) if (q.k === 'flash' && !(S.m.houses && roofed(q.x, q.y))) hole(ctx, q.x - sx, q.y - sy, q.lr * 0.75, 0.4, '255,180,80');
+  if (S.chase) chaseBeams(ctx, sx, sy);
   const lens = t => { hole(ctx, t.x, t.y, 7, 0.7, '255,244,215'); hole(ctx, t.x, t.y, 2, 1, '255,255,245'); };
   if (others.length) { ctx.globalAlpha = 0.2 + 0.3 * a; ctx.drawImage(acv, 0, 0); ctx.globalAlpha = 1; for (const t of others) if (t.lens) lens(t); }
   if (torch) { ctx.globalAlpha = 0.2 + 0.3 * a; ctx.drawImage(bcv, 0, 0); ctx.globalAlpha = 1; lens(torch); } // сам пучок и горящее стекло: днём бледнее
@@ -2588,7 +2590,7 @@ function updateHUD(it) {
   const gun = S.train && S.train.gun; $('gunN').textContent = gun ? 'Орудие' : w ? nameOf(w) : 'Без оружия';
   const gi = w && !gun ? iconOf(w) : ''; $('gunI').style.visibility = gun ? 'hidden' : ''; if ($('gunI').getAttribute('src') !== gi) $('gunI').setAttribute('src', gi);
   $('mag').textContent = w ? (p.reload > 0 ? '··' : inRange() ? rangeMag(w) : w.mag) : '-';
-  $('res').textContent = w ? (inRange() || gun ? '∞' : w && w.id === 'rpg' ? '0' : w && w.id === 'flame' ? '100' : w && (WEAPONS[w.id].belt || S.sn || S.rr || S.final && S.final.gun) ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
+  $('res').textContent = w ? (inRange() || gun ? '∞' : w && w.id === 'rpg' && !S.chase ? '0' : w && w.id === 'flame' ? '100' : w && (WEAPONS[w.id].belt || S.sn || S.rr || S.final && S.final.gun) ? '∞' : invCount(SAVE.backpack, ammoOf(w))) : '-';
   stationBar();
   const vt = panel && $('panel').querySelector('.vit'); if (vt) { const h = vitHTML(); if (vt.dataset.h !== h) { vt.innerHTML = h; vt.dataset.h = h; } }
   $('gunS').textContent = (gun ? 'Снаряды · ОДИН' : w ? `${ITEMS[ammoOf(w)].name} · ${WEAPONS[w.id].auto ? 'АВТО' : 'ОДИН'}` : '') + '';
