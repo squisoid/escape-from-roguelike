@@ -1820,7 +1820,7 @@ function act(a, ev) {
     case 'buy': dealTake(i); break;
     case 'sell': dealGive('stash', i); break;
     case 'sellbag': dealGive('bag', i); break;
-    case 'dgo': case 'dclear': case 'dside': case 'dto': case 'dpick': dealAct(k, v, ev ? ev.clientX : ptr.x, ev ? ev.clientY : ptr.y); break;
+    case 'dgo': case 'dclear': case 'dside': case 'dpick': dealAct(k, v, ev ? ev.clientX : ptr.x, ev ? ev.clientY : ptr.y); break;
     case 'cat': { const [loc, c] = v.split('-'); FILT[loc] = c; const e = $('panel').querySelector(`[data-sc=${loc}]`); if (e) e.scrollTop = 0; break; }
     case 'ttab': openTrader(v); return;
     case 'itab': openInv(v); return;
