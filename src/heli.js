@@ -8,6 +8,7 @@ const HL = {
   z: 58, z2: 40,      // высота полёта и высадки
   gun: 5, runDmg: 9, // урон пули носового пулемёта и урон прохода с пушкой
   dodge: [0.3, 0.45, 0.6], flare: [0.3, 0.4, 0.5], flareT: 1.8, flareCd: 9, // по фазам: шанс увернуться от ракеты и ответить ловушками; сколько горят и как часто
+  out: 340, // на сколько может вылететь за край карты
   rpgV: 390, rpgFar: 430, // скорость и дальность ракеты
   men: 2, menT: 30, menHp: 30, menAcc: 2.5, menDmg: 0.45, menSee: 150, dropDmg: 0.6, // солдаты с края карты: сколько в группе на средней, раз в сколько секунд, живы прежние или нет; слабее десанта: без брони, мажут, урон меньше (dropDmg — урон десанта); menSee — видят недалеко, чтобы не стреляли из-за кадра
   rpg: 1000, rpgT: 14, // урон попадания из гранатомёта; через сколько секунд ящик снова полон
@@ -124,7 +125,7 @@ function heliMoves(dt) {
   // сам по себе: меняет сторону, рыскает, то выше, то ниже
   if (H.mode === 'orbit' && (H.mvT -= dt) <= 0) { H.mvT = 0.9 + Math.random() * 1.3; const k = Math.random(); if (k < 0.35) H.spin *= -1; else if (k < 0.75) heliJink(0); H.zt = HL.z + (Math.random() - .5) * 44; }
   if (H.jk > 0 && ['orbit', 'gun', 'rocket'].includes(H.mode)) { if (H.jw > 0) H.jw -= dt; else { H.jk -= dt; H.vx += H.jx * dt; H.vy += H.jy * dt; } } else H.jk = 0;
-  H.x = clamp(H.x, 30, S.m.w * T - 30); H.y = clamp(H.y, 60, S.m.h * T + 30);
+  H.x = clamp(H.x, -HL.out, S.m.w * T + HL.out); /* за край карты вылетать можно: он в воздухе, а проход по прямой должен доходить до конца */ H.y = clamp(H.y, 60, S.m.h * T + 30);
   if (H.rpg && H.mode === 'orbit' && H.flCd <= 0 && !(H.flGo > 0) && Math.random() < dt * 0.12) H.flGo = 0.01; // увидел трубу — отстрелил заранее
   if (H.flGo > 0 && (H.flGo -= dt) <= 0) { H.flCd = HL.flareCd; H.flT = HL.flareT; H.flN = 14; H.flE = 0; heliSay('flare'); }
   if (H.flN > 0 && (H.flE -= dt) <= 0) { H.flE = 0.05; H.flN--; const s = H.flN % 2 ? 1 : -1; H.flares.push({ x: H.x - H.turn * 10, y: H.y - H.z + 6, vx: s * (60 + Math.random() * 90) + H.vx * 0.4, vy: -35 - Math.random() * 30, t: HL.flareT }); SFX.noise(0.12, 2600, 0.1 * hear(H.x, H.y, 900).v); }
@@ -283,16 +284,16 @@ function heliHit(b) {
 // подбит: крутится, теряет высоту и падает подальше от героя
 function heliDown() {
   const H = S.heli, p = S.player; H.flLamp.r = 0.01; Object.assign(H, { flares: [], flT: 0, mode: 'fall', t: 3.2, T: 3.2, zone: null, rockets: [], fires: [], z0: H.z, vz: 0 }); S.kills++; SAVE.kills++; gainExp(EXP.boss * 2); S.st.boss = H.bname;
-  let b = null, bd = -1; for (let i = 0; i < 25; i++) { const c = standNear(p, 120, 210); if (!c) break; const d = -Math.hypot(c.x - H.x, c.y - H.y); if (!b || d > bd) { b = c; bd = d; } } H.gx = b ? b.x : H.x; H.gy = b ? b.y : H.y;
+  let b = null, bd = -1; for (let i = 0; i < 25; i++) { const c = standNear(p, 120, 210); if (!c) break; const d = -Math.hypot(c.x - H.x, c.y - H.y); if (!b || d > bd) { b = c; bd = d; } } H.gx = b ? b.x : clamp(H.x, 60, S.m.w * T - 60); H.gy = b ? b.y : H.y; H.fv = Math.max(90, Math.hypot(H.gx - H.x, H.gy - H.y) / 2); // подбили за краем карты — успевает упасть на поле
   heliBang(H.x, H.y - H.z); radioCut(); log('Дед: «Падает! Падает, зараза! В сторону, Сокол!»', 'radio');
 }
 function heliBang(x, y) { S.shake = Math.min(8, S.shake + 5); S.flash = Math.min(0.3, S.flash + 0.1); SFX.boom(hear(x, y, 1200)); S.parts.push({ k: 'flash', cls: 'boom', lr: 150, x, y, t: 0.12, a: 0, z: 0 }); boomFx(x, y); }
 function heliFall(dt) {
-  const H = S.heli, k = 1 - Math.max(0, H.t) / H.T; heliFly(H, H.gx, H.gy, 90, dt, 2); H.z = H.z0 * (1 - k * k); H.turn = Math.cos(k * k * 26) * (H.dir || 1); H.tilt = Math.sin(k * 9) * 0.25 + k * 0.2; H.lamp.r = 0.01;
+  const H = S.heli, k = 1 - Math.max(0, H.t) / H.T; heliFly(H, H.gx, H.gy, H.fv, dt, 2); H.z = H.z0 * (1 - k * k); H.turn = Math.cos(k * k * 26) * (H.dir || 1); H.tilt = Math.sin(k * 9) * 0.25 + k * 0.2; H.lamp.r = 0.01;
   for (let i = 0; i < 2; i++) if (Math.random() < dt * 40) S.parts.push({ k: 'puff', c: Math.random() < .3 ? '#d8702a' : '#1a1b1d', a: 0.55, x: H.x + (Math.random() - .5) * 40, y: H.y, z: H.z + 10, dx: 0, dy: 0, up: 26, t: 1.3, T: 1.3, r: 5 });
   if (Math.random() < dt * 2.5) heliBang(H.x + (Math.random() - .5) * 60, H.y - H.z);
   if (H.t > 0) return;
-  H.mode = 'dead'; H.z = 0; for (const [a, b] of [[0, 0], [-34, 5], [32, -4]]) explode(H.x + a, H.y + b, H);
+  H.x = clamp(H.x, 60, S.m.w * T - 60); H.mode = 'dead'; H.z = 0; for (const [a, b] of [[0, 0], [-34, 5], [32, -4]]) explode(H.x + a, H.y + b, H);
   const m = S.m, tx = H.x / T | 0, ty = H.y / T | 0, p = S.player, o = { type: 'decor', spr: 'h_wreck', x: tx * T + 8, y: ty * T + 14, tx, ty, cells: 7 }; m.objs.push(o); H.wreck = o;
   for (let x = tx - 3; x <= tx + 3; x++) if (inb(m, x, ty) && !m.block[ty * m.w + x] && !(Math.abs(x * T + 8 - p.x) < 14 && Math.abs(ty * T + 10 - p.y) < 16)) m.block[ty * m.w + x] = 'o';
   for (const a of [-26, 22]) { const l = { x: o.x + a, y: o.y - 8, r: 80, c: '255,130,50', gy: o.y + 4, flick: true }; l.poly = lightPoly(l); S.lights.push(l); }
