@@ -157,7 +157,7 @@ function scatterTrees(m, r, n, ok) {
 // Задание «Жетоны»: место пролога, каким его находят потом. Карта пролога, продлённая на запад по дороге: там грузовик колонны, до которого в прологе не дойти
 function buildConvoy(seed) {
   const D = 28, p = buildPrologue(), m = newMap(p.w + D, p.h, '"'), r = R(seed), W = m.w, L = QUEST_PLACES.convoy;
-  Object.assign(m, { name: L.name, seed: p.seed, danger: L.danger, rain: r() < .5, ambient: r() < .5 ? 0.2 : 0.48 }); m.tod = m.ambient < .3 ? 'день' : 'сумерки';
+  Object.assign(m, { name: L.name, seed: p.seed, danger: L.danger, rain: r() < .5, ambient: r() < .5 ? 0.2 : 0.48 }); m.tod = m.ambient < .3 ? 'день' : 'сумерки'; m.sun = true;
   for (let i = 0; i < 22; i++) fill(m, r() * D | 0, r() * m.h | 0, 2 + r() * 5 | 0, 2 + r() * 4 | 0, ',');
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { m.ground[y * W + x + D] = p.ground[y * p.w + x]; m.block[y * W + x + D] = p.block[y * p.w + x]; }
   const mv = o => { o.x += D * T; o.tx += D; return o; };
@@ -415,7 +415,7 @@ const GEN = {
 function tryRaid(loc, seed, story, pmc) {
   const L = LOCATIONS[loc], G = GEN[loc], r = R(seed), W = 84, H = 60;
   const m = newMap(W, H, G.ground); m.name = L.name; m.seed = seed;
-  const tod = r(); m.ambient = tod < .35 ? 0.18 : tod < .7 ? 0.48 : 0.72; m.tod = tod < .35 ? 'день' : tod < .7 ? 'сумерки' : 'ночь'; m.rain = r() < .4;
+  const tod = r(); m.ambient = tod < .35 ? 0.18 : tod < .7 ? 0.48 : 0.72; m.tod = tod < .35 ? 'день' : tod < .7 ? 'сумерки' : 'ночь'; m.sun = true; m.rain = r() < .4;
   for (let i = 0; i < 60; i++) fill(m, r() * W | 0, r() * H | 0, 2 + r() * 6 | 0, 2 + r() * 5 | 0, G.patches[r() * G.patches.length | 0]);
   const occ = new Uint8Array(W * H), mark = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(m, i, j)) occ[j * W + i] = 1; };
   const free = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (!inb(m, i, j) || occ[j * W + i] || m.block[j * W + i]) return false; return true; };
