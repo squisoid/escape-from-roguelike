@@ -259,6 +259,7 @@ function vnoise(x, y) {
   const s = t => t * t * (3 - 2 * t), u = s(xf), w = s(yf);
   return (v(xi, yi) * (1 - u) + v(xi + 1, yi) * u) * (1 - w) + (v(xi, yi + 1) * (1 - u) + v(xi + 1, yi + 1) * u) * w;
 }
+function wallFoot(g, m, tx, ty) { const b = m.block[ty * m.w + tx]; if (b && b !== 'o' && b !== 'low' && b !== 'fence' && b !== 'water' && ty < m.h - 1 && !m.block[(ty + 1) * m.w + tx]) P(g, 'rgba(0,0,0,.3)', tx * T + 3, (ty + 1) * T, T, 4); }
 function renderGround(m, seed) {
   const hd = !m.paint && worldReady() ? 2 : 1, W = m.w * T, H = m.h * T; let c = cnv(W * hd, H * hd), g = c.getContext('2d'); const img = g.createImageData(W * hd, H * hd), a = img.data, r = R(seed), jk = m.paint ? 0 : 0.45; // на базе границы полов ровные
   if (hd > 1) groundHD(m, seed, a, W * hd); // рейд: нарисованная земля
@@ -313,10 +314,7 @@ function renderGround(m, seed) {
   // тени от блоков
   if (m.houses) houseShade(g, m);
   if (hd > 1) blockShade(g, m);
-  else for (let ty = 0; ty < m.h - 1; ty++) for (let tx = 0; tx < m.w; tx++) {
-    const b = m.block[ty * m.w + tx];
-    if (b && b !== 'o' && b !== 'low' && b !== 'fence' && b !== 'water' && !m.block[(ty + 1) * m.w + tx]) P(g, 'rgba(0,0,0,.3)', tx * T + 3, (ty + 1) * T, T, 4);
-  }
+  else { keepBare(g, m); for (let ty = 0; ty < m.h - 1; ty++) for (let tx = 0; tx < m.w; tx++) wallFoot(g, m, tx, ty); }
   return c;
 }
 // постоянная лужа крови на земле

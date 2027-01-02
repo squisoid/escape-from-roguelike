@@ -24,7 +24,8 @@ function questWhere(q) {
   if (L) return placeHTML(L, G.night ? 'ночью' : '');
   if (G.type === 'fetch') return '<b>Любая</b> <span>вещи отдать на базе</span>';
   if (G.type === 'final') return '<b>Мост</b> <span>отдельная вылазка</span>';
-  if (G.type === 'train') return '<b>Железная дорога</b> <span>отдельная вылазка</span>'; if (G.type === 'captive') return '<b>Отделение у трассы</b> <span>отдельная вылазка</span>';
+  if (G.type === 'sniper') return '<b>Промзона</b> <span>отдельная вылазка</span>';
+  if (G.type === 'grom') return '<b>Проспект</b> <span>отдельная вылазка</span>'; if (G.type === 'train') return '<b>Железная дорога</b> <span>отдельная вылазка</span>'; if (G.type === 'captive') return '<b>Отделение у трассы</b> <span>отдельная вылазка</span>';
   return '<b>База</b>';
 }
 const rewardHTML = r => (r.money ? `<span class="qpay">${r.money} ₽</span>` : '') + (r.items || []).map(([id, n]) => { const it = Object.assign({ id, n }, rewardExtra(id)); return `<span class="qit t-${ITEMS[id].type}" data-t="${esc(tipHTML(it))}"><img src="${iconOf(it)}"${isHD(id) ? ' class="hd"' : ''}><span>${ITEMS[id].name}${n > 1 ? ` <b>x${n}</b>` : ''}</span></span>`; }).join('');
