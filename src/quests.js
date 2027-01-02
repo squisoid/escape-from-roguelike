@@ -47,8 +47,8 @@ const QUESTS = {
       done: 'Значит, всё. Он ведь меня когда-то в сержанты произвёл… Забирай автомат, заслужил. Но кейс его ещё там.' },
     { id: 'falcon', name: 'Последний рейс', text: 'Полковника больше нет, но кейс ещё на базе: лежит в сейфе у него в кабинете. Это наш билет отсюда. Забери кейс и уходи живым. И сразу ко мне.', goal: { type: 'story', k: 2 }, reward: { money: 10000, items: [['vest3', 1], ['svd', 1]] },
       done: 'Вот он, твой тёзка. И наш билет. За эти документы штаб отдаст что угодно. Теперь торговаться будем мы! Броня и винтовка твои, лучшее, что у меня было.' },
-    { id: 'signal', name: 'Условный знак', text: 'Штаб готов говорить о кейсе. Их катер подойдёт к Порту ночью и будет ждать знака: три огня на причалах. Зажги их. Только огонь увидят не одни они.', give: 'Факелы в схроне.',
-      goal: { type: 'do', loc: 'port', n: 3, night: true, text: 'Зажечь сигнальные огни', step: { spr: 'q_fire', after: 'q_fire_on', act: 'Зажечь огонь', work: 'Разжигаю…', t: 4, item: 'qflare', on: 'shore', loud: 380, wave: 1, light: '255,120,60' } }, reward: { money: 12000, items: [['helm4', 1], ['a762bp', 60]] },
+    { id: 'signal', name: 'Условный знак', text: 'Штаб готов говорить о кейсе. Их катер подойдёт к Порту ночью и будет ждать знака: три огня на причалах. Там старые маяки, лампы в них давно сгорели. Зажги их факелами. Только огонь увидят не одни они.', give: 'Факелы в схроне.',
+      goal: { type: 'do', loc: 'port', n: 3, night: true, text: 'Зажечь сигнальные маяки', step: { spr: 'q_buoy', after: 'q_buoy_fire', act: 'Зажечь маяк', work: 'Разжигаю…', t: 4, item: 'qflare', on: 'shore', loud: 380, wave: 1, light: '255,120,60' } }, reward: { money: 12000, items: [['helm4', 1], ['a762bp', 60]] },
       done: 'Видел? С моря три раза мигнули. Придут говорить, и говорить будут с нами. Садись, Сокол, сегодня чай наливаю я.' },
   ],
   trader: [
@@ -386,7 +386,8 @@ function wallSpot(m, x, y, on) {
   }
   return !m.objs.some(o => (o.type === 'tree' || o.type === 'lamp') && Math.abs(o.tx - x) < 4 && o.ty >= y && o.ty < y + 6);
 }
-const Q_OUT = /^q_(tap|ant|radio|jam|fire)/; // столб связи, антенна, мачта и сигнальный огонь — только под открытым небом
+const Q_OUT = /^q_(tap|ant|radio|jam)/; // столб связи, антенна и мачта — только под открытым небом
+const BUOY_Y = 58; // высота стекла маяка над землёй
 function questSpots(n, on, from, out) {
   const m = S.m, W = m.w, sx = m.start.x / T | 0, sy = m.start.y / T | 0, seen = reach(m, sx, sy), K = m.lockedRoom, C = [];
   for (let y = 2; y < m.h - 2; y++) for (let x = 2; x < W - 2; x++) {
@@ -500,7 +501,7 @@ function questUse(o) {
   S.search = { t: 0, dur: s.t, label: s.work, done: () => {
     if (s.item && !invTake(SAVE.backpack, s.item, 1)) return;
     if (s.after) o.spr = s.after; o.interact = null; SFX.reload();
-    if (s.light) { const l = { x: o.x, y: Math.max(o.y - 10, o.ty * T + 2), r: 74, c: s.light, gy: o.y, flick: /fire/.test(s.after) }; l.poly = lightPoly(l); S.lights.push(l); }
+    if (s.light) { const l = { x: o.x, y: Math.max(o.y - 10, o.ty * T + 2), r: 74, c: s.light, gy: o.y, flick: /fire/.test(s.after) }; l.poly = lightPoly(l); S.lights.push(l); if (s.after === 'q_buoy_fire') { const f = { ...l, y: o.y - BUOY_Y, gy: o.y - BUOY_Y, r: 34 }; f.poly = lightPoly(f); S.lights.push(f); } }
     if (s.loud) alertEnemies(o.x, o.y, s.loud);
     if (s.boom) { S.nades.push({ x: o.x, y: o.y, vx: 0, vy: 0, z: 0, vz: 0, fuse: s.boom, own: S.player, quest: o }); log(`Фитиль горит, ${s.boom} секунд. Отбегай!`, 'red'); }
     if (s.say) log(s.say, 'radio');
