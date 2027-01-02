@@ -118,7 +118,7 @@ const touchPause = () => { if (!TOUCH) return false; const [w, h] = touchSize();
 const touchCross = () => !TOUCH || !!TC.R || !!(TC.N && stickVec(TC.N).d > 14); // показывать ли прицел
 
 // на телефоне листаются сами колонки окна: запомнить прокрутку до перерисовки и вернуть после
-const TSCR = '.cols, .cols > div, .rd';
+const TSCR = '.cols, .cols > div, .rd, .dls';
 function touchScroll(P) {
   if (!TOUCH) return () => {};
   const key = () => S.ui && S.ui.kind + (S.ui.id || '') + (S.ui.tab || ''), k = key(), at = P.dataset.k === k ? [...P.querySelectorAll(TSCR)].map(e => [e.scrollLeft, e.scrollTop]) : [];

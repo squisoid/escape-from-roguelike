@@ -295,6 +295,17 @@
   .rcall.mini + .cols { margin-top: 12px; } @media (max-width: 1199px) { #panel.w3:has(.trade) { --c: 32px; } }
   .cols.trade { grid-template-columns: auto auto auto; } .cols.trade .sc { --lim: max(220px, calc(88vh - 325px)); } .sc[data-sc=shop] { padding-right: 12px; } .cols.trade .sc[data-sc=bag] { --lim: max(130px, calc(88vh - 505px)); padding-right: 12px; } .ph .money { margin: 0 14px 0 auto; }
   .trade > .mine { width: calc(6 * var(--c) + 14px); } .trade .hd2 { flex-wrap: wrap; } .trade > .mine .hd2 { gap: 2px 8px; } .cols .other .hd2 { width: 0; min-width: 100%; box-sizing: border-box; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; } .doll.mini { margin-bottom: 12px; } .tagged:not(.big) .n { left: 1px; bottom: 13px; padding: 0 2px; background: #0c0d0bcc; } .sc h4 { margin: 8px 0 4px; font-size: 12px; font-weight: 400; color: var(--dim); } .sc h4:first-child { margin-top: 0; } .sc > p { width: 0; min-width: 100%; }
+  /* торговля: свои вещи | стол сделки | товары (src/trade.js). Стол не растягивает окно: его содержимое листается */
+  .desk > .own { width: calc(10 * var(--c) + 27px); } .desk > .own > .hd2 { margin-right: 12px !important; } .desk .onme { display: grid; grid-template-columns: minmax(0, 1fr) calc(6 * var(--c) + 15px); gap: 10px; } .desk .onme > div { min-width: 0; } .desk .onme .doll { grid-template-columns: minmax(0, 1fr); grid-template-areas: "weapon" "sling" "pistol" "helmet" "armor" "pack"; align-content: start; } .cols.desk .sc[data-sc=bag] { --lim: max(220px, calc(88vh - 305px)); }
+  .mtabs { display: flex; gap: 2px; margin: 0 12px 10px 0; } .mtabs button { flex: 1; margin: 0; padding: 7px 6px; font: 13px 'PT Mono', monospace; color: var(--dim); background: #1b1d18; border: 1px solid #3a3b31; box-shadow: none; } .mtabs button.on { color: var(--acc); border-color: var(--acc); background: #2c2d24; } .mtabs small { color: inherit; opacity: .8; }
+  .deal { position: relative; width: 320px; background: #191a15; border: 1px solid #4a4a3a; min-height: 300px; } .din { position: absolute; inset: 0; padding: 8px 10px 10px; display: flex; flex-direction: column; } .deal .hd2 { justify-content: space-between; } .deal.over { outline-offset: -2px; }
+  .dls { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; } .dls section { flex: 0 1 auto; min-height: 74px; display: flex; flex-direction: column; } .dls h4 { display: flex; justify-content: space-between; flex: none; margin: 0 0 5px; padding-bottom: 3px; font-size: 13px; font-weight: 400; color: var(--dim); border-bottom: 1px solid var(--line); } .dls h4 b { color: var(--acc); font-weight: 400; } .cols.desk .dls .sc { max-height: none; min-height: 0; margin: 0; padding: 0 2px 0 0; } #panel .dh { margin: 8px 0; font-size: 13px; color: var(--dim); }
+  .dr { --t: #55533f; display: grid; grid-template-columns: 50px minmax(0, 1fr) auto 24px; grid-template-areas: "i n n x" "i q p p"; gap: 1px 8px; align-items: center; margin-bottom: 4px; padding: 4px 4px 4px 6px; background: #1f211b; border: 1px solid #3a3b31; border-left: 3px solid var(--t); } .dr:hover { border-color: var(--acc); }
+  .di { grid-area: i; width: 50px; height: 40px; } .di img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; } .di img.hd { image-rendering: auto; }
+  .dn { grid-area: n; font-size: 12px; line-height: 1.2; } .dn b { font-weight: 400; } .dn small { display: block; font-size: 10px; color: var(--dim); } .dn small.bad { color: #ff8070; } .dq { grid-area: q; display: flex; gap: 2px; } .dp { grid-area: p; text-align: right; font-size: 13px; color: var(--acc); white-space: nowrap; padding-right: 4px; }
+  .dq button, .dx, .dto button { margin: 0; padding: 0 6px; min-width: 24px; height: 22px; font: 13px 'PT Mono', monospace; color: var(--ink); background: #2c2d24; border: 1px solid #45463a; box-shadow: none; } .dq .q { min-width: 40px; color: #ffd36a; } .dq button:disabled { opacity: .35; } .dx { grid-area: x; padding: 0; background: none; border: 0; color: var(--dim); } .dx:hover { color: #ff8070; }
+  .dft { flex: none; padding-top: 8px; } #panel .dft p { margin: 6px 0; font-size: 13px; } .dto { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--dim); } .dto span { flex: 1; } .dto button { font-size: 12px; color: var(--dim); } .dto .on { color: var(--acc); border-color: var(--acc); } .dft .dgo { width: 100%; margin: 0; padding: 12px 6px; } .dgo:disabled { opacity: .45; }
+  .ti.ont, .slot.ont { outline: 2px solid var(--acc); outline-offset: -2px; } .ti.ont::after, .slot.ont::after { content: '✓'; position: absolute; right: 0; top: 0; width: 14px; height: 14px; font: 11px/14px 'PT Mono', monospace; text-align: center; color: #14150f; background: var(--acc); } .ti.gone > *, .slot.ont > * { opacity: .4; }
   .cols.prep { grid-template-columns: minmax(0, 480px) auto auto; } .cols.prep .sc[data-sc=stash] { --lim: max(220px, calc(88vh - 230px)); } .cols.prep .sc[data-sc=bag] { --lim: max(130px, calc(88vh - 410px)); }
   .cats { display: flex; gap: 2px; margin: 0 0 8px; max-width: calc(100% - 12px); } .cats button { flex: 1 1 0; min-width: 0; height: 30px; margin: 0; padding: 2px; display: flex; align-items: center; justify-content: center; font: 11px 'PT Mono', monospace; color: var(--dim); background: #1b1d18; border: 1px solid #3a3b31; box-shadow: none; }
   .cats img { max-width: 100%; width: 24px; height: 22px; image-rendering: pixelated; } .cats img.hd { width: 100%; image-rendering: auto; } .cats .none { opacity: .35; } .cats .on { color: var(--acc); border-color: var(--acc); background: #2c2d24; }
@@ -396,7 +407,7 @@
   .qdays { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; } .qdays .qc { display: flex; flex-direction: column; margin: 0; } .qdays .qh b { font-size: 15px; } .qdays .qr { grid-template-columns: 62px minmax(0, 1fr); gap: 8px; padding: 8px 10px; } .qdays .qr li { font-size: 14px; } .qdays .task { flex: 1; } .qdays .danger + small { display: none; } .qdays .qc > button { margin: 8px 10px 2px; }
   .lqi { margin: 8px 0 12px; } .lqi p { margin: 0 0 5px !important; } .lqi li { font-size: 14px; } .lqr { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; } .lqr .qpay, .lqr .qit { min-height: 26px; padding: 0 7px; font-size: 12px; } .lqr .qit img { width: 24px; height: 20px; }
 </style>
-<link rel="stylesheet" href="src/touch.css?v=351">
+<link rel="stylesheet" href="src/touch.css?v=352">
 </head>
 <body>
 <canvas id="c" width="480" height="270"></canvas>
@@ -425,40 +436,41 @@
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
 <script>/* копия сохранения до нового порядка заданий (PR 120): если что-то пропадёт, её можно вернуть */ { const s = localStorage.getItem('efr-save'), k = 'efr-save-before-120'; if (s && !localStorage.getItem(k)) localStorage.setItem(k, s); }</script>
-<script src="src/touch.js?v=351"></script>
-<script src="src/uiscale.js?v=351"></script>
-<script src="src/data.js?v=351"></script>
-<script src="src/grid.js?v=351"></script>
-<script src="src/art.js?v=351"></script>
-<script src="src/world.js?v=351"></script>
-<script src="src/sites.js?v=351"></script>
-<script src="src/base.js?v=351"></script>
-<script src="src/world-art.js?v=351"></script>
-<script src="src/houses.js?v=351"></script>
-<script src="src/props.js?v=351"></script>
-<script src="src/voice.js?v=351"></script>
-<script src="src/music.js?v=351"></script>
-<script src="src/comics.js?v=351"></script>
-<script src="src/quests.js?v=351"></script>
-<script src="src/questcard.js?v=351"></script>
-<script src="src/siege.js?v=351"></script>
-<script src="src/final.js?v=351"></script>
-<script src="src/chase.js?v=351"></script>
-<script src="src/heli.js?v=351"></script>
-<script src="src/train.js?v=351"></script>
-<script src="src/captive.js?v=351"></script>
-<script src="src/sniper.js?v=351"></script>
-<script src="src/grom.js?v=351"></script>
-<script src="src/wardrobe.js?v=351"></script>
-<script src="src/album.js?v=351"></script>
-<script src="src/testsave.js?v=351"></script>
-<script src="src/station.js?v=351"></script>
-<script src="src/folk.js?v=351"></script>
-<script src="src/sfx-data.js?v=351"></script>
-<script src="src/sfx.js?v=351"></script>
-<script src="src/impact.js?v=351"></script>
-<script src="src/tutorial.js?v=351"></script>
-<script src="src/storm.js?v=351"></script>
-<script src="src/game.js?v=351"></script>
+<script src="src/touch.js?v=352"></script>
+<script src="src/uiscale.js?v=352"></script>
+<script src="src/data.js?v=352"></script>
+<script src="src/grid.js?v=352"></script>
+<script src="src/art.js?v=352"></script>
+<script src="src/world.js?v=352"></script>
+<script src="src/sites.js?v=352"></script>
+<script src="src/base.js?v=352"></script>
+<script src="src/world-art.js?v=352"></script>
+<script src="src/houses.js?v=352"></script>
+<script src="src/props.js?v=352"></script>
+<script src="src/voice.js?v=352"></script>
+<script src="src/music.js?v=352"></script>
+<script src="src/comics.js?v=352"></script>
+<script src="src/quests.js?v=352"></script>
+<script src="src/questcard.js?v=352"></script>
+<script src="src/siege.js?v=352"></script>
+<script src="src/final.js?v=352"></script>
+<script src="src/chase.js?v=352"></script>
+<script src="src/heli.js?v=352"></script>
+<script src="src/train.js?v=352"></script>
+<script src="src/captive.js?v=352"></script>
+<script src="src/sniper.js?v=352"></script>
+<script src="src/grom.js?v=352"></script>
+<script src="src/wardrobe.js?v=352"></script>
+<script src="src/album.js?v=352"></script>
+<script src="src/testsave.js?v=352"></script>
+<script src="src/station.js?v=352"></script>
+<script src="src/folk.js?v=352"></script>
+<script src="src/sfx-data.js?v=352"></script>
+<script src="src/sfx.js?v=352"></script>
+<script src="src/impact.js?v=352"></script>
+<script src="src/tutorial.js?v=352"></script>
+<script src="src/storm.js?v=352"></script>
+<script src="src/trade.js?v=352"></script>
+<script src="src/game.js?v=352"></script>
 </body>
 </html>

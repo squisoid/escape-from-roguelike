@@ -1212,7 +1212,7 @@ function dollHTML(mini) {
   const slot = (s, label, key) => {
     const o = SAVE[s], I = o && ITEMS[o.id], gun = GUN_SLOTS.includes(s), wear = WORN[s] && o ? clamp(o.dur / I.dur * 100, 0, 100) : null;
     const info = !o ? '' : gun ? `${o.mag}/${magOf(o)}` : WORN[s] ? `${Math.ceil(o.dur)}/${I.dur}` : `+${I.slots} ячеек`;
-    return `<div class="slot s-${s}${gun ? ' gun' : ''}${o ? '' : ' none'}${gun && o && SAVE.hand === s ? ' hand' : ''}" data-drop="slot:${s}" ${o ? `data-a="unequip:${s}" data-src="slot:${s}|0" data-t="${esc(tipHTML(Object.assign({ n: 1 }, o)) + (mini && S.ui.kind === 'trader' ? `<p>Продать: ${sellPrice(Object.assign({ n: 1 }, o))} ₽ — перетащи в товары</p>` : ''))}"` : ''}><small>${label}${key ? ` <kbd>${key}</kbd>` : ''}${gun && o && SAVE.hand === s ? '<em>в руках</em>' : ''}</small>`
+    return `<div class="slot s-${s}${gun ? ' gun' : ''}${o ? '' : ' none'}${gun && o && SAVE.hand === s ? ' hand' : ''}${o && onTable('give', o) ? ' ont' : ''}" data-drop="slot:${s}" ${o ? `data-a="unequip:${s}" data-src="slot:${s}|0" data-t="${esc(tipHTML(Object.assign({ n: 1 }, o)) + (mini && S.ui.kind === 'trader' ? `<p>Продать: ${sellPrice(Object.assign({ n: 1 }, o))} ₽</p>` : ''))}"` : ''}><small>${label}${key ? ` <kbd>${key}</kbd>` : ''}${gun && o && SAVE.hand === s ? '<em>в руках</em>' : ''}</small>`
       + (o ? `<img src="${iconOf(o)}" draggable="false"${isHD(o.id) ? ' class="hd"' : ''}><div class="si"><span>${shortName(o)}</span><b>${info}</b></div>` : '<span class="dim">пусто</span>')
       + (wear == null ? '' : `<span class="dur${wear < 30 ? ' low' : ''}"><i style="width:${wear}%"></i></span>`)
       + (gun && o ? `<div class="mods">${WEAPONS[o.id].slots.map(sl => { const m = o.mods && o.mods[sl]; return m
@@ -1230,18 +1230,18 @@ function showPanel(fn, wide) { panel = fn; $('panel').classList.remove('hidden')
 function refreshPanel() {
   if (!panel) return;
   const P = $('panel'), at = {}; P.querySelectorAll('[data-sc]').forEach(e => at[e.dataset.sc] = e.scrollTop); const back = touchScroll(P); // прокрутка сеток переживает перерисовку
-  P.innerHTML = forTouch(panel()); P.querySelectorAll('[data-sc]').forEach(e => { if (at[e.dataset.sc]) e.scrollTop = at[e.dataset.sc]; }); back();
+  P.innerHTML = forTouch(panel()); P.querySelectorAll('[data-sc]').forEach(e => { if (at[e.dataset.sc]) e.scrollTop = at[e.dataset.sc]; }); back(); dealSee();
   typeIn(P); if (drag && drag.el) dragShow();
 }
 function closePanel() {
   closeMenu(); dragEnd();
   const c = S && S.ui && S.ui.cont;
   if (c && c.type === 'pile' && !c.items.length) S.conts.splice(S.conts.indexOf(c), 1);
-  panel = null; if (S) S.ui = null; $('panel').classList.add('hidden'); $('tip').classList.add('hidden'); FILT.stash = FILT.shop = 'all';
+  panel = null; if (S) S.ui = null; $('panel').classList.add('hidden'); $('tip').classList.add('hidden'); FILT.stash = FILT.shop = 'all'; dealClear();
 }
 
 // ---------- Перемещение предметов ----------
-function invOf(loc) { return loc === 'bag' ? SAVE.backpack : loc === 'stash' ? SAVE.stash : loc === 'shop' ? SHOP : loc === 'cont' ? S.ui && S.ui.cont && S.ui.cont.items : null; }
+function invOf(loc) { return loc === 'bag' ? SAVE.backpack : loc === 'stash' ? SAVE.stash : loc === 'shop' ? SHOP : loc === 'give' || loc === 'take' ? DEAL[loc] : loc === 'cont' ? S.ui && S.ui.cont && S.ui.cont.items : null; }
 const capFor = inv => inv === SAVE.backpack ? bagSlots() : inv === SAVE.stash ? stashSlots() : NO_CAP;
 function capOf(loc) { return loc === 'bag' ? bagSlots() : loc === 'stash' ? stashSlots() : NO_CAP; }
 // выброшенное ложится кучей у ног — её можно залутать снова
@@ -1295,46 +1295,18 @@ function detachMod(v, sl2) {
 const stockLeft = id => STOCK[id] ? Math.max(0, STOCK[id] - ((SAVE.sold || {})[id] || 0)) : Infinity;
 const soldOut = id => stockLeft(id) <= 0;
 const buyCost = it => buyPrice(it.id) * it.n;
-// почему товар нельзя купить; пусто — можно
-const buyBlock = it => shopLocked(it.id) || (soldOut(it.id) ? 'Нет в наличии — завезут после следующего рейда' : (SAVE.money || 0) < buyCost(it) ? 'Не хватает денег' : '');
-function buy(it, at, loc = 'stash', wear) { // loc — куда: схрон или рюкзак, wear — надеть, если слот свободен
-  const why = buyBlock(it), I = ITEMS[it.id], cost = buyCost(it), cap = capOf(loc), inv = invOf(loc); if (why) { log(why, 'red'); return; }
-  const s = wear && freeSlot(it);
-  if (s) equip(it, inv, s);
-  else if (at) { if (!putItem(inv, Object.assign({ id: it.id, n: it.n }, ex(it)), cap, at)) { noRoom(it, loc); return; } }
-  else {
-    const was = inv.map(o => Object.assign({}, o)); // влезла только часть — вернуть как было
-    if (invAdd(inv, it.id, it.n, cap, ex(it)) < it.n) { inv.splice(0, inv.length, ...was); noRoom(it, loc); return; }
-  }
-  SAVE.money -= cost; if (STOCK[it.id]) { SAVE.sold = SAVE.sold || {}; SAVE.sold[it.id] = (SAVE.sold[it.id] || 0) + 1; }
-  writeSave(); SFX.pick(); log(`Куплено: ${I.name} x${it.n}`);
-}
-// src — схрон, рюкзак или надетая вещь (slot:…)
-function sell(src, i) {
-  const slot = src.startsWith('slot:') && src.slice(5), it = slot ? SAVE[slot] && Object.assign({ n: 1 }, SAVE[slot]) : invOf(src)[i]; if (!it) return;
-  if (ITEMS[it.id].type === 'quest') { log('Это вещь для задания, она ещё нужна', 'red'); return; }
-  if (tuned(it) && !confirm(`Продать ${nameOf(it)}? Работа Кузьмича пропадёт вместе со стволом.`)) return;
-  if (slot === 'pack' && !packOff(false)) return;
-  const got = sellPrice(it); if (slot) { SAVE[slot] = null; syncHand(); } else invOf(src).splice(i, 1);
-  SAVE.money = (SAVE.money || 0) + got; writeSave(); SFX.pick(); log(`Продано: ${ITEMS[it.id].name} x${it.n} за ${got} ₽`);
-}
 function noRoom(it, loc) { const [w, h] = sizeOf(it, 0); log(`${loc === 'stash' ? 'В схроне' : 'В рюкзаке'} нет места${w * h > 1 ? ` ${w}×${h}` : ''}: ${ITEMS[it.id].name}`, 'red'); }
 // предмет, на который указывает ячейка сетки
 const itemAt = (inv, x, y) => inv.findIndex(o => { const [w, h] = sizeOf(o); return x >= o.x && x < o.x + w && y >= o.y && y < o.y + h; });
 // что будет, если отпустить предмет it из src над сеткой loc: at — левый верхний угол и поворот, cx/cy — ячейка под курсором
 function dropPlan(it, src, loc, at, cx, cy) {
   const inv = invOf(loc), W = gridW(inv), T = ITEMS[it.id], k = itemAt(inv, cx, cy), o = inv[k];
-  if (src === 'shop') { // покупка: на свободное место или в неполную стопку
-    if (buyBlock(it)) return { ok: false };
-    if (o) return o.id === it.id && o.n + it.n <= T.stack ? { ok: true, merge: o } : { ok: false };
-  }
   if (o && o !== it) {
     if (WEAPONS[o.id] && (T.type === 'mod' ? modFits(o.id, it.id) : T.type === 'ammo' && calOf(it.id) === WEAPONS[o.id].ammo)) return { ok: true, load: k };
     if (o.id === it.id && T.stack > 1 && o.n < T.stack) return { ok: true, merge: o };
   }
   const cap = capOf(loc), occ = tidy(inv, cap, W, it).occ;
   if (cellsFree(occ, W, cap, at.x, at.y, ...sizeOf(it, at.r))) return { ok: true };
-  if (src === 'shop') return { ok: false };
   const from = invOf(src), hit = o && o !== it;
   if (!from) return hit && fitsSlot(o, src.slice(5)) && wornFits(it, inv, o, cap) ? { ok: true, wear: k } : { ok: false, why: !hit ? '' : fitsSlot(o, src.slice(5)) ? `Нет места, чтобы снять ${T.name}` : `${ITEMS[o.id].name} сюда не надеть` }; // надетое — на вещь для того же слота
   // место занято — поменять местами. На крупную вещь ложимся в её угол, на мелкую — как держим
@@ -1354,7 +1326,6 @@ const SLOT_FOR = { weapon: 'основное оружие', sling: 'длинно
 function slotPlan(it, src, s) {
   const o = SAVE[s], T = ITEMS[it.id].type, N = ITEMS[it.id].name, no = why => ({ ok: false, why });
   if (src === 'slot:' + s) return { ok: true };
-  if (src === 'shop') return no('Сначала купи: перетащи в схрон или рюкзак');
   if (o && WEAPONS[o.id] && T === 'mod') return modFits(o.id, it.id) ? { ok: true, why: 'Поставить на ' + ITEMS[o.id].name } : no(`Не ставится на ${ITEMS[o.id].name}`);
   if (o && WEAPONS[o.id] && T === 'ammo') return calOf(it.id) === WEAPONS[o.id].ammo ? { ok: true, why: 'Зарядить ' + ITEMS[o.id].name } : no(`Не те патроны для ${ITEMS[o.id].name}`);
   if (!fitsSlot(it, s) || (src.startsWith('slot:') && !LONG_SLOTS.includes(src.slice(5)))) return no(`Здесь только ${SLOT_FOR[s]}` + (EQUIP.includes(slotOf(it)) ? `. ${N} — в слот «${SLOT_FOR[slotOf(it)]}»` : ''));
@@ -1376,7 +1347,6 @@ function dragNote(text, bad, ms) {
 }
 function dropAt(it, src, i, loc, at, cx, cy) {
   const p = dropPlan(it, src, loc, at, cx, cy), inv = invOf(loc), from = invOf(src);
-  if (src === 'shop') { if (p.ok || buyBlock(it)) buy(it, p.merge ? null : at, loc); return; }
   if (!p.ok) return;
   if (p.load != null && from) { moveItem(src, i, `load:${loc}|${p.load}`); return; }
   if (p.wear != null) { equipAt(inv, p.wear, src.slice(5)); return; }
@@ -1391,8 +1361,9 @@ function dropAt(it, src, i, loc, at, cx, cy) {
   setPos(it, at);
 }
 function moveItem(src, i, dst) {
-  if (src === 'shop') { const to = dst.replace(/^load:|\|.*$/g, ''); if (to === 'stash' || to === 'bag') buy(SHOP[i], null, to); return; }
-  if (dst === 'shop') { sell(src, i); return; }
+  if (src === 'give' || src === 'take') { if (dst === 'back') dealSet(src, i, 0); return; }
+  if (src === 'shop') { if (dst === 'deal') dealTake(i); return; }
+  if (dst === 'deal') { const it = src.startsWith('slot:') ? SAVE[src.slice(5)] : invOf(src)[i], e = it && onTable('give', it); if (!e || e.n < (it.n || 1)) dealGive(src, i); return; }
   if (dst.startsWith('load:')) {
     const [tl, ti] = dst.slice(5).split('|'), it = src.startsWith('slot:') ? null : invOf(src) && invOf(src)[i];
     if (it && (ITEMS[it.id].type === 'ammo' || ITEMS[it.id].type === 'mod')) { const w = invOf(tl)[+ti]; if (w) (ITEMS[it.id].type === 'mod' ? attachMod : loadAmmo)(invOf(src), i, w); return; }
@@ -1418,7 +1389,7 @@ let drag = null, dragged = false; // dragged — только что тащил�
 const dragOK = () => { const q = invOf(drag.src); return drag.src.startsWith('slot:') ? SAVE[drag.src.slice(5)] === drag.ref : q && q[drag.i] === drag.ref; };
 function dragEnd() { dragNote(''); if (drag && drag.el) drag.el.remove(); drag = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over', 'no')); document.querySelectorAll('.tmark').forEach(x => x.remove()); }
 $('panel').addEventListener('mousedown', e => {
-  dragged = false; const c = e.button === 0 && e.target.closest('[data-src]'); if (!c) return;
+  dragged = false; const c = e.button === 0 && !e.target.closest('.dr button') && e.target.closest('[data-src]'); if (!c) return;
   const [src, i] = c.dataset.src.split('|'), ref = src.startsWith('slot:') ? SAVE[src.slice(5)] : (invOf(src) || [])[+i]; if (!ref) return;
   const b = c.getBoundingClientRect(), grid = c.classList.contains('ti'), r = grid ? +c.dataset.r : 0, [w, h] = sizeOf(ref, r);
   // g — за какое место предмета взяли, в ячейках
@@ -1434,8 +1405,9 @@ function dragShow() {
   drag.el.style.cssText = `--c:${px / UI}px;--w:${w};--h:${h};left:${(drag.x - drag.gx * px) / UI}px;top:${(drag.y - drag.gy * px) / UI}px`;
   document.querySelectorAll('.over').forEach(x => x.classList.remove('over', 'no')); document.querySelectorAll('.tmark').forEach(x => x.remove());
   drag.to = null; let say = null;
-  const t = document.elementFromPoint(drag.x, drag.y), g = t && t.closest('.tg[data-drop]'), d = t && t.closest('[data-drop]');
-  if (g) {
+  const t = document.elementFromPoint(drag.x, drag.y), g = t && t.closest('.tg[data-drop]'), d = t && t.closest('[data-drop]'), deal = trading() && dealDrag(drag.src, drag.ref, t);
+  if (deal) { if (deal.el) { deal.el.classList.add('over'); drag.to = { drop: deal.drop }; say = deal.say; } }
+  else if (g) {
     const b = g.getBoundingClientRect(), fx = (drag.x - b.left) / px, fy = (drag.y - b.top) / px, loc = g.dataset.drop;
     const at = { x: clamp(Math.round(fx - drag.gx), 0, Math.max(0, g.dataset.w - w)), y: Math.max(0, Math.round(fy - drag.gy)), r: drag.r }, cx = Math.floor(fx), cy = Math.floor(fy);
     const p = dropPlan(drag.ref, drag.src, loc, at, cx, cy), o = p.merge || invOf(loc)[p.load != null ? p.load : p.wear], to = o || (p.swap ? p.swap.at : at);
@@ -1507,40 +1479,45 @@ function turnHover() {
 // часть пачки: куда она уходит в этом окне — [место, надпись]
 function partTo(src) {
   const k = S.ui && S.ui.kind;
-  if (k === 'trader') return ['shop', 'Продать'];
+  if (k === 'trader') return ['deal', 'На стол'];
   if (src === 'cont' || src === 'stash') return ['bag', 'В рюкзак'];
   return k === 'loot' ? ['cont', 'Положить'] : S.kind === 'base' ? ['stash', 'В схрон'] : ['ground', 'Выкинуть'];
 }
 // n штук из пачки: в другую сетку, на землю, на продажу или рядом отдельной стопкой (split)
 function movePart(src, it, n, dst) {
   const from = invOf(src); if (!from || !from.includes(it)) return;
+  if (dst === 'deal') { dealGive(src, from.indexOf(it), n); return; }
   n = clamp(n, 1, it.n); const part = Object.assign({ id: it.id, n }, ex(it));
   if (dst === 'split') { if (n >= it.n) return; if (!putItem(from, part, capFor(from))) { noRoom(it, src); return; } }
-  else if (dst === 'shop') { const got = sellPrice(part); SAVE.money = (SAVE.money || 0) + got; log(`Продано: ${ITEMS[it.id].name} x${n} за ${got} ₽`); }
   else if (dst === 'ground') dropToGround(part);
   else { n = invAdd(invOf(dst), it.id, n, capOf(dst), ex(it)); if (!n) { noRoom(it, dst); return; } }
   it.n -= n; if (!it.n) from.splice(from.indexOf(it), 1);
   SFX.pick();
 }
-// выбор количества: ползунок и кнопки − +
-function partMenu(src, it, x, y) {
-  const [dst, name] = partTo(src), el = $('cmenu'); let n = 1;
-  el.innerHTML = `<div class="part"><div><button data-d="-1">−</button><input type="range" min="1" max="${it.n - 1}" value="1"><button data-d="1">+</button></div><p><b></b> из ${it.n}</p></div><button data-p="${dst}">${name}</button><button data-p="split">Отдельной стопкой</button>`;
-  const inp = el.querySelector('input'), show = v => { n = clamp(v, 1, it.n - 1); inp.value = n; el.querySelector('b').textContent = n; };
-  show(1); inp.oninput = () => show(+inp.value);
+// выбор количества: ползунок и кнопки − +. k — штук в одной покупке, opts — [[надпись, что сделать с числом]]
+function partPick(max, start, k, opts, x, y) {
+  const el = $('cmenu'); let n = start;
+  el.innerHTML = `<div class="part"><div><button data-d="-1">−</button><input type="range" min="1" max="${max}" value="${start}"><button data-d="1">+</button></div><p></p></div>${opts.map(([t], i) => `<button data-p="${i}">${t}</button>`).join('')}`;
+  const inp = el.querySelector('input'), show = v => { n = clamp(v, 1, max); inp.value = n; el.querySelector('p').innerHTML = `<b>${n * k}</b> шт.`; };
+  show(start); inp.oninput = () => show(+inp.value);
   el.onclick = ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.d) { show(n + +b.dataset.d); return; }
-    closeMenu(); movePart(src, it, n, b.dataset.p); if (S.kind === 'base') writeSave(); if (panel) refreshPanel();
+    closeMenu(); opts[+b.dataset.p][1](n); if (S.kind === 'base') writeSave(); if (panel) refreshPanel();
   };
   placeMenu(x, y);
+}
+function partMenu(src, it, x, y) {
+  const [dst, name] = partTo(src);
+  partPick(it.n - 1, 1, 1, [[name, n => movePart(src, it, n, dst)], ['Отдельной стопкой', n => movePart(src, it, n, 'split')]], x, y);
 }
 function placeMenu(x, y) { const el = $('cmenu'); el.classList.remove('hidden'); el.style.left = Math.min(x / UI, uiW() - el.offsetWidth - 4) + 'px'; el.style.top = Math.min(y / UI, uiH() - el.offsetHeight - 4) + 'px'; }
 function itemMenu(src, i) {
   const slot = src.startsWith('slot:'), inv = invOf(src), it = slot ? SAVE[src.slice(5)] : inv && inv[i]; if (!it) return [];
-  if (src === 'shop') return [[`Купить в схрон за ${buyCost(it)} ₽`, () => buy(it)], ['Купить в рюкзак', () => buy(it, null, 'bag')]];
+  if (src === 'shop') return [[`На стол: ${buyCost(it)} ₽`, () => dealTake(i)]];
+  if (src === 'give' || src === 'take') return [['Убрать со стола', () => dealSet(src, i, 0)]];
   const T = ITEMS[it.id].type, raid = S.kind !== 'base', home = raid ? 'bag' : 'stash', m = [];
-  if (S.ui && S.ui.kind === 'trader') m.push([`Продать за ${sellPrice(Object.assign({ n: 1 }, it))} ₽`, () => sell(src, i)]);
+  if (trading()) { const e = onTable('give', it); m.push([e && e.n >= (it.n || 1) ? 'Убрать со стола' : `На стол: ${sellPrice(Object.assign({ n: 1 }, it))} ₽`, () => dealGive(src, i)]); }
   if (WEAPONS[it.id]) m.push(['Осмотреть', () => inspect(it)]);
   if (!raid && isWorn(it)) m.push([`Починить за ${fixCost(it)} ₽`, () => fixItems([it])]);
   if (T === 'med' && raid && !slot) m.push(['Использовать', () => { closePanel(); startHeal(it.id, inv); }]);
@@ -1717,12 +1694,7 @@ function openTrader(tab) {
     const h = head + radioCall('trader', line, { mini: t !== 'quest' });
     if (t === 'daily') return h + `<p class="dim">Обновляются каждый день. Сегодня: ${daily().day}</p>` + dailyCards(daily().list, (d, k) => !d.got && d.prog >= d.n ? `<button data-a="dclaim:${k}">Забрать</button>` : '');
     if (t === 'quest') return head + questHTML('trader', line);
-    const buyTag = it => { const out = soldOut(it.id), c = buyCost(it); return { html: out ? 'нет' : c + trend(it.id), cls: out ? 'sold' : buyBlock(it) ? 'poor' : '', tip: out ? `<p class="bad">Раскупил — завоз после рейда</p>${RECIPES.some(r => r.out[0] === it.id) ? '<p>Можно сделать самому на базе.</p>' : ''}` : `<p>Купить${it.n > 1 ? ' ' + it.n + ' шт.' : ''}: ${c} ₽</p>` + (STOCK[it.id] ? `<p class="dim">До завоза осталось: ${stockLeft(it.id) * it.n} шт. Ещё можно найти в рейде${RECIPES.some(r => r.out[0] === it.id) ? ' или сделать на базе' : ''}.</p>` : '') }; };
-    const sellTag = it => ({ html: sellPrice(it) + trend(it.id), cls: '', tip: `<p>Продать${it.n > 1 ? ' всё' : ''}: ${sellPrice(it)} ₽</p>` });
-    return h + `<div class="cols trade"><div class="mine" data-drop="bag">${dollHTML(true)}${bagHTML('sellbag:', 'bag', sellTag)}</div>
-      <div class="other" data-drop="stash"><h3 class="hd2">Схрон <small>${usedCells(SAVE.stash)}/${stashSlots()}${catName('stash')}</small>${sortBtn('stash')}</h3>${stashGrid('sell:', sellTag)}</div>
-      <div class="other" data-drop="shop"><h3 class="hd2">Товары <small>${catName('shop').slice(3)}</small></h3>${shopGrid(buyTag)}</div></div>
-      <p class="dim">Клик по товару — купить в схрон, по своей вещи — продать. Ctrl+клик — продать одну штуку. Можно тянуть: товар в рюкзак или схрон, свою вещь или снаряжение — в товары. Патронов, лекарств, деталей и тюнинга мало, завоз после рейда: недостающее делай на верстаке и в медпункте. Новые товары появляются после заданий.</p>`;
+    return h + tradeHTML();
   }, S.ui.tab === 'shop' ? 3 : true);
 }
 const DED_LINES = ['Садись, чай остывает. Рассказывай, где был.', 'Карту видишь? Красным — где бандиты. Не лезь туда без брони.', 'Я в твои годы по три рейда за ночь делал. Врал, конечно.', 'Ствол почисти. И голову не подставляй.'];
@@ -1833,9 +1805,10 @@ function act(a, ev) {
       if (EQUIP.includes(ITEMS[it.id].type)) equipAt(SAVE.backpack, i);
       break;
     }
-    case 'buy': if (SHOP[i]) buy(SHOP[i], null, 'stash', true); break;
-    case 'sell': sell('stash', i); break;
-    case 'sellbag': sell('bag', i); break;
+    case 'buy': dealTake(i); break;
+    case 'sell': dealGive('stash', i); break;
+    case 'sellbag': dealGive('bag', i); break;
+    case 'dgo': case 'dclear': case 'dside': case 'dto': case 'dback': case 'dless': case 'dmore': case 'dnum': dealAct(k, v, ev ? ev.clientX : ptr.x, ev ? ev.clientY : ptr.y); break;
     case 'cat': { const [loc, c] = v.split('-'); FILT[loc] = c; const e = $('panel').querySelector(`[data-sc=${loc}]`); if (e) e.scrollTop = 0; break; }
     case 'ttab': openTrader(v); return;
     case 'itab': openInv(v); return;
@@ -1888,7 +1861,7 @@ function act(a, ev) {
     case 'iun': detachMod(S.ui.insp.w, v); if (S.kind === 'base') writeSave(); break;
     case 'imod': { const [loc, k] = v.split('|'), inv = invOf(loc); if (inv && inv[+k]) attachMod(inv, +k, S.ui.insp.w); if (S.kind === 'base') writeSave(); break; }
     case 'iback': inspBack(); break;
-    case 'unequip': moveItem('slot:' + v, 0, S.kind === 'base' ? 'stash' : 'bag'); if (S.kind === 'base') writeSave(); break;
+    case 'unequip': if (trading()) { dealGive('slot:' + v, 0); break; } moveItem('slot:' + v, 0, S.kind === 'base' ? 'stash' : 'bag'); if (S.kind === 'base') writeSave(); break;
     case 'trader': openTrader(); return;
     case 'allstash': for (let j = SAVE.backpack.length - 1; j >= 0; j--) moveItem('bag', j, 'stash'); writeSave(); break;
     case 'module': openModule(v); return;
