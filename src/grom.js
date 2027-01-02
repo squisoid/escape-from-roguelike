@@ -3,6 +3,7 @@
 // (красный круг, стены в нём рушатся), таранит по проспекту и высаживает наёмников. После второй ракеты прёт за героем прямо через дома.
 // После третьей ракеты трубы кончаются (gromLure): БТР надо заманить тараном в красные бочки с горючим (gromFuel).
 // На половине прочности БТР миссия запоминается в первый раз, на поединке во второй. Подбит — Гром вылезает сам, дальше бой лицом к лицу.
+// После победы миссия не кончается: можно обыскать тела и ящики, домой — через выход в начале проспекта (gromWon, конец — gromDone из extractDone).
 // Возврат — gromCp (mid — середина боя с БТР). Провал — погиб; сохранение возвращается (S.grom.snap).
 
 SPECIAL.grom = { g: 'kira', name: 'Гром', at: 'left:52%;top:44%' };
@@ -83,6 +84,7 @@ function gromMen(n, at) {
 function updateGrom(dt) {
   const G = S.grom, p = S.player, V = G.V; G.t += dt; gromArms(dt);
   if (G.relit) for (const l of G.relit) { l.poly = lightPoly(l); G.relit.delete(l); break; } // свет после обвала: по одному фонарю за кадр
+  if (G.fog) gromFog(dt);
   if (S.parts.length > 260) S.parts.splice(0, S.parts.length - 260); // дым и осколки копятся и тормозят
   for (const q of G.marks.slice()) if ((q.t -= dt) <= 0) { G.marks.splice(G.marks.indexOf(q), 1); if (q.go) gromShell(q.x, q.y); }
   if (p.dead) return;
@@ -94,9 +96,15 @@ function updateGrom(dt) {
   // поединок
   const b = gromBoss(); if (!b) return;
   if (!b.dead) { if (b.hp < b.max * (.75 - .25 * (G.smoke || 0)) && (G.smoke || 0) < 3) gromSmoke(b); return; }
-  if (!G.win) { G.win = .01; S.slow = 1.1; for (const e of S.enemies) if (!e.dead) { e.state = 'idle'; } radioCut(); log('Кира: «Его частота замолчала… Всё. Возвращайся, Сокол.»', 'radio'); }
-  if ((G.win += dt) > 4.5 && !G.out) { G.out = true; gromDone(); }
+  if (!G.win) gromWon();
 }
+// Гром убит: открывается выход там, откуда герой пришёл. Уйти можно сразу, а можно сперва всё обыскать
+function gromWon() {
+  const G = S.grom; G.win = true; S.slow = 1.1; for (const e of S.enemies) if (!e.dead) e.state = 'idle';
+  const e = { x: 4 * T, y: 22 * T, name: 'Начало проспекта', kind: 'trail' }, l = { x: e.x, y: e.y - 12, r: 56, c: '90,220,90', gy: e.y }; S.m.extracts.push(e); l.poly = lightPoly(l); S.lights.push(l);
+  radioCut(); log('Кира: «Его частота замолчала… Всё. Забери у него, что пригодится, и возвращайся, Сокол. Выход там, откуда пришёл.»', 'radio'); MUSIC.scene('base');
+}
+const gromBody = () => S.conts.find(c => c.body && c.body.bk === 'grom' && !c.searched);
 // ---------- БТР ----------
 function gromLamp() { const V = S.grom.V, p = S.player, l = V.lamp; l.x += (p.x - l.x) * .06; l.y += (p.y - l.y) * .06; l.gy = l.y; }
 function gromDrive(dt) {
@@ -183,10 +191,43 @@ function gromDuel(again) {
   const b = mkEnemy({ tx: 1, ty: 1, boss: 'grom', w: 'akm' }, 'raid'); Object.assign(b, { x: q.x, y: q.y, home: q, max: GR.duel, hp: GR.duel, state: 'search', last: { x: p.x, y: p.y }, wait: 0, react: 1.2, dmgMul: (b.dmgMul || 1) * .8 }); S.enemies.push(b); gromMen(moreFoes(1), V);
 }
 const gromSave = () => { const hp = SAVE.hp; SAVE.hp = Math.max(Math.round(S.player.hp), Math.round(S.player.max * .75)); const s = JSON.stringify(SAVE); SAVE.hp = hp; return s; };
+// Дымовая завеса: объёмные клубы, а не кружки. Каждый клуб — готовая картинка с освещённым верхом и тёмным низом, стоит на земле в своём ряду по глубине,
+// поэтому люди оказываются то перед дымом, то внутри него. Клубов мало (до 60), и рисуются они без поворота и сглаживания: с ними кадр дороже в четыре раза.
+const SMOKE = [];
+function smokeArt() {
+  const r = R(77), N = 128; for (let k = 0; k < 4; k++) {
+    const c = cnv(N, N), g = c.getContext('2d'), ball = (x, y, q, col, a) => { const d = g.createRadialGradient(x - q * .2, y - q * .35, q * .1, x, y, q); d.addColorStop(0, `rgba(${col},${a})`); d.addColorStop(.55, `rgba(${col},${a * .7})`); d.addColorStop(1, `rgba(${col},0)`); g.fillStyle = d; g.fillRect(x - q, y - q, q * 2, q * 2); };
+    for (const [n, far, q0, q1, dy, col, a] of [[12, 30, 24, 32, 8, '84,90,98', .9], [14, 32, 15, 23, 1, '132,138,145', .8], [16, 31, 9, 16, -7, '176,181,186', .65], [13, 27, 5, 11, -14, '222,224,224', .55]])
+      for (let i = 0; i < n; i++) { const t = r() * 6.283, d = Math.sqrt(r()) * far; ball(N / 2 + Math.cos(t) * d, N / 2 + Math.sin(t) * d * .8 + dy, q0 + r() * (q1 - q0), col, a); }
+    SMOKE.push(c);
+  }
+}
+// n клубов расходятся от точки на far пикселей и держатся около life секунд
+function gromCloud(x, y, n, far, life) {
+  if (!SMOKE.length) smokeArt(); const F = S.grom.fog ||= [];
+  for (let i = 0; i < n; i++) { const a = i * 2.4, d = Math.sqrt((i + .5) / n), low = i % 3 === 0, T = life * (.75 + Math.random() * .4);
+    F.push({ x, y, dx: Math.cos(a) * d * far * 2.6, dy: Math.sin(a) * d * far * 1.35, z: low ? 5 : 10 + (1 - d) * far * .6, up: low ? .5 : 2 + Math.random() * 3, R: (low ? 26 : 20) + Math.random() * 9, flat: low ? .6 : .88, im: i % 4, w: Math.random() * 6.3, s: Math.random() < .5 ? -1 : 1, t: 0, T, wait: Math.random() * .18 }); }
+  if (F.length > 60) F.splice(0, F.length - 60);
+}
+function gromFog(dt) {
+  const G = S.grom, L = [S.player, ...S.enemies].filter(c => !c.dead), f = Math.exp(-2.6 * dt);
+  for (const q of G.fog) { if ((q.wait -= dt) > 0) continue; q.t += dt; q.x += (q.dx + 5) * dt; q.y += q.dy * dt; q.dx *= f; q.dy *= f; q.z += q.up * dt;
+    for (const c of L) { const x = q.x - c.x, y = (q.y - c.y) * 1.6, d = Math.hypot(x, y); if (d < 20 && d > .1 && c.moving) { q.dx += x / d * 70 * dt; q.dy += y / d * 40 * dt; } } } // бегущий раздвигает дым
+  G.fog = G.fog.filter(q => q.t < q.T);
+}
+function gromFogDraw(L, sx, sy) {
+  const F = S.grom.fog, p = S.player; if (!F || !F.length) return;
+  L.push([-1, () => { ctx.fillStyle = 'rgba(0,0,0,.07)'; for (const q of F) if (q.wait <= 0) { const k = Math.min(1, q.t * 2) * Math.min(1, (q.T - q.t) / 2); ctx.beginPath(); ctx.ellipse(q.x - sx, q.y - sy, q.R * k, q.R * .4 * k, 0, 0, 7); ctx.fill(); } }]);
+  for (const q of F) if (q.wait <= 0) L.push([q.y + 4, () => {
+    const k = q.t / q.T, W = q.R * (.35 + .65 * (1 - Math.exp(-q.t * 5)) + k * .55) * (1 + Math.sin(q.t * 1.3 + q.w) * .04), H = W * q.flat * (1 + Math.cos(q.t * 1.7 + q.w) * .07), x = q.x - sx, y = q.y - q.z - sy;
+    let a = Math.min(1, q.t * 8) * Math.min(1, (1 - k) / .6) * .8; if (q.y + 4 > p.y && Math.abs(q.x - p.x) < W && Math.abs(q.y - q.z - p.y + 10) < H) a *= .4; // себя в дыму видно
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(q.s, 1); ctx.drawImage(SMOKE[q.im], -W, -H, W * 2, H * 2); ctx.restore();
+  }]);
+}
 // ранен — кидает дым и выходит с другой стороны
 function gromSmoke(b) {
-  const G = S.grom, p = S.player; G.smoke = (G.smoke || 0) + 1; for (let i = 0; i < 26; i++) puff(b.x + (Math.random() - .5) * 40, b.y + (Math.random() - .5) * 24, 2, '#b9bcc0', 7, 1.6, 0, .8); SFX.noise(.8, 900, .25);
-  const q = standNear(p, 110, 170); if (q) { b.x = q.x; b.y = q.y; b.path = null; b.home = q; b.state = 'search'; b.last = { x: p.x, y: p.y }; b.wait = 0; } for (let i = 0; i < 10; i++) puff(b.x + (Math.random() - .5) * 26, b.y, 2, '#b9bcc0', 5, 1.1, 0, .7);
+  const G = S.grom, p = S.player; G.smoke = (G.smoke || 0) + 1; gromCloud(b.x, b.y, 26, 46, 7); SFX.noise(.18, 420, .35); SFX.noise(2.2, 1500, .2);
+  const q = standNear(p, 110, 170); if (q) { b.x = q.x; b.y = q.y; b.path = null; b.home = q; b.state = 'search'; b.last = { x: p.x, y: p.y }; b.wait = 0; } gromCloud(b.x, b.y, 10, 24, 3);
   log(G.smoke === 1 ? 'Гром: «Я тебя учил, Сокол. Всему, кроме этого.»' : G.smoke === 3 ? 'Гром: «Хорошо бьёшься… Жаль, не на той стороне.»' : 'Гром: «Они бы всё равно погибли! Так хоть кто-то выжил!»', 'radio'); gromMen(moreFoes(G.smoke > 1 ? 2 : 1));
 }
 
@@ -215,7 +256,7 @@ function gromText() {
   const G = S.grom, V = G.V; if (G.stage < 2) return 'Встреться с Громом\n• Иди к фонарю в середине проспекта';
   if (G.stage === 2 && G.lure) return `Замани БТР в красные бочки\n• Осталось взрывов: ${Math.ceil(V.hp - .01)}\n• Встань за бочками и уйди, когда он попрёт`;
   if (G.stage === 2) return `Подбей БТР Грома\n• Осталось попаданий: ${Math.ceil(V.hp - .01)}\n• ${G.gun ? 'Ракета в стволе, стреляй' : 'Возьми гранатомёт из ящика'}`;
-  return G.win ? 'Гром мёртв' : 'Убей Грома';
+  return G.win ? `Гром мёртв. Возвращайся на базу\n${gromBody() ? '• Обыщи тело Грома\n' : ''}• Выход в начале проспекта` : 'Убей Грома';
 }
 function gromMarks(sx, sy) {
   const G = S.grom, V = G.V, p = S.player;
@@ -223,12 +264,13 @@ function gromMarks(sx, sy) {
   if (G.lure && G.stage === 2) { const L = S.m.fuel.filter(o => !o.burnt).sort((a, b) => dist(a, p) - dist(b, p)); for (const o of L.slice(0, 2)) arrowTo(o.x, o.y - 40, sx, sy, '#ff7a3a'); }
   if (G.stage === 2) { if (!G.gun && !G.lure) { let b = null, d = 1e9; for (const o of S.m.rpgs) if (o.full <= 0) { const q = Math.hypot(o.x - p.x, o.y - p.y); if (q < d) { d = q; b = o; } } if (b) arrowTo(b.x, b.y - 12, sx, sy, '#e3b341'); } arrowTo(V.x, V.y - 44, sx, sy, '#ff5a4a');
     const x = Math.round(V.x - sx) - 26, y = Math.round(V.y - sy) - 48; P(ctx, 'rgba(0,0,0,.7)', x - 1, y - 1, 54, 5); P(ctx, V.hp <= 1.5 ? '#ff5a4a' : '#e3b341', x, y, Math.ceil(52 * V.hp / GR.hp), 3); }
+  if (G.win) { const c = gromBody(); if (c) arrowTo(c.x, c.y - 10, sx, sy, '#e3b341'); }
   if (G.stage === 3 && gromBoss() && !gromBoss().dead) arrowTo(gromBoss().x, gromBoss().y - 20, sx, sy, '#ff5a4a');
 }
 // красный круг на земле: сюда сейчас прилетит
 function blastRing(q, sx, sy) { const k = 1 - q.t / q.T, W = q.r || 40, H = q.r || 28; ctx.strokeStyle = 'rgba(255,70,50,.9)'; ctx.fillStyle = `rgba(255,60,40,${.1 + .2 * k})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(q.x - sx, q.y - sy, W, H, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(q.x - sx, q.y - sy, W * (1 - k), H * (1 - k), 0, 0, 7); ctx.stroke(); }
 function gromDraw(L, sx, sy) {
-  const G = S.grom, V = G.V;
+  const G = S.grom, V = G.V; gromFogDraw(L, sx, sy);
   L.push([-1, () => { // круги от пушки, полоса тарана, линия очереди
     for (const q of G.marks) blastRing(q, sx, sy);
     if (V.mode === 'horn') { ctx.fillStyle = `rgba(255,60,40,${.14 + .1 * Math.sin(S.t * 26)})`; ctx.save(); ctx.translate(V.x - sx, V.y - 3 - sy); ctx.rotate(V.a); ctx.fillRect(0, -13, V.wild ? Math.hypot(S.player.x - V.x, S.player.y - V.y) + 80 : 420, 26); ctx.restore(); }
