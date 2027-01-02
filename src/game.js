@@ -656,7 +656,7 @@ function damage(c, dmg, b) {
   puff(c.x + b.vx * .01, c.y, 9, '#7a1a1a', 2, 0.3, b.vx * .05, 0.5);
   bloodDecal(S.ground, c.x + b.vx * .02, c.y + b.vy * .02, false);
   if (c.team === 0) {
-    S.shake = Math.min(5, S.shake + 3); S.flash = Math.min(0.8, S.flash + 0.4); S.search = null;
+    S.shake = Math.min(5, S.shake + 3); S.flash = Math.min(0.8, S.flash + 0.4); if (!S.ff) S.search = null;
     xp('vitality', dmg / 5);
     const tough = (perk('tough') ? 0.5 : 1) * clothB('bleed');
     if (!c.bleed && Math.random() < (arm && arm.dur > 0 ? 0.15 : 0.3) * tough * diff().bleed) { c.bleed = true; log('Кровотечение! [H] — бинт', 'red'); }
@@ -897,7 +897,7 @@ function interact() {
     return;
   }
   if (S.ui) { closePanel(); return; }
-  if (radioHeld() && !TOUCH && !S.chase && !S.heli) { radioClose(); return; } // на телефоне рацию закрывают нажатием на неё; одно нажатие — одно дело: сначала рация, потом предмет рядом
+  if (radioHeld() && !TOUCH && !S.chase && !S.heli && !(S.ff && nearestInteract())) { radioClose(); return; } // на телефоне рацию закрывают нажатием на неё; одно нажатие — одно дело: сначала рация, потом предмет рядом
   const it = nearestInteract(); if (!it || S.player.dead) return;
   if (it.kind === 'cont') { const c = it.c; if (c.searched) openLoot(c); else S.search = { c, t: 0, dur: (SEARCH_T[c.type] || 1.4) * (1 - 0.06 * lvl('search')) * (perk('eye') ? 0.75 : 1) * clothB('search') * mealFx('find', 1) }; }
   else if (it.kind === 'pay') openPay(it.e);
@@ -2612,7 +2612,7 @@ function updateHUD(it) {
     $('extN').textContent = `${S.extractAt.name} · не выходи из зоны`;
   }
   const pr = $('prompt'), pg = $('prog');
-  if (it && !panel && !S.search && !p.dead && (it.kind !== 'snded' || TOUCH || S.sn.tip < 14) && (TOUCH || S.chase || S.heli || !radioHeld())) { const c = toCss(p.x, p.y - 30); pr.textContent = forTouch(promptText(it)); pr.style.left = c.x + 'px'; pr.style.top = c.y + 'px'; pr.classList.remove('hidden'); }
+  if (it && !panel && !S.search && !p.dead && (it.kind !== 'snded' || TOUCH || S.sn.tip < 14) && (TOUCH || S.chase || S.heli || S.ff || !radioHeld())) { const c = toCss(p.x, p.y - 30); pr.textContent = forTouch(promptText(it)); pr.style.left = c.x + 'px'; pr.style.top = c.y + 'px'; pr.classList.remove('hidden'); }
   else pr.classList.add('hidden');
   const job = S.search || S.heal || (p.reload > 0 && w ? { t: p.reloadDur - p.reload, dur: p.reloadDur, label: 'Перезарядка' } : null);
   if (job) {
