@@ -115,3 +115,36 @@ for i, (n, w, sat, dim) in enumerate([('v_moto', 56, 1, 1), ('v_moto2', 56, 1, 1
 for i, (n, w) in enumerate([('v_fpv', 30), ('v_fpv2', 30), ('v_fpvx', 28)]):
     m = unpink(cell(opn('chase-fpv'), 2, 2, i)); q = (np.asarray(m) != MG).any(2); ys, xs = np.where(q)
     m = m.crop((xs.min() - 4, ys.min() - 4, xs.max() + 5, ys.max() + 5)); save(crumbs(shrink(m, w / m.width, 1.2, 1.7 if n != 'v_fpvx' else 1.1), 9), n)
+
+# ---------- Обломки завала, который протаранил «Урал» (src/final.js): куски вырезаны из рисунка самого завала, изломы светлые ----------
+B = unpink(cell(opn('chase-moto'), 2, 2, 3)); xs = np.where((np.asarray(B) != MG).any(2))[1]; KB = 92 / (xs.max() - xs.min() + 9)
+def piece(shape, holes=(), breaks=()):                         # shape: контур; holes: дыры, сквозь которые был виден завал; breaks: изломы (точки ломаной)
+    Z = 4; k = Image.new('L', (B.width * Z, B.height * Z)); d = ImageDraw.Draw(k)
+    def put(s, v): d.ellipse([c * Z for c in s], fill=v) if len(s) == 4 and not isinstance(s[0], tuple) else d.polygon([(x * Z, y * Z) for x, y in s], fill=v)
+    put(shape, 255)
+    for h in holes: put(h, 0)
+    im = B.copy(); g = ImageDraw.Draw(im)
+    for q in breaks:                                           # щепа: светлая полоса вдоль излома с тёмными волокнами
+        g.line(q, fill=(176, 128, 82), width=11, joint='curve')
+        for x, y in q: g.line((x - 9, y + 2, x + 9, y - 1), fill=(84, 56, 36), width=2)
+    a = np.dstack([np.asarray(im), np.asarray(k.resize(B.size, Image.BOX))]); a[(np.asarray(B) == MG).all(2)] = 0
+    q = Image.fromarray(a, 'RGBA'); return q.crop(q.getbbox())
+P0 = lambda s: [(x - 575, y) for x, y in s]
+BR = P0([(858, 190), (870, 200), (852, 208), (866, 218), (850, 228), (862, 238), (846, 252)]); BR2 = P0([(990, 158), (1002, 166), (992, 174), (1006, 182), (996, 192), (1000, 206)])
+SB = P0([(770, 205), (760, 216), (776, 224), (762, 234), (774, 246), (764, 254), (768, 268)]); SE = P0([(668, 262), (676, 272), (664, 280), (674, 292), (662, 304), (668, 322)])
+LOG = piece(BR + BR2[::-1], breaks=[BR, BR2])
+STUB = piece(P0([(678, 240), (684, 228), (700, 222), (735, 219), (742, 210), (756, 212)]) + SB + P0([(715, 274), (700, 277), (686, 270), (679, 256)]), breaks=[SB])
+END = piece(P0([(614, 292), (618, 278), (634, 270), (650, 268)]) + SE + P0([(636, 331), (622, 322), (614, 306)]), breaks=[SE])
+CROSS = piece(P0([(771, 238), (788, 223), (858, 263), (928, 312), (962, 290), (966, 303), (938, 321), (973, 335), (970, 342), (950, 356), (922, 334), (900, 359), (883, 350), (884, 342), (908, 322), (850, 288)]))
+POST = piece(P0([(1040, 129), (1054, 127), (1064, 137), (1022, 233), (1000, 233)]))
+TYRE = piece([1017 - 575 - 57, 232, 1017 - 575 + 56, 351], [P0([(1001, 271), (1008, 262), (1018, 262), (1030, 276), (1038, 292), (1037, 308), (1030, 314), (1016, 309), (1005, 294)])])
+TWO = piece(P0([(668, 300), (676, 287), (700, 279), (742, 279), (752, 265), (770, 259), (800, 259), (826, 268), (846, 284), (858, 302), (861, 318), (854, 338), (838, 354), (815, 359), (785, 355), (766, 345), (730, 353), (700, 350), (680, 340), (670, 322)]), [P0([(789, 289), (806, 289), (826, 298), (838, 310), (838, 317), (822, 319), (803, 312), (790, 299)])])
+def heap(name, w, h, *L):                                      # L: кусок, x, y середины, поворот, отразить
+    im = Image.new('RGB', (w, h), MG)
+    for p, x, y, a, f in L:
+        q = p.transpose(Image.FLIP_LEFT_RIGHT) if f else p; q = q.rotate(a, Image.BICUBIC, expand=True); im.paste(q.convert('RGB'), (round(x - q.width / 2), round(y - q.height / 2)), q.getchannel('A').point(lambda v: 255 if v > 127 else 0))
+    q = (np.asarray(im) != MG).any(2); ys, xs = np.where(q); im = im.crop((xs.min() - 4, ys.min() - 4, xs.max() + 5, ys.max() + 5)); save(crumbs(shrink(im, KB, .85, .8)), name)
+heap('v_brk1', 360, 240, (POST, 215, 105, -62, 0), (LOG, 150, 130, -12, 0), (TYRE, 245, 140, 0, 0))
+heap('v_brk2', 360, 240, (STUB, 110, 110, 14, 0), (CROSS, 190, 140, 0, 0))
+heap('v_brk3', 360, 240, (POST, 130, 90, 78, 0), (TWO, 170, 140, 0, 1))
+heap('v_brk4', 360, 240, (LOG, 180, 110, 26, 1), (END, 110, 135, -8, 0))
