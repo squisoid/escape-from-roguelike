@@ -2227,11 +2227,9 @@ function drawObj(o, sx, sy) {
     if (o.fx) baseFx(o, x, y, img);
   }
   if (o.spr === 'q_buoy_fire') { // живое пламя за стеклом маяка
-    const t = S.t * 9 + o.tx, h = 5 + Math.sin(t) + Math.sin(t * 1.7) * .8; ctx.globalAlpha *= .9;
-    for (const [c, w, k] of [['#e8552a', 5, 1], ['#ff9a3a', 3.5, .8], ['#ffe08a', 2, .55]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - w / 2, y - BUOY_Y + 3); ctx.quadraticCurveTo(x - w / 2, y - BUOY_Y + 3 - h * k * .6, x + Math.sin(t * 1.3) * 1.2 * k, y - BUOY_Y + 3 - h * k * 1.3); ctx.quadraticCurveTo(x + w / 2, y - BUOY_Y + 3 - h * k * .6, x + w / 2, y - BUOY_Y + 3); ctx.fill(); }
-    ctx.globalAlpha /= .9;
+    flame('t', x, y - BUOY_Y + 3, .8, o.tx);
   }
-  if (o.type === 'firebarrel') for (let i = 0; i < 6; i++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 3 + Math.random() * 6 | 0, y - (o.hidden ? 4 : 13) - Math.random() * 7 | 0, 1, 2);
+  if (o.type === 'firebarrel') { if (!o.hidden) flame('s', x, y - 11, .8, o.tx + o.ty); else if (o.wreck) wreckFire(x, y, o.wreck, o.tx); else flame('m', x, y, .75, o.x | 0); } // hidden — огонь без бочки; wreck — ширина пожара на машине
   if (o.type === 'module') { const l = SAVE.modules[o.id], M = MODULES[o.id]; for (let i = 0; i < M.max; i++) P(ctx, i < l ? '#e3b341' : '#3a3a34', x - M.max * 2 + i * 4, y + 3, 3, 2); }
 }
 function contImg(c) {

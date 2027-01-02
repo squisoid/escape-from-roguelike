@@ -115,7 +115,7 @@ function flashSprite(cls, v, ang) { // 4 рисунка на вид, 32 напр
   return _fl[key] = c;
 }
 function drawFlash(q, x, y) {
-  if (q.cls === 'boom') return; // взрыв рисуют boomFx и drawFire, здесь только свет
+  if (q.cls === 'boom') return; // взрыв рисуют boomFx и drawFire (src/flame.js), здесь только свет
   const s = flashSprite(q.cls, (q.v + (q.t > 0.025 ? 0 : 1)) & 3, q.a), w = s.width / DN, k = v => Math.round(v * DN) / DN;
   ctx.drawImage(s, k(x - w / 2), k(y - w / 2), w, w);
 }
@@ -190,13 +190,4 @@ function boomFx(x, y) {
   for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283 + Math.random() * .25, t = 0.35 + Math.random() * 0.35, v = 70 + Math.random() * 60; S.parts.push({ k: 'puff', c: '#6f6656', a: 0.4, x: x + Math.cos(a) * 5, y: y + Math.sin(a) * 3, z: 1, dx: Math.cos(a) * v, dy: Math.sin(a) * v * .55, t, T: t, r: 1 + Math.random() * 1.5 }); }
   for (let i = 0; i < 16; i++) { const t = 0.8 + Math.random() * 1.1; S.parts.push({ k: 'puff', c: ['#2b2927', '#3d3a36', '#55514a'][i % 3], a: 0.55, x: x + (Math.random() - .5) * 20, y: y + (Math.random() - .5) * 10, z: 6 + Math.random() * 12, dx: (Math.random() - .5) * 26, up: 10 + Math.random() * 14, t, T: t, r: 2 + Math.random() * 2.5 }); }
   for (let i = 0; i < 18; i++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 90; S.parts.push({ k: 'chip', c: CHIP.dirt[i % 3], x, y, z: 3, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6, vz: 50 + Math.random() * 90, t: 0.6 + Math.random() * 0.4 }); }
-}
-const FIRE = [['#fff8dc', '#ffe08a'], ['#ffe08a', '#ffab42'], ['#ffab42', '#e8601e'], ['#d8541c', '#8a2c12'], ['#6a2a18', '#35201a']]; // середина и край, от горячего к остывшему
-// сначала края всех клубов, потом середины: огонь выглядит цельным, а не кучей кружков
-function drawFire(sx, sy) {
-  const F = S.parts.filter(q => q.k === 'fire'); if (!F.length) return;
-  for (const pass of [1, 0]) for (const q of F) {
-    const k = 1 - q.t / q.T, r = q.r * (k < .35 ? 1 + k * 3 : 2.05 - (k - .35) * 2.2), c = FIRE[Math.min(4, k * 5.5 | 0)];
-    if (pass || r > 1.6) disc(ctx, Math.round(q.x - sx), Math.round(q.y - q.z - sy), Math.max(0, Math.round(pass ? r : r - 1.6)), c[pass]);
-  }
 }
