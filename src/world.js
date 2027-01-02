@@ -19,11 +19,22 @@ function enemy(m, tx, ty, o = {}) { m.enemies.push(Object.assign({ tx, ty }, o))
 
 function solidAt(m, tx, ty) { return !inb(m, tx, ty) || !!m.block[ty * m.w + tx]; }
 function bulletSolid(m, tx, ty) { if (!inb(m, tx, ty)) return true; const b = m.block[ty * m.w + tx]; return !!b && b !== 'fence' && b !== 'barrier' && b !== 'water' && b !== 'low' && !WIN_OF[b]; }
-// мешки с песком — низкое укрытие: пройти нельзя, стрелять поверх можно. Одно правило на все карты, как бы их ни поставили
-function bagsLow(m) {
-  for (const o of m.objs) if (o.spr === 'd_sandbags') { const n = o.cells || (o.x > o.tx * T + T / 2 ? 2 : 1); for (let i = 0; i < n; i++) { const q = o.ty * m.w + o.tx + i; if (m.block[q] === 'o') m.block[q] = 'low'; } }
+// палатки уже своих клеток: сколько пикселей мира пусто слева и справа от стенок. По этому контуру идут и шаги, и пули, и взгляд со светом
+const NARROW = { s_mtent: [4, 2] };
+// карта собрана: правим преграды под картинки предметов
+function fitBlocks(m) {
+  m.narrow = new Map(); // клетка → [левый, правый край преграды], пиксели мира
+  for (const o of m.objs) {
+    // мешки с песком — низкое укрытие: пройти нельзя, стрелять поверх можно. Одно правило на все карты, как бы их ни поставили
+    if (o.spr === 'd_sandbags') { const n = o.cells || (o.x > o.tx * T + T / 2 ? 2 : 1); for (let i = 0; i < n; i++) { const q = o.ty * m.w + o.tx + i; if (m.block[q] === 'o') m.block[q] = 'low'; } }
+    const N = NARROW[o.spr]; if (N) for (const [tx, a, b] of [[o.tx, N[0], 0], [o.tx + o.cells - 1, 0, N[1]]]) m.narrow.set(o.ty * m.w + tx, [tx * T + a, (tx + 1) * T - b]);
+  }
 }
-function solidPx(m, x, y) { return solidAt(m, Math.floor(x / T), Math.floor(y / T)); }
+const narrowAt = (m, tx, ty) => m.narrow && m.narrow.size ? m.narrow.get(ty * m.w + tx) : undefined;
+// то же, что solidAt и bulletSolid, но для точки: учитывает контур узких предметов
+function pastNarrow(m, x, y) { const q = narrowAt(m, Math.floor(x / T), Math.floor(y / T)); return !!q && (x < q[0] || x >= q[1]); }
+function bulletPx(m, x, y) { return bulletSolid(m, Math.floor(x / T), Math.floor(y / T)) && !pastNarrow(m, x, y); }
+function solidPx(m, x, y) { return solidAt(m, Math.floor(x / T), Math.floor(y / T)) && !pastNarrow(m, x, y); }
 // Что не заслоняет обзор и свет, хотя пройти и прострелить нельзя: низкое (бочки, шины), решётчатое (тележка, качели) и тонкие столбы.
 // Новый такой предмет — добавить сюда; остальное закрывает вид целой клеткой
 const SEE_PAST = new Set(['barrel', 'firebarrel', 'lamp', 'd_cart', 'd_bollard', 'd_pallets', 'd_tires', 'd_hedgehog', 'd_sleepers', 'd_pipes', 'd_sandbags', 'd_well', 'd_billboard', 'd_signal',
@@ -53,7 +64,14 @@ function sightDist(m, ox, oy, c, s, R) {
   for (;;) {
     let d; if (mx < my) { d = mx; mx += ddx; tx += stx; } else { d = my; my += ddy; ty += sty; }
     if (d >= R) return R;
-    const r = sightCell(m, tx, ty); if (r < 0) return d;
+    const r = sightCell(m, tx, ty);
+    if (r < 0) {
+      const q = narrowAt(m, tx, ty); if (!q) return d;
+      // узкий предмет: где луч входит в его контур, если входит до выхода из клетки
+      const x = ox + c * d; if (x >= q[0] && x <= q[1]) return d;
+      const e = (((x < q[0]) ? q[0] : q[1]) - ox) / (c || 1e-9); if (e > d && e < Math.min(mx, my)) return Math.min(e, R);
+      continue;
+    }
     if (r) { const qx = tx * T + T / 2 - ox, qy = ty * T + T - 5 - oy, side = qx * s - qy * c; if (Math.abs(side) < r) { d = qx * c + qy * s - Math.sqrt(r * r - side * side); if (d > 0) return Math.min(d, R); } }
   }
 }
@@ -62,7 +80,7 @@ function los(m, x0, y0, x1, y1) { const dx = x1 - x0, dy = y1 - y0, R = Math.hyp
 // долетит ли пуля или осколок: шаги по 4px, забор и барьеры не мешают. Видно бывает и то, что прикрыто бочкой
 function shotClear(m, x0, y0, x1, y1) {
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 4);
-  for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (bulletSolid(m, Math.floor(x / T), Math.floor(y / T))) return false; }
+  for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (bulletPx(m, x, y)) return false; }
   return true;
 }
 // BFS по тайлам, 8 направлений без срезания углов
