@@ -65,7 +65,7 @@ body.touch:has(#panel:not(.hidden)) #tut { top: auto; bottom: 4px; }
 .touch .cols.three > div:first-child { flex: 1 1 196px; min-width: 196px; max-width: 330px; } .touch .cols:not(.three):not(.trade) > div:first-child { flex: 1 1 340px; }
 .touch #panel:has([data-sc=stash]) { --c: var(--c16) !important; } .touch #panel:has(.trade) { --c: 38px !important; }
 .touch .cols.trade > .mine { border-left: 1px solid var(--line); padding-left: 12px; width: calc(6 * var(--c) + 26px); }
-.touch .cols.prep > div:first-child { flex: none; width: min(440px, 62vw); } .touch .prep .row { position: sticky; bottom: 0; margin: 0; padding: 8px 0 4px; background: #11130f; } .touch .prep .row button { flex: 1; margin: 0; }
+.touch .cols.prep > div:first-child { flex: none; width: min(440px, 62vw); } .touch .prep .row { position: sticky; bottom: 0; margin: 0; padding: 8px 0 4px; background: #11130f; } .touch .prep .row button { flex: 1 1 auto; margin: 0; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
 /* ширина колонок — по сетке, а не по заголовку */
 .touch .cols.three > div:nth-child(2) { width: calc(6 * var(--c) + 6px); } .touch .cols > .other[data-drop=stash] { width: calc(10 * var(--c) + 19px); } .touch .cols > .other[data-drop=shop] { width: calc(8 * var(--c) + 6px); }
 .touch .cols .sc[data-sc] { min-width: 0; padding-right: 2px; } .touch .cols .hd2 { flex-wrap: wrap !important; gap: 2px 8px; } .touch .cats { max-width: none; }
