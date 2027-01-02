@@ -466,6 +466,16 @@ function trapTick(dt) {
   R.stage = 2; log(B.enter, 'radio'); R.foes.push(...questWave(R.o, moreFoes(B.waves[1]), tx => ({ ...tx, w: pick(B.crew.w), guard: R.who })));
   [S.prey] = questWave(R.o, 1, tx => ({ ...tx, w: B.w, boss: R.who })); R.foes.push(S.prey);
 }
+// шифроблокнот взят из сейфа: к вагону идёт главарь станции с охраной, убитых охранников заменяют новые. Главарь уже мёртв — приходят одни путейцы, на одного больше
+function cipherTick() {
+  const c = S.storyCont; if (S.bookFoes || !c || S.player.dead || STORY[S.story].id !== 'cipher' || c.items.some(i => i.id === 'cipher')) return;
+  const V = S.m.wagon, C = BOSSES[S.loc].crew, b = S.enemies.find(e => e.boss && !e.dead), L = crewLeft(), x = (V.x + WAGON_DOOR + 1) * T, y = (V.y + 3) * T + 8;
+  for (const e of b ? [b, ...L] : L) { e.home = { x, y }; e.goal = null; if (e.state !== 'combat') Object.assign(e, { state: 'search', last: { x, y }, path: null, wait: 0, lost: 0 }); }
+  const add = questWave({ x, y: y - 6, tx: x / T | 0, ty: y / T | 0 }, moreFoes(C.n + (b ? 0 : 1)) - L.length, at => ({ ...at, w: pick(C.w), guard: S.loc })); for (const e of add) e.home = { x, y };
+  S.bookFoes = [...(b ? [b] : []), ...L, ...add];
+  radioCut(); log(b ? 'Машинист: «Думал, со мной покончено? Моя станция, мой вагон. Путейцы, к вагону связи! Блокнот не выпускать!»' : 'Рация: «Машинист убит! Чужой в вагоне связи! Все к вагону, блокнот не выпускать!»', 'radio');
+  log(b ? 'Машинист с охраной идёт к вагону!' : 'Путейцы идут к вагону!', 'red'); SFX.tone(160, 0.6, 0.1, 'sawtooth', 80);
+}
 const pick = a => a[Math.random() * a.length | 0];
 function huntKill(e) {
   if (e !== S.prey) return;
@@ -540,7 +550,7 @@ function bigClock() {
   return null;
 }
 function updateQuest(dt) {
-  const h = S.hold; quietTick(dt); trapTick(dt);
+  const h = S.hold; quietTick(dt); trapTick(dt); cipherTick();
   if (h && !S.player.dead && holdNear()) {
     h.t += dt; if (!h.wave && h.t > h.dur * 0.45) { h.wave = true; questWave(h.o, moreFoes(h.s.wave)); alertEnemies(h.o.x, h.o.y, 300); }
     if (h.t >= h.dur) { S.hold = null; if (h.s.end) log(h.s.end, 'radio'); stepDone(h.o); }
