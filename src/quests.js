@@ -564,7 +564,7 @@ const friendNear = () => { const f = S.friend; return !!f && !f.dead && !f.stay 
 function friendOrder() { const f = S.friend; f.stay = !f.stay; f.far = 0; f.path = null; S.bubbles.push({ c: f, t: 2, text: f.stay ? 'Жду здесь.' : 'Иду!' }); SFX.click(); }
 // любое попадание — пуля бандита, своя или граната — и задание провалено: его надо взять заново
 function friendHit(f, b) {
-  f.dead = true; f.hp = 0; SFX.hit(); bloodDecal(S.ground, f.x, f.y - 3, true);
+  f.dead = true; f.hp = 0; SFX.hit(f); bloodDecal(S.ground, f.x, f.y - 3, true);
   S.m.objs = S.m.objs.filter(o => !(o.step && o.step.escort));
   const F = FRIENDS[f.who]; failQuest(f.g, b.blast ? F.dead.nade : b.team === 0 ? F.dead.own : F.dead.shot, F.radio);
 }

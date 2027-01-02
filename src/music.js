@@ -1,5 +1,5 @@
 // ---------- Музыка: готовые свободные треки, свой на каждую локацию ----------
-// Файлы в music/, авторы и лицензии — в MUSIC.CREDITS (показываются в главном меню) и в CREDITS.md.
+// Файлы в music/ (m-*.mp3 — треки особых миссий из Gemini, назначаются в файле миссии), авторы и лицензии — в MUSIC.CREDITS (показываются в главном меню) и в CREDITS.md.
 // Играет через <audio>, поэтому работает и при открытии index.html с диска.
 // Треки зациклены с перекрёстным затуханием. Кнопка ♪ в правом верхнем углу или клавиша M — выключить/включить (запоминается).
 const MUSIC = {
@@ -13,6 +13,7 @@ const MUSIC = {
     ['Торговый центр', 'Apocalyptic Loop I', 'RUOK (ruok2000.itch.io)', 'CC BY 4.0'],
     ['Порт', 'Space Graveyard', 'TinyWorlds (opengameart.org)', 'CC0'],
     ['Военная база', 'Stay the Course', 'Kevin MacLeod (incompetech.com)', 'CC BY 4.0'],
+    ['Особые миссии', '8 треков', 'Google Gemini', 'сгенерировано ИИ'],
   ],
   VOL: { base: 0.38, raid: 0.35 }, FADE: 2.5, XF: 4, // громкость, затухание при смене, нахлёст на стыке петли (с)
   on: localStorage.getItem('efr_music') !== '0', ready: false, want: null, cur: null, deck: [], d: 0, timer: 0,
@@ -28,7 +29,7 @@ const MUSIC = {
   scene(kind) {
     this.want = kind;
     if (!this.ready) return;
-    const name = kind === 'raid' ? this.TRACKS[typeof S !== 'undefined' && S && S.loc] || 'zone' : this.TRACKS[kind] || null;
+    const name = kind === 'raid' && typeof S !== 'undefined' && S && S.loc === 'range' ? null : kind === 'raid' ? this.TRACKS[typeof S !== 'undefined' && S && S.loc] || 'zone' : this.TRACKS[kind] || null;
     if (name === this.cur) return;
     this.cur = name; this.vol = this.VOL[kind === 'base' ? 'base' : 'raid'];
     this.start(name, this.FADE);

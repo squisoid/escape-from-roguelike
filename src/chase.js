@@ -51,7 +51,7 @@ function jeepUse() {
 function chaseGo() { SAVE = JSON.parse(chaseRun.snap); hideScreen(); startScene('raid', { loc: 'chase', snap: chaseRun.snap }); }
 
 // ---------- Карта: кусок дороги, который повторяется ----------
-MUSIC.TRACKS.chase = 'military';
+MUSIC.TRACKS.chase = 'm-chase';
 function buildChase() {
   const W = CH_L / T + 4, H = 40, m = newMap(W, H, '"'), r = R(4242), Q = chaseRun;
   Object.assign(m, { name: 'Дорога к бункеру', tod: Q.tod, ambient: Math.max(0.22, Q.ambient), rain: Q.rain, seed: 4242, danger: 2 });

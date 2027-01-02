@@ -11,7 +11,7 @@ const SPECIAL = { siege: { g: 'ded', name: 'Осада', at: 'left:27%;top:56%' 
 const specialOn = t => { const g = SPECIAL[t] && SPECIAL[t].g, q = g && curQuest(g); return !!q && q.goal.type === t && qState(g).active && !questReady(g); };
 
 // ---------- Кто где ----------
-MUSIC.TRACKS.final = 'military';
+MUSIC.TRACKS.final = 'm-final';
 LOOKS.guards.block = LOOKS.guards.grom; // остатки наёмников Грома
 LOOKS.bosses.block = { cap: '#8a2420', hair: '#2a2018', skin: '#c4956c', top: '#4c4e52', camo: '#3a3c40', vest: '#1a1c20', vest2: '#a8261f', pants: '#3a3c40', boots: '#111' };
 HUNT.block = { name: 'Рубеж', say: 'К мосту никого не пускать! Огонь!', hp: 300, w: 'rpk', helm: 'helm2', mods: { muzzle: 'comp_mg' }, acc: 0.75, spd: 0.85, nades: 2, sight: 260, loot: [['a545bp', 40], ['medkit', 1]],
@@ -122,7 +122,7 @@ function foeOf(e) {
 function allyHit(a, dmg, b) {
   if (S.sn) { snHit(a, dmg, b); return; }
   if (a.down > 0 || a.ride) return;
-  a.hp -= dmg * 0.6; a.flash = 0.08; a.hurtT = S.t; SFX.hit(); bloodDecal(S.ground, a.x + b.vx * .02, a.y + b.vy * .02, false);
+  a.hp -= dmg * 0.6; a.flash = 0.08; a.hurtT = S.t; SFX.hit(a); bloodDecal(S.ground, a.x + b.vx * .02, a.y + b.vy * .02, false);
   if (a.hp > 0) return;
   a.hp = 0; a.down = 25; a.dead = true; a.raise = 0; bloodDecal(S.ground, a.x, a.y - 3, true); // dead — пока лежит: в него не целятся
   if (!a.post) { log(`${a.ally.n} ${a.ally.v}! Подойди и нажми [E], чтобы поднять`, 'red'); SFX.tone(300, 0.4, 0.1, 'sawtooth', 140); }

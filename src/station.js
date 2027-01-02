@@ -96,7 +96,7 @@ function openModule(id, tab) {
     const l = SAVE.modules[id], t = S.ui.tab, worn = id === 'workbench' && l ? wornList().length : 0, bps = l ? newBps(id).length : 0, cnt = n => n ? `<span class="cnt">${n}</span>` : '';
     const tabs = !craft ? [] : [['craft', 'Крафт', cnt(bps)], ...(id === 'workbench' ? [['fix', 'Ремонт', cnt(worn)]] : []), ['up', l ? 'Улучшение' : 'Постройка', canBuild(id) ? '<i class="up">▲</i>' : '']];
     return `<div class="stn ${id}"><div class="ph"><span class="mname">${M.name}<small>ур. ${l}/${M.max}</small></span>${tabs.length ? `<div class="itabs">${tabs.map(([k, n, mark]) => `<button data-a="mtab:${k}" class="${t === k ? 'on' : ''}">${n}${mark}</button>`).join('')}</div>` : ''}${t === 'fix' ? `<span class="money"><b>${SAVE.money || 0} ₽</b></span>` : ''}${stnX()}</div>`
-      + (id === 'medstation' ? medHTML() : '') + (t === 'craft' ? craftHTML(id) : t === 'fix' ? fixHTML() : levelsHTML(id)) + '</div>';
+      + (id === 'medstation' ? medHTML() : id === 'range' && TEST ? '<p><button data-a="rrgo">Звуковой тир: послушать варианты</button></p>' : '') + (t === 'craft' ? craftHTML(id) : t === 'fix' ? fixHTML() : levelsHTML(id)) + '</div>';
   }, 3);
 }
 // схрон: первая вкладка — снаряжение, рюкзак и сетка схрона, вторая — улучшение, как у остальных станций
