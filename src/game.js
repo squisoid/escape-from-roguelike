@@ -2414,8 +2414,10 @@ function renderFog(sx, sy) {
   ctx.drawImage(fcv, 0, 0);
 }
 // фонарь на стволе: x, y — дуло на экране, gx, gy — точка на земле под ним (у стены дуло не выходит за неё)
-function gunTorch(p, sx, sy) {
-  const w = p.weapon; if (!w || !w.mods || !w.mods.light || ITEMS[w.mods.light].fam !== 'tlight') return null;
+// fam — что стоит в гнезде фонаря: tlight или laser. c.lamp — фонарь есть и на стволе без гнезда (враги на «Осаде»)
+const gunLight = c => c.weapon ? c.weapon.mods && c.weapon.mods.light ? ITEMS[c.weapon.mods.light].fam : c.lamp ? 'tlight' : '' : '';
+function gunTorch(p, sx, sy, fam = 'tlight') {
+  const w = p.weapon; if (gunLight(p) !== fam) return null;
   const c = Math.cos(p.aim), s = Math.sin(p.aim), ps = gunPose(w, p.aim, p.raise), m = ps.muz - recoilOf(p), k = Math.min(m, Math.max(0, rayDist(p.x, p.y, c, s, m + 1) - 1));
   return { x: p.x - sx + c * m, y: p.y - sy - GUN_Y - ps.up + s * m, gx: p.x + c * k, gy: p.y + s * k };
 }
@@ -2430,15 +2432,22 @@ function beamRays(x, y, gx, gy, aim, half, len) {
 }
 // пучок из ствола на своём холсте: вдоль луча гаснет к концу, поперёк — яркая середина и мягкий край
 const bcv = cnv(VW, VH), bctx = bcv.getContext('2d');
-function drawBeam(t, rays, aim, half, len) {
-  const g = bctx, nx = -Math.sin(aim) * 1.2, ny = Math.cos(aim) * 1.2; // ширина стекла
-  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, VW, VH);
+function drawBeam(t, rays, aim, half, len, box) { // box — [x, y, ш, в], где считать пучок; без него весь кадр
+  const g = bctx, [bx, by, bw, bh] = box || [0, 0, VW, VH], nx = -Math.sin(aim) * 1.2, ny = Math.cos(aim) * 1.2; // ширина стекла
+  g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip();
+  g.globalCompositeOperation = 'source-over'; g.clearRect(bx, by, bw, bh);
   const f = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, len); f.addColorStop(0, 'rgba(255,240,205,1)'); f.addColorStop(0.55, 'rgba(255,240,205,.8)'); f.addColorStop(1, 'rgba(255,240,205,0)');
   g.fillStyle = f; g.beginPath(); g.moveTo(t.x - nx, t.y - ny); for (const [x, y] of rays) g.lineTo(x, y); g.lineTo(t.x + nx, t.y + ny); g.closePath(); g.fill();
   // центр веера чуть позади стекла, чтобы у самого дула пучок не сходился в точку
   const w = half / Math.PI, q = g.createConicGradient(aim - half, t.x - Math.cos(aim) * 3, t.y - Math.sin(aim) * 3);
   for (const [u, v] of [[0, 0], [0.12, 0.2], [0.26, 0.5], [0.4, 0.95], [0.6, 0.95], [0.74, 0.5], [0.88, 0.2], [1, 0]]) q.addColorStop(u * w, `rgba(0,0,0,${v})`);
-  g.globalCompositeOperation = 'destination-in'; g.fillStyle = q; g.fillRect(0, 0, VW, VH);
+  g.globalCompositeOperation = 'destination-in'; g.fillStyle = q; g.fillRect(bx, by, bw, bh); g.restore();
+}
+// часть кадра, которую занимает пучок; null — он весь за краем. На «Осаде» фонарей десяток, считать каждый во весь кадр дорого
+function beamBox(t, rays) {
+  let x0 = t.x, y0 = t.y, x1 = t.x, y1 = t.y; for (const [x, y] of rays) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(VW, Math.ceil(x1) + 2); y1 = Math.min(VH, Math.ceil(y1) + 2);
+  return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null;
 }
 // фонари врагов и своих: все пучки собираются на одном холсте. Свет виден издалека, но не за стеной: только там, куда достаёт взгляд героя
 const acv = cnv(VW, VH), actx = acv.getContext('2d');
@@ -2446,7 +2455,7 @@ function otherTorches(sx, sy) {
   const p = S.player, out = [];
   for (const c of [...S.enemies, ...(S.allies || []), S.friend]) {
     if (!c || c.dead || !c.weapon) continue;
-    const len = 160 * modStat(c.weapon, 'cone'), x = c.x - sx, y = c.y - sy; if (x < -len || y < -len || x > VW + len || y > VH + len) continue;
+    const len = 160 * (c.lamp ? ITEMS.tlight.cone : modStat(c.weapon, 'cone')), x = c.x - sx, y = c.y - sy; if (x < -len || y < -len || x > VW + len || y > VH + len) continue;
     const t = gunTorch(c, sx, sy); if (!t || S.m.houses && !p.dead && roofed(c.x, c.y) && !seen(c)) continue;
     out.push(Object.assign(t, { c, len, lens: p.dead || los(S.m, p.x, p.y - 4, c.x, c.y - 4) }));
   }
@@ -2458,12 +2467,40 @@ function otherTorches(sx, sy) {
     for (let i = 0; i < 480; i++) { const a = i / 480 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), d = rayDist(p.x, p.y - 4, c, q, R) + 10; g.lineTo(p.x - sx + c * d, p.y - 4 - sy + q * d); }
     g.closePath(); g.clip();
   }
-  for (const t of out) { const half = 0.42 * (1 + (t.len / 160 - 1) * 0.4); drawBeam(t, beamRays(t.x, t.y, t.gx, t.gy, t.c.aim, half, t.len), t.c.aim, half, t.len); g.drawImage(bcv, 0, 0); }
+  for (const t of out) { const half = 0.42 * (1 + (t.len / 160 - 1) * 0.4); const rays = beamRays(t.x, t.y, t.gx, t.gy, t.c.aim, half, t.len), b = beamBox(t, rays); if (b) { drawBeam(t, rays, t.c.aim, half, t.len, b); g.drawImage(bcv, ...b, ...b); } }
   g.restore();
   // дома с крышами (src/houses.js): свет с земли не ложится на картинку крыши и фасада
   g.globalCompositeOperation = 'destination-out';
   for (const q of S.m.houses || []) { const F = q.fl * FLOOR_H; g.fillStyle = `rgba(0,0,0,${1 - (q.cut || 0)})`; g.fillRect(q.x * T - sx, q.y * T - F - sy, q.w * T, q.h * T + F); }
   g.globalCompositeOperation = 'source-over'; return out;
+}
+// ЛЦУ: красная линия от дула туда, куда летят пули (через прицел), до стены или до человека; там точка
+const LASER = 420; // дальше луч уже не виден
+function drawLaser(c, sx, sy) {
+  const t = gunTorch(c, sx, sy, 'laser'); if (!t) return;
+  const p = S.player, own = c === p, ca = Math.cos(c.aim), sa = Math.sin(c.aim), R = own && S.fogEv ? 170 : LASER;
+  if (!own && (t.x < -R || t.y < -R || t.x > VW + R || t.y > VH + R || S.m.houses && !p.dead && roofed(c.x, c.y) && !seen(c))) return;
+  const k = (t.gx - c.x) * ca + (t.gy - c.y) * sa, over = c.roof || own && S.sn; // с крыши луч, как и пули, идёт поверх стен
+  let d = over ? R : k + rayDist(t.gx, t.gy, ca, sa, R), hit = d < k + R - 1 && !over;
+  for (const e of c.team === 0 ? S.enemies : [p, ...(S.allies || []), S.friend]) {
+    if (!e || e === c || e.dead || e.hide || own && !seen(e)) continue;
+    const u = (e.x - c.x) * ca + (e.y - c.y) * sa; if (u > k && u < d && Math.abs((e.x - c.x) * sa - (e.y - c.y) * ca) < 6) { d = u; hit = true; }
+  }
+  const ex = c.x - sx + ca * d, ey = c.y - sy - GUN_Y + sa * d, L = Math.hypot(ex - t.x, ey - t.y); if (L < 3 || d <= k) return;
+  // чужой луч виден только там, куда достаёт взгляд героя, и не поверх крыш
+  const see = u => { if (own || p.dead) return true; const x = c.x + ca * u, y = c.y + sa * u; return (!S.fogEv || Math.hypot(x - p.x, y - p.y) < 260) && los(S.m, p.x, p.y - 4, x, y - 4) && !(S.m.houses || []).some(q => (q.cut || 0) < .5 && x > q.x * T && x < (q.x + q.w) * T && y - GUN_Y > q.y * T - q.fl * FLOOR_H && y - GUN_Y < (q.y + q.h) * T); };
+  const g = ctx, n = own || p.dead ? 1 : Math.ceil(L / 8); g.save(); g.beginPath();
+  for (let i = 0, on = false; i < n; i++) { const a = i / n, b = (i + 1) / n, v = see(k + (d - k) * (a + b) / 2); if (v) { if (!on) g.moveTo(t.x + (ex - t.x) * a, t.y + (ey - t.y) * a); g.lineTo(t.x + (ex - t.x) * b, t.y + (ey - t.y) * b); } on = v; }
+  const ink = (col, a) => { const q = g.createLinearGradient(t.x, t.y, t.x + (ex - t.x) * R / L, t.y + (ey - t.y) * R / L); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(.6, `rgba(${col},${a * .7})`); q.addColorStop(1, `rgba(${col},0)`); return q; };
+  g.globalCompositeOperation = 'lighter'; g.strokeStyle = ink('255,30,20', .3); g.lineWidth = 2; g.stroke();
+  g.globalCompositeOperation = 'source-over'; g.strokeStyle = ink('255,58,44', .9); g.lineWidth = .67; g.stroke();
+  if (hit && see(d - 2)) { const q = g.createRadialGradient(ex, ey, 0, ex, ey, 5); q.addColorStop(0, 'rgba(255,90,70,.9)'); q.addColorStop(.35, 'rgba(255,40,28,.55)'); q.addColorStop(1, 'rgba(255,30,20,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(ex - 5, ey - 5, 10, 10); g.fillStyle = '#ffd0c4'; g.fillRect(ex - .5, ey - .5, 1, 1); }
+  g.restore();
+}
+function drawLasers(sx, sy) {
+  if (S.chase) return; const p = S.player; // в джипе, за пулемётом поезда и в кузове своего ствола в руках нет
+  for (const c of [...S.enemies, ...(S.allies || []), S.friend]) if (c && !c.dead && !c.hide) drawLaser(c, sx, sy);
+  if (!p.dead && !(S.train && S.train.gun) && !(S.final && S.final.ride)) drawLaser(p, sx, sy);
 }
 function renderLights(sx, sy) {
   const bolt = stormLight(), a = S.ambient * (1 - bolt * .85); // молния на миг прогоняет темноту
@@ -2501,7 +2538,7 @@ function renderLights(sx, sy) {
   const lens = t => { hole(ctx, t.x, t.y, 7, 0.7, '255,244,215'); hole(ctx, t.x, t.y, 2, 1, '255,255,245'); };
   if (others.length) { ctx.globalAlpha = 0.2 + 0.3 * a; ctx.drawImage(acv, 0, 0); ctx.globalAlpha = 1; for (const t of others) if (t.lens) lens(t); }
   if (torch) { ctx.globalAlpha = 0.2 + 0.3 * a; ctx.drawImage(bcv, 0, 0); ctx.globalAlpha = 1; lens(torch); } // сам пучок и горящее стекло: днём бледнее
-  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalCompositeOperation = 'source-over'; drawLasers(sx, sy);
 }
 // метры и направление маркера — от персонажа, а не от центра экрана: у края карты камера стоит, а персонаж идёт
 const PX_M = 12.8; // точек мира в метре: герой 23 точки = 1,8 м
