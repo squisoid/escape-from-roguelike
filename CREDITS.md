@@ -55,6 +55,8 @@ Silencers and body hits in the range (`src/range-extra.js`, built by `tools/rang
 
 CC0: qubodup (#182815), Clutvh (#627087), DSPena (#241950), BarryTheWhite (#396345), u1769092 (#423301), qdo (#528732).
 
+Part of variant «Тарков» and silencer variant В (`src/range-sonniss.js`, built by `tools/range_sonniss.py`): short processed shots made from the free [Sonniss GDC Game Audio Bundles](https://sonniss.com/gameaudiogdc) 2016, 2020 and 2024 (FLYSOUND, Pole Position Production, Dramatic Cat), royalty-free [licence](https://sonniss.com/gdc-bundle-license). They are part of the game: do not extract or reuse them as separate sounds.
+
 # Voice
 
 Ded's radio lines in the prologue (`voice/`) are AI-generated speech: Gemini 3.8 Flash TTS in Google AI Studio, voice "Milo". The radio effect is added by `tools/radio_voice.py`.

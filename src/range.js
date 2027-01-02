@@ -4,7 +4,7 @@
 // Когда Paul выберет звуки: перенести выбранное в src/sfx.js и sfx-data.js, а этот файл и range-data.js можно удалить.
 const RR_VARS = { 0: 'Сейчас', A: 'А', B: 'Б', C: 'В', T: 'Тарков' };
 const RR_SHOT = { 0: 'как в игре', A: 'живая запись и раскат', B: 'она же, но тяжелее', C: 'другие записи', T: 'плотный удар, затвор, раскат улицы' };
-const RR_IMP = { 0: 'как в игре', A: 'чёткие', B: 'тяжёлые' }, RR_SUP = { 0: 'как в игре', A: 'настоящая запись с глушителем', B: 'хлопок газов и затвор' }, RR_HE = { 0: 'как в игре', A: 'плотный шлепок', B: 'мокрый', C: 'глухой и тяжёлый' }, RR_HM = { 0: 'как в игре', A: 'глухой удар в грудь', B: 'резкий и мокрый', C: 'удар и стон' }, RR_WHIZ = { 0: 'как в игре', A: 'пролёт', B: 'пролёт со свистом', C: 'хлопок' };
+const RR_IMP = { 0: 'как в игре', A: 'чёткие', B: 'тяжёлые' }, RR_SUP = { 0: 'как в игре', A: 'настоящая запись с глушителем', B: 'хлопок газов и затвор', C: 'винтовка и «Де Лизл» с глушителем, у ствола' }, RR_HE = { 0: 'как в игре', A: 'плотный шлепок', B: 'мокрый', C: 'глухой и тяжёлый' }, RR_HM = { 0: 'как в игре', A: 'глухой удар в грудь', B: 'резкий и мокрый', C: 'удар и стон' }, RR_WHIZ = { 0: 'как в игре', A: 'пролёт', B: 'пролёт со свистом', C: 'хлопок' };
 // оружие → [запись для А и Б, скорость, запись для В, скорость]
 const RR_GUN = {
   pm: ['pm', 1, 'pm', 1], aps: ['aps', 1, 'pm', 1.06], deagle: ['m44', .9, 'pm', .74], kedr: ['smg', 1.06, 'smg', 1], bizon: ['smg', .96, 'smg', .94], mp5: ['mp5', 1, 'smg', 1.07], ump: ['c45', 1, 'smg', .87],
@@ -83,7 +83,7 @@ const RR_LOUD = { pistol: .11, smg: .115, ar: .155, rifle: .185, mg: .17, shotgu
 function rrGain(id, v) {
   const key = id + v; if (RR.gains[key]) return RR.gains[key];
   const [n, , vol] = GUN_SND[id], now = SFX.buf[n + 0], G = RR_GUN[id]; if (!now) return .6;
-  if (v === 'T') return RR.gains[key] = Math.min(1, (RR_LOUD[id] || RR_LOUD[WEAPONS[id].cls]) / rrLoud(RR.buf[`t_${id}_n0`]));
+  if (v === 'T') return RR.gains[key] = Math.min(1.6, (RR_LOUD[id] || RR_LOUD[WEAPONS[id].cls]) / rrLoud(RR.buf[`t_${id}_n0`]));
   const nw = v === 'C' ? rrLoud(RR.buf[G[2] + '_f0']) : Math.hypot(rrLoud(RR.buf[G[0] + '_n0']), .6 * rrLoud(RR.buf[G[0] + '_m0'])) * (v === 'B' ? 1.15 : 1);
   return RR.gains[key] = clamp(rrLoud(now) * vol / nw, .2, 1.25);
 }
@@ -124,7 +124,7 @@ function rrShot(id, h, quiet = 1) {
 // выстрел с глушителем: вблизи хлопок и затвор, с расстоянием быстро теряется
 const RR_QLOUD = { ar: .07, rifle: .075, pistol: .052, smg: .05, val: .05 };
 function rrQuiet(id, h) {
-  const n = h ? h.v : 1; if (n <= 0) return; const k = `s${RR.pick.sup.toLowerCase()}_${id}_n`, key = h ? 'foe' + Math.round(h.pan * 4) : 'me', at = rrWhen(key, id), K = 'q' + k;
+  const n = h ? h.v : 1; if (n <= 0) return; let k = `s${RR.pick.sup.toLowerCase()}_${id}_n`; if (!RR.buf[k + 0]) k = `sa_${id}_n`; const key = h ? 'foe' + Math.round(h.pan * 4) : 'me', at = rrWhen(key, id), K = 'q' + k;
   const g = RR.gains[K] || (RR.gains[K] = Math.min(1, .85 * (RR_QLOUD[id] || RR_QLOUD[WEAPONS[id].cls]) / rrLoud(RR.buf[k + 0])));
   rrChoke(key, [[rrPlay(rrTake(k), g * (h ? .8 * n * n + .1 * n : 1), { rate: .996 + Math.random() * .008, at, pan: h ? h.pan : 0, lp: h ? h.muff ? 1200 : 3500 + 15000 * n * n : 0 }), .05]], WEAPONS[id].auto, at);
 }

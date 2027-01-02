@@ -47,9 +47,9 @@ SG,SGT,SGF='Saiga 12 Cal.12 SOURCE Single','Saiga 12 Cal.12 DESIGNED Single','SA
 # ствол: вблизи (файл, номер выстрела), раскат, издали (None — остаётся прежний), скорость, насыщение, сколько новой записи и прежней, срез низа новой
 G={
 'ak74':((AK,-1),(AKF,-1),('AK0405',-1),1,1.5,.7,.8,110),'aks74u':((AK,-1),(AKF,-1),('AK0405',-1),1.05,2,.8,.7,110),'rpk':((AK,-1),(AKF,-1),('AK0405',-1),.95,1.7,.8,.7,85),
-'akm':((AM,-1),(AMF,-1),(AMF,-1),1,1.8,1,.45,0),
-'svd':((SVD,0),(SVF,1),(SVF,2),1,1.5,.6,.9,0),'mosin':((MN,1),(MNM,1),(MNF,0),1,1.8,1,.4,0),'pkm':((MN,2),(SVF,2),(MNF,0),1.04,2.4,.7,.8,0),
-'saiga':((SG,1),(SGT,0),None,1,1.6,.7,.8,60),'mp5':((M5,-1),None,None,1,1.6,.7,.8,0)}
+'akm':((AM,-1),None,(AMF,-1),1,1.8,1,.45,0),
+'svd':((SVD,0),None,None,1,1.5,.6,.9,0),'mosin':((MN,1),(MNM,1),(MNF,0),1,1.8,1,.4,0),'pkm':((MN,2),None,(MNF,0),1.04,2.4,.7,.8,0),
+'saiga':((SG,1),None,None,1,1.6,.7,.8,60),'mp5':((M5,-1),None,None,1,1.6,.7,.8,0)}
 # глушитель: настоящие записи винтовки Sako TRG (.308) и карабина «Де Лизл» (.45)
 TR,DL='TRG_silencer_1m','De_Lisle_Carbine_.45ACP_suppressed_1m'
 Q={'ak74':(TR,1.1),'aks74u':(TR,1.16),'akm':(TR,1),'m16':(TR,1.12),'sks':(TR,1),'svd':(TR,.97),'mosin':(TR,.95),'val':(DL,.92),'ump':(DL,1)}
@@ -63,9 +63,9 @@ if __name__=='__main__':
         a=shot(*n,.62,r);a=env(filt(a,hi=hp) if hp else a,.1,.13);a=mix(.62,(a,gn),(old(f't_{k}_n0'),go));o=pk(sat(a,d)+.3*pk(a));o=fade(o,.62,.5);A[f't_{k}_n0']=enc(o,'128k');info(k+' n',o)
         if t: z=shot(*t,2.4,r);q=int(.06*SR);z[:q]*=np.linspace(0,1,q)[:,None]**2;z=fade(pk(filt(z,hi=60)),2.4,.6);A[f't_{k}_t0']=enc(z,'96k');info(k+' t',z)
         if x: f=fade(sat(shot(*x,2.5,r),1.3),2.5,.6);A[f't_{k}_x0']=enc(f,'80k');info(k+' x',f)
-    for k,(p,r) in Q.items(): o=mix(.7,(env(shot(p,1,.7,r),.03,.09),.8),(old(f'sa_{k}_n0'),.7));o=fade(pk(sat(o,1.3)),.7,.6);A[f'sa_{k}_n0']=enc(o,'112k');info(k+' sup',o)
+    for k,(p,r) in Q.items(): o=mix(.7,(env(shot(p,1,.7,r),.03,.09),.8),(old(f'sa_{k}_n0'),.7));o=fade(pk(sat(o,1.3)),.7,.6);A[f'sc_{k}_n0']=enc(o,'112k');info(k+' sup',o)
     f=os.path.join(HERE,'..','src','range-sonniss.js')
     with open(f,'w',encoding='utf8',newline='\n') as h:
         h.write('// Выстрелы тира, собранные из наборов Sonniss GDC (tools/range_sonniss.py). Заменяют звуки из range-tark.js и range-extra.js.\n')
-        h.write('for (const k of '+json.dumps([k[:-1]+c for k in A if k[-2:]=='n0' for c in '12'])+') delete RANGE_DATA[k];\nObject.assign(RANGE_DATA, {\n'+',\n'.join(f'"{k}": "{v}"' for k,v in A.items())+'\n});\n')
+        h.write('for (const k of '+json.dumps([k[:-1]+c for k in A if k[:2]=='t_' and k[-2:]=='n0' for c in '12'])+') delete RANGE_DATA[k];\nObject.assign(RANGE_DATA, {\n'+',\n'.join(f'"{k}": "{v}"' for k,v in A.items())+'\n});\n')
     print(len(A),os.path.getsize(f)//1024,'KB')
