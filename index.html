@@ -311,6 +311,7 @@
   .dft { flex: none; padding-top: 8px; } #panel .dft p { margin: 6px 0; font-size: 13px; } .dto { display: flex; align-items: center; gap: 3px; } .dto span { flex: 1; } .dto small { color: var(--dim); font-size: 12px; } .dto button { margin: 0; padding: 0 7px; height: 24px; font: 12px 'PT Mono', monospace; color: var(--dim); background: #2c2d24; border: 1px solid #45463a; box-shadow: none; } .dto .on { color: var(--acc); border-color: var(--acc); } .dft .dgo { width: 100%; margin: 0; padding: 12px 6px; } .dgo:disabled { opacity: .45; }
   .cols.desk .sc { --lim: max(260px, calc(88vh - 205px)); } .mtabs .x { flex: none !important; background: none !important; border: 0 !important; padding: 0 0 0 8px !important; font-size: 12px !important; text-decoration: underline; text-underline-offset: 3px; } @media (min-width: 1540px) and (max-width: 1720px) { #panel.w3:has(.desk) { --c: 48px; } }
   .ti.ont, .slot.ont { outline: 2px solid var(--acc); outline-offset: -2px; } .ti.ont::after, .slot.ont::after { content: '✓'; position: absolute; right: 0; top: 0; width: 14px; height: 14px; font: 11px/14px 'PT Mono', monospace; text-align: center; color: #14150f; background: var(--acc); } .ti.gone > *, .slot.ont > * { opacity: .4; }
+  .ti.fit { z-index: 2; outline: 2px solid var(--grn); outline-offset: -2px; background-color: #34502a; box-shadow: 0 0 10px 1px var(--grn); }
   .cols.prep { grid-template-columns: minmax(0, 480px) auto auto; } .cols.prep .sc[data-sc=stash] { --lim: max(220px, calc(88vh - 230px)); } .cols.prep .sc[data-sc=bag] { --lim: max(130px, calc(88vh - 410px)); }
   .cats { display: flex; gap: 2px; margin: 0 0 8px; max-width: calc(100% - 12px); } .cats button { flex: 1 1 0; min-width: 0; height: 30px; margin: 0; padding: 2px; display: flex; align-items: center; justify-content: center; font: 11px 'PT Mono', monospace; color: var(--dim); background: #1b1d18; border: 1px solid #3a3b31; box-shadow: none; }
   .cats img { max-width: 100%; width: 24px; height: 22px; image-rendering: pixelated; } .cats img.hd { width: 100%; image-rendering: auto; } .cats .none { opacity: .35; } .cats .on { color: var(--acc); border-color: var(--acc); background: #2c2d24; }
@@ -422,7 +423,7 @@
   .qdays { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; } .qdays .qc { display: flex; flex-direction: column; margin: 0; } .qdays .qh b { font-size: 15px; } .qdays .qr { grid-template-columns: 62px minmax(0, 1fr); gap: 8px; padding: 8px 10px; } .qdays .qr li { font-size: 14px; } .qdays .task { flex: 1; } .qdays .danger + small { display: none; } .qdays .qc > button { margin: 8px 10px 2px; }
   .lqi { margin: 8px 0 12px; } .lqi p { margin: 0 0 5px !important; } .lqi li { font-size: 14px; } .lqr { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; } .lqr .qpay, .lqr .qit { min-height: 26px; padding: 0 7px; font-size: 12px; } .lqr .qit img { width: 24px; height: 20px; }
 </style>
-<link rel="stylesheet" href="src/touch.css?v=364">
+<link rel="stylesheet" href="src/touch.css?v=367">
 </head>
 <body>
 <canvas id="c" width="480" height="270"></canvas>
@@ -452,47 +453,47 @@
 <div id="cmenu" class="hidden"></div>
 <div id="dnote" class="hidden"></div>
 <script>/* копия сохранения до нового порядка заданий (PR 120): если что-то пропадёт, её можно вернуть */ { const s = localStorage.getItem('efr-save'), k = 'efr-save-before-120'; if (s && !localStorage.getItem(k)) localStorage.setItem(k, s); }</script>
-<script src="src/touch.js?v=364"></script>
-<script src="src/uiscale.js?v=364"></script>
-<script src="src/data.js?v=364"></script>
-<script src="src/grid.js?v=364"></script>
-<script src="src/art.js?v=364"></script>
-<script src="src/world.js?v=364"></script>
-<script src="src/sites.js?v=364"></script>
-<script src="src/base.js?v=364"></script>
-<script src="src/world-art.js?v=364"></script>
-<script src="src/houses.js?v=364"></script>
-<script src="src/props.js?v=364"></script>
-<script src="src/voice.js?v=364"></script>
-<script src="src/music.js?v=364"></script>
-<script src="src/comics.js?v=364"></script>
-<script src="src/quests.js?v=364"></script>
-<script src="src/questcard.js?v=364"></script>
-<script src="src/siege.js?v=364"></script>
-<script src="src/final.js?v=364"></script>
-<script src="src/chase.js?v=364"></script>
-<script src="src/heli.js?v=364"></script>
-<script src="src/train.js?v=364"></script>
-<script src="src/captive.js?v=364"></script>
-<script src="src/sniper.js?v=364"></script>
-<script src="src/grom.js?v=364"></script>
-<script src="src/height.js?v=364"></script>
-<script src="src/fire.js?v=364"></script>
-<script src="src/wardrobe.js?v=364"></script>
-<script src="src/album.js?v=364"></script>
-<script src="src/testsave.js?v=364"></script>
-<script src="src/station.js?v=364"></script>
-<script src="src/folk.js?v=364"></script>
-<script src="src/sfx-data.js?v=364"></script>
-<script src="src/sfx-guns.js?v=364"></script>
-<script src="src/sfx.js?v=364"></script>
-<script src="src/impact.js?v=364"></script>
-<script src="src/range.js?v=364"></script>
-<script src="src/tutorial.js?v=364"></script>
-<script src="src/storm.js?v=364"></script>
-<script src="src/day.js?v=364"></script>
-<script src="src/trade.js?v=364"></script>
-<script src="src/ach.js?v=364"></script>
-<script src="src/game.js?v=364"></script>
+<script src="src/touch.js?v=367"></script>
+<script src="src/uiscale.js?v=367"></script>
+<script src="src/data.js?v=367"></script>
+<script src="src/grid.js?v=367"></script>
+<script src="src/art.js?v=367"></script>
+<script src="src/world.js?v=367"></script>
+<script src="src/sites.js?v=367"></script>
+<script src="src/base.js?v=367"></script>
+<script src="src/world-art.js?v=367"></script>
+<script src="src/houses.js?v=367"></script>
+<script src="src/props.js?v=367"></script>
+<script src="src/voice.js?v=367"></script>
+<script src="src/music.js?v=367"></script>
+<script src="src/comics.js?v=367"></script>
+<script src="src/quests.js?v=367"></script>
+<script src="src/questcard.js?v=367"></script>
+<script src="src/siege.js?v=367"></script>
+<script src="src/final.js?v=367"></script>
+<script src="src/chase.js?v=367"></script>
+<script src="src/heli.js?v=367"></script>
+<script src="src/train.js?v=367"></script>
+<script src="src/captive.js?v=367"></script>
+<script src="src/sniper.js?v=367"></script>
+<script src="src/grom.js?v=367"></script>
+<script src="src/height.js?v=367"></script>
+<script src="src/fire.js?v=367"></script>
+<script src="src/wardrobe.js?v=367"></script>
+<script src="src/album.js?v=367"></script>
+<script src="src/testsave.js?v=367"></script>
+<script src="src/station.js?v=367"></script>
+<script src="src/folk.js?v=367"></script>
+<script src="src/sfx-data.js?v=367"></script>
+<script src="src/sfx-guns.js?v=367"></script>
+<script src="src/sfx.js?v=367"></script>
+<script src="src/impact.js?v=367"></script>
+<script src="src/range.js?v=367"></script>
+<script src="src/tutorial.js?v=367"></script>
+<script src="src/storm.js?v=367"></script>
+<script src="src/day.js?v=367"></script>
+<script src="src/trade.js?v=367"></script>
+<script src="src/ach.js?v=367"></script>
+<script src="src/game.js?v=367"></script>
 </body>
 </html>
