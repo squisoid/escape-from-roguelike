@@ -528,7 +528,7 @@ function fire(c, ang, wd, spread) {
   muzzleFx(c, c.x + Math.cos(ang) * gl, c.y - GUN_Y - ps.up + Math.sin(ang) * gl, ang, wd, quiet);
   S.parts.push({ k: 'casing', x: c.x, y: c.y, z: 8, vx: -Math.sin(ang) * 40 + (Math.random() - .5) * 20, vy: Math.cos(ang) * 20, vz: 50, t: 1.2, c: wd.snd === 2 ? '#b0402c' : wd.snd ? '#c8a24a' : '#b8a060', w: wd.snd === 2 ? 3 : 2, ring: 1 });
   const id = c.weapon && c.weapon.id;
-  if (c === S.player) { SFX.shot(id, null, quiet); if (id === 'mp133') SFX.pump(); else if (wd.bolt) SFX.boltAct(); } else { if (c.team !== 0) c.shotT = S.t + 1.5; SFX.shot(id, hear(c.x, c.y, 900), quiet); }
+  if (c === S.player) { SFX.shot(id, null, quiet); if (id === 'mp133') SFX.pump(); else if (wd.bolt) SFX.boltAct(); } else { if (c.team !== 0) c.shotT = S.t + 1.5; SFX.shot(id, hear(c.x, c.y, 900), quiet, c); }
   if (c.team === 0) { const kick = wd.kick * modStat(c.weapon, 'kick') * (perk('steady') ? 0.8 : 1) * clothB('kick'); S.shake = Math.min(5, S.shake + kick * (c.ads ? 0.9 : 1.4)); { const k = kick * (c.ads ? 0.8 : 1.2); kickCam(-Math.cos(ang) * k, -Math.sin(ang) * k); } c.recoil = Math.min(0.07, c.recoil + kick * 0.006 * (wd.auto ? 1.7 : 1) * (c.ads ? 0.5 : 1)); /* очередь раскачивает сильнее одиночных */ alertEnemies(c.x, c.y, 300 * quiet); }
 }
 // ---------- Гранаты ----------

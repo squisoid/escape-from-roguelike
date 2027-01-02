@@ -1,7 +1,9 @@
 // ---------- Звук: записи настоящего оружия (src/sfx-data.js) и немного синтеза (WebAudio) ----------
 // Авторы и лицензии — SFX_CREDITS и CREDITS.md. Пока записи не раскодировались, играет запасной синтез.
 const SFX_CREDITS = [
+  ['Выстрелы', 'GDC Game Audio Bundles', 'Sonniss.com: FLYSOUND, Pole Position Production, Dramatic Cat', 'Sonniss GDC'],
   ['Выстрелы', 'The Free Firearm Sound Library', 'Ben Jaszczak и команда (opengameart.org)', 'CC0'],
+  ['Выстрелы', 'AK-74U; Real M16; Real Colt 45 M1911; Maxim machinegun', 'duesto; Carmelomike; poissonmort (freesound.org)', 'CC BY'],
   ['Перезарядка', 'Gun reload sounds', 'SpringySpringo, zer0_sol (opengameart.org)', 'CC0'],
   ['Попадания', '100 CC0 SFX, 25 CC0 bang SFX', 'rubberduck (opengameart.org)', 'CC0'],
   ['Гильзы, помпа', 'Real Foley SFX', 'Sound effects by DailySounds (dailysounds.org)', 'CC BY 4.0'],
@@ -75,8 +77,9 @@ const SFX = {
     g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
     o.connect(g); this.out(g, pan); o.start(); o.stop(a.currentTime + dur);
   },
-  // выстрел: h — слышимость из hear() (нет — стреляет игрок), quiet < 1 — глушитель
-  shot(id, h, quiet = 1) {
+  // выстрел: h — слышимость из hear() (нет — стреляет игрок), quiet < 1 — глушитель, c — кто стреляет
+  shot(id, h, quiet = 1, c) {
+    if (quiet >= 1 && this.gun(id, h, quiet, c)) return;
     const [n, rate, vol] = GUN_SND[id] || GUN_SND.akm, near = h ? h.v : 1, v = (h ? 0.6 * near * near + 0.12 * near : 0.85) * vol, pan = h ? h.pan : 0;
     if (h && near <= 0) return;
     const r = rate * (0.99 + Math.random() * 0.02), name = n + (Math.random() * 2 | 0);
@@ -92,6 +95,25 @@ const SFX = {
     }
     const k = { pm: 0, aps: 0, kedr: 0, mp133: 2, toz: 2, obrez: 2, saiga: 2, bizon: 0, mp5: 0, ump: 0, deagle: 0 }[id] ?? 1; // записи ещё не готовы
     this.noise([0.16, 0.22, 0.35][k], [2400, 1600, 900][k] * (h && h.muff ? 0.3 : 1), v * quiet, 'lowpass', 1, pan); this.tone(130, 0.12, v * quiet * 0.5, 'sine', 40, pan);
+  },
+  // выстрел из двух записей: вблизи удар (g_<ствол>) и раскат улицы (_t), с расстоянием удар уступает записи издали (_x)
+  gun(id, h, loud, c) {
+    const k = id === 'utes' ? 'pkm' : id, M = GUN_MIX[k], n = h ? h.v : 1; if (!this.ac || !M || !this.buf['g_' + k]) return false; if (n <= 0) return true;
+    const own = c || (h ? 'x' + id : 'me'), at = this.beat(own, id, h ? c && c.ally ? 1.3 : 1.4 : 1), wait = at - this.ac.currentTime, rate = (.996 + Math.random() * .008) * (id === 'utes' ? .8 : 1);
+    const v = M[0] * Math.min(1.15, loud), pan = h ? h.pan : 0, muff = h && h.muff, o = { wait, rate, bus: true };
+    const hit = this.play('g_' + k, v * (h ? .75 * n * n * n * (muff ? .3 : 1) : 1), { ...o, pan, lp: h ? muff ? 1100 : 4000 + 16000 * n * n : 0 });
+    const ring = h ? this.play(`g_${M[2]}_x`, v * (.04 + .66 * n) * (muff ? .6 : 1) * Math.min(1, n * 5) * Math.min(1, .6 + (1 - n) * .5), { ...o, pan: pan * .8, lp: muff ? 900 : 3500 + 12000 * n }) : this.play(`g_${k}_t`, v * M[1], o);
+    // в очереди прошлый выстрел гаснет под новым, иначе всё сливается в гул
+    const W = this.was.get(own), auto = (WEAPONS[id] || {}).auto; for (const [g, s] of W.ring || []) if (g && g.gain) g.gain.setTargetAtTime(0, at + .01, auto ? s : .3); W.ring = [[hit, .07], [ring, .14]]; return true;
+  },
+  was: new Map(),
+  // Когда звучать выстрелу очереди: игра стреляет на границе кадра, и промежутки гуляют на 10–20 мс.
+  // Здесь звук идёт ровным шагом, который сам подстраивается под настоящий темп стрельбы
+  beat(own, id, slow) {
+    const t = this.ac.currentTime, W = WEAPONS[id], p = this.was.get(own); let at = t, per = W ? W.rate * slow + .006 : 0;
+    if (p && p.id === id && W && W.auto) { const next = p.t + p.per, e = t + .01 - next; if (Math.abs(e) < .035) { at = Math.max(t, next + e * .15); per = p.per + e * .12; } }
+    if (!p && this.was.size > 60) this.was.clear(); // стрелки прошлых вылазок не копятся
+    this.was.set(own, { id, t: at, per, ring: p && p.ring }); return at;
   },
   boom(h) {
     const v = h ? h.v : 1, o = { pan: h ? h.pan : 0, lp: h && h.muff ? 700 : 0, echo: 0.35, bus: true };
