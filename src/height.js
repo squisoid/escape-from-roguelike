@@ -131,7 +131,7 @@ function flBlaze(dt) {
     o.t -= dt; if (o.t <= 0) { F.fire.delete(i); const g = S.ground.getContext('2d'); g.globalAlpha = .22; disc(g, i % m.w * T + 8, (i / m.w | 0) * T + 9, 7, '#14110e'); g.globalAlpha = 1; continue; }
     if (o.g > 0 && (o.s -= dt) <= 0) { for (const d of [1, -1, m.w, -m.w]) { const q = F.fire.get(i + d); if ((m.tr[i + d] || m.ground[i + d] === '_') && (!q || q.g < o.g - 1)) flIgnite(i + d, o.g - 1); } o.g = 0; }
     const x = i % m.w * T, y = (i / m.w | 0) * T; if (x < sx || y < sy || x > sx + VW + 60 || y > sy + VH + 60) continue;
-    if (room > 0 && Math.random() < dt * 9) { const t = .3 + Math.random() * .3; S.parts.push({ k: 'fire', x: x + Math.random() * 16, y: y + 2 + Math.random() * 14, z: 1, dx: 0, dy: 0, up: 24 + Math.random() * 18, r: 1.4 + Math.random() * 2, t, T: t }); room--; }
+    if (room > 0 && Math.random() < dt * 4) { const t = .3 + Math.random() * .3; S.parts.push({ k: 'fire', x: x + Math.random() * 16, y: y + 2 + Math.random() * 14, z: 1, dx: 0, dy: 0, up: 24 + Math.random() * 18, r: 1.4 + Math.random() * 2, t, T: t }); room--; }
     if (room > 60 && Math.random() < dt * .5) { S.parts.push({ k: 'puff', c: '#2b2927', a: .4, x: x + 8, y: y + 8, z: 12, dx: 4, dy: 0, up: 22, t: 1.1, T: 1.1, r: 3 }); room--; }
   }
   for (const e of S.enemies) if (!e.dead && !e.burn && F.fire.has(flCell(e.x, e.y - 2))) flCatch(e);
@@ -296,6 +296,7 @@ function flHull() {
 }
 function heightDraw(L, sx, sy) {
   const F = S.fl, m = S.m; if (!F.painted && FL_IMG.every(k => OBJ[k].width > 8)) flPaint(); if (!F.painted) return;
+  for (const [i, o] of F.fire) { const q = (i * 73 + (i / m.w | 0) * 151) % 97, x = i % m.w * T + 8 - sx, y = (i / m.w | 0) * T + 13 - sy; if (x > -20 && y > -10 && x < VW + 20 && y < VH + 30) L.push([y + sy, () => flame(q % 4 ? 'g' : 's', x + q % 5 - 2, y + q % 11 - 5, (q % 4 ? .85 : .8) * (.35 + .65 * Math.min(1, o.t)), q, 0)]); }
   L.push([-1, () => { for (const [i, o] of F.fire) { const x = i % m.w * T - sx, y = (i / m.w | 0) * T - sy; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue; ctx.globalAlpha = Math.min(1, o.t * .6) * (.75 + Math.random() * .25); ctx.drawImage(FL_GLOW, x - 8, y - 8); } ctx.globalAlpha = 1; }]);
   const x0 = Math.max(0, sx / T | 0), x1 = Math.min(m.w - 1, (sx + VW) / T | 0), y0 = Math.max(0, sy / T | 0), y1 = Math.min(m.h - 1, ((sy + VH) / T | 0) + 3), W = OBJ.fl_wall, B = OBJ.fl_bags, wh = W.height / 2;
   for (let y = y0; y <= y1; y++) L.push([y * T + T, () => { const Y = y * T + T - sy - wh, wall = x => m.para[y * m.w + x] && m.tr[(y + 1) * m.w + x]; // обшивка видна только на дальней от нас стенке, по краям угловые столбы

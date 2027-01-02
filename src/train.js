@@ -346,7 +346,7 @@ function trainDraw(L, sx, sy) {
     const w = Q.wag[i], x = w.x * T + w.off, n = (w.w + w.link) * T; if (x + n < sx - 20 || x > sx + VW + 20) continue;
     trainWagon(L, w, x, sx, sy, img);
   }
-  for (const c of Q.cars) { drawUral(L, c.x, c.y, sx, sy, { dead: c.dead, hit: c.hit > S.t }); if (c.dead) L.push([c.y + 2, () => { for (let k = 0; k < 16; k++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], c.x - sx - 44 + Math.random() * 80 | 0, c.y - sy - 26 - Math.random() ** 2 * 26 | 0, 2, 3); }]); }
+  for (const c of Q.cars) { drawUral(L, c.x, c.y, sx, sy, { dead: c.dead, hit: c.hit > S.t }); if (c.dead) L.push([c.y + 2, () => { wreckFire(c.x - sx - 24, c.y - sy - 14, 60, 1); wreckFire(c.x - sx + 26, c.y - sy - 16, 44, 4); }]); }
   if (Q.jeep) { const J = Q.jeep, i = OBJ.v_parked, x = J.x - sx, y = J.y - sy + (Q.V > 40 ? Math.sin(S.t * 32) * .5 : 0); L.push([J.y, () => { P(ctx, 'rgba(0,0,0,.4)', x - 28, J.y - 2 - sy, 56, 4); ctx.drawImage(SPR.shmel.front[0], 0, 0, 18, 13, half(x - 1), half(y - 32), 18, 13); img(i, x + sx - i.width / 4, y + sy - i.height / 2 + 1); }]); }
   trainGun(L, sx, sy); trBits(L, sx, sy);
   const lx = TR_LOCO * T + Q.away, i = OBJ.tr_loco, bot = y0 + 6 * T + 24; if (lx < sx + VW + 20) L.push([y0 + 6 * T + 2, () => {

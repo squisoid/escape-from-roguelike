@@ -285,7 +285,7 @@ function gromDraw(L, sx, sy) {
     { const i = im('btr_turret'); ctx.save(); ctx.translate(Math.round(g.x - sx), y); if (!left) ctx.scale(-1, 1); ctx.drawImage(i, -i.width / 4, -35.5, i.width / 2, i.height / 2); ctx.restore(); }
     if (Math.sin(V.gunA) >= .15) gun();
     if (V.mode === 'aim') { const c = Math.cos(V.gunA), s = Math.sin(V.gunA); ctx.strokeStyle = `rgba(255,70,50,${.35 + .35 * Math.sin(S.t * 30)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(g.mx - sx, g.my + oy); ctx.lineTo(g.mx - sx + c * 420, g.my + oy + s * 420); ctx.stroke(); }
-    if (V.mode === 'dead') for (let q = 0; q < 16; q++) P(ctx, ['#ffdf6a', '#ff9a3a', '#e8552a'][Math.random() * 3 | 0], x - 26 + Math.random() * 52 | 0, y - 20 - Math.random() ** 2 * 26 | 0, 2, 3);
+    if (V.mode === 'dead') { wreckFire(x - 14, y - 27, 42, 2); flame('m', x + 24, y - 22, .7, 5); }
   }]);
   for (const q of G.shots) L.push([q.y + 40, () => { ctx.save(); ctx.translate(q.x - sx, q.y - sy); ctx.rotate(q.a); P(ctx, '#2a2c26', -7, -1, 12, 3); P(ctx, '#ffb040', -12, -1, 5, 2); ctx.restore(); }]);
 }

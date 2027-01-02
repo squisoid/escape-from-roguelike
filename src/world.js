@@ -157,7 +157,7 @@ function buildPrologue() {
   obj(m, 'uaz', 7, 41, { solid: true }); m.block[41 * m.w + 6] = 'o'; m.block[41 * m.w + 8] = 'o';
   m.uaz = { x: 7 * T + 8, y: 41 * T + 4 };
   cont(m, 'uaz', 7, 42, [{ id: 'a9', n: 24 }, { id: 'medkit', n: 1 }, { id: 'bandage', n: 4 }, { id: 'stew', n: 1 }]); m.conts[m.conts.length - 1].y = 42 * T - 1; // добыча в кузове, а не на земле перед ним
-  obj(m, 'firebarrel', 4, 41, { light: { r: 70, c: '255,120,40' }, hidden: true, fire: true });
+  Object.assign(obj(m, 'firebarrel', 4, 41, { light: { r: 70, c: '255,120,40' }, hidden: true, fire: true }) || m.objs[m.objs.length - 1], { x: 6 * T + 4 }); // горит мотор УАЗа
   m.start = { x: 11 * T + 8, y: 43 * T + 8 };
   // обстановка
   blocks(m, 20, 41, 2, 1, 'barrier'); blocks(m, 38, 36, 2, 1, 'barrier'); blocks(m, 56, 28, 1, 2, 'barrier');

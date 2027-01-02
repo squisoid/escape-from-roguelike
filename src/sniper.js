@@ -165,7 +165,7 @@ function snTruckHit(t, n) {
   const C = S.sn; if (t.dead) return; t.hp -= n; t.hit = S.t + .07; SFX.tone(700, .08, .08, 'square', 300); for (let k = 0; k < 6; k++) S.parts.push({ k: 'spark', x: t.x + (Math.random() - .5) * 50, y: t.y, z: 18, vx: (Math.random() - .5) * 120, vy: (Math.random() - .5) * 60, vz: 60, t: .4 });
   if (t.hp > 0) return; t.dead = true; C.trucks.splice(C.trucks.indexOf(t), 1); const inside = t.stop ? 0 : t.n; S.kills += inside; if (!REPLAY) { SAVE.kills += inside; gainExp(EXP.kill * inside); }
   t.y0 = S.t; C.wrecks.push(t); // остов догорает на месте
-  S.m.objs.push({ type: 'firebarrel', x: t.x, y: t.y - 8, hidden: true });
+  S.m.objs.push({ type: 'firebarrel', x: t.x, y: t.y - 8, hidden: true, wreck: 62 });
   for (const [dx, dy] of [[0, -12], [-30, -6], [28, -8]]) explode(t.x + dx, t.y + dy, S.player, { gun: 'grenade' }); S.slow = .35; log(inside ? 'Дед: «Вот это фейерверк! Весь кузов!»' : 'Дед: «Красиво горит!»', 'radio');
 }
 function snTrucks(dt) {

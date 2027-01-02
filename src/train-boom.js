@@ -1,4 +1,4 @@
-// Взрыв бронепоезда (финал задания «Конец ветки», src/train.js). Картинки: tr_boom — 8 кадров взрыва, tr_wreck — разорванный паровоз, ff_fire* — огонь.
+// Взрыв бронепоезда (финал задания «Конец ветки», src/train.js). Картинки: tr_boom — 8 кадров взрыва, tr_wreck — разорванный паровоз, огонь — src/flame.js.
 // Q.fx живёт с первого взрыва: blasts — взрывы, bits — куски брони, smoke — клубы дыма, emb — искры, fires — где горит, rings — ударная волна.
 // Взрывы, дым и огонь рисуются поверх темноты (trBoomDraw зовётся после света и тумана), куски и сам паровоз — среди предметов.
 OBJ.tr_boom = cnv(2, 2); OBJ.tr_boom.hd = 1; loadWorld('tr_boom', i => OBJ.tr_boom = i); OBJ.tr_wreck = cnv(2, 2); OBJ.tr_wreck.hd = 2; loadWorld('tr_wreck', i => OBJ.tr_wreck = i);
@@ -70,13 +70,10 @@ function trBits(L, sx, sy) {
     ctx.save(); ctx.translate(half(b.x - sx), half(b.y - b.z - sy - h * .22)); ctx.scale(1, f); ctx.rotate(b.a); ctx.drawImage(b.img, -w / 2, -h / 2, w, h); ctx.restore();
   }]);
 }
-// пожар: языки стоят вплотную, крайние выше средних, и низ огня получается неровным; под ним отсвет на железе
+// пожар из src/flame.js, под ним отсвет на железе
 function trFire(x, y, s, n) {
   if (x < -60 || x > VW + 60) return; const q = ctx.createRadialGradient(x, y - 8 * s, 0, x, y - 8 * s, 34 * s); q.addColorStop(0, 'rgba(255,120,30,.38)'); q.addColorStop(1, 'rgba(255,90,20,0)'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = q; ctx.fillRect(x - 34 * s, y - 42 * s, 68 * s, 68 * s); ctx.globalCompositeOperation = 'source-over';
-  for (const [dx, dy, q] of [[-9, -6, .95], [8, -7, 1.1], [-1, -5, 1.3], [-16, -4, .6], [16, -5, .65], [-10, -1, .6], [10, 0, .7], [3, 3, .75], [-4, 2, .6]]) {
-    const i = OBJ['ff_fire' + ((S.t * 10 + n * 1.7 + dx + 20 | 0) % 4)]; if (!i || i.width < 3) return; const k = q * s * (.93 + .07 * Math.sin(S.t * 9 + n * 2 + dx)), w = i.width / 2 * k, h = 30 * k;
-    ctx.drawImage(i, 0, 0, i.width, 60, Math.round(x + dx * s - w / 2), Math.round(y + dy * s - h), w, h);
-  }
+  if (s > 1.3) { flame('l', x - 15 * s, y - 2, .5 * s, n + 2, 0); flame('l', x + 16 * s, y - 2, .46 * s, n + 5, 0); } flame('l', x, y, .8 * s, n, 0);
 }
 function trBoomDraw(sx, sy) {
   const Q = S.train, F = Q.fx; if (!F) return; const lx = TR_LOCO * T + Q.away - sx, B = OBJ.tr_boom, gy = 18 * T - sy, since = F.main == null ? -1 : F.t - F.main;
