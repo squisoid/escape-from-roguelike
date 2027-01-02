@@ -111,6 +111,15 @@ for i, (n, w, sat, dim) in enumerate([('v_moto', 56, 1, 1), ('v_moto2', 56, 1, 1
     m = unpink(cell(opn('chase-moto'), 2, 2, i)); q = (np.asarray(m) != MG).any(2); ys, xs = np.where(q)
     m = m.crop((xs.min() - 4, ys.min() - 4, xs.max() + 5, ys.max() + 5)); save(crumbs(shrink(m, w / m.width, sat, dim)), n)
 
+# ---------- Броневик: целый, подбитый, башенка. Лист chase-bron — три полосы по 266 точек; дальние колёса закрашены, чтобы вид был строго сбоку ----------
+BW = [(104, 200, 46), (346, 205, 46)]; KB = .345
+for i, n in enumerate(['v_bron', 'v_bron2']):
+    m = unpink(opn('chase-bron').crop((20, 266 * i + 28, 484, 266 * i + 260))); W = [(x - 20, y - 28, r) for x, y, r in BW]; a = np.asarray(m).copy()
+    if not i: wheel(m, *W[0], KB, 'v_wheelb')
+    a[178:, 126:214] = MG; a[180:, 364:464] = MG
+    m = arches(Image.fromarray(a), W, 176); save(shrink(m, KB), n); places(n, W, KB, m)
+m = unpink(opn('chase-bron').crop((110, 532 + 55, 385, 532 + 190))); save(crumbs(shrink(m, KB * .58)), 'v_tur')
+
 # ---------- FPV-дрон: ровно, в пике, сбитый ----------
 for i, (n, w) in enumerate([('v_fpv', 30), ('v_fpv2', 30), ('v_fpvx', 28)]):
     m = unpink(cell(opn('chase-fpv'), 2, 2, i)); q = (np.asarray(m) != MG).any(2); ys, xs = np.where(q)
