@@ -26,7 +26,7 @@ const SQUAD = [
 // ---------- Карта ----------
 // слева направо: выход из бункера, посёлок, промзона, заслон у моста, река с мостом, наши
 const FK0 = 90; // на сколько клеток заслон и мост дальше от промзоны: между ними автобаза и трасса
-const FIN = { W: 194 + FK0, H: 36, road: 16, river: 98 + FK0, bank: 178 + FK0, base: 73, car: 83, end: 158, stops: [112, 136], hold: 45, v: 64, mort: 1.5 }; // дорога в 4 клетки, вода от river до bank; автобаза, где стоит «Урал», где его подорвут, завалы на трассе, сколько секунд держать двор, скорость «Урала»; сколько секунд виден круг от мины
+const FIN = { W: 194 + FK0, H: 36, road: 16, river: 98 + FK0, bank: 178 + FK0, base: 73, car: 83, end: 158, stops: [112, 136], hold: 45, v: 64 }; // дорога в 4 клетки, вода от river до bank; автобаза, где стоит «Урал», где его подорвут, завалы на трассе, сколько секунд держать двор, скорость «Урала»
 function buildFinal() {
   const { W, H, road: ry, river, bank } = FIN, m = newMap(W, H, '"'), r = R(5150);
   Object.assign(m, { breaks: true, name: 'Прорыв к мосту', tod: 'перед рассветом', ambient: 0.6, rain: true, seed: 5150, danger: 3 });
@@ -184,7 +184,7 @@ const FIN_STAGES = [
 ];
 const finSave = x => { finalCp = { save: gromSave(), kills: S.kills, bridge: x }; log('Погибнешь дальше, начнёшь отсюда', 'acc'); };
 function updateFinal(dt) {
-  const F = S.final, p = S.player; if (F.ride) finRide(dt); finMortar(dt); for (const a of S.allies) updateAlly(a, dt);
+  const F = S.final, p = S.player; if (F.ride) finRide(dt); finMortar(dt); finPush(dt); for (const a of S.allies) updateAlly(a, dt);
   if (p.dead) return;
   if (p.hp < (F.hp ?? p.hp) - .5) F.calm = 0; else F.calm += dt; if (F.calm > 3.5 && !p.bleed && p.hp < p.max * .8) p.hp += 9 * dt; F.hp = p.hp; // дорога длинная: в затишье герой приходит в себя
   for (const w of F.waves) if ((w.t -= dt) <= 0) chase(moreFoes(w.n), w.side); F.waves = F.waves.filter(w => w.t > 0);
@@ -229,18 +229,37 @@ function finStuck(dt) {
   const n = R.left = S.enemies.filter(e => !e.dead && Math.abs(e.x - c.x) < 13 * T).length;
   if (Q.t > FIN_STUCK || Q.t > 7 && n < 2) { R.stuck = null; R.left = 0; c.v = 60; radioCut(); log('Шмель: «Пошла, родимая! Держись!»', 'radio'); }
 }
-// миномёты бьют по мосту: круг на земле, свист, взрыв. Каждый второй залп — в героя: кто бежит, уходит из круга сам, кто встал, того накроет. Остальные падают вокруг и впереди; ближе к концу чаще. Своих и чужих не разбирают
-const FIN_MORT = { team: 1, bname: 'миномёт', x: 0, y: 0, r: 36 };
+// миномёты бьют по мосту: круг на земле, свист, взрыв. Залпы разные и вперемешку: одиночная в героя, кучная россыпь, дорожка вдоль моста, дальние разрывы. Мины в залпе падают не разом, круги разного размера и горят разное время.
+// В героя целятся не реже, чем в каждом третьем залпе: кто встал, того накроет. Ближе к концу моста чаще. Своих и чужих не разбирают
+const FIN_MORT = { mort: true, team: 1, bname: 'миномёт', x: 0, y: 0, r: 36 };
 function finMortar(dt) {
-  const F = S.final, p = S.player, x = p.x / T, k = clamp((x - FIN.river) / (FIN.bank - FIN.river), 0, 1), M = F.marks || (F.marks = []);
-  for (const q of M.slice()) if ((q.t -= dt) <= 0) { M.splice(M.indexOf(q), 1); explode(q.x, q.y, FIN_MORT); }
+  const F = S.final, p = S.player, x = p.x / T, k = clamp((x - FIN.river) / (FIN.bank - FIN.river), 0, 1), M = F.marks || (F.marks = []), Q = F.shells || (F.shells = []), rnd = (a, b) => a + Math.random() * (b - a);
+  for (const q of M.slice()) if ((q.t -= dt) <= 0) { M.splice(M.indexOf(q), 1); explode(q.x, q.y, { ...FIN_MORT, r: q.r }); }
+  for (const q of Q.slice()) if ((q.wait -= dt) <= 0) { Q.splice(Q.indexOf(q), 1); M.push(q); SFX.tone(rnd(1250, 1750), q.T * .75, .035, 'sine', rnd(360, 480)); }
   { const o = F.pp || p, v = F.pv || (F.pv = { x: 0, y: 0 }), w = Math.min(1, dt * 5); if (dt > 0) { v.x += ((p.x - o.x) / dt - v.x) * w; v.y += ((p.y - o.y) / dt - v.y) * w; } F.pp = { x: p.x, y: p.y }; }
-  if (p.dead || x < FIN.river + 2 || x > FIN.bank - 3) { F.mt = 2; return; }
-  if ((F.mt -= dt) > 0) return; F.mt = 2.2 - .5 * k; F.mn = (F.mn || 0) + 1; SFX.tone(1500, 1.1, .05, 'sine', 420);
-  const y0 = FIN.road * T + 6, y1 = (FIN.road + 4) * T - 4, put = (X, Y) => M.push({ x: clamp(X, (FIN.river + 1) * T, (FIN.bank - 1) * T), y: clamp(Y, y0, y1), t: FIN.mort, T: FIN.mort, r: FIN_MORT.r });
-  if (F.mn % 2) put(p.x + F.pv.x * .4 + (Math.random() - .5) * 20, p.y + F.pv.y * .4 + (Math.random() - .5) * 16);
-  for (let i = 0; i < 2; i++) put(p.x + (Math.random() < .25 ? -1 : 1) * (80 + Math.random() * 130), y0 + Math.random() * (y1 - y0));
+  if (p.dead || x < FIN.river + 2 || x > FIN.bank - 3) { F.mt = 2; Q.length = 0; return; }
+  if ((F.mt -= dt) > 0) return;
+  const y0 = FIN.road * T + 6, y1 = (FIN.road + 4) * T - 4, any = () => rnd(y0, y1), put = (X, Y, wait = 0, r = rnd(24, 40)) => { const t = rnd(1.2, 1.9) + (r - 24) * .012; Q.push({ x: clamp(X, (FIN.river + 1) * T, (FIN.bank - 1) * T), y: clamp(Y, y0, y1), wait, t, T: t, r }); };
+  const aim = wait => put(p.x + F.pv.x * rnd(.2, .9) + rnd(-12, 12), p.y + F.pv.y * .4 + rnd(-10, 10), wait, rnd(30, 40)), side = () => Math.random() < .3 ? -1 : 1;
+  let kind; do kind = Math.random() * 4 | 0; while (kind === F.mk); if ((F.mn = (F.mn || 0) + 1) > 2) kind = F.mk === 0 ? 1 : 0; F.mk = kind; if (kind < 2) F.mn = 0;
+  if (kind === 0) { aim(0); if (Math.random() < .5) put(p.x + side() * rnd(90, 200), any(), rnd(.2, 1)); }
+  else if (kind === 1) { aim(rnd(0, .5)); for (let n = rnd(2, 5) | 0; n > 0; n--) put(p.x + side() * rnd(60, 190), any(), rnd(0, 1.3), rnd(22, 34)); }
+  else if (kind === 2) { const d = side(), n = rnd(3, 6) | 0, gap = rnd(34, 52), from = p.x + d * rnd(70, 110) + F.pv.x * .6; for (let i = 0; i < n; i++) put(from + d * gap * i, any(), i * rnd(.16, .3), rnd(22, 30)); }
+  else for (let n = rnd(1, 4) | 0; n > 0; n--) put(p.x + side() * rnd(110, 260), any(), rnd(0, .9), rnd(30, 44));
+  F.mt = rnd(1, 3.1) - .6 * k;
 }
+// на мосту поджимают сзади: наёмники по одному-двое выходят с оставленного берега и идут следом за героем. Новые идут, когда прежние убиты, всего waves раз
+const FIN_PUSH = { waves: 5, hp: .7, gap: 14 };
+function finPush(dt) {
+  const F = S.final, p = S.player, x = p.x / T; if (x < FIN.river + 9 || x > FIN.bank - 12) return;
+  const L = S.enemies.filter(e => e.push && !e.dead); for (const e of L) if (e.state !== 'combat') { e.state = 'search'; e.last = { x: p.x, y: p.y }; e.wait = 0; }
+  if (L.length || (F.pn || 0) >= FIN_PUSH.waves || (F.pt = (F.pt ?? 0) - dt) > 0) return;
+  const was = new Set(S.enemies); F.pn = (F.pn || 0) + 1; chase(Math.max(1, moreFoes(F.pn % 2 ? 1 : 2))); for (const e of S.enemies) if (!was.has(e)) { e.push = true; e.hp *= FIN_PUSH.hp; } F.pt = FIN_PUSH.gap * (.7 + Math.random() * .6);
+  if (!F.pushed) { F.pushed = true; log('Кира: «Сзади! Идут по мосту за нами! Не дай зажать!»', 'radio'); }
+}
+// куски разбитых завалов: рисунок, сдвиг от завала, клетка по высоте. У двух завалов они лежат по-разному
+// спереди и сзади (между ними «Урал» и раскачивается) и под колёсами; за кузовом не кладём: кажется, что обломок лежит в кузове
+const FIN_BRK = [[['v_brk1', 74, 19.4], ['v_brk2', -72, 19.2], ['v_brk4', 36, 20.1], ['v_brk3', -26, 20.2]], [['v_brk3', 75, 19.2], ['v_brk4', -72, 19.5], ['v_brk2', 30, 20.2], ['v_brk1', -32, 20.1]]];
 // «Урал» идёт по трассе и с ходу таранит завалы; в конце подрывается на мине
 function finRide(dt) {
   const F = S.final, c = F.car, p = S.player, R = F.ride, m = S.m; R.t += dt; F.gun.mag = 100; const sx = FIN.stops[R.stop] * T; let go = FIN.v;
@@ -248,7 +267,7 @@ function finRide(dt) {
   if (R.ram) go = 170;
   if (R.stuck) finStuck(dt); else { c.v += clamp(go - c.v, -170 * dt, (R.ram ? 210 : 70) * dt); c.x += c.v * dt; }
   if (R.ram && c.x > sx - 44) { // снёс завал и сел на обломки
-    for (const o of m.stops[R.stop]) { m.objs.splice(m.objs.indexOf(o), 1); chaseBang(o.x, o.y - 6); } for (const y of [17, 19.4]) m.objs.push({ type: 'decor', spr: 'c_debris', x: sx + 8, y: y * T, tx: 0, ty: 0 });
+    for (const o of m.stops[R.stop]) { m.objs.splice(m.objs.indexOf(o), 1); chaseBang(o.x, o.y - 6); } for (const [spr, x, y] of FIN_BRK[R.stop]) m.objs.push({ type: 'decor', spr, x: sx + x, y: y * T, tx: 0, ty: 0 });
     blocks(m, FIN.stops[R.stop], FIN.road, 1, 4, 0); reshade(S.ground.getContext('2d'), m, FIN.stops[R.stop], FIN.road, FIN.stops[R.stop], FIN.road + 3); S.reach = null; S.shake = 8; R.stop++; R.ram = false; R.stuck = { t: 0, x0: c.x, x1: sx + 2, a: 0 }; radioCut(); log('Шмель: «Сели на обломки! Сейчас раскачаю, прикройте!»', 'radio'); chase(moreFoes(2)); chase(moreFoes(1), 1);
   }
   for (const e of S.enemies) if (!e.dead && c.v > 30 && Math.abs(e.x - c.x - 20) < 34 && e.y > c.y - 14 && e.y < c.y + 8) damage(e, 200, { vx: c.v * 2, vy: 0, team: 0, src: p, gun: 'pkm', blast: true });
@@ -273,7 +292,7 @@ function finalText() {
   if (F.ride) return 'Прорвись по трассе\n• ' + (F.ride.stuck ? `Отбивайся, пока Шмель раскачивает «Урал»: врагов ${F.ride.left}` : 'Бей по обочинам и по бочкам');
   if (F.hold > 0) return `Держи двор, пока Шмель заводит «Урал»` + (L.length ? `\n• Подними: ${L.join(', ')}` : '');
   if (F.hold === 0 && !F.rode) return 'Уезжайте с автобазы\n• Забирайся в кузов «Урала»';
-  if (x > FIN.river + 1 && x < FIN.bank - 2) return 'Прорвись через мост\n• Красный круг: сейчас рванёт, уходи' + (L.length ? `\n• Подними: ${L.join(', ')}` : '');
+  if (x > FIN.river + 1 && x < FIN.bank - 2) return 'Прорвись через мост\n• Красный круг: сейчас рванёт, уходи\n• Поглядывай назад: идут следом' + (L.length ? `\n• Подними: ${L.join(', ')}` : '');
   return 'Прорвись с отрядом к нашим за мостом' + (L.length ? `\n• Подними: ${L.join(', ')}` : x > FIN.bank ? '\n• Встань у машин и дождись всех' : x > FIN.river - 28 ? '\n• Пробей заслон и беги через мост' : '\n• Иди по дороге на восток');
 }
 // полоски здоровья над отрядом и стрелки к раненым
