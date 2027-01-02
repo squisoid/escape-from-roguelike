@@ -1044,7 +1044,7 @@ function updateExtract(dt) {
   if (near) { S.extractT += dt; S.extractAt = near; if (S.extractT >= EXTRACT_T) extractDone(near); } else S.extractT = 0;
 }
 function extractDone(e) {
-  if (S.final) { finalDone(); return; } if (S.heli) { heliDone(e); return; } if (heliDue()) { heliFrom(); return; } if (S.ff) { fireDone(e); return; }
+  if (S.final) { finalDone(); return; } if (S.heli) { heliDone(e); return; } if (S.grom) { gromDone(); return; } if (heliDue()) { heliFrom(); return; } if (S.ff) { fireDone(e); return; }
   let report = raidReport(true, e.name); achExit();
   const st = S.story != null && STORY[S.story];
   if (st) report = report.replace('</h1>', `</h1><div class="storyend"><b>${st.name}</b><p>${invCount(SAVE.backpack, st.item) ? `«${ITEMS[st.item].name}» у тебя. Отдай Деду на базе, у него и награда.` : `«${ITEMS[st.item].name}» не вынесен. Рейд можно повторить.`}</p></div>`);
