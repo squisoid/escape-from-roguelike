@@ -247,6 +247,7 @@ function questLine(g) {
   if (questReady(g)) return `• ${q.name}: выполнено, вернись к ${GIVER[g].to}`;
   if (S.kind === 'raid' && G.type === 'hunt' && S.trap) return `• ${q.name}: ` + ['иди на место встречи', `засада! Отбейся, осталось ${trapLeft()}`, G.text.toLowerCase().replace('убить', 'убей').replace(HUNT[G.who].name.toLowerCase(), HUNT[G.who].name)][S.trap.stage];
   if (S.kind === 'raid' && G.quiet && S.alarm > 0) return `• ${q.name}: ТРЕВОГА! Убери того, кто видит, или спрячься`;
+  if (S.cv && cvLine()) return `• ${q.name}: ${cvLine()} (${st.prog}/${n})`;
   if (S.kind === 'raid' && G.type === 'do') { const h = S.hold; return `• ${q.name}: ` + (h && h.g === g ? (holdNear() ? 'удержи точку' : 'вернись к точке!') : `${stepOf(q, st).act.toLowerCase()} ${st.prog}/${n}`); }
   if (S.kind === 'raid' && G.type === 'escort') return `• ${q.name}: ` + (S.friend && !S.friend.hidden ? S.friend.stay ? FRIENDS[G.who].wait : `веди к ${S.jeep ? 'джипу' : 'выходу'} и береги` : 'найди и поговори');
   if (S.kind === 'raid' && G.type === 'crew') { const n = crewLeft().length; return `• ${q.name}: ` + (n ? `охраны осталось ${n}, ${BOSSES[S.loc].name} нужен живым` : `охраны нет. Уходи, ${BOSSES[S.loc].name} нужен живым`); }
@@ -440,7 +441,7 @@ function questSetup() {
     if (G.type === 'hunt') huntSetup(G.who);
     if (G.type !== 'do') continue;
     const step = stepOf(q, st);
-    if (step.on === 'spot') { spotSetup(g, step, st); continue; }
+    if (step.on === 'spot') { spotSetup(g, step, st); if (S.loc === 'convoy') cvSetup(); continue; }
     for (const at of questSpots(G.steps ? 1 : goalN(q) - st.prog, step.on, null, Q_OUT.test(step.spr))) putQuest(g, step, at);
   }
 }
@@ -509,6 +510,7 @@ function questUse(o) {
   if (s.escort) { if (s.item) invTake(SAVE.backpack, s.item, 1); takeFriend(o); return; }
   S.search = { t: 0, dur: s.t, label: s.work, done: () => {
     if (s.item && !invTake(SAVE.backpack, s.item, 1)) return;
+    if (S.cv && cvTake(o)) return;
     if (s.after) o.spr = s.after; o.interact = null; SFX.reload();
     if (s.light) { const l = { x: o.x, y: Math.max(o.y - 10, o.ty * T + 2), r: 74, c: s.light, gy: o.y, flick: /fire/.test(s.after) }; l.poly = lightPoly(l); S.lights.push(l); }
     if (s.loud) alertEnemies(o.x, o.y, s.loud);
