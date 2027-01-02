@@ -1253,7 +1253,15 @@ function refreshPanel() {
   if (!panel) return;
   const P = $('panel'), at = {}; P.querySelectorAll('[data-sc]').forEach(e => at[e.dataset.sc] = e.scrollTop); const back = touchScroll(P); // прокрутка сеток переживает перерисовку
   P.innerHTML = forTouch(panel()); P.querySelectorAll('[data-sc]').forEach(e => { if (at[e.dataset.sc]) e.scrollTop = at[e.dataset.sc]; }); back(); dealSee();
-  typeIn(P); if (drag && drag.el) dragShow();
+  typeIn(P); if (drag && drag.el) dragShow(); fitAmmo(document.elementFromPoint(ptr.x, ptr.y));
+}
+// курсор на надетом оружии — в открытых сетках выделяются патроны его калибра, обычные и бронебойные
+let fitEl = null;
+function fitAmmo(e) {
+  const el = !(drag && drag.el) && e && e.closest && e.closest('#panel .slot.gun[data-src]') || null; if (el === fitEl) return;
+  fitEl = el; $('panel').querySelectorAll('.ti.fit').forEach(c => c.classList.remove('fit'));
+  const w = el && SAVE[el.dataset.src.split('|')[0].slice(5)]; if (!w) return;
+  $('panel').querySelectorAll('.ti.t-ammo[data-src]').forEach(c => { const [src, i] = c.dataset.src.split('|'), it = (invOf(src) || [])[i]; if (it && calOf(it.id) === WEAPONS[w.id].ammo) c.classList.add('fit'); });
 }
 function closePanel() {
   closeMenu(); dragEnd();
@@ -1978,12 +1986,13 @@ $('screen').addEventListener('click', e => { if (bootHit(e)) { testStart(); retu
 // всплывающее описание предмета
 const ptr = { x: 0, y: 0 };
 addEventListener('mousemove', e => {
-  ptr.x = e.clientX; ptr.y = e.clientY;
+  ptr.x = e.clientX; ptr.y = e.clientY; if (panel) fitAmmo(e.target);
   const t = e.target.closest && e.target.closest('[data-t]'), tip = $('tip');
   if (!t || drag) { tip.classList.add('hidden'); return; }
   if (tip.dataset.src !== t.dataset.t) { tip.innerHTML = t.dataset.t; tip.dataset.src = t.dataset.t; }
   tip.classList.remove('hidden');
-  tip.style.left = Math.min(e.clientX / UI + 16, uiW() - tip.offsetWidth - 8) + 'px';
+  const fit = fitEl && [...$('panel').querySelectorAll('.ti.fit')].map(c => c.closest('.tg').getBoundingClientRect().left / UI); // описание оружия не закрывает выделенные патроны
+  tip.style.left = Math.max(8, Math.min(e.clientX / UI + 16, uiW() - tip.offsetWidth - 8, ...(fit || []).map(x => x - tip.offsetWidth - 8))) + 'px';
   tip.style.top = Math.min(e.clientY / UI + 16, uiH() - tip.offsetHeight - 8) + 'px';
 });
 

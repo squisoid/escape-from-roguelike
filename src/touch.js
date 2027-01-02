@@ -215,7 +215,7 @@ if (TOUCH) {
   // описание вещи и под ним её меню
   function touchInfo(el, x, y) {
     const m = by('cmenu'), own = el.closest('[data-src]') === el; m.innerHTML = ''; m.onclick = null; ptr.x = x; ptr.y = y;
-    if (own) send(el, 'contextmenu', x, y);
+    fitAmmo(el); if (own) send(el, 'contextmenu', x, y);
     if (el.dataset.t) m.insertAdjacentHTML('afterbegin', `<div class="tinfo">${el.dataset.t}</div>`);
     if (m.childElementCount) placeMenu(x + 14, y - 30);
   }
