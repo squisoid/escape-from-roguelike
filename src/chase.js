@@ -81,7 +81,7 @@ const VEH = {
   uaz: { spr: 'v_uaz', wheel: 'v_wheel', wh: [[-15.9, 5], [16.9, 5]], off: 2, h: [27, 19], hp: 260, seats: [[-19, 9], [-5, 21]], near: 90, far: 200, w: ['ak74', 'aks74u', 'mp133'], n: 'УАЗ', ram: true, ag: 1.3 },
   ural: { spr: 'v_ural', bed: 'v_ural_in', wheel: 'v_wheelt', wh: [[-29.4, 7.5], [-12.9, 7.5], [30, 7.5]], off: 2.6, h: [46, 25], hp: 620, seats: [[-39, 17], [-26, 17], [-13, 17]], near: 125, far: 220, w: ['ak74', 'rpk', 'ak74'], n: 'Грузовик' },
 };
-for (const k of ['v_jeep', 'v_jeep_in', 'v_parked', 'v_uaz', 'v_sedan', 'v_ural', 'v_ural_in', 'v_moto', 'v_moto2', 'v_motow', 'v_block', 'v_post', 'v_fpv', 'v_fpv2', 'v_fpvx', 'v_wheel', 'v_wheels', 'v_wheelt']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
+for (const k of ['v_jeep', 'v_jeep_in', 'v_parked', 'v_uaz', 'v_sedan', 'v_ural', 'v_ural_in', 'v_moto', 'v_moto2', 'v_motow', 'v_block', 'v_brk1', 'v_brk2', 'v_brk3', 'v_brk4', 'v_post', 'v_fpv', 'v_fpv2', 'v_fpvx', 'v_wheel', 'v_wheels', 'v_wheelt']) { OBJ[k] = cnv(2, 2); OBJ[k].hd = 2; loadWorld(k, i => OBJ[k] = i); }
 SEE_PAST.add('v_parked');
 // волны: кто едет и что кричит Шмель. Число мотоциклов растёт со сложностью (moreFoes)
 const CH_WAVES = [
