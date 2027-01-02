@@ -57,14 +57,14 @@ G={
 'svd':((SVD,0),None,None,1,1.5,.6,.9,0),'mosin':((MN,1),(MNM,1),(MNF,0),1,1.8,1,.4,0),'pkm':((MN,2),None,(MNF,0),1.04,2.4,.7,.8,0),
 'saiga':((SG,1),None,None,1,1.6,.7,.8,60),'mp5':((M5,-1),None,None,1,1.6,.7,.8,0),
 # той же модели нет — тот же патрон; 9x18 нет вовсе, ближайший 9x19
-'m16':(('HK_416_5.56mm_1m',-1,.15),None,('G36C_5.56mm_50m',-1,.15),1,1.7,.8,.6,0),'sks':((AM,-1,.15),None,(AMF,-1,.15),.97,1.6,.7,.7,0),
-'pm':(('SIG_P229_9mm_1m',-1,.15),None,('SIG_P229_9mm_50m',-1,.15),1.04,1.5,.7,.7,0),'aps':(('Beretta_93R_9mm_1m',-1),None,('Beretta_93R_9mm_25m',-1),1,1.6,.8,.5,0),
-'kedr':(('Vz61_Scorpion_9mm_1.5m',-1),None,('Vz61_Scorpion_9mm_50m',-1),1,1.7,.8,.5,0),'bizon':(('/Uzi_9mm_1m',-1,.08),None,('/Uzi_9mm_75m',-1,.08),.97,1.7,.8,.5,0),
-'ump':(('M3_Submachine_Grease_Gun_.45cal_0.3m',-1,.1),None,('M3_Submachine_Grease_Gun_.45cal_300m',-1,.1),1,1.6,.8,.5,0),
+'m16':(('HK_416_5.56mm_1m',-1,.15),None,('G36C_5.56mm_50m',-1,.15),1,1.7,.8,.6,0),'sks':((AM,-1,.15),None,None,.97,1.6,.7,.7,0),
+'pm':(('SIG_P229_9mm_1m',-1,.15),None,None,1.04,1.5,.7,.7,0),'aps':(('Beretta_93R_9mm_1m',-1),None,('Beretta_93R_9mm_25m',-1),1,1.6,.8,.5,0),
+'kedr':(('Vz61_Scorpion_9mm_1.5m',-1),None,None,1,1.7,.8,.5,0),'bizon':(('/Uzi_9mm_1m',-1,.08),None,None,.97,1.7,.8,.5,0),
+'ump':(('M3_Submachine_Grease_Gun_.45cal_0.3m',-1,.1),None,None,1,1.6,.8,.5,0),
 'deagle':(('M29_.44_Magnum_1.5m',-1,.15),None,None,.95,1.7,.7,.8,0),
-'mp133':(('SPAS-12_12g_solid_slug_1m',-1,.15),None,('SPAS-12_12g_solid_slug_50m',-1,.15),1,1.7,.8,.6,0),
-'toz':(('SPAS-12_12g_solid_slug_1m',0,.15),None,('SPAS-12_12g_solid_slug_50m',0,.15),.94,1.7,.7,.7,0),
-'obrez':(('USAS-12_12g_solid_slug_1m',-1,.15),None,('USAS-12_12g_solid_slug_55m',-1,.15),.95,2.2,.8,.6,0)}
+'mp133':(('SPAS-12_12g_solid_slug_1m',2,.1),None,None,1,1.7,.8,.6,0),
+'toz':(('SPAS-12_12g_solid_slug_1m',2,.1),None,None,.94,1.7,.7,.7,0),
+'obrez':(('USAS-12_12g_solid_slug_1m',-1,.15),None,None,.95,2.2,.8,.6,0)}
 # глушитель: настоящие записи винтовки Sako TRG (.308) и карабина «Де Лизл» (.45)
 TR,DL='TRG_silencer_1m','De_Lisle_Carbine_.45ACP_suppressed_1m'
 Q={'ak74':(TR,1.1),'aks74u':(TR,1.16),'akm':(TR,1),'m16':(TR,1.12),'sks':(TR,1),'svd':(TR,.97),'mosin':(TR,.95),'val':(DL,.92),'ump':(DL,1)}
