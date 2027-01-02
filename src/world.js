@@ -166,20 +166,26 @@ function buildConvoy(seed) {
   // что было выложено для пролога, герой уже забрал: в ящиках случайное
   m.conts = p.conts.filter(c => c.type !== 'body' && c.type !== 'uaz').map(c => { mv(c); delete c.items; return c; });
   m.blds = [{ x: D + 28, y: 17, w: 16, h: 12 }, { x: D + 2, y: 3, w: 8, h: 6 }]; // склад и сторожка
-  // грузовик съехал с дороги и сгорел, груз вокруг
-  obj(m, 'decor', 13, 38, { spr: 'd_truck', solid: false }); blocks(m, 11, 38, 5, 1, 'o');
+  // грузовик съехал с дороги и сгорел, груз вокруг. Полоса рядом с ним пустая: по ней приезжают мародёры (src/convoy.js)
+  const put = (spr, x, y, n = 1, b = 'low') => { const o = obj(m, 'decor', x, y, { spr, solid: false }); o.cells = n; o.x = x * T + n * T / 2; if (b) blocks(m, x, y, n, 1, b); return o; };
+  put('c_truck', 11, 38, 5, 'o'); put('c_tyre', 18, 38, 1, 0); put('c_debris', 8, 37, 2); put('c_boxes', 11, 35, 2);
   obj(m, 'firebarrel', 15, 37, { light: { r: 80, c: '255,120,40' }, hidden: true, fire: true });
-  cont(m, 'crate', 8, 39); cont(m, 'medbag', 18, 41); obj(m, 'barrel', 9, 37, { v: 1 }); obj(m, 'barrel', 20, 36, { v: 0 }); blocks(m, 22, 38, 2, 1, 'barrier'); blocks(m, 4, 40, 2, 1, 'barrier');
-  // отряд: вид тел — LOOKS.squad в art.js
-  m.spots = [['boris', 'Борис', D + 13, 20], ['doc', 'Док', 10, 41], ['student', 'Студент', 17, 39], ['red', 'Рыжий', 15, 34]].map(([id, n, x, y]) => ({ id, x, y, spr: 'b_' + id, after: 'b_' + id + '_on', act: 'Снять жетон: ' + n }));
-  // от бункера к колонне и обратно, или дальше по дороге
+  cont(m, 'crate', 14, 34); cont(m, 'crate', 7, 35); cont(m, 'medbag', 18, 42, [{ id: 'medkit', n: 1 }, { id: 'bandage', n: 2 }]); cont(m, 'medbag', D + 15, 21, [{ id: 'medkit', n: 1 }, { id: 'bandage', n: 1 }]); obj(m, 'barrel', 9, 36, { v: 1 }); obj(m, 'barrel', 21, 36, { v: 0 }); blocks(m, 23, 36, 2, 1, 'barrier');
+  // пулемёт с колонны в мешках, к нему патроны
+  m.nest = put('h_nest', 21, 43, 1, 0); m.nest.interact = 'cvgun'; cont(m, 'crate', 24, 44, []); m.conts[m.conts.length - 1].ammo = true;
+  // отряд: вид тел — LOOKS.squad в art.js. У Рыжего жетон уже сорвали
+  m.spots = [['boris', 'Борис', D + 13, 20], ['doc', 'Док', 10, 42], ['student', 'Студент', 18, 36], ['red', 'Рыжий', 17, 33]].map(([id, n, x, y]) => ({ id, x, y, spr: 'b_' + id, after: 'b_' + id + '_on', act: 'Снять жетон: ' + n }));
+  Object.assign(m.spots[3], { spr: 'b_red_on', act: 'Осмотреть: Рыжий', work: 'Осматриваю Рыжего…', t: 2 });
+  // от бункера к колонне и обратно, или дальше по дороге. Бункер — дверь в стене, своей картинки у выхода нет
   m.start = { x: (D + 61) * T + 8, y: 12 * T + 10 };
-  m.extracts = [{ x: (D + 61) * T + 8, y: 8 * T + 12, name: 'Бункер', kind: 'home' }, { x: 2 * T + 8, y: 42 * T + 12, name: 'Старая трасса', kind: 'trail' }];
+  m.extracts = [{ x: (D + 61) * T + 8, y: 8 * T + 12, name: 'Бункер', kind: 'none' }, { x: 2 * T + 8, y: 43 * T + 12, name: 'Старая трасса', kind: 'trail' }];
   m.enemies = p.enemies.map(e => ({ tx: e.tx + D, ty: e.ty })).filter(e => Math.hypot(e.tx - D - 61, e.ty - 12) > 18);
-  for (const [x, y] of [[7, 37], [19, 35], [14, 42], [D + 9, 35], [D + 33, 34]]) enemy(m, x, y);
+  for (const [x, y] of [[D + 9, 35], [D + 33, 34]]) enemy(m, x, y);
+  // мародёры у грузовика и двое на дороге к нему
+  ['mp133', 'kedr', 'toz', 'aks74u', 'kedr', 'toz', 'kedr'].forEach((w, i) => { const [x, y] = [[9, 39], [16, 35], [13, 41], [12, 33], [20, 38], [D + 1, 38], [D + 4, 36]][i]; enemy(m, x, y, { w, guard: 'convoy' }); });
   const pool = Object.entries(DANGER[L.danger].w), sum = pool.reduce((a, x) => a + x[1], 0);
-  for (const e of m.enemies) { let q = r() * sum; e.w = pool.find(x => (q -= x[1]) < 0)[0]; }
-  scatterTrees(m, r, 70, (x, y) => x < D && !m.spots.some(s => Math.abs(s.x - x) < 3 && Math.abs(s.y - y) < 3) && !m.enemies.some(e => e.tx === x && e.ty === y) && !(x < 5 && y > 40));
+  for (const e of m.enemies) { let q = r() * sum; e.w = e.guard ? e.w : pool.find(x => (q -= x[1]) < 0)[0]; }
+  scatterTrees(m, r, 70, (x, y) => x < D && !m.spots.some(s => Math.abs(s.x - x) < 3 && Math.abs(s.y - y) < 3) && !m.enemies.some(e => e.tx === x && e.ty === y) && !(x < 5 && y > 40) && !(y > 32 && y < 47));
   return m;
 }
 

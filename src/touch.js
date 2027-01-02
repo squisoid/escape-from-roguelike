@@ -67,6 +67,7 @@ function touchTarget(ang) {
   if (S.grom && gromUp()) see(S.grom.V, S.grom.V.x, S.grom.V.y - 14, .3, 1e9);
   if (S.fl) for (const g of S.fl.mg) if (!g.dead) see(g, g.x, g.y, .2, 260);
   if (S.sn) for (const t of S.sn.trucks) if (!(t.wait > 0)) see(t, t.x, t.y - 18, 0.2, 1e9);
+  if (S.cv) for (const v of S.cv.cars) if (!v.dead && v.k !== 'moto' && !(v.wait > 0)) see(v, v.x, v.y - 14, 0.2, 1e9);
   if (S.chase) for (const d of S.chase.fpv) see(d, d.x, d.y, 0.26, 1e9);
   return best;
 }
