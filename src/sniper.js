@@ -186,7 +186,7 @@ function snMulti(dt) {
 // враг, который Деда видит: пока такой есть, Дед стоит в укрытии и отстреливается
 const snThreat = D => { let b = null, bd = 210; for (const e of S.enemies) { if (e.dead || e.roof || e.late > 0 || e.state === 'idle' && dist(e, D) > 90) continue; const d = dist(e, D); if (d < bd && shotClear(S.m, D.x, D.y - 2, e.x, e.y - 2)) { b = e; bd = d; } } return b; };
 function snHit(a, dmg, b) {
-  const C = S.sn; if (C.over || C.done || b.blast) return; a.hp -= dmg * SN.dmg * diff().dmg * (C.duck ? SN.duck : 1); a.flash = .08; a.hurtT = S.t; SFX.hit(); bloodDecal(S.ground, a.x + b.vx * .02, a.y + b.vy * .02, false);
+  const C = S.sn; if (C.over || C.done || b.blast) return; a.hp -= dmg * SN.dmg * diff().dmg * (C.duck ? SN.duck : 1); a.flash = .08; a.hurtT = S.t; SFX.hit(a); bloodDecal(S.ground, a.x + b.vx * .02, a.y + b.vy * .02, false);
   if (a.hp < a.max * .4 && !C.cry) { C.cry = true; bark(a, null, 'Зажали меня!'); log('Дед: «Зажали! Сними их с меня, сынок!»', 'radio'); }
   if (a.hp <= 0) { a.hp = 0; a.dead = true; bloodDecal(S.ground, a.x, a.y - 3, true); snOver('Дед погиб.'); }
 }

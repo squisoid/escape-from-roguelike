@@ -122,7 +122,7 @@ function foeOf(e) {
 function allyHit(a, dmg, b) {
   if (S.sn) { snHit(a, dmg, b); return; }
   if (a.down > 0 || a.ride) return;
-  a.hp -= dmg * 0.6; a.flash = 0.08; a.hurtT = S.t; SFX.hit(); bloodDecal(S.ground, a.x + b.vx * .02, a.y + b.vy * .02, false);
+  a.hp -= dmg * 0.6; a.flash = 0.08; a.hurtT = S.t; SFX.hit(a); bloodDecal(S.ground, a.x + b.vx * .02, a.y + b.vy * .02, false);
   if (a.hp > 0) return;
   a.hp = 0; a.down = 25; a.dead = true; a.raise = 0; bloodDecal(S.ground, a.x, a.y - 3, true); // dead — пока лежит: в него не целятся
   if (!a.post) { log(`${a.ally.n} ${a.ally.v}! Подойди и нажми [E], чтобы поднять`, 'red'); SFX.tone(300, 0.4, 0.1, 'sawtooth', 140); }

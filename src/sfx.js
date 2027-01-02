@@ -5,7 +5,8 @@ const SFX_CREDITS = [
   ['Выстрелы', 'The Free Firearm Sound Library', 'Ben Jaszczak и команда (opengameart.org)', 'CC0'],
   ['Выстрелы', 'AK-74U; Real M16; Real Colt 45 M1911; Maxim machinegun', 'duesto; Carmelomike; poissonmort (freesound.org)', 'CC BY'],
   ['Перезарядка', 'Gun reload sounds', 'SpringySpringo, zer0_sol (opengameart.org)', 'CC0'],
-  ['Попадания', '100 CC0 SFX, 25 CC0 bang SFX', 'rubberduck (opengameart.org)', 'CC0'],
+  ['Попадания, глушители', 'freesound.org', 'список авторов — CREDITS.md', 'CC0, CC BY'],
+  ['Предметы', '100 CC0 SFX, 25 CC0 bang SFX', 'rubberduck (opengameart.org)', 'CC0'],
   ['Гильзы, помпа', 'Real Foley SFX', 'Sound effects by DailySounds (dailysounds.org)', 'CC BY 4.0'],
   ['Гром', 'Thunder, Very Close, Rain, 01', 'InspectorJ, www.jshaw.co.uk (opengameart.org)', 'CC BY 3.0'],
   ['Дальний гром', 'Rain, long thunder', 'opengameart.org', 'CC0'],
@@ -79,7 +80,7 @@ const SFX = {
   },
   // выстрел: h — слышимость из hear() (нет — стреляет игрок), quiet < 1 — глушитель, c — кто стреляет
   shot(id, h, quiet = 1, c) {
-    if (quiet >= 1 && this.gun(id, h, quiet, c)) return;
+    if (quiet < 1 ? this.hush(id, h, c) : this.gun(id, h, quiet, c)) return;
     const [n, rate, vol] = GUN_SND[id] || GUN_SND.akm, near = h ? h.v : 1, v = (h ? 0.6 * near * near + 0.12 * near : 0.85) * vol, pan = h ? h.pan : 0;
     if (h && near <= 0) return;
     const r = rate * (0.99 + Math.random() * 0.02), name = n + (Math.random() * 2 | 0);
@@ -106,6 +107,13 @@ const SFX = {
     // в очереди прошлый выстрел гаснет под новым, иначе всё сливается в гул
     const W = this.was.get(own), auto = (WEAPONS[id] || {}).auto; for (const [g, s] of W.ring || []) if (g && g.gain) g.gain.setTargetAtTime(0, at + .01, auto ? s : .3); W.ring = [[hit, .07], [ring, .14]]; return true;
   },
+  // с глушителем: хлопок и затвор одной записью, с расстоянием быстро теряется
+  hush(id, h, c) {
+    const V = GUN_QUIET[id], n = h ? h.v : 1; if (!this.ac || !V || !this.buf['q_' + id]) return false; if (n <= 0) return true;
+    const own = c || (h ? 'x' + id : 'me'), at = this.beat(own, id, h ? c && c.ally ? 1.3 : 1.4 : 1);
+    const g = this.play('q_' + id, V * (h ? .8 * n * n + .1 * n : 1), { wait: at - this.ac.currentTime, rate: .996 + Math.random() * .008, pan: h ? h.pan : 0, lp: h ? h.muff ? 1200 : 3500 + 15000 * n * n : 0, bus: true });
+    const W = this.was.get(own), auto = (WEAPONS[id] || {}).auto; for (const [o] of W.ring || []) if (o && o.gain) o.gain.setTargetAtTime(0, at + .01, auto ? .05 : .3); W.ring = [[g, .05]]; return true;
+  },
   was: new Map(),
   // Когда звучать выстрелу очереди: игра стреляет на границе кадра, и промежутки гуляют на 10–20 мс.
   // Здесь звук идёт ровным шагом, который сам подстраивается под настоящий темп стрельбы
@@ -128,15 +136,12 @@ const SFX = {
   // пуля попала в предмет: mat — stone, metal, wood, dirt, flesh
   impact(mat, h) {
     if (h.v <= 0 || !this.rare(mat, 0.035)) return;
-    const v = h.v * h.v, o = { pan: h.pan, rate: 0.9 + Math.random() * 0.35, lp: h.muff ? 1700 : 0 };
-    if (mat === 'dirt') { this.noise(0.07, 700, 0.16 * v, 'lowpass', 1, h.pan); return; }
-    const n = { stone: 3, metal: 3, wood: 2, flesh: 2 }[mat], ok = this.play(mat + (Math.random() * n | 0), { stone: .42, metal: .34, wood: .4, flesh: .5 }[mat] * v, o);
-    if (!ok || mat === 'stone') this.noise(0.05, 2600, 0.16 * v, 'bandpass', 0.8, h.pan);
-    if (mat !== 'flesh' && Math.random() < (mat === 'metal' ? 0.3 : mat === 'stone' ? 0.12 : 0)) this.whine(0.035 * v, h.pan); // рикошет
+    const v = h.v * h.v, o = { pan: h.pan, rate: 0.9 + Math.random() * 0.22, lp: h.muff ? 1700 : 0, bus: true };
+    if (!this.play((mat === 'flesh' ? 'hit_e' : 'i_' + mat) + (Math.random() * 3 | 0), { stone: .75, metal: .6, wood: .8, dirt: .7, flesh: .7 }[mat] * v, o)) this.noise(0.05, 2600, 0.16 * v, 'bandpass', 0.8, h.pan); // записи ещё не готовы
   },
   whine(vol, pan) { const f = 2600 + Math.random() * 1600; this.tone(f, 0.35 + Math.random() * 0.2, vol, 'triangle', f * 0.35, pan); },
   // пуля просвистела рядом
-  whiz(pan) { if (this.rare('whiz', 0.06)) { this.noise(0.09, 3200 + Math.random() * 1500, 0.3, 'bandpass', 3, pan); this.noise(0.03, 6000, 0.16, 'highpass', 1, pan); } },
+  whiz(pan) { if (this.rare('whiz', 0.06) && !this.play('i_whiz' + (Math.random() * 3 | 0), .6, { pan, rate: .92 + Math.random() * .2, bus: true })) { this.noise(0.09, 3200 + Math.random() * 1500, 0.3, 'bandpass', 3, pan); this.noise(0.03, 6000, 0.16, 'highpass', 1, pan); } },
   brass(hull, h) { if (h.v > 0 && this.rare('brass', 0.05)) this.play(hull ? 'hull0' : 'brass' + (Math.random() * 3 | 0), 0.11 * h.v, { pan: h.pan, rate: 0.9 + Math.random() * 0.25 }); },
   boltAct() { this.play('bolt', 0.42, { wait: 0.35 }); },
   pump() { this.play('pumpact', 0.4, { wait: 0.2 }); },
@@ -154,7 +159,12 @@ const SFX = {
   radio() { this.noise(0.22, 2200, 0.05, 'bandpass', 1.5); this.tone(1400, 0.06, 0.02, 'square'); },
   step(vol, pan, muff) { this.noise(0.05, muff ? 260 : 650, vol, 'lowpass', 1, pan); },
   voice(vol, pan) { const f = 150 + Math.random() * 80; this.tone(f, 0.09, vol, 'sawtooth', f * 0.8, pan); setTimeout(() => this.tone(f * 1.15, 0.1, vol, 'sawtooth', f * 0.7, pan), 110); },
-  hit() { this.noise(0.08, 500, 0.2); this.play('flesh' + (Math.random() * 2 | 0), 0.4); },
+  // пуля попала в человека c: в героя — глухой удар в грудь, в остальных — плотный шлепок, издали тише
+  hit(c) {
+    const me = c === S.player; if (!this.rare(me ? 'hitm' : 'hite', .045)) return; // дробь — один удар, а не семь
+    const h = me || !c ? { v: 1, pan: 0 } : hear(c.x, c.y, 520), v = me ? .85 : .75 * h.v ** 1.3;
+    if (!this.play((me ? 'hit_m' : 'hit_e') + (Math.random() * 3 | 0), v, { pan: h.pan, rate: .94 + Math.random() * .12, lp: h.muff ? 1700 : 0, bus: true })) this.noise(0.08, 500, 0.2);
+  },
   click() { this.tone(1800, 0.03, 0.08, 'square'); },
   key() { this.noise(0.025, 2600 + Math.random() * 900, 0.05, 'bandpass', 2); },
   pick() { this.tone(600, 0.06, 0.1, 'triangle', 1100); },
